@@ -1,0 +1,19 @@
+// 게임 규칙 수치. GDD에 없는 값은 PROJECT_CONTEXT.md "임시 결정 사항" 참고
+
+export const TICK_MS = 100; // core 고정 틱 간격
+
+export const OWNERS = { PLAYER: 'player', ENEMY: 'enemy', NEUTRAL: 'neutral' };
+
+// 병력 수 기준 도시 등급 (GDD 3-A). min 내림차순 검색을 위해 오름차순으로 정의
+export const TIERS = [
+  { tier: 1, min: 0, productionMul: 1.0, defenseMul: 1.0 },
+  { tier: 2, min: 20, productionMul: 1.2, defenseMul: 1.0 },
+  { tier: 3, min: 50, productionMul: 1.4, defenseMul: 1.15 },
+];
+
+export const BASE_PRODUCTION_PER_SEC = 1; // 1단계 기본 생산량
+export const MAX_TROOPS = 100;            // 이 이상은 자동 생산 정지 (증원으로는 초과 가능)
+export const NEUTRAL_PRODUCES = false;
+
+export const SEND_RATIO = 0.5;        // 드래그 출병 시 보내는 비율
+export const TROOP_SPEED_PX = 120;    // 부대 이동 속도 (px/초)

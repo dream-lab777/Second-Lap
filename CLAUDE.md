@@ -13,7 +13,7 @@ Phaser.js 기반 웹 실시간 노드 점령 전략 게임 (가제: 팩션 워�
 - **테스트:** Vitest — `src/core/`의 순수 로직만 대상
 - **런타임:** Node 22, npm
 
-## 명령어 (세팅 완료 후 기준)
+## 명령어
 ```bash
 npm install
 npm run dev      # 개발 서버
