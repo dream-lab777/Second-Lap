@@ -11,4 +11,4 @@ export const OWNER_COLORS = {
 
 // 등급별 도시 반지름 (px). 드래그 판정에도 사용
 export const CITY_RADIUS = { 1: 28, 2: 36, 3: 44 };
-export const TROOP_RADIUS = 12;
+export const TROOP_RADIUS = 15; // 세 자리 병력 숫자가 들어가도록

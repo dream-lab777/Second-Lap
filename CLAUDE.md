@@ -2,9 +2,10 @@
 
 Claude Code가 이 저장소에서 작업할 때 따르는 규칙입니다.
 게임 기획·현재 상태는 `PROJECT_CONTEXT.md`, 작업 이력은 `DEVLOG.md`, 원본 기획서는 `docs/GDD.md`를 봅니다.
+GDD와 `PROJECT_CONTEXT.md`가 다르면 **`PROJECT_CONTEXT.md`의 "GDD 대비 변경 결정"이 우선**합니다.
 
 ## 프로젝트 한 줄 요약
-Phaser.js 기반 웹 실시간 노드 점령 전략 게임 (가제: 팩션 워즈). 솔로 PvE 우선, 추후 1:1 PvP 확장 고려.
+Phaser.js 기반 웹 실시간 노드 점령 전략 게임 (가제: 팩션 워즈). **솔로 PvE만 개발.** 멀티플레이(1:1 PvP)는 보류.
 
 ## 기술 스택
 - **엔진:** Phaser 3 (JavaScript, ES Modules)
@@ -22,59 +23,81 @@ npm test         # Vitest로 core 로직 테스트
 ```
 
 ## 폴더 구조
+`(예정)` 표시는 아직 없는 파일입니다. 해당 MVP 단계에서 만듭니다 (단계 번호는 `PROJECT_CONTEXT.md` 로드맵).
 ```
 Second-Lap/
-├─ CLAUDE.md              # (이 파일) 작업 규칙
-├─ PROJECT_CONTEXT.md     # 기획 요약 + 현재 상태 + 결정 사항
-├─ DEVLOG.md              # 날짜별 작업 기록
-├─ docs/
-│  └─ GDD.md              # 원본 기획서 (수정 시 DEVLOG에 기록)
-├─ index.html
-├─ package.json
-├─ vite.config.js
-├─ public/
-│  └─ assets/             # 이미지·사운드 (MVP는 도형만 사용 → 비어 있어도 됨)
+├─ CLAUDE.md / PROJECT_CONTEXT.md / DEVLOG.md
+├─ docs/GDD.md                 # 원본 기획서 (수정 시 DEVLOG에 기록)
+├─ index.html, package.json, vite.config.js
+├─ public/assets/              # 이미지·사운드 (MVP는 도형만 → 비어 있어도 됨)
 ├─ src/
-│  ├─ main.js             # Phaser.Game 생성, 씬 등록
-│  ├─ config/
-│  │  └─ gameConfig.js    # 화면 크기, 스케일 모드, 색상 팔레트
-│  ├─ data/               # 밸런스 수치·맵 정의 (순수 데이터, 로직 없음)
-│  │  ├─ balance.js       # 도시 등급 기준, 생산 속도, 출병 비율 등
-│  │  └─ maps/
-│  │     └─ testMap.js    # MVP 테스트 맵 (도시 좌표·소유자·초기 병력)
-│  ├─ core/               # ★ 게임 규칙 (Phaser import 금지)
-│  │  ├─ GameState.js     # 전체 상태 컨테이너 + update(dt)
-│  │  ├─ City.js          # 도시 상태, 등급 계산, 생산
-│  │  ├─ Troop.js         # 이동 중인 부대
-│  │  ├─ combat.js        # 도착 시 전투/합류 판정
-│  │  └─ commands.js      # 플레이어/AI 입력 → 명령 객체 (PvP 대비)
-│  ├─ scenes/             # Phaser 씬 (흐름 제어)
+│  ├─ main.js                  # Phaser.Game 생성, 씬 등록
+│  ├─ config/gameConfig.js     # 화면 크기, 색상 팔레트, 도형 크기 (표현 전용)
+│  ├─ data/                    # ★ 순수 데이터 (로직 없음)
+│  │  ├─ balance.js            # 공통 규칙 수치 (등급, 생산, 출병 비율, 속도, 피로도 등)
+│  │  ├─ factions.js  (예정)   # 세력 정의: 색상, 스탯 보정, 패시브
+│  │  ├─ nodeTypes.js (예정)   # 거점 type별 기본 속성 (MVP는 city만)
+│  │  ├─ terrainTypes.js (예정)# 지형 type별 효과 (forest, hill, river)
+│  │  ├─ maps.js      (예정)   # 맵 정의 모음: 거점 + 지형 배치
+│  │  └─ maps/testMap.js       # 현재 MVP 1단계 맵 → 2단계에서 maps.js로 이전
+│  ├─ core/                    # ★ 게임 규칙 (Phaser import 금지)
+│  │  ├─ GameState.js          # 전체 상태 + 고정 틱 진행 + 명령 처리
+│  │  ├─ City.js               # 거점 (2단계에서 type 필드 추가, 필요 시 Node.js로 일반화)
+│  │  ├─ Troop.js              # 이동 중인 부대
+│  │  ├─ combat.js             # 도착 시 합류/전투/점령
+│  │  ├─ commands.js           # 명령 객체 (SEND, RETREAT, CHOOSE_CARD …)
+│  │  ├─ modifiers.js (예정)   # 세력·지형·등급·기연 보정치 합산
+│  │  ├─ terrain.js   (예정)   # 지형 판정 (숲 은신/기습, 강 감속)
+│  │  ├─ vision.js    (예정)   # 전장의 안개 (진영별 가시 영역 계산)
+│  │  ├─ fatigue.js   (예정)   # 전쟁 피로도, 변수 발동, 3택 1 카드
+│  │  ├─ victory.js   (예정)   # 승패 판정
+│  │  └─ ai/EnemyAI.js (예정)  # 기본 AI (확장·공격·방어) — 명령만 발행
+│  ├─ scenes/
 │  │  ├─ BootScene.js
-│  │  └─ BattleScene.js
-│  ├─ view/               # core 상태를 화면에 그리는 렌더러
-│  │  ├─ CityView.js
-│  │  └─ TroopView.js
+│  │  ├─ FactionSelectScene.js (예정)
+│  │  ├─ BattleScene.js
+│  │  └─ ResultScene.js (예정) # 승리/패배 + 재시작
+│  ├─ view/                    # core 상태를 읽어 그리기만 함
+│  │  ├─ CityView.js, TroopView.js
+│  │  └─ TerrainView.js, FogView.js, HudView.js, CardView.js (예정)
 │  └─ input/
-│     └─ DragController.js # 드래그 → commands 변환
-└─ tests/
-   └─ core/               # core 단위 테스트
+│     └─ DragController.js     # 드래그·클릭 → 명령 변환
+└─ tests/core/                 # core 단위 테스트
 ```
 
 ## 아키텍처 원칙 (반드시 지킬 것)
-1. **로직과 표현 분리.** `src/core/`는 Phaser를 import하지 않는다. 상태 변경은 `GameState.update(dt)`와 명령(command) 처리로만 일어난다. → 테스트 가능 + 추후 서버/PvP로 이식 가능.
-2. **입력은 명령으로.** 드래그 같은 입력은 `{ type: 'SEND', from, to, owner }` 같은 명령 객체로 변환해 `GameState`에 전달한다. AI도 같은 명령을 사용한다.
-3. **view는 읽기 전용.** `view/`는 매 프레임 core 상태를 읽어 그리기만 하고, 상태를 직접 바꾸지 않는다.
-4. **수치는 `src/data/`에.** 매직 넘버를 로직 코드에 하드코딩하지 않는다.
-5. **고정 틱 업데이트.** core는 고정 간격(예: 100ms) 틱으로 진행해 결정적(deterministic) 동작을 유지한다. 렌더는 Phaser 프레임마다.
-6. **MVP는 도형만.** 에셋 없이 Graphics/Text로 표현하고, 나중에 View만 교체해 일러스트로 바꾼다.
+1. **로직과 표현 분리.** `src/core/`는 Phaser를 import하지 않는다. 상태 변경은 고정 틱 진행과 명령(command) 처리로만 일어난다.
+2. **입력은 명령으로.** 드래그·클릭은 `{ type: 'SEND', owner, fromId, toId, ratio }` 같은 명령 객체로 바꿔 `GameState`에 전달한다. **AI도 같은 명령만 사용한다** (AI가 상태를 직접 바꾸지 않는다).
+3. **view는 읽기 전용.** `view/`는 core 상태를 읽어 그리기만 한다.
+4. **수치는 `src/data/`에.** 매직 넘버를 로직에 하드코딩하지 않는다.
+5. **고정 틱 업데이트.** core는 100ms 고정 틱으로 진행한다. 렌더는 Phaser 프레임마다 (필요 시 보간).
+6. **MVP는 도형만.** Graphics/Text로 표현하고, 나중에 View만 교체해 일러스트로 바꾼다.
+
+## 데이터 설계 규칙
+1. **세력은 `factions.js`, 맵은 `maps.js`로 분리.** 맵은 세력을 모르고, 세력은 맵을 모른다 (GDD 4절: 맵 테마와 무관하게 조합). 전투 시작 시 `new GameState({ map, sides: { player: factionId, enemy: factionId } })`처럼 조합한다.
+2. **진영(owner)과 세력(faction)은 다르다.** owner는 `'player' | 'enemy' | 'neutral'`, 세력은 진영에 붙는 속성이다. 진영 색상은 세력 색상에서 가져온다.
+3. **거점은 모두 `type` 필드를 가진다.** MVP는 `type: 'city'`만 구현하지만, 로직은 `type`으로 `nodeTypes.js`의 속성(생산 배율, 방어 배율, 시야 등)을 조회해서 동작한다. 나중에 `watchtower`, `fortress`, `depot`, `barracks` 같은 특수 거점을 **데이터 추가 + 효과 핸들러 추가만으로** 넣을 수 있어야 한다.
+4. **지형도 `type` 필드를 가진 별도 목록.** 맵의 `terrain: [{ id, type: 'forest', x, y, radius }]`처럼 거점과 분리해 정의하고, 효과는 `terrainTypes.js`에 둔다.
+5. **보정치는 한곳에서 합산.** 세력 패시브·지형·등급·기연 카드의 수치 보정은 `modifiers.js`에서 합산한다. 세력별 `if (faction === 'joseon')` 분기를 core 곳곳에 흩뿌리지 않는다. 패시브는 `{ kind: 'preemptiveFire', ... }`처럼 효과 종류 + 수치로 정의하고, 종류별 핸들러가 처리한다.
+6. **스키마 예시**
+   ```js
+   // factions.js
+   { id: 'joseon', name: '조선', color: 0x3fa9f5,
+     stats: { productionMul: 1, speedMul: 1, visionMul: 1 },
+     passive: { kind: 'preemptiveFire', range: 120, ratio: 0.10 } }
+   // maps.js
+   { id: 'test', nodes: [{ id: 'p1', type: 'city', x, y, owner: 'player', troops: 40 }],
+     terrain: [{ id: 'f1', type: 'forest', x, y, radius: 60 }] }
+   ```
 
 ## 코딩 컨벤션
 - 파일/클래스: PascalCase (`City.js`), 함수/유틸 모듈: camelCase (`combat.js`)
 - 들여쓰기 2칸, 세미콜론 사용, ES Module (`import/export`)
 - 주석·커밋 메시지는 한국어 허용
-- 한 번에 MVP 단계 하나씩. 범위를 벗어난 기능(안개, 지형, 피로도 등)은 요청 전엔 구현하지 않는다.
+- **한 번에 MVP 단계 하나씩.** 범위를 벗어난 기능은 요청 전엔 구현하지 않는다. 특수 거점·메타 성장·멀티플레이는 데이터 구조만 고려하고 구현하지 않는다.
 
 ## 작업 루틴
 - 작업 시작 전: `PROJECT_CONTEXT.md`의 "현재 상태"와 `DEVLOG.md` 최신 항목 확인
 - 작업 완료 후: `DEVLOG.md`에 날짜·한 일·다음 할 일 추가, 필요하면 `PROJECT_CONTEXT.md` 상태 갱신
-- 기획 수치를 임의로 정했다면 `PROJECT_CONTEXT.md`의 "임시 결정 사항"에 남긴다
+- GDD에 없는 수치를 정했다면 `PROJECT_CONTEXT.md`의 "임시 결정 사항"에, GDD를 바꾸는 결정이면 "GDD 대비 변경 결정"에 남긴다
+- 기획이 모호해 구현 방식이 갈리면 "미정 사항"에 적고 사용자에게 확인한다
