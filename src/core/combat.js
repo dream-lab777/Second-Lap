@@ -10,7 +10,7 @@ export function resolveArrival(city, troop) {
     return { captured: false };
   }
 
-  const defenseMul = city.tierInfo.defenseMul;
+  const defenseMul = city.defenseMul; // 3단계 +15%
   const defenseStrength = city.troops * defenseMul;
 
   if (troop.count > defenseStrength) {
