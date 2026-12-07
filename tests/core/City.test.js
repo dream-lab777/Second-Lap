@@ -16,6 +16,31 @@ describe('도시 등급', () => {
   });
 });
 
+describe('3단계 진화 보너스', () => {
+  it('등급별 생산 배율: 기본 / +20% / +40%', () => {
+    expect(city('player', 0).productionMul).toBe(1.0);
+    expect(city('player', T2).productionMul).toBe(1.2);
+    expect(city('player', T3).productionMul).toBe(1.4);
+  });
+
+  it('방어 배율은 3단계만 +15%', () => {
+    expect(city('player', 0).defenseMul).toBe(1.0);
+    expect(city('player', T2).defenseMul).toBe(1.0);
+    expect(city('player', T3).defenseMul).toBe(1.15);
+  });
+
+  it('병력이 줄면 등급과 보너스도 내려간다', () => {
+    const c = city('player', T3);
+    c.troops = T3 - 1;
+    expect(c.tier).toBe(2);
+    expect(c.defenseMul).toBe(1.0);
+  });
+
+  it('type 필드 기본값은 city', () => {
+    expect(city('player', 0).type).toBe('city');
+  });
+});
+
 describe('병력 생산', () => {
   it('1단계는 기본 생산량', () => {
     const c = city('player', 0);

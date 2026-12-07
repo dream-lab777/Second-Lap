@@ -39,29 +39,29 @@ Second-Lap/
 │  │  ├─ nodeTypes.js (예정)   # 거점 type별 기본 속성 (MVP는 city만)
 │  │  ├─ terrainTypes.js (예정)# 지형 type별 효과 (forest, hill, river)
 │  │  ├─ maps.js      (예정)   # 맵 정의 모음: 거점 + 지형 배치
-│  │  └─ maps/testMap.js       # 현재 MVP 1단계 맵 → 2단계에서 maps.js로 이전
+│  │  └─ maps/testMap.js       # 현재 테스트 맵 (cities + edges). 세력 분리(4단계) 때 maps.js로 이전
 │  ├─ core/                    # ★ 게임 규칙 (Phaser import 금지)
 │  │  ├─ GameState.js          # 전체 상태 + 고정 틱 진행 + 명령 처리
-│  │  ├─ City.js               # 거점 (2단계에서 type 필드 추가, 필요 시 Node.js로 일반화)
-│  │  ├─ Troop.js              # 이동 중인 부대
+│  │  ├─ City.js               # 거점 (type 필드 보유, 등급별 생산·방어 배율)
+│  │  ├─ Troop.js              # 이동 중인 부대 (회군 포함)
 │  │  ├─ combat.js             # 도착 시 합류/전투/점령
-│  │  ├─ commands.js           # 명령 객체 (SEND, RETREAT, CHOOSE_CARD …)
+│  │  ├─ commands.js           # 명령 객체 (SEND, RETREAT / 추후 CHOOSE_CARD, BUILD_BYPASS …)
 │  │  ├─ modifiers.js (예정)   # 세력·지형·등급·기연 보정치 합산
 │  │  ├─ terrain.js   (예정)   # 지형 판정 (숲 은신/기습, 강 감속)
 │  │  ├─ vision.js    (예정)   # 전장의 안개 (진영별 가시 영역 계산)
 │  │  ├─ fatigue.js   (예정)   # 전쟁 피로도, 변수 발동, 3택 1 카드
-│  │  ├─ victory.js   (예정)   # 승패 판정
+│  │  ├─ victory.js            # 승패 판정
 │  │  └─ ai/EnemyAI.js (예정)  # 기본 AI (확장·공격·방어) — 명령만 발행
 │  ├─ scenes/
 │  │  ├─ BootScene.js
 │  │  ├─ FactionSelectScene.js (예정)
-│  │  ├─ BattleScene.js
-│  │  └─ ResultScene.js (예정) # 승리/패배 + 재시작
+│  │  └─ BattleScene.js        # 전투 + 결과 오버레이·재시작
 │  ├─ view/                    # core 상태를 읽어 그리기만 함
-│  │  ├─ CityView.js, TroopView.js
-│  │  └─ TerrainView.js, FogView.js, HudView.js, CardView.js (예정)
+│  │  ├─ CityView.js           # 등급별 도형 (drawShape만 바꾸면 이미지로 교체)
+│  │  ├─ EdgeView.js, TroopView.js, HudView.js, ResultOverlay.js
+│  │  └─ TerrainView.js, FogView.js, CardView.js (예정)
 │  └─ input/
-│     └─ DragController.js     # 드래그·클릭 → 명령 변환
+│     └─ DragController.js     # 드래그·클릭·터치 → 명령 변환
 └─ tests/core/                 # core 단위 테스트
 ```
 
@@ -72,22 +72,26 @@ Second-Lap/
 4. **수치는 `src/data/`에.** 매직 넘버를 로직에 하드코딩하지 않는다.
 5. **고정 틱 업데이트.** core는 100ms 고정 틱으로 진행한다. 렌더는 Phaser 프레임마다 (필요 시 보간).
 6. **MVP는 도형만.** Graphics/Text로 표현하고, 나중에 View만 교체해 일러스트로 바꾼다.
+7. **PC·모바일 둘 다 조작 가능해야 한다.** 우클릭·Shift·키보드 전용 조작을 추가하면 터치로 같은 일을 할 방법(HUD 버튼 등)도 함께 만든다.
 
 ## 데이터 설계 규칙
 1. **세력은 `factions.js`, 맵은 `maps.js`로 분리.** 맵은 세력을 모르고, 세력은 맵을 모른다 (GDD 4절: 맵 테마와 무관하게 조합). 전투 시작 시 `new GameState({ map, sides: { player: factionId, enemy: factionId } })`처럼 조합한다.
 2. **진영(owner)과 세력(faction)은 다르다.** owner는 `'player' | 'enemy' | 'neutral'`, 세력은 진영에 붙는 속성이다. 진영 색상은 세력 색상에서 가져온다.
 3. **거점은 모두 `type` 필드를 가진다.** MVP는 `type: 'city'`만 구현하지만, 로직은 `type`으로 `nodeTypes.js`의 속성(생산 배율, 방어 배율, 시야 등)을 조회해서 동작한다. 나중에 `watchtower`, `fortress`, `depot`, `barracks` 같은 특수 거점을 **데이터 추가 + 효과 핸들러 추가만으로** 넣을 수 있어야 한다.
-4. **지형도 `type` 필드를 가진 별도 목록.** 맵의 `terrain: [{ id, type: 'forest', x, y, radius }]`처럼 거점과 분리해 정의하고, 효과는 `terrainTypes.js`에 둔다.
-5. **보정치는 한곳에서 합산.** 세력 패시브·지형·등급·기연 카드의 수치 보정은 `modifiers.js`에서 합산한다. 세력별 `if (faction === 'joseon')` 분기를 core 곳곳에 흩뿌리지 않는다. 패시브는 `{ kind: 'preemptiveFire', ... }`처럼 효과 종류 + 수치로 정의하고, 종류별 핸들러가 처리한다.
-6. **스키마 예시**
+4. **경로(edges)는 배열로 관리하고 게임 중에 늘어날 수 있다.** 출병은 연결된 도시로만 가능하다. 경로 추가는 `GameState.addEdge(a, b, kind)` 한 곳으로만 한다 (6단계 우회로 개척은 `kind: 'bypass'`).
+5. **지형도 `type` 필드를 가진 별도 목록.** 맵의 `terrain: [{ id, type: 'forest', x, y, radius }]`처럼 거점과 분리해 정의하고, 효과는 `terrainTypes.js`에 둔다.
+6. **보정치는 한곳에서 합산.** 세력 패시브·지형·등급·기연 카드의 수치 보정은 `modifiers.js`에서 합산한다. 세력별 `if (faction === 'joseon')` 분기를 core 곳곳에 흩뿌리지 않는다. 패시브는 `{ kind: 'preemptiveFire', ... }`처럼 효과 종류 + 수치로 정의하고, 종류별 핸들러가 처리한다.
+7. **스키마 예시**
    ```js
    // factions.js
    { id: 'joseon', name: '조선', color: 0x3fa9f5,
      stats: { productionMul: 1, speedMul: 1, visionMul: 1 },
      passive: { kind: 'preemptiveFire', range: 120, ratio: 0.10 } }
    // maps.js
-   { id: 'test', nodes: [{ id: 'p1', type: 'city', x, y, owner: 'player', troops: 40 }],
-     terrain: [{ id: 'f1', type: 'forest', x, y, radius: 60 }] }
+   { id: 'test',
+     cities: [{ id: 'p1', type: 'city', x, y, owner: 'player', troops: 40 }],
+     edges: [['p1', 'n1'], ['n1', 'n3']],
+     terrain: [{ id: 'f1', type: 'forest', x, y, radius: 60 }] }   // terrain은 3단계부터
    ```
 
 ## 코딩 컨벤션

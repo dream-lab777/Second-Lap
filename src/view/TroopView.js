@@ -26,9 +26,12 @@ export class TroopView {
             })
             .setOrigin(0.5),
         };
-        item.circle.setStrokeStyle(2, 0xffffff, 0.8);
         this.items.set(troop.id, item);
       }
+      // 회군 중인 부대는 흐리게
+      item.circle.setStrokeStyle(2, 0xffffff, troop.retreating ? 0.3 : 0.8);
+      item.circle.setAlpha(troop.retreating ? 0.6 : 1);
+
       const { x, y } = troop.positionAhead(pendingSec, TROOP_SPEED_PX);
       item.circle.setPosition(x, y);
       item.label.setPosition(x, y);
