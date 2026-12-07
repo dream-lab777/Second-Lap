@@ -21,6 +21,7 @@ npm run dev      # 개발 서버
 npm run build    # 프로덕션 빌드 (dist/)
 npm test         # Vitest로 core 로직 테스트
 ```
+- **배포:** `main`에 push하면 GitHub Actions가 테스트·빌드 후 GitHub Pages에 올린다 (https://dream-lab777.github.io/Second-Lap/). 테스트가 실패하면 배포되지 않는다.
 
 ## 폴더 구조
 `(예정)` 표시는 아직 없는 파일입니다. 해당 MVP 단계에서 만듭니다 (단계 번호는 `PROJECT_CONTEXT.md` 로드맵).
@@ -28,6 +29,7 @@ npm test         # Vitest로 core 로직 테스트
 Second-Lap/
 ├─ CLAUDE.md / PROJECT_CONTEXT.md / DEVLOG.md
 ├─ docs/GDD.md                 # 원본 기획서 (수정 시 DEVLOG에 기록)
+├─ .github/workflows/deploy.yml # main push 시 테스트·빌드 후 GitHub Pages 배포
 ├─ index.html, package.json, vite.config.js
 ├─ public/assets/              # 이미지·사운드 (MVP는 도형만 → 비어 있어도 됨)
 ├─ src/

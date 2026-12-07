@@ -4,6 +4,17 @@
 
 ---
 
+## 2026-12-07 — GitHub Pages 배포 설정
+
+**한 일**
+- `.github/workflows/deploy.yml` 추가: `main` push 시 `npm ci` → `npm test` → `npm run build` → Pages 배포
+- 휴대폰만으로 접속할 수 있도록 고정 주소 사용: https://dream-lab777.github.io/Second-Lap/
+
+**다음 할 일**
+- MVP 3단계 (안개 + 숲) 착수 전 미정 사항 확인
+
+---
+
 ## 2026-12-07 — GDD 통합본 반영 + MVP 2단계 구현
 
 **한 일**
