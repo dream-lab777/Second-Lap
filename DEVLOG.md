@@ -4,6 +4,22 @@
 
 ---
 
+## 2026-12-11 — 게임 개발 일시 정지, Gemini 협업 환경 준비
+
+**한 일**
+- 사용자 결정: MVP 2단계까지 해 본 결과 "생각보다 느낌이 없음" → 개발 일시 정지
+- Claude Code + Gemini CLI가 집 PC 같은 폴더를 함께 쓰는 구조 준비
+  - `GEMINI.md`: Gemini용 안내 (역할 분담, 연락장 규칙)
+  - `docs/handoff.md`: Claude ↔ Gemini 연락장
+  - `.claude/commands/ask-gemini.md`: `/ask-gemini`로 Claude가 Gemini CLI에 직접 질문
+  - `CLAUDE.md`에 "Gemini와 협업" 절 추가
+
+**다음 할 일**
+- 집 PC에서 Gemini CLI 설치·로그인 후 `/ask-gemini` 연결 테스트
+- Gemini와 재미 요소 재검토
+
+---
+
 ## 2026-12-07 — GitHub Pages 배포 설정
 
 **한 일**

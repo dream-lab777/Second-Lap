@@ -27,8 +27,10 @@ npm test         # Vitest로 core 로직 테스트
 `(예정)` 표시는 아직 없는 파일입니다. 해당 MVP 단계에서 만듭니다 (단계 번호는 `PROJECT_CONTEXT.md` 로드맵).
 ```
 Second-Lap/
-├─ CLAUDE.md / PROJECT_CONTEXT.md / DEVLOG.md
+├─ CLAUDE.md / GEMINI.md / PROJECT_CONTEXT.md / DEVLOG.md
+├─ .claude/commands/ask-gemini.md # /ask-gemini: Claude가 Gemini CLI에 질문
 ├─ docs/GDD.md                 # 원본 기획서 (수정 시 DEVLOG에 기록)
+├─ docs/handoff.md             # Claude ↔ Gemini 연락장
 ├─ .github/workflows/deploy.yml # main push 시 테스트·빌드 후 GitHub Pages 배포
 ├─ index.html, package.json, vite.config.js
 ├─ public/assets/              # 이미지·사운드 (MVP는 도형만 → 비어 있어도 됨)
@@ -102,8 +104,14 @@ Second-Lap/
 - 주석·커밋 메시지는 한국어 허용
 - **한 번에 MVP 단계 하나씩.** 범위를 벗어난 기능은 요청 전엔 구현하지 않는다. 특수 거점·메타 성장·멀티플레이는 데이터 구조만 고려하고 구현하지 않는다.
 
+## Gemini와 협업
+- 이 폴더는 Gemini CLI와 함께 쓴다. Gemini용 안내는 `GEMINI.md`, 서로 넘겨줄 내용은 **`docs/handoff.md`(연락장)**에 적는다.
+- 작업 시작 전에 `docs/handoff.md` 최신 항목을 읽는다. 사용자가 "Gemini가 정한 거 해줘" 같이 말하면 연락장에서 찾는다.
+- Gemini 의견이 필요하면 `/ask-gemini <질문>`으로 직접 물어본다 (`gemini -p` 비대화형 실행).
+- Claude가 끝낸 작업 중 Gemini가 알아야 할 것(구조 변경, 기획과 다르게 구현한 점, 질문)은 연락장에 남긴다.
+
 ## 작업 루틴
-- 작업 시작 전: `PROJECT_CONTEXT.md`의 "현재 상태"와 `DEVLOG.md` 최신 항목 확인
+- 작업 시작 전: `PROJECT_CONTEXT.md`의 "현재 상태", `DEVLOG.md` 최신 항목, `docs/handoff.md` 최신 항목 확인
 - 작업 완료 후: `DEVLOG.md`에 날짜·한 일·다음 할 일 추가, 필요하면 `PROJECT_CONTEXT.md` 상태 갱신
 - GDD에 없는 수치를 정했다면 `PROJECT_CONTEXT.md`의 "임시 결정 사항"에, GDD를 바꾸는 결정이면 "GDD 대비 변경 결정"에 남긴다
 - 기획이 모호해 구현 방식이 갈리면 "미정 사항"에 적고 사용자에게 확인한다
