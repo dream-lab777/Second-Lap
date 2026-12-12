@@ -1,33 +1,54 @@
-import { GAME_HEIGHT } from '../config/gameConfig.js';
+import { WEAPONS } from '../data/weapons.js';
+import { WEAPON_COLORS, cssColor } from './theme.js';
 
-const FONT = { fontFamily: 'Arial, sans-serif', color: '#c9d1e0' };
+const $ = (id) => document.getElementById(id);
 
-/** 안내 문구 + 출병 비율 토글 버튼 (모바일은 우클릭·Shift가 없어서 필요) */
+/** 하단 UI와 결과 화면 (HTML). 상태를 읽어 표시하고, 버튼은 콜백만 호출한다 */
 export class HudView {
-  constructor(scene, { onToggleFullSend }) {
-    scene.add.text(16, 16, '드래그: 50% 출병 · 우클릭/Shift 드래그: 100% · 이동 중인 내 부대 클릭: 회군', {
-      ...FONT,
-      fontSize: '16px',
-    });
+  constructor({ onSummon, onRestart }) {
+    this.shards = $('shards');
+    this.units = $('units');
+    this.hint = $('hint');
+    this.result = $('result');
+    this.result.hidden = true;
+    this.hint.classList.remove('gone');
+    $('restart').onclick = onRestart;
 
-    const w = 170;
-    const h = 52;
-    const x = 16 + w / 2;
-    const y = GAME_HEIGHT - 16 - h / 2;
-    this.button = scene.add
-      .rectangle(x, y, w, h, 0x1c2336)
-      .setStrokeStyle(2, 0x5a6480)
-      .setInteractive({ useHandCursor: true });
-    this.buttonLabel = scene.add.text(x, y, '', { ...FONT, fontSize: '20px', fontStyle: 'bold' }).setOrigin(0.5);
-    this.button.on('pointerdown', (pointer, lx, ly, event) => {
-      event.stopPropagation();
-      onToggleFullSend();
+    this.buttons = Object.values(WEAPONS).map((weapon) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.style.setProperty('--weapon', cssColor(WEAPON_COLORS[weapon.id]));
+      button.setAttribute('aria-label', `${weapon.name} 소환, 파편 ${weapon.cost}개, ${weapon.desc}`);
+      button.innerHTML = `<b>${weapon.name} 소환</b><small>${weapon.desc}</small><span class="cost">${weapon.cost}</span>`;
+      button.onclick = () => onSummon(weapon.id);
+      return { id: weapon.id, button };
     });
+    $('summon').replaceChildren(...this.buttons.map((b) => b.button));
   }
 
-  setFullSend(on) {
-    this.buttonLabel.setText(on ? '출병 100%' : '출병 50%');
-    this.buttonLabel.setColor(on ? '#ffb020' : '#c9d1e0');
-    this.button.setStrokeStyle(2, on ? 0xffb020 : 0x5a6480);
+  update(state) {
+    setText(this.shards, state.shards);
+    setText(this.units, state.units.length);
+    for (const { id, button } of this.buttons) {
+      const disabled = !state.canSummon(id);
+      if (button.disabled !== disabled) button.disabled = disabled;
+    }
   }
+
+  hideHint() {
+    this.hint.classList.add('gone');
+  }
+
+  showResult(state) {
+    const sec = Math.round(state.elapsedMs / 1000);
+    const time = sec >= 60 ? `${Math.floor(sec / 60)}분 ${sec % 60}초` : `${sec}초`;
+    $('result-stats').textContent = `${time} 만에 소인 ${state.units.length}명이 블록 ${state.blocksDestroyed}개를 부쉈습니다`;
+    this.result.hidden = false;
+    $('restart').focus();
+  }
+}
+
+function setText(el, value) {
+  const text = String(value);
+  if (el.textContent !== text) el.textContent = text;
 }

@@ -1,83 +1,68 @@
-import { City } from './City.js';
-import { Troop } from './Troop.js';
-import { resolveArrival } from './combat.js';
+import { Unit } from './Unit.js';
 import { CommandType } from './commands.js';
-import { checkResult } from './victory.js';
-import { TICK_MS, TROOP_SPEED_PX, EDGE_KINDS } from '../data/balance.js';
+import { chooseTarget } from './targeting.js';
+import { generateStage } from './stageGenerator.js';
+import { createRng } from './rng.js';
+import { WEAPONS } from '../data/weapons.js';
+import {
+  TICK_MS, START_SHARDS, START_UNITS, UNIT_CAP, BLOCK_TYPES, RALLY_CLEAR_RADIUS,
+} from '../data/balance.js';
 
-/** 게임 전체 상태. Phaser와 무관한 순수 로직 */
+/**
+ * 한 판의 전체 상태. Phaser와 무관한 순수 로직.
+ * 화면 연출에 필요한 순간은 이벤트로 쌓이고, view가 drainEvents()로 가져간다.
+ */
 export class GameState {
-  constructor(mapDef) {
-    this.cities = mapDef.cities.map((c) => new City(c));
-    // 양방향 경로 목록. 게임 중 addEdge()로 늘어날 수 있음
-    this.edges = [];
-    for (const [a, b] of mapDef.edges ?? []) this.addEdge(a, b);
-    this.troops = [];
-    this.nextTroopId = 1;
-    this.tickCount = 0;
-    this.result = null; // null(진행 중) | 'win' | 'lose'
+  /** @param {{ stage?: object, grid?: object, seed?: number }} options grid를 주면 스테이지 생성을 건너뛴다 (테스트용) */
+  constructor({ stage, grid, seed = 1, startUnits = START_UNITS, startShards = START_SHARDS }) {
+    this.rng = createRng(seed);
+    this.grid = grid ?? generateStage(stage, this.rng);
+    this.shards = startShards;
+    this.units = [];
+    this.rally = null; // { x, y }
+    this.result = null; // null(진행 중) | 'clear'
+    this.elapsedMs = 0;
+    this.blocksDestroyed = 0;
+    this._nextUnitId = 1;
+    this._crowd = new Map(); // 블록 index → 노리는 소인 수
+    this._events = [];
     this._accumulatorMs = 0;
+
+    for (const { weapon, count } of startUnits) {
+      for (let i = 0; i < count; i++) this._spawn(WEAPONS[weapon]);
+    }
   }
 
   get isOver() {
     return this.result !== null;
   }
 
-  getCity(id) {
-    return this.cities.find((c) => c.id === id);
+  /** 다음 틱까지의 진행률 0~1 (view 보간용) */
+  get tickAlpha() {
+    return this.isOver ? 1 : this._accumulatorMs / TICK_MS;
   }
 
-  getTroop(id) {
-    return this.troops.find((t) => t.id === id);
-  }
-
-  /** 양방향 경로 추가. 이미 있거나 도시가 없으면 null */
-  addEdge(aId, bId, kind = EDGE_KINDS.ROAD) {
-    if (aId === bId || !this.getCity(aId) || !this.getCity(bId)) return null;
-    if (this.areConnected(aId, bId)) return null;
-    const edge = { a: aId, b: bId, kind };
-    this.edges.push(edge);
-    return edge;
-  }
-
-  areConnected(aId, bId) {
-    return this.edges.some((e) => (e.a === aId && e.b === bId) || (e.a === bId && e.b === aId));
+  canSummon(weaponId) {
+    const weapon = WEAPONS[weaponId];
+    return !!weapon && !this.isOver && this.shards >= weapon.cost && this.units.length < UNIT_CAP;
   }
 
   /** 명령 적용. 성공 여부 반환 */
   applyCommand(cmd) {
     if (this.isOver) return false;
     switch (cmd.type) {
-      case CommandType.SEND: return this._send(cmd);
-      case CommandType.RETREAT: return this._retreat(cmd);
+      case CommandType.SUMMON: return this._summon(cmd.weaponId);
+      case CommandType.RALLY: return this._setRally(cmd);
+      case CommandType.CLEAR_RALLY: return this._clearRally();
       default: return false;
     }
   }
 
-  _send({ owner, fromId, toId, ratio }) {
-    const from = this.getCity(fromId);
-    const to = this.getCity(toId);
-    if (!from || !to || from === to || from.owner !== owner) return false;
-    if (!this.areConnected(fromId, toId)) return false;
-    if (!(ratio > 0 && ratio <= 1)) return false;
-
-    const count = Math.floor(from.troops * ratio);
-    if (count < 1) return false;
-
-    from.troops -= count;
-    this.troops.push(new Troop({ id: this.nextTroopId++, owner, count, from, to }));
-    return true;
-  }
-
-  _retreat({ owner, troopId }) {
-    const troop = this.getTroop(troopId);
-    if (!troop || troop.owner !== owner) return false;
-    return troop.retreatTo(this.getCity(troop.originId));
-  }
-
-  /** 다음 틱까지 남은 누적 시간(초). 렌더 보간에 사용 */
-  get pendingSec() {
-    return this.isOver ? 0 : this._accumulatorMs / 1000;
+  /** 쌓인 이벤트를 꺼내고 비운다 */
+  drainEvents() {
+    const events = this._events;
+    this._events = [];
+    return events;
   }
 
   /** 실제 경과 시간(ms)을 받아 고정 틱 단위로 진행 */
@@ -90,25 +75,113 @@ export class GameState {
     }
   }
 
-  /** 고정 틱 1회 */
   tick() {
     const dtSec = TICK_MS / 1000;
-    this.tickCount++;
-
-    for (const city of this.cities) city.produce(dtSec);
-
-    const remaining = [];
-    for (const troop of this.troops) {
-      troop.move(dtSec, TROOP_SPEED_PX);
-      if (troop.arrived) {
-        // 회군 부대가 돌아왔는데 출발 도시가 점령당했으면 일반 전투로 처리됨
-        resolveArrival(this.getCity(troop.toId), troop);
-      } else {
-        remaining.push(troop);
-      }
+    this.elapsedMs += TICK_MS;
+    for (const unit of this.units) {
+      unit.prevX = unit.x;
+      unit.prevY = unit.y;
     }
-    this.troops = remaining;
+    for (const unit of this.units) {
+      this._stepUnit(unit, dtSec);
+      if (this.isOver) return;
+    }
+  }
 
-    this.result = checkResult(this.cities, this.troops);
+  _stepUnit(unit, dtSec) {
+    unit.cooldown = Math.max(0, unit.cooldown - dtSec);
+    // 노리던 블록이 다른 소인에게 부서졌으면 새로 고른다
+    if (unit.target && unit.target.hp <= 0) this._release(unit);
+    if (!unit.target && !this._retarget(unit)) return;
+
+    unit.attacking = unit.move(dtSec, this.grid);
+    if (unit.attacking && unit.cooldown === 0) {
+      unit.cooldown = unit.weapon.attackIntervalSec;
+      this._strike(unit);
+    }
+  }
+
+  _retarget(unit) {
+    const choice = chooseTarget(this.grid, unit.cell, this.rally, (i) => this._crowd.get(i) ?? 0);
+    if (!choice) return false;
+    unit.assign(choice);
+    this._crowd.set(choice.block.index, (this._crowd.get(choice.block.index) ?? 0) + 1);
+    return true;
+  }
+
+  _release(unit) {
+    if (!unit.target) return;
+    const i = unit.target.index;
+    const left = (this._crowd.get(i) ?? 1) - 1;
+    if (left > 0) this._crowd.set(i, left);
+    else this._crowd.delete(i);
+    unit.clearTarget();
+  }
+
+  /** 목표 블록 중심으로 피해. splash 범위는 노출되지 않은 블록에도 닿는다 */
+  _strike(unit) {
+    const { x, y } = unit.target;
+    const { damage, splash, id } = unit.weapon;
+    this._events.push({ type: 'strike', unitId: unit.id, weaponId: id, x, y });
+    for (let by = y - splash; by <= y + splash; by++) {
+      for (let bx = x - splash; bx <= x + splash; bx++) this._damageBlock(bx, by, damage, unit);
+    }
+  }
+
+  _damageBlock(x, y, amount, unit) {
+    const hit = this.grid.damage(x, y, amount);
+    if (!hit) return;
+    const { block, destroyed } = hit;
+    this._events.push({ type: destroyed ? 'blockDestroyed' : 'blockHit', block, fromX: unit.x, fromY: unit.y });
+    if (!destroyed) return;
+
+    this.blocksDestroyed++;
+    this.shards += BLOCK_TYPES[block.type].shards;
+    if (block.type === 'core' && this.grid.remaining.core === 0) {
+      this.result = 'clear';
+      this._events.push({ type: 'cleared' });
+    }
+  }
+
+  _summon(weaponId) {
+    if (!this.canSummon(weaponId)) return false;
+    this.shards -= WEAPONS[weaponId].cost;
+    this._spawn(WEAPONS[weaponId]);
+    return true;
+  }
+
+  /** 덩어리를 둘러싼 원 위의 임의 지점에서 등장 */
+  _spawn(weapon) {
+    const mid = (this.grid.size - 1) / 2;
+    const angle = this.rng() * Math.PI * 2;
+    const unit = new Unit({
+      id: this._nextUnitId++,
+      weapon,
+      x: mid + Math.cos(angle) * mid,
+      y: mid + Math.sin(angle) * mid,
+      rng: this.rng,
+    });
+    this.units.push(unit);
+    this._events.push({ type: 'unitSpawned', unit });
+  }
+
+  _setRally({ x, y }) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+    if (this.rally && Math.hypot(this.rally.x - x, this.rally.y - y) <= RALLY_CLEAR_RADIUS) return this._clearRally();
+    this.rally = { x, y };
+    this._redirectAll();
+    return true;
+  }
+
+  _clearRally() {
+    if (!this.rally) return false;
+    this.rally = null;
+    this._redirectAll();
+    return true;
+  }
+
+  /** 모두 목표를 놓고 다음 틱에 새 기준으로 다시 고르게 한다 */
+  _redirectAll() {
+    for (const unit of this.units) this._release(unit);
   }
 }

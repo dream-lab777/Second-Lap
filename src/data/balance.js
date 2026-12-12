@@ -1,27 +1,26 @@
-// 게임 규칙 수치. GDD에 없는 값은 PROJECT_CONTEXT.md "임시 결정 사항" 참고
+// 공통 규칙 수치. 거리 단위는 "칸"(타일 1개 = 1)
 
-export const TICK_MS = 100; // core 고정 틱 간격
+export const TICK_MS = 50; // core 고정 틱 간격
 
-export const OWNERS = { PLAYER: 'player', ENEMY: 'enemy', NEUTRAL: 'neutral' };
+export const START_SHARDS = 0;
+export const START_UNITS = [{ weapon: 'pickaxe', count: 5 }];
+export const UNIT_CAP = 150; // 동시에 존재할 수 있는 소인 수 (성능 상한)
 
-// 거점 종류. MVP는 city만 (특수 거점은 GDD 6절 Post-MVP)
-export const NODE_TYPES = { CITY: 'city' };
+export const FIELD_MARGIN = 4; // 덩어리 바깥 빈 땅 두께(칸)
 
-// 경로 종류. 우회로 개척(MVP 6단계)은 'bypass'로 추가 예정
-export const EDGE_KINDS = { ROAD: 'road' };
+// 블록 종류별 수치. shards = 파괴 시 얻는 파편
+export const BLOCK_TYPES = {
+  shell: { name: '외피', hp: 12, shards: 1 },
+  rock: { name: '중층', hp: 70, shards: 3 },
+  core: { name: '코어', hp: 1200, shards: 0 },
+};
 
-// 병력 수 기준 도시 등급. 배율은 GDD 3-A, 경계값은 GDD(20/50)보다 키워 조정 (PROJECT_CONTEXT 참고)
-// 오름차순으로 정의
-export const TIERS = [
-  { tier: 1, min: 0, productionMul: 1.0, defenseMul: 1.0 },
-  { tier: 2, min: 50, productionMul: 1.2, defenseMul: 1.0 },
-  { tier: 3, min: 150, productionMul: 1.4, defenseMul: 1.15 },
-];
+// 목표 블록 선택 점수 (낮을수록 우선)
+export const TARGETING = {
+  pathWeight: 1, // 평소: 걸어갈 거리
+  crowdWeight: 0.45, // 이미 그 블록을 노리는 소인 1명당 벌점 (한 블록에 다 몰리지 않게)
+  rallyWeight: 3, // 집결 핑이 있을 때: 핑까지의 거리
+  rallyPathWeight: 0.05,
+};
 
-export const BASE_PRODUCTION_PER_SEC = 2; // 1단계 기본 생산량
-export const MAX_TROOPS = 300;            // 이 이상은 자동 생산 정지 (증원으로는 초과 가능)
-export const NEUTRAL_PRODUCES = false;
-
-export const SEND_RATIO_DEFAULT = 0.5; // 기본 드래그 출병 비율
-export const SEND_RATIO_FULL = 1.0;    // 우클릭·Shift 드래그(또는 100% 모드) 출병 비율
-export const TROOP_SPEED_PX = 120;    // 부대 이동 속도 (px/초)
+export const RALLY_CLEAR_RADIUS = 1.2; // 핑에서 이 거리 안을 다시 누르면 해제

@@ -1,15 +1,7 @@
-import { SEND_RATIO_DEFAULT } from '../data/balance.js';
+// 플레이어 입력은 모두 명령 객체로 바꿔 GameState.applyCommand()에 전달한다
+export const CommandType = { SUMMON: 'SUMMON', RALLY: 'RALLY', CLEAR_RALLY: 'CLEAR_RALLY' };
 
-// 플레이어 입력·AI·(추후) 네트워크가 공통으로 쓰는 명령 객체
-export const CommandType = {
-  SEND: 'SEND',       // 출병
-  RETREAT: 'RETREAT', // 이동 중인 부대 회군
-};
-
-export function sendCommand(owner, fromId, toId, ratio = SEND_RATIO_DEFAULT) {
-  return { type: CommandType.SEND, owner, fromId, toId, ratio };
-}
-
-export function retreatCommand(owner, troopId) {
-  return { type: CommandType.RETREAT, owner, troopId };
-}
+export const summon = (weaponId) => ({ type: CommandType.SUMMON, weaponId });
+/** 이미 있는 핑 근처를 다시 찍으면 해제된다 */
+export const rallyAt = (x, y) => ({ type: CommandType.RALLY, x, y });
+export const clearRally = () => ({ type: CommandType.CLEAR_RALLY });

@@ -1,20 +1,14 @@
 import Phaser from 'phaser';
-import { GAME_WIDTH, GAME_HEIGHT, BG_COLOR } from './config/gameConfig.js';
-import { BootScene } from './scenes/BootScene.js';
-import { BattleScene } from './scenes/BattleScene.js';
+import { GameScene } from './scenes/GameScene.js';
+import { COLORS } from './view/theme.js';
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
-  width: GAME_WIDTH,
-  height: GAME_HEIGHT,
-  backgroundColor: BG_COLOR,
-  scale: {
-    mode: Phaser.Scale.FIT,
-    autoCenter: Phaser.Scale.CENTER_BOTH,
-  },
-  scene: [BootScene, BattleScene],
+  backgroundColor: COLORS.ground,
+  scale: { mode: Phaser.Scale.RESIZE },
+  disableContextMenu: true, // 우클릭은 집결 해제에 사용
+  scene: [GameScene],
 });
 
-// 디버깅 편의 (브라우저 콘솔에서 접근)
-window.__game = game;
+if (import.meta.env.DEV) window.__game = game; // 개발 중 콘솔 확인용

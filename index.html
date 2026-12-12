@@ -2,15 +2,26 @@
 <html lang="ko">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-    <title>Faction Wars</title>
-    <style>
-      html, body { margin: 0; padding: 0; height: 100%; background: #0f1320; overflow: hidden; }
-      #game { width: 100%; height: 100%; }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>소인국 해체단</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <div id="game"></div>
+    <main id="game"></main>
+    <p id="hint">덩어리를 누르면 소인들이 그쪽으로 몰려갑니다</p>
+    <footer id="hud">
+      <dl class="stats">
+        <div><dt>파편</dt><dd id="shards">0</dd></div>
+        <div><dt>소인</dt><dd id="units">0</dd></div>
+      </dl>
+      <div id="summon" class="summon"></div>
+    </footer>
+    <section id="result" role="dialog" aria-labelledby="result-title" hidden>
+      <h1 id="result-title">해체 완료!</h1>
+      <p id="result-stats"></p>
+      <button id="restart" type="button">새 덩어리 부수기</button>
+    </section>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
