@@ -17,13 +17,14 @@ npm run build    # dist/ 빌드
 
 ## 아키텍처 규칙
 1. **로직과 렌더링 분리.** `src/core/`는 순수 JS이며 Phaser와 DOM을 쓰지 않는다. `src/view/`는 상태를 읽어 그리기만 하고 상태를 바꾸지 않는다.
-2. **데이터 분리.** 수치와 콘텐츠는 `src/data/weapons.js`, `stages.js`, `balance.js`에만 둔다. 로직에 숫자를 박지 않는다. 색과 크기 같은 표현 수치는 `src/view/theme.js`.
+2. **데이터 분리.** 수치와 콘텐츠는 `src/data/`(`weapons`, `monsters`, `mastery`, `relics`, `stages`, `balance`)에만 둔다. 로직에 숫자를 박지 않는다. 색과 크기 같은 표현 수치는 `src/view/theme.js`.
 3. **입력은 명령으로.** 클릭과 버튼은 `core/commands.js`의 명령 객체로 바꿔 `GameState.applyCommand()`에 전달한다.
-4. **연출은 이벤트로.** core는 `strike`, `blockHit`, `blockDestroyed`, `unitSpawned`, `cleared` 이벤트를 쌓고, `GameScene`이 꺼내 연출로 바꾼다. 새 연출이 필요하면 core에 이벤트를 추가한다.
+4. **연출은 이벤트로.** core는 `strike`, `blockDestroyed`, `monsterHit`, `unitDied`, `masteryUnlocked` 같은 이벤트를 쌓고, `GameScene`이 꺼내 연출로 바꾼다. 새 연출이 필요하면 core에 이벤트를 추가한다.
 5. **고정 틱.** core는 50ms 틱으로 진행하고 view가 위치를 보간한다. 난수는 시드가 있는 `core/rng.js`만 쓴다 (`Math.random` 금지, 새 판의 시드 생성만 예외).
 6. **좌표.** core는 칸 단위, 정수가 칸의 중심. 픽셀 변환은 `theme.js`의 `toWorld`, `toCell`만 사용.
 7. **무기 특성은 데이터로.** `if (weapon === 'hammer')`를 core에 쓰지 말고 `splash` 같은 속성으로 표현한다.
-8. **PC와 터치 모두 조작 가능해야 한다.** 우클릭 전용 조작을 만들면 터치 방법도 함께 만든다.
+8. **유닛 스탯은 `core/statCalculator.js`에서만 계산한다.** 숙련도·유물·장비 효과는 데이터의 `mods`로 정의하고, 새 효과 종류가 필요하면 여기에 해석을 추가한다.
+9. **PC와 터치 모두 조작 가능해야 한다.** 우클릭 전용 조작을 만들면 터치 방법도 함께 만든다.
 
 ## 작업 규칙
 - **한 번에 MVP 단계 하나씩.** 요청받지 않은 단계의 기능은 만들지 않는다.

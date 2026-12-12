@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { BLOCK_TYPES } from '../data/balance.js';
 import { TILE, COLORS, toWorld } from './theme.js';
 import { BLOCK_VARIANTS, CRACK_STAGES } from './textures.js';
 
@@ -12,7 +13,7 @@ export class LumpView {
     this.grid = grid;
     this.items = new Map(); // 블록 index → { image, crack, x, y, shakeLeft }
     this.shaking = new Set();
-    this.exposedCount = -1;
+    this.buried = []; // 유물·둥지 블록 (힌트 표시용)
 
     const mid = toWorld((grid.size - 1) / 2);
     const floor = scene.add.graphics();
@@ -25,11 +26,14 @@ export class LumpView {
       const x = toWorld(block.x);
       const y = toWorld(block.y);
       const variant = (block.x * 7 + block.y * 13) % BLOCK_VARIANTS;
-      const image = scene.add.image(x, y, `block-${block.type}-${variant}`);
-      this.items.set(block.index, { block, image, crack: null, x, y, shakeLeft: 0, dirX: 0, dirY: 0 });
+      const isBuried = !!BLOCK_TYPES[block.type].buried;
+      const image = scene.add.image(x, y, `block-${isBuried ? 'rock' : block.type}-${variant}`);
+      const item = { block, image, crack: null, hint: null, x, y, shakeLeft: 0, dirX: 0, dirY: 0 };
+      this.items.set(block.index, item);
+      if (isBuried) this.buried.push(item);
     }
     this.glow = scene.add.image(mid, mid, 'glow').setTint(0xff7a4a).setBlendMode(Phaser.BlendModes.ADD).setDepth(5);
-    this.refreshTints();
+    this.refreshExposure();
   }
 
   hit(block, fromX, fromY) {
@@ -56,12 +60,21 @@ export class LumpView {
     if (!item) return;
     item.image.destroy();
     item.crack?.destroy();
+    item.hint?.destroy();
+    this.buried = this.buried.filter((b) => b !== item);
     this.items.delete(block.index);
     this.shaking.delete(item);
   }
 
-  refreshTints() {
+  /** 블록이 부서져 노출 상태가 바뀌었을 때 호출 */
+  refreshExposure() {
     for (const item of this.items.values()) this._tint(item);
+    for (const item of this.buried) {
+      const { block } = item;
+      if (item.hint || !this.grid.isHinted(block.x, block.y)) continue;
+      item.hint = this.scene.add.image(item.x, item.y, block.type === 'relic' ? 'hint-relic' : 'hint-nest').setDepth(1.5);
+      if (block.type === 'eliteNest') item.hint.setScale(1.2);
+    }
   }
 
   /** 체력이 줄수록 검붉게. 묻혀 있는 블록은 어둡게 (코어는 항상 밝게) */
@@ -83,6 +96,21 @@ export class LumpView {
       item.image.setPosition(x, y).setScale(1 - k * 0.08);
       item.crack?.setPosition(x, y);
       if (item.shakeLeft === 0) this.shaking.delete(item);
+    }
+    for (const item of this.buried) {
+      if (!item.hint) continue;
+      if (item.block.type === 'relic') {
+        item.hint.setAlpha(0.6 + Math.abs(Math.sin(time / 300 + item.x)) * 0.4);
+      } else {
+        // 심장처럼 두근거리며 떨린다
+        const beat = Math.max(0, Math.sin(time / 170 + item.x)) ** 2;
+        item.hint.setAlpha(0.6 + beat * 0.4);
+        if (item.shakeLeft === 0) {
+          const jitter = Math.sin(time / 23 + item.y) * beat * 1.6;
+          item.image.setX(item.x + jitter);
+          item.hint.setX(item.x + jitter);
+        }
+      }
     }
     if (this.glow.visible) this.glow.setScale(1 + Math.sin(time / 420) * 0.08).setAlpha(0.65 + Math.sin(time / 420) * 0.2);
   }

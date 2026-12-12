@@ -1,0 +1,33 @@
+import { Mover } from './Mover.js';
+import { walkDistances } from './pathfinding.js';
+
+/** 둥지에서 나온 몬스터 한 마리 */
+export class Monster extends Mover {
+  constructor({ id, def, x, y, rng }) {
+    super({ id, x, y, hp: def.hp });
+    this.def = def; // monsters.js의 정의 객체
+    this.prey = null; // 쫓는 소인
+    this.cooldown = rng() * def.attackIntervalSec;
+    this.slowLeft = 0;
+    this.slowMul = 1;
+    this._field = null;
+  }
+
+  get speed() {
+    return this.def.speed * (this.slowLeft > 0 ? this.slowMul : 1);
+  }
+
+  slow({ mul, sec }) {
+    this.slowMul = mul;
+    this.slowLeft = sec;
+  }
+
+  /** 이 몬스터 위치 기준 걸음 수 지도. 칸이나 지형이 바뀔 때만 다시 계산한다 */
+  walkField(grid) {
+    const cellIndex = grid.index(this.cell.x, this.cell.y);
+    if (this._field?.cellIndex !== cellIndex || this._field.version !== grid.version) {
+      this._field = { cellIndex, version: grid.version, ...walkDistances(grid, this.cell.x, this.cell.y) };
+    }
+    return this._field;
+  }
+}

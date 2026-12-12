@@ -9,17 +9,26 @@
   </head>
   <body>
     <main id="game"></main>
-    <p id="hint">덩어리를 누르면 소인들이 그쪽으로 몰려갑니다</p>
+    <div id="top">
+      <ul id="relics" aria-label="보유 유물"></ul>
+      <p id="hint">덩어리를 누르면 소인들이 그쪽으로 몰려갑니다</p>
+      <div id="toasts" role="status"></div>
+    </div>
     <footer id="hud">
       <dl class="stats">
-        <div><dt>파편</dt><dd id="shards">0</dd></div>
+        <div><dt>파편 <span id="income"></span></dt><dd id="shards">0</dd></div>
         <div><dt>소인</dt><dd id="units">0</dd></div>
       </dl>
       <div id="summon" class="summon"></div>
     </footer>
-    <section id="result" role="dialog" aria-labelledby="result-title" hidden>
-      <h1 id="result-title">해체 완료!</h1>
-      <p id="result-stats"></p>
+    <section id="relic-modal" class="overlay" role="dialog" aria-modal="true" aria-labelledby="relic-title" tabindex="-1" hidden>
+      <h2 id="relic-title">유물 발견! 하나를 고르세요</h2>
+      <div id="relic-cards"></div>
+    </section>
+    <section id="result" class="overlay" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+      <h1 id="result-title"></h1>
+      <p id="result-lead"></p>
+      <dl id="result-stats"></dl>
       <button id="restart" type="button">새 덩어리 부수기</button>
     </section>
     <script type="module" src="/src/main.js"></script>

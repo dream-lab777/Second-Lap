@@ -25,6 +25,36 @@ export function generateStage(stage, rng) {
       grid.setBlock(x, y, dist / edge < stage.rockRatio ? 'rock' : 'shell');
     }
   }
+  if (stage.buried) buryBlocks(grid, stage, rng);
   grid.refreshOpen();
   return grid;
+}
+
+/** 중층 블록 일부를 유물·둥지로 바꾼다. 서로 buriedSpacing칸 이상 떨어뜨린다 */
+function buryBlocks(grid, { buried, buriedSpacing }, rng) {
+  const types = Object.entries(buried).flatMap(([type, count]) => Array(count).fill(type));
+  const rocks = grid.blocks.filter((b) => b?.type === 'rock');
+
+  for (let attempt = 0; attempt < 300; attempt++) {
+    const spots = [];
+    for (const b of shuffle(rocks, rng)) {
+      if (spots.length === types.length) break;
+      const apart = spots.every((s) => Math.max(Math.abs(s.x - b.x), Math.abs(s.y - b.y)) >= buriedSpacing);
+      if (apart) spots.push(b);
+    }
+    if (spots.length === types.length) {
+      spots.forEach((s, i) => grid.setBlock(s.x, s.y, types[i]));
+      return;
+    }
+  }
+  throw new Error('특수 블록을 배치할 공간이 부족합니다. stages.js의 buried 또는 buriedSpacing을 줄이세요.');
+}
+
+export function shuffle(list, rng) {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
 }

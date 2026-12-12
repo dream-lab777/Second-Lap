@@ -1,23 +1,32 @@
-/** 소인 한 명. 좌표 단위는 칸이며 정수 좌표가 칸의 중심이다 */
-export class Unit {
-  constructor({ id, weapon, x, y, rng }) {
-    this.id = id;
+import { Mover } from './Mover.js';
+
+/** 소인 한 명 */
+export class Unit extends Mover {
+  /** @param {{ stats: object }} options stats는 statCalculator의 결과 */
+  constructor({ id, weapon, stats, isElite = false, x, y, rng }) {
+    super({ id, x, y, hp: stats.maxHp });
     this.weapon = weapon; // weapons.js의 정의 객체
-    this.hp = weapon.hp;
-    this.x = x;
-    this.y = y;
-    this.prevX = x; // 직전 틱 위치 (view 보간용)
-    this.prevY = y;
-    this.cell = { x: Math.round(x), y: Math.round(y) }; // 마지막으로 밟은 열린 칸
+    this.stats = stats;
+    this.isElite = isElite;
     // 같은 칸에 여러 명이 서도 겹쳐 보이지 않게 하는 개인별 위치 차이
     this.spread = { side: (rng() - 0.5) * 0.7, depth: rng() * 0.25 };
-    this.cooldown = rng() * weapon.attackIntervalSec;
+    this.cooldown = rng() * stats.attackIntervalSec;
     this.target = null; // 노리는 블록
-    this.path = [];
-    this.attacking = false;
+    this.foe = null; // 싸우는 몬스터
   }
 
-  /** 목표와 이동 경로 지정. 마지막 지점은 블록에 바짝 붙은 자리로 바꾼다 */
+  /** 스탯 갱신. 최대 체력이 늘면 늘어난 만큼 회복한다 */
+  setStats(stats) {
+    this.stats = stats;
+    this.hp = Math.min(stats.maxHp, this.hp + Math.max(0, stats.maxHp - this.maxHp));
+    this.maxHp = stats.maxHp;
+  }
+
+  heal(amount) {
+    this.hp = Math.min(this.maxHp, this.hp + amount);
+  }
+
+  /** 목표 블록과 이동 경로 지정. 마지막 지점은 블록에 바짝 붙은 자리로 바꾼다 */
   assign({ block, stand, path }) {
     this.target = block;
     this.attacking = false;
@@ -35,30 +44,5 @@ export class Unit {
     this.target = null;
     this.path = [];
     this.attacking = false;
-  }
-
-  /** 경로를 따라 이동. 도착했으면 true */
-  move(dtSec, grid) {
-    let budget = this.weapon.speed * dtSec;
-    while (this.path.length && budget > 0) {
-      const next = this.path[0];
-      const dx = next.x - this.x;
-      const dy = next.y - this.y;
-      const len = Math.hypot(dx, dy);
-      if (len <= budget) {
-        this.x = next.x;
-        this.y = next.y;
-        budget -= len;
-        this.path.shift();
-      } else {
-        this.x += (dx / len) * budget;
-        this.y += (dy / len) * budget;
-        budget = 0;
-      }
-    }
-    const cx = Math.round(this.x);
-    const cy = Math.round(this.y);
-    if (grid.isOpen(cx, cy)) this.cell = { x: cx, y: cy };
-    return this.path.length === 0;
   }
 }

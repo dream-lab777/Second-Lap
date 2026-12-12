@@ -14,6 +14,7 @@ export class BlockGrid {
     this.open = new Uint8Array(size * size);
     this.exposed = new Set(); // 노출된 블록 index
     this.remaining = {}; // 종류별 남은 블록 수
+    this.version = 0; // 열린 칸이 바뀔 때마다 증가 (길찾기 캐시 무효화용)
   }
 
   index(x, y) {
@@ -34,6 +35,11 @@ export class BlockGrid {
 
   isExposed(x, y) {
     return this.inside(x, y) && this.exposed.has(this.index(x, y));
+  }
+
+  /** 유물·둥지 힌트를 보여줄지: 자신이나 상하좌우 블록이 노출됐을 때 */
+  isHinted(x, y) {
+    return this.isExposed(x, y) || DIR4.some(([dx, dy]) => this.isExposed(x + dx, y + dy));
   }
 
   /** 초기 배치용. 모두 놓은 뒤 refreshOpen()을 호출해야 한다 */
@@ -60,12 +66,14 @@ export class BlockGrid {
 
   /**
    * 블록 하나에 피해. 부서지면 열린 칸과 노출 블록을 갱신한다.
+   * 아직 노출되지 않은 유물·둥지는 체력 1 아래로 내려가지 않는다.
    * @returns {{ block: object, destroyed: boolean } | null} 블록이 없으면 null
    */
   damage(x, y, amount) {
     const block = this.blockAt(x, y);
     if (!block) return null;
-    block.hp = Math.max(0, block.hp - amount);
+    const floor = BLOCK_TYPES[block.type].buried && !this.exposed.has(block.index) ? 1 : 0;
+    block.hp = Math.max(floor, block.hp - amount);
     if (block.hp > 0) return { block, destroyed: false };
 
     this.blocks[block.index] = null;
@@ -78,6 +86,7 @@ export class BlockGrid {
   /** (x, y)부터 이어진 빈칸을 열린 칸으로 만들고, 맞닿은 블록을 노출 처리 */
   _openFrom(x, y) {
     if (this.isOpen(x, y)) return;
+    this.version++;
     this.open[this.index(x, y)] = 1;
     const stack = [[x, y]];
     while (stack.length) {

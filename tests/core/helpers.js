@@ -1,8 +1,8 @@
 import { BlockGrid } from '../../src/core/BlockGrid.js';
 
-const TYPES = { s: 'shell', r: 'rock', c: 'core' };
+const TYPES = { s: 'shell', r: 'rock', c: 'core', R: 'relic', n: 'nest', N: 'eliteNest' };
 
-/** 문자 그림으로 격자를 만든다. s=외피 r=중층 c=코어 .=빈칸 */
+/** 문자 그림으로 격자를 만든다. s=외피 r=중층 c=코어 R=유물 n=둥지 N=정예 둥지 .=빈칸 */
 export function gridFrom(rows) {
   const grid = new BlockGrid(rows.length);
   rows.forEach((row, y) => [...row].forEach((ch, x) => {

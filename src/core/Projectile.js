@@ -1,0 +1,35 @@
+/**
+ * 마법탄. 발사 순간의 스탯을 들고 날아가므로 쏜 소인이 죽어도 그대로 맞는다.
+ * 몬스터를 노리면 따라가고, 도중에 죽으면 마지막 위치에 떨어진다.
+ */
+export class Projectile {
+  constructor({ id, shooter, aim }) {
+    this.id = id;
+    this.weapon = shooter.weapon;
+    this.stats = shooter.stats;
+    this.isElite = shooter.isElite;
+    this.x = shooter.x;
+    this.y = shooter.y;
+    this.prevX = this.x;
+    this.prevY = this.y;
+    this.aim = aim; // 블록 또는 몬스터
+    this.goal = { x: aim.x, y: aim.y };
+    this.landed = false;
+  }
+
+  move(dtSec) {
+    if (this.aim.hp > 0) this.goal = { x: this.aim.x, y: this.aim.y };
+    const step = this.weapon.projectileSpeed * dtSec;
+    const dx = this.goal.x - this.x;
+    const dy = this.goal.y - this.y;
+    const len = Math.hypot(dx, dy);
+    if (len <= step) {
+      this.x = this.goal.x;
+      this.y = this.goal.y;
+      this.landed = true;
+    } else {
+      this.x += (dx / len) * step;
+      this.y += (dy / len) * step;
+    }
+  }
+}

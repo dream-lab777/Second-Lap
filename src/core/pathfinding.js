@@ -34,13 +34,23 @@ export function walkDistances(grid, sx, sy) {
   return { dist, prev };
 }
 
-/** walkDistances 결과로 목적지까지의 칸 목록을 만들고, 직선으로 갈 수 있는 중간 칸은 생략 */
+/** walkDistances의 시작 칸 → 목적지 칸 경로. 직선으로 갈 수 있는 중간 칸은 생략한다 */
 export function tracePath(grid, prev, goalIndex) {
-  const { size } = grid;
-  const cells = [];
-  for (let i = goalIndex; i !== -1; i = prev[i]) cells.push({ x: i % size, y: Math.floor(i / size) });
-  cells.reverse();
+  return straighten(grid, cellsToStart(grid, prev, goalIndex).reverse());
+}
 
+/** 반대 방향: 주어진 칸 → walkDistances의 시작 칸 경로 (여럿이 같은 상대를 쫓을 때 계산을 공유) */
+export function tracePathToStart(grid, prev, fromIndex) {
+  return straighten(grid, cellsToStart(grid, prev, fromIndex));
+}
+
+function cellsToStart({ size }, prev, index) {
+  const cells = [];
+  for (let i = index; i !== -1; i = prev[i]) cells.push({ x: i % size, y: Math.floor(i / size) });
+  return cells;
+}
+
+function straighten(grid, cells) {
   const path = [];
   let from = 0;
   while (from < cells.length - 1) {

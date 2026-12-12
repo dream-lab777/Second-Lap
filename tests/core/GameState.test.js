@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { GameState } from '../../src/core/GameState.js';
-import { summon, rallyAt, clearRally } from '../../src/core/commands.js';
+import { summon, rallyAt, clearRally, chooseRelic } from '../../src/core/commands.js';
 import { WEAPONS } from '../../src/data/weapons.js';
-import { BLOCK_TYPES, UNIT_CAP } from '../../src/data/balance.js';
+import { BLOCK_TYPES, UNIT_CAP, PASSIVE_SHARDS_PER_SEC, TICK_MS } from '../../src/data/balance.js';
 import { STAGES } from '../../src/data/stages.js';
 import { gridFrom, tickUntil } from './helpers.js';
 
@@ -29,13 +29,13 @@ describe('무기 피해 범위', () => {
 
   it('망치는 타격 지점 주변 3×3의 모든 블록에 같은 피해를 준다', () => {
     const grid = gridFrom(FIVE);
-    const state = new GameState({ grid, startUnits: only('hammer') });
+    const state = new GameState({ grid, startUnits: only('hammer'), eliteChance: 0 });
     const { strike } = firstStrike(state);
     const hp = BLOCK_TYPES.shell.hp;
     for (let y = 1; y <= 5; y++) {
       for (let x = 1; x <= 5; x++) {
         const near = Math.abs(x - strike.x) <= 1 && Math.abs(y - strike.y) <= 1;
-        expect(grid.blockAt(x, y).hp).toBe(near ? hp - WEAPONS.hammer.damage : hp);
+        expect(grid.blockAt(x, y).hp).toBe(near ? hp - WEAPONS.hammer.blockDamage : hp);
       }
     }
   });
@@ -44,8 +44,21 @@ describe('무기 피해 범위', () => {
 describe('자원과 소환', () => {
   it('블록을 부수면 종류별 파편을 얻는다', () => {
     const state = new GameState({ grid: gridFrom(['...', '.r.', '...']), startUnits: only('pickaxe') });
-    tickUntil(state, () => state.blocksDestroyed === 1);
-    expect(state.shards).toBe(BLOCK_TYPES.rock.shards);
+    let before = 0;
+    tickUntil(state, () => {
+      if (state.blocksDestroyed === 1) return true;
+      before = state.shards;
+      return false;
+    });
+    // 같은 틱에 기본 보급 1이 겹칠 수 있다
+    expect([0, 1]).toContain(state.shards - before - BLOCK_TYPES.rock.shards);
+  });
+
+  it('블록을 부수지 않아도 기본 보급으로 파편이 쌓인다', () => {
+    const state = new GameState({ grid: gridFrom(['...', '...', '...']), startUnits: only('pickaxe') });
+    for (let ms = 0; ms < 20000; ms += TICK_MS) state.tick();
+    expect(state.blocksDestroyed).toBe(0);
+    expect(Math.abs(state.shards - 20 * PASSIVE_SHARDS_PER_SEC)).toBeLessThanOrEqual(1);
   });
 
   it('파편이 모자라면 소환할 수 없고, 충분하면 비용이 빠진다', () => {
@@ -129,12 +142,14 @@ describe('스테이지 한 판', () => {
     }
   });
 
-  it('곡괭이와 망치를 섞어 소환하면 막힘 없이 클리어되고, 소인은 블록 안으로 들어가지 않는다', () => {
+  it('네 무기를 섞어 소환하면 끝까지 진행되고, 소인과 몬스터는 블록 안으로 들어가지 않는다', () => {
     const state = new GameState({ stage: STAGES.lump, seed: 7 });
+    const order = ['pickaxe', 'sword', 'pickaxe', 'mage', 'hammer'];
     let n = 0;
     tickUntil(state, () => {
-      state.applyCommand(summon(n++ % 2 ? 'hammer' : 'pickaxe'));
-      for (const u of state.units) expect(state.grid.isOpen(u.cell.x, u.cell.y)).toBe(true);
+      if (state.relicOffer) state.applyCommand(chooseRelic(state.relicOffer[0]));
+      if (state.applyCommand(summon(order[n % order.length]))) n++;
+      for (const m of [...state.units, ...state.monsters]) expect(state.grid.isOpen(m.cell.x, m.cell.y)).toBe(true);
       return state.isOver;
     });
     expect(state.result).toBe('clear');

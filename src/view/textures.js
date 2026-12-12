@@ -1,4 +1,4 @@
-import { TILE, COLORS, BLOCK_COLORS, WEAPON_COLORS } from './theme.js';
+import { TILE, COLORS, BLOCK_COLORS, WEAPON_COLORS, MONSTER_COLORS } from './theme.js';
 
 export const BLOCK_VARIANTS = 3;
 export const CRACK_STAGES = 3;
@@ -46,6 +46,59 @@ export function createTextures(scene) {
     g.lineStyle(3.5, 0x8a5a33).lineBetween(0, 10, 17, 10);
     g.fillStyle(COLORS.outline).fillRect(14, 0, 12, 20);
     g.fillStyle(0xb9c7cf).fillRect(15.5, 1.5, 9, 17);
+  });
+
+  bake('tool-sword', 26, 24, () => {
+    g.lineStyle(4, 0xeef4f7).lineBetween(5, 5, 25, 5);
+    g.lineStyle(3, 0x8a5a33).lineBetween(0, 5, 6, 5).lineBetween(7, 1, 7, 9);
+    g.fillStyle(COLORS.outline).fillRoundedRect(10, 10, 9, 14, 4); // 방패
+    g.fillStyle(0x4f86c6).fillRoundedRect(11.5, 11.5, 6, 11, 3);
+  });
+  bake('tool-mage', 26, 12, () => {
+    g.lineStyle(3, 0x8a5a33).lineBetween(0, 6, 18, 6);
+    g.fillStyle(COLORS.outline).fillCircle(20, 6, 6);
+    g.fillStyle(COLORS.magic).fillCircle(20, 6, 4.5);
+    g.fillStyle(0xffffff, 0.8).fillCircle(19, 5, 1.6);
+  });
+  bake('orb', 16, 16, () => {
+    g.fillStyle(COLORS.magic, 0.4).fillCircle(8, 8, 8);
+    g.fillStyle(0xe9d4ff).fillCircle(8, 8, 5);
+    g.fillStyle(0xffffff).fillCircle(8, 8, 2.5);
+  });
+  bake('aura', 40, 40, () => {
+    g.fillStyle(COLORS.elite, 0.28).fillCircle(20, 20, 19);
+    g.lineStyle(3, COLORS.elite).strokeCircle(20, 20, 14);
+  });
+
+  // 몬스터: 오른쪽을 바라보는 모습
+  bake('mite', 30, 26, () => {
+    g.lineStyle(2, COLORS.outline);
+    for (const x of [9, 14, 19]) g.lineBetween(x, 13, x - 3, 1).lineBetween(x, 13, x - 3, 25);
+    g.fillStyle(COLORS.outline).fillEllipse(13, 13, 24, 18);
+    g.fillStyle(MONSTER_COLORS.mite).fillEllipse(13, 13, 21, 15);
+    g.fillStyle(0xffffff).fillCircle(21, 9, 2.8).fillCircle(21, 17, 2.8);
+    g.fillStyle(COLORS.outline).fillCircle(22, 9, 1.4).fillCircle(22, 17, 1.4);
+  });
+  bake('beetle', 56, 48, () => {
+    g.lineStyle(4, COLORS.outline);
+    for (const x of [14, 24, 34]) g.lineBetween(x, 24, x - 5, 2).lineBetween(x, 24, x - 5, 46);
+    g.fillStyle(COLORS.outline).fillEllipse(23, 24, 44, 38).fillCircle(43, 24, 11);
+    g.lineBetween(46, 18, 55, 14).lineBetween(46, 30, 55, 34); // 집게
+    g.fillStyle(MONSTER_COLORS.beetle).fillEllipse(23, 24, 39, 33);
+    g.fillStyle(0xc9634a).fillEllipse(21, 16, 26, 9);
+    g.lineStyle(2.5, COLORS.outline).lineBetween(3, 24, 40, 24);
+    g.fillStyle(0xffd23f).fillCircle(46, 20, 2.6).fillCircle(46, 28, 2.6);
+  });
+
+  // 묻힌 블록의 힌트 무늬
+  bake('hint-relic', TILE, TILE, () => {
+    g.lineStyle(3, 0xffcf4a).lineBetween(4, 9, 13, 15).lineBetween(13, 15, 11, 27).lineBetween(13, 15, 27, 19).lineBetween(22, 18, 26, 6);
+    g.fillStyle(0xfff6cf).fillCircle(13, 15, 2.8).fillCircle(24, 10, 2);
+  });
+  bake('hint-nest', TILE, TILE, () => {
+    g.fillStyle(COLORS.danger, 0.35).fillRoundedRect(1, 1, TILE - 2, TILE - 3, 5);
+    g.fillStyle(0x3d0d1b).fillCircle(16, 15, 8);
+    g.fillStyle(COLORS.danger).fillCircle(13, 14, 2.4).fillCircle(19, 14, 2.4);
   });
 
   bake('chip', 8, 8, () => g.fillStyle(0xffffff).fillTriangle(0, 7, 4, 0, 8, 6));

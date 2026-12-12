@@ -1,17 +1,22 @@
 import Phaser from 'phaser';
 import { GameState } from '../core/GameState.js';
-import { summon, rallyAt, clearRally } from '../core/commands.js';
+import { summon, rallyAt, clearRally, chooseRelic } from '../core/commands.js';
 import { STAGES, DEFAULT_STAGE } from '../data/stages.js';
 import { TILE, COLORS, toCell } from '../view/theme.js';
 import { createTextures } from '../view/textures.js';
 import { LumpView } from '../view/LumpView.js';
 import { UnitView } from '../view/UnitView.js';
+import { MonsterView } from '../view/MonsterView.js';
+import { ProjectileView } from '../view/ProjectileView.js';
+import { HealthBarView } from '../view/HealthBarView.js';
 import { EffectsView } from '../view/EffectsView.js';
 import { RallyView } from '../view/RallyView.js';
 import { HudView } from '../view/HudView.js';
 
 const MAX_FRAME_MS = 250; // 탭 전환 등으로 프레임이 크게 밀렸을 때 상한
-const RESULT_DELAY_MS = 1900;
+const HINT_MS = 15000;
+const CLEAR_DELAY_MS = 1900;
+const DEFEAT_DELAY_MS = 900;
 const VIEW_TRIM = TILE * 4; // 바깥 빈 땅을 잘라 덩어리를 크게 보여 준다
 
 export class GameScene extends Phaser.Scene {
@@ -27,10 +32,14 @@ export class GameScene extends Phaser.Scene {
 
     this.lumpView = new LumpView(this, this.state.grid);
     this.unitView = new UnitView(this);
+    this.monsterView = new MonsterView(this);
+    this.projectileView = new ProjectileView(this);
+    this.healthBars = new HealthBarView(this);
     this.effects = new EffectsView(this);
     this.rallyView = new RallyView(this);
     this.hud = new HudView({
       onSummon: (id) => this.state.applyCommand(summon(id)),
+      onChooseRelic: (id) => this.state.applyCommand(chooseRelic(id)),
       onRestart: () => this.scene.restart(),
     });
 
@@ -41,6 +50,8 @@ export class GameScene extends Phaser.Scene {
       if (accepted) this.hud.hideHint();
     });
 
+    this.time.delayedCall(HINT_MS, () => this.hud.hideHint());
+
     this._fitCamera();
     this.scale.on('resize', this._fitCamera, this);
     this.events.once('shutdown', () => this.scale.off('resize', this._fitCamera, this));
@@ -50,8 +61,12 @@ export class GameScene extends Phaser.Scene {
     this.state.update(Math.min(delta, MAX_FRAME_MS));
     this._playEvents(this.state.drainEvents());
     this.lumpView.update(time, delta);
-    this.unitView.update(this.state.units, this.state.tickAlpha, time, delta, this.state.isOver);
-    this.rallyView.update(this.state.isOver ? null : this.state.rally, time);
+    const { units, monsters, projectiles, tickAlpha, isOver, rally, result } = this.state;
+    this.unitView.update(units, tickAlpha, time, delta, result === 'clear');
+    this.monsterView.update(monsters, tickAlpha, time, delta);
+    this.projectileView.update(isOver ? [] : projectiles, tickAlpha);
+    this.healthBars.update(units, result === 'clear' ? [] : monsters, tickAlpha);
+    this.rallyView.update(isOver ? null : rally, time);
     this.hud.update(this.state);
   }
 
@@ -62,6 +77,42 @@ export class GameScene extends Phaser.Scene {
       switch (e.type) {
         case 'unitSpawned':
           this.unitView.add(e.unit);
+          if (e.unit.isElite) {
+            this.effects.pop('spark', e.unit.x, e.unit.y, 18);
+            this.effects.shockwave(e.unit.x, e.unit.y, TILE * 4, 500, COLORS.elite);
+          }
+          break;
+        case 'unitHit':
+          this.unitView.hit(e.unit.id);
+          break;
+        case 'unitDied':
+          this.unitView.remove(e.unit.id);
+          this.effects.pop(e.unit.weapon.id, e.unit.x, e.unit.y, 14);
+          break;
+        case 'nestOpened':
+          this.effects.shockwave(e.block.x, e.block.y, TILE * 5, 450, COLORS.danger);
+          this.effects.shake(220, 0.005);
+          break;
+        case 'monsterSpawned':
+          this.monsterView.add(e.monster);
+          break;
+        case 'monsterStrike':
+          this.monsterView.strike(e.monsterId);
+          break;
+        case 'monsterHit':
+          this.monsterView.hit(e.monster.id);
+          this.effects.pop(e.monster.def.id, e.monster.x, e.monster.y, 2);
+          break;
+        case 'monsterDied':
+          this.monsterView.remove(e.monster.id);
+          this.effects.pop(e.monster.def.id, e.monster.x, e.monster.y, 22);
+          break;
+        case 'projectileLanded':
+          this.effects.pop('magic', e.x, e.y, 4);
+          if (e.blast) this.effects.shockwave(e.x, e.y, TILE * 3.2, 240, COLORS.magic);
+          break;
+        case 'masteryUnlocked':
+          this.hud.toastMastery(e);
           break;
         case 'strike':
           this.unitView.strike(e.unitId);
@@ -79,17 +130,24 @@ export class GameScene extends Phaser.Scene {
         case 'cleared':
           this._playClear();
           break;
+        case 'defeated':
+          this.time.delayedCall(DEFEAT_DELAY_MS, () => this.hud.showResult(this.state));
+          break;
       }
     }
-    if (exposureChanged) this.lumpView.refreshTints();
+    if (exposureChanged) this.lumpView.refreshExposure();
   }
 
   _playClear() {
     const mid = (this.state.grid.size - 1) / 2;
+    for (const m of this.state.monsters) {
+      this.monsterView.remove(m.id);
+      this.effects.pop(m.def.id, m.x, m.y, 22);
+    }
     this.effects.shake(700, 0.014);
     this.effects.shockwave(mid, mid, this.worldSize * 1.3, 900, 0xffc857);
     this.lumpView.collapse((block) => this.effects.burst(block));
-    this.time.delayedCall(RESULT_DELAY_MS, () => this.hud.showResult(this.state));
+    this.time.delayedCall(CLEAR_DELAY_MS, () => this.hud.showResult(this.state));
   }
 
   _drawGround() {
