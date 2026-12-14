@@ -56,7 +56,7 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 .toast b { color: var(--weapon, var(--text)); }
 @keyframes toast { 0% { opacity: 0; translate: 0 -10px; } 8%, 85% { opacity: 1; translate: 0; } 100% { opacity: 0; } }
 
-/* 하단 소환 바 */
+/* 하단: 소환, 유물 뽑기, 숙련도 */
 #hud {
   display: flex;
   justify-content: center;
@@ -71,29 +71,49 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 .stats dd { margin: 0; min-width: 2.6ch; font-size: 28px; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; }
 #shards { color: var(--shard); }
 
-.summon { display: grid; grid-template-columns: repeat(4, minmax(0, 138px)); gap: 8px; flex: 0 1 580px; }
-.summon button {
-  position: relative;
-  overflow: hidden;
+.actions { display: grid; grid-template-columns: 1.25fr 1fr 1.1fr; gap: 8px; flex: 0 1 400px; }
+.actions button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   min-height: 60px;
-  padding: 7px 10px 11px;
-  border: 2px solid var(--weapon);
+  padding: 6px 8px;
+  border: 2px solid var(--shard);
   border-radius: 10px;
   background: #223b3a;
+  white-space: nowrap;
+}
+#summon-one:not(:disabled) { background: #4a4526; }
+#buy-relic:not(:disabled) { border-color: #c79bff; }
+.actions button:not(:disabled):hover { filter: brightness(1.2); }
+.actions button:not(:disabled):active { transform: translateY(2px); }
+.actions button:disabled { border-color: var(--line); background: #1c3130; color: var(--muted); cursor: default; }
+.actions b { font-size: 16px; }
+.actions .cost { font-size: 18px; line-height: 1.15; font-weight: 800; color: var(--shard); font-variant-numeric: tabular-nums; }
+.actions button:disabled .cost { color: var(--muted); }
+
+#mastery-open {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  flex: 0 1 400px;
+  padding: 4px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: none;
   text-align: left;
 }
-.summon button:not(:disabled):hover { background: #2d4d4a; }
-.summon button:not(:disabled):active { transform: translateY(2px); }
-.summon button:disabled { border-color: var(--line); color: var(--muted); cursor: default; }
-.summon .row { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; white-space: nowrap; }
-.summon b { font-size: 15px; }
-.summon .cost { font-size: 18px; font-weight: 800; color: var(--shard); }
-.summon button:disabled .cost { color: var(--muted); }
-.summon small { display: block; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.summon .bar { position: absolute; inset: auto 0 0; height: 5px; background: #14211f; }
-.summon .bar i { display: block; height: 100%; width: 0; background: var(--weapon); transition: width 0.2s; }
+#mastery-open:hover { background: #223b3a; }
+.chip { display: grid; grid-template-columns: 1fr auto; align-content: center; gap: 2px 4px; padding: 2px 6px; white-space: nowrap; }
+.chip b { font-size: 13px; color: var(--weapon); }
+.chip .count { font-size: 13px; font-variant-numeric: tabular-nums; }
+.chip small { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
+.chip .bar { grid-column: 1 / -1; }
+.bar { display: block; height: 5px; border-radius: 3px; overflow: hidden; background: #0f1c1b; }
+.bar i { display: block; height: 100%; width: 0; background: var(--weapon); }
 
-/* 유물 선택, 결과 화면 */
+/* 유물 선택, 숙련도, 결과 화면 */
 .overlay {
   position: absolute;
   inset: 0;
@@ -126,6 +146,20 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 #relic-cards b { font-size: 19px; }
 #relic-cards span { font-size: 15px; line-height: 1.5; }
 
+#mastery-modal { justify-content: safe center; overflow-y: auto; gap: 14px; }
+#mastery-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; width: min(760px, 100%); text-align: left; }
+#mastery-list article { display: grid; gap: 6px; padding: 14px 16px; border-radius: 12px; background: #223b3a; }
+#mastery-list h3 { display: flex; justify-content: space-between; margin: 0; font-size: 18px; color: var(--weapon); }
+#mastery-list p, #mastery-list ul { margin: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+#mastery-list ul { padding: 0; list-style: none; line-height: 1.6; color: var(--muted); }
+#mastery-list li.on { color: var(--text); }
+#mastery-list li.on b { color: var(--weapon); }
+.foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.foot button { padding: 11px 20px; border: 2px solid var(--line); border-radius: 10px; background: none; font-size: 15px; }
+#mastery-close { border-color: var(--shard); background: var(--shard); color: #2b2110; font-weight: 800; }
+#mastery-reset { color: var(--muted); }
+#mastery-reset.armed { border-color: var(--danger); color: var(--danger); }
+
 #result h1 { font-size: clamp(38px, 9vw, 68px); font-weight: 900; letter-spacing: -0.03em; color: var(--shard); }
 #result.defeat h1 { color: var(--danger); }
 #result-lead { font-size: 17px; }
@@ -134,17 +168,23 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 #result-stats dd { margin: 0; font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
 #result button { padding: 14px 28px; border: 0; border-radius: 10px; background: var(--shard); color: #2b2110; font-size: 18px; font-weight: 800; }
 
-@media (max-width: 720px) {
-  #hud { flex-direction: column; align-items: center; }
+@media (max-width: 960px) {
+  #hud { flex-wrap: wrap; }
+  #mastery-open { flex: 1 1 100%; max-width: 600px; }
+}
+@media (max-width: 560px) {
+  #hud { flex-direction: column; align-items: center; gap: 8px; }
   .stats dd { display: inline; font-size: 24px; }
   .stats > div { display: flex; align-items: baseline; gap: 8px; }
-  .summon { flex: none; width: 100%; }
+  .actions, #mastery-open { flex: none; width: 100%; }
 }
 @media (max-width: 480px) {
-  .summon { gap: 6px; }
-  .summon button { padding-inline: 7px; }
-  .summon .row { flex-direction: column; gap: 0; }
-  .summon b { font-size: 14px; }
+  .actions button { min-height: 54px; }
+  .chip { grid-template-columns: 1fr; padding-inline: 4px; }
+  .chip .count { grid-row: 2; }
+  #mastery-modal { padding: 16px 12px; }
+  #mastery-list { grid-template-columns: 1fr; gap: 8px; }
+  #mastery-list article { padding: 10px 14px; gap: 4px; }
   #relic-cards { grid-template-columns: 1fr; }
   #relic-cards button { padding: 14px 16px; gap: 4px; }
 }

@@ -1,4 +1,5 @@
-import { TILE, VFX_TIERS, VFX_LIMITS, vfxColor, toWorld } from './theme.js';
+import { TILE, MAGIC_VFX, VFX_TIERS, VFX_LIMITS, vfxColor, toWorld } from './theme.js';
+import { ImpactThrottle } from './ImpactThrottle.js';
 
 /**
  * 무기 타격 연출 전담.
@@ -12,6 +13,8 @@ export class VfxManager {
     this.lumpView = lumpView;
     this.effects = effects;
     this.shakeWaitMs = 0;
+    this.clockMs = 0;
+    this.magicThrottle = new ImpactThrottle(MAGIC_VFX.merge);
     this.pools = Object.fromEntries(
       Object.entries(VFX_LIMITS.sprites).map(([key, max]) => [key, new SpritePool(scene, `vfx-${key}`, max)]),
     );
@@ -27,19 +30,23 @@ export class VfxManager {
         particle.angle = (particle.rotation * 180) / Math.PI;
       },
     });
+    // 마법 착탄용. 빛을 더하지 않아 겹쳐도 하얗게 타지 않는다
+    this.motes = particles('chip', {
+      speed: { min: 50, max: 130 }, lifespan: { min: 140, max: 280 }, scale: { start: 0.7, end: 0.1 }, alpha: { start: 0.7, end: 0 },
+    });
     this.debris = particles('chip', {
       speed: { min: 60, max: 210 }, lifespan: { min: 260, max: 560 }, scale: { start: 1.3, end: 0.2 },
       rotate: { start: 0, end: 360 }, gravityY: 320, tint: [0x9b95b3, 0x76708f, 0xcfc6b4],
     });
   }
 
-  /** 소인이 무기를 휘두른 순간 (마법사는 발사) */
+  /** 소인이 무기를 휘두른 순간 */
   strike(e) {
     const tier = tierOf(e.vfxTier);
     const color = vfxColor(e.weaponId, e.vfxElement);
     switch (e.weaponId) {
       case 'hammer': return this._hammer(e, tier, color);
-      case 'mage': return this._castMagic(e, tier, color);
+      case 'mage': return; // 발사는 마법탄(ProjectileView)만 보여 준다
       case 'sword': return e.onMonster ? this._slash(e, tier, color) : this._spark(e, tier, color, 2);
       default: return this._spark(e, tier, color, 4);
     }
@@ -53,27 +60,29 @@ export class VfxManager {
     this._shake(tier);
   }
 
-  _castMagic(e, tier, color) {
-    const { x, y } = contact(e, 0.3, 'shooter');
-    this._play('blast', x, y, { size: TILE * 0.9 * tier.size, ms: 120, color });
-  }
-
-  /** 마법탄이 떨어진 곳: 원형 폭발과 사방 스파크. 2등급 이상이거나 범위 폭발이면 연쇄 폭발 */
+  /**
+   * 마법탄이 떨어진 곳: 옅은 원형 폭발. 2등급 이상이거나 범위 폭발이면 한 번 더 번진다.
+   * 방금 가까운 곳에서 터졌으면 폭발은 생략하고 작은 불티만 낸다.
+   */
   magicImpact(e) {
     const tier = tierOf(e.vfxTier);
     const color = vfxColor(e.weaponId, e.vfxElement);
+    if (!this.magicThrottle.allow(e.x, e.y, this.clockMs)) {
+      this._burst(this.motes, e.x, e.y, 1, color);
+      return;
+    }
     const blasts = e.blast ? Math.max(2, tier.layers) : tier.layers;
-    const size = TILE * (e.blast ? 2.6 : 1.5) * tier.size;
+    const size = TILE * (e.blast ? 2.2 : 1.2) * Math.sqrt(tier.size);
     for (let i = 0; i < blasts; i++) {
-      const grow = 1 + i * 0.4;
+      const grow = 1 + i * 0.3;
       const angle = i * 2.4;
       const off = i === 0 ? 0 : 0.28;
-      this._play('blast', e.x + Math.cos(angle) * off, e.y + Math.sin(angle) * off, {
-        size: size * grow, ms: 240, delay: i * 90, color,
+      this._play('puff', e.x + Math.cos(angle) * off, e.y + Math.sin(angle) * off, {
+        size: size * grow, ms: 220, delay: i * 90, color, alpha: MAGIC_VFX.puffAlpha,
       });
     }
-    this._rings(e.x, e.y, size * 1.35, 260, blasts, color);
-    this._burst(this.sparks, e.x, e.y, 6 * tier.particles, color);
+    this._rings(e.x, e.y, size * 1.3, 240, 1, color, MAGIC_VFX.ringAlpha);
+    this._burst(this.motes, e.x, e.y, 3 * tier.particles, color);
   }
 
   /** 맞은 자리의 번쩍임과, 때린 쪽으로 튀는 스파크·돌가루 */
@@ -109,6 +118,7 @@ export class VfxManager {
   }
 
   update(deltaMs) {
+    this.clockMs += deltaMs;
     this.shakeWaitMs = Math.max(0, this.shakeWaitMs - deltaMs);
     for (const pool of Object.values(this.pools)) pool.update(deltaMs);
   }
@@ -117,8 +127,8 @@ export class VfxManager {
     this.pools[key].play(toWorld(x), toWorld(y), options);
   }
 
-  _rings(x, y, size, ms, count, color) {
-    for (let i = 0; i < count; i++) this._play('ring', x, y, { size: size * (1 - i * 0.18), ms, delay: i * 80, color });
+  _rings(x, y, size, ms, count, color, alpha = 1) {
+    for (let i = 0; i < count; i++) this._play('ring', x, y, { size: size * (1 - i * 0.18), ms, delay: i * 80, color, alpha });
   }
 
   /** angle(라디안)을 주면 그쪽으로 spread도만큼 퍼지고, 없으면 사방으로 튄다 */
@@ -141,16 +151,16 @@ export class VfxManager {
 class SpritePool {
   constructor(scene, texture, max) {
     this.free = Array.from({ length: max }, () => ({
-      image: scene.add.image(0, 0, texture).setDepth(6).setBlendMode('ADD').setVisible(false),
+      image: scene.add.image(0, 0, texture).setDepth(6).setBlendMode(texture === 'vfx-puff' ? 'NORMAL' : 'ADD').setVisible(false),
     }));
     this.busy = [];
   }
 
-  play(x, y, { size, ms, color, from = 0.25, delay = 0, angle = 0, spin = 0 }) {
+  play(x, y, { size, ms, color, alpha = 1, from = 0.25, delay = 0, angle = 0, spin = 0 }) {
     const item = this.free.pop();
     if (!item) return;
     item.image.setPosition(x, y).setTint(color);
-    Object.assign(item, { age: -delay, ms, from, angle, spin, scale: size / item.image.width });
+    Object.assign(item, { age: -delay, ms, alpha, from, angle, spin, scale: size / item.image.width });
     this.busy.push(item);
   }
 
@@ -168,7 +178,7 @@ class SpritePool {
         continue;
       }
       const eased = 1 - (1 - t) ** 3;
-      item.image.setVisible(true).setAlpha(1 - t * t)
+      item.image.setVisible(true).setAlpha(item.alpha * (1 - t * t))
         .setScale(item.scale * (item.from + (1 - item.from) * eased))
         .setRotation(item.angle + item.spin * eased);
     }
@@ -177,9 +187,8 @@ class SpritePool {
 
 const tierOf = (n = 1) => VFX_TIERS[Math.min(VFX_TIERS.length, Math.max(1, n)) - 1];
 
-/** 때린 쪽으로 gap칸 나온 접점(또는 쏜 사람 앞)과, 맞은 곳에서 때린 쪽을 보는 각도 */
-function contact({ x, y, fromX, fromY }, gap, at = 'target') {
+/** 때린 쪽으로 gap칸 나온 접점과, 맞은 곳에서 때린 쪽을 보는 각도 */
+function contact({ x, y, fromX, fromY }, gap) {
   const back = Math.atan2(fromY - y, fromX - x);
-  const [ox, oy, sign] = at === 'shooter' ? [fromX, fromY, -1] : [x, y, 1];
-  return { x: ox + Math.cos(back) * gap * sign, y: oy + Math.sin(back) * gap * sign, back };
+  return { x: x + Math.cos(back) * gap, y: y + Math.sin(back) * gap, back };
 }

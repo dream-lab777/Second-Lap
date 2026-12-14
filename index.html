@@ -19,11 +19,25 @@
         <div><dt>파편 <span id="income"></span></dt><dd id="shards">0</dd></div>
         <div><dt>소인</dt><dd id="units">0</dd></div>
       </dl>
-      <div id="summon" class="summon"></div>
+      <div class="actions">
+        <button id="summon-one" type="button"><b>소인 소환</b><span class="cost"></span></button>
+        <button id="summon-many" type="button"><b></b><span class="cost"></span></button>
+        <button id="buy-relic" type="button"><b>유물 뽑기</b><span id="relic-cost" class="cost"></span></button>
+      </div>
+      <button id="mastery-open" type="button" title="무기별 숙련도 자세히 보기"></button>
     </footer>
     <section id="relic-modal" class="overlay" role="dialog" aria-modal="true" aria-labelledby="relic-title" tabindex="-1" hidden>
       <h2 id="relic-title">유물 발견! 하나를 고르세요</h2>
       <div id="relic-cards"></div>
+    </section>
+    <section id="mastery-modal" class="overlay" role="dialog" aria-modal="true" aria-labelledby="mastery-title" hidden>
+      <h2 id="mastery-title">무기 숙련도</h2>
+      <p>모든 판에 걸쳐 쌓이고 사라지지 않습니다</p>
+      <div id="mastery-list"></div>
+      <div class="foot">
+        <button id="mastery-reset" type="button"></button>
+        <button id="mastery-close" type="button">닫기</button>
+      </div>
     </section>
     <section id="result" class="overlay" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
       <h1 id="result-title"></h1>

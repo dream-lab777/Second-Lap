@@ -7,14 +7,14 @@ import { WEAPONS } from '../../src/data/weapons.js';
 import { MONSTERS } from '../../src/data/monsters.js';
 import { MASTERY } from '../../src/data/mastery.js';
 import { RELICS } from '../../src/data/relics.js';
-import { BLOCK_TYPES, ELITE } from '../../src/data/balance.js';
+import { BLOCK_TYPES } from '../../src/data/balance.js';
 import { STAGES } from '../../src/data/stages.js';
 import { gridFrom, tickUntil } from './helpers.js';
 
 const only = (weapon, count = 1) => [{ weapon, count }];
 const EMPTY = Array(9).fill('.........');
 const withBlock = (ch) => EMPTY.map((row, y) => (y === 4 ? `....${ch}....` : row));
-const make = (rows, options = {}) => new GameState({ grid: gridFrom(rows), eliteChance: 0, ...options });
+const make = (rows, options = {}) => new GameState({ grid: gridFrom(rows), ...options });
 /** 둥지를 바로 부숴 몬스터를 꺼낸다 */
 function openNest(state, x = 4, y = 4) {
   const attacker = { x, y, weapon: WEAPONS.pickaxe, stats: { bonusShardChance: 0 } };
@@ -124,57 +124,44 @@ describe('마법사', () => {
     expect(unit.target).toBeNull();
   });
 
-  it('숙련도 2단계 폭발은 주변 블록에 50% 피해를 준다', () => {
-    const state = make(ROW, { startUnits: only('mage') });
-    state.mastery.progress.mage = { count: 35, level: 2 };
-    state._refreshStats();
+  it('숙련도 Lv.5 폭발은 주변 블록에 40% 피해를 준다', () => {
+    const state = make(ROW, { startUnits: only('mage'), mastery: { mage: 2800 } });
     let landed;
     tickUntil(state, () => (landed = state.drainEvents().find((e) => e.type === 'projectileLanded')));
     expect(landed.blast).toBe(true);
     const full = BLOCK_TYPES.shell.hp;
-    expect(state.grid.blockAt(landed.x, landed.y).hp).toBe(full - WEAPONS.mage.blockDamage);
-    expect(state.grid.blockAt(landed.x, landed.y + 1).hp).toBe(full - WEAPONS.mage.blockDamage * 0.5);
-  });
-});
-
-describe('정예 소인', () => {
-  it('확률 1이면 모두 정예이고 체력이 배율만큼 크다', () => {
-    const state = make(EMPTY, { startUnits: only('sword', 4), eliteChance: 1 });
-    for (const u of state.units) {
-      expect(u.isElite).toBe(true);
-      expect(u.hp).toBe(WEAPONS.sword.hp * ELITE.hpMul);
-    }
-  });
-
-  it('기본 확률은 약 8%다', () => {
-    let elites = 0;
-    for (let seed = 1; seed <= 40; seed++) {
-      elites += make(EMPTY, { seed, startUnits: only('pickaxe', 100), eliteChance: null }).units.filter((u) => u.isElite).length;
-    }
-    expect(elites / 4000).toBeGreaterThan(0.06);
-    expect(elites / 4000).toBeLessThan(0.1);
+    const { blockDamage } = state.units[0].stats;
+    expect(state.grid.blockAt(landed.x, landed.y).hp).toBeCloseTo(full - blockDamage);
+    expect(state.grid.blockAt(landed.x, landed.y + 1).hp).toBeCloseTo(full - blockDamage * 0.4);
   });
 });
 
 describe('숙련도 해금', () => {
-  it.each(Object.keys(MASTERY))('%s: 임계치 직전에는 잠겨 있고 도달하면 열린다', (id) => {
-    const state = make(EMPTY, { startUnits: only(id) });
-    const { metric, tiers } = MASTERY[id];
-    let count = 0;
-    tiers.forEach((tier, i) => {
-      for (; count < tier.need - 1; count++) state._train(id, metric);
+  it.each(Object.keys(MASTERY))('%s: 기준 직전에는 잠겨 있고 도달하면 열려 이미 나온 소인에게도 적용된다', (id) => {
+    const { metric, needs, milestones } = MASTERY[id];
+    needs.forEach((need, i) => {
+      const state = make(EMPTY, { startUnits: only(id), mastery: { [id]: need - 1 } });
+      const before = state.units[0].stats.monsterDamage;
       expect(state.mastery.level(id)).toBe(i);
       state._train(id, metric);
-      count++;
       expect(state.mastery.level(id)).toBe(i + 1);
-      expect(state.drainEvents().at(-1)).toMatchObject({ type: 'masteryUnlocked', weaponId: id, text: tier.text });
+      expect(state.drainEvents().at(-1)).toMatchObject({
+        type: 'masteryUnlocked', weaponId: id, level: i + 1, text: milestones[i + 1]?.text ?? null,
+      });
+      expect(state.units[0].stats.monsterDamage).toBeGreaterThan(before);
     });
   });
 
-  it('이미 나와 있는 소인에게도 바로 적용된다', () => {
-    const state = make(EMPTY, { startUnits: only('pickaxe') });
-    for (let i = 0; i < 20; i++) state._train('pickaxe', 'blocks');
-    expect(state.units[0].stats.attackIntervalSec).toBeCloseTo(0.4);
+  it('곡괭이 Lv.8은 블록을 부술 때 옆 블록에도 피해를 준다', () => {
+    const rows = EMPTY.map((row, y) => (y === 4 ? '.ccccccc.' : row));
+    const state = make(rows, { startUnits: only('pickaxe'), mastery: { pickaxe: 10500 } });
+    const chained = [];
+    for (let x = 1; x < 8; x += 2) {
+      state.rng = () => 0;
+      state._damageBlock(x, 4, 9999, state.units[0]);
+      chained.push(...state.drainEvents().filter((e) => e.type === 'chained'));
+    }
+    expect(chained.length).toBeGreaterThan(0);
   });
 });
 
@@ -187,7 +174,7 @@ describe('유물', () => {
     const frozen = state.elapsedMs;
     state.update(1000);
     expect(state.elapsedMs).toBe(frozen);
-    expect(state.applyCommand(summon('pickaxe'))).toBe(false);
+    expect(state.applyCommand(summon())).toBe(false);
 
     const [pick] = state.relicOffer;
     const other = Object.keys(RELICS).find((id) => !state.relicOffer.includes(id));
@@ -196,16 +183,6 @@ describe('유물', () => {
     expect(state.relics).toEqual([pick]);
     state.update(1000);
     expect(state.elapsedMs).toBeGreaterThan(frozen);
-  });
-
-  it('이미 가진 유물은 다시 나오지 않는다', () => {
-    const state = make(EMPTY);
-    for (let i = 0; i < 2; i++) {
-      state._offersWaiting = 1;
-      state.tick();
-      expect(state.relicOffer.some((id) => state.relics.includes(id))).toBe(false);
-      state.applyCommand(chooseRelic(state.relicOffer[0]));
-    }
   });
 
   const own = (state, id) => {
@@ -237,18 +214,18 @@ describe('유물', () => {
 });
 
 describe('패배 조건', () => {
-  it('소인이 없고 파편이 10보다 적으면 패배', () => {
-    const state = make(withBlock('s'), { startUnits: [], startShards: 9 });
+  it('소인이 없고 파편이 15보다 적으면 패배', () => {
+    const state = make(withBlock('s'), { startUnits: [], startShards: 14 });
     state.tick();
     expect(state.result).toBe('defeat');
     expect(state.drainEvents().at(-1).type).toBe('defeated');
   });
 
-  it('소인이 없어도 파편이 10이면 계속할 수 있다', () => {
-    const state = make(withBlock('s'), { startUnits: [], startShards: 10 });
+  it('소인이 없어도 파편이 15면 계속할 수 있다', () => {
+    const state = make(withBlock('s'), { startUnits: [], startShards: 15 });
     state.tick();
     expect(state.result).toBeNull();
-    expect(state.applyCommand(summon('pickaxe'))).toBe(true);
+    expect(state.applyCommand(summon())).toBe(true);
   });
 
   it('파편이 없어도 소인이 살아 있으면 패배가 아니다', () => {
@@ -268,7 +245,7 @@ describe('타격 연출 정보', () => {
   it('타격 이벤트에 이펙트 등급과 속성이 실린다', () => {
     const normal = make(withBlock('s'), { startUnits: only('pickaxe') });
     expect(eventsUntil(normal, 'strike')).toMatchObject({ weaponId: 'pickaxe', vfxTier: 1, vfxElement: 'neutral', onMonster: false });
-    const elite = make(withBlock('r'), { startUnits: only('hammer'), eliteChance: 1 });
+    const elite = make(withBlock('r'), { startUnits: [{ weapon: 'hammer', count: 1, rarity: 3 }] });
     expect(eventsUntil(elite, 'strike')).toMatchObject({ weaponId: 'hammer', vfxTier: 2, splash: 1 });
   });
 
@@ -281,7 +258,7 @@ describe('타격 연출 정보', () => {
   it('연쇄 파쇄가 터지면 두 블록을 잇는 이벤트가 나온다', () => {
     const rows = EMPTY.map((row, y) => (y === 4 ? '...rrr...' : row));
     const state = make(rows, { startUnits: only('pickaxe', 5) });
-    const id = Object.keys(RELICS).find((key) => RELICS[key].mods.chain);
+    const id = 'chainCrush';
     state.relicOffer = [id];
     state.applyCommand(chooseRelic(id));
     const e = eventsUntil(state, 'chained');

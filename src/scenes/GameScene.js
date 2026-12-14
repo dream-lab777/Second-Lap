@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import { GameState } from '../core/GameState.js';
-import { summon, rallyAt, clearRally, chooseRelic } from '../core/commands.js';
+import { summon, rallyAt, clearRally, buyRelic, chooseRelic, resetMastery } from '../core/commands.js';
+import { SaveStorage } from '../core/saveStorage.js';
 import { STAGES, DEFAULT_STAGE } from '../data/stages.js';
-import { TILE, COLORS, toCell } from '../view/theme.js';
+import { TILE, COLORS, RARITY_VIEW, toCell } from '../view/theme.js';
 import { createTextures } from '../view/textures.js';
 import { LumpView } from '../view/LumpView.js';
 import { UnitView } from '../view/UnitView.js';
@@ -16,6 +17,7 @@ import { HudView } from '../view/HudView.js';
 
 const MAX_FRAME_MS = 250; // 탭 전환 등으로 프레임이 크게 밀렸을 때 상한
 const HINT_MS = 15000;
+const SAVE_GAP_MS = 3000;
 const CLEAR_DELAY_MS = 1900;
 const DEFEAT_DELAY_MS = 900;
 const VIEW_TRIM = TILE * 4; // 바깥 빈 땅을 잘라 덩어리를 크게 보여 준다
@@ -27,7 +29,10 @@ export class GameScene extends Phaser.Scene {
 
   create() {
     createTextures(this);
-    this.state = new GameState({ stage: STAGES[DEFAULT_STAGE], seed: Math.floor(Math.random() * 2 ** 32) });
+    this.save = new SaveStorage(browserStorage());
+    this.state = new GameState({
+      stage: STAGES[DEFAULT_STAGE], seed: Math.floor(Math.random() * 2 ** 32), mastery: this.save.get('mastery', {}),
+    });
     this.worldSize = this.state.grid.size * TILE;
     this._drawGround();
 
@@ -40,9 +45,14 @@ export class GameScene extends Phaser.Scene {
     this.vfx = new VfxManager(this, { lumpView: this.lumpView, effects: this.effects });
     this.rallyView = new RallyView(this);
     this.hud = new HudView({
-      onSummon: (id) => this.state.applyCommand(summon(id)),
+      onSummon: (count) => this.state.applyCommand(summon(count)),
+      onBuyRelic: () => this.state.applyCommand(buyRelic()),
       onChooseRelic: (id) => this.state.applyCommand(chooseRelic(id)),
       onRestart: () => this.scene.restart(),
+      onResetMastery: () => {
+        this.state.applyCommand(resetMastery());
+        this._saveMastery();
+      },
     });
 
     this.input.on('pointerdown', (pointer) => {
@@ -52,22 +62,30 @@ export class GameScene extends Phaser.Scene {
       if (accepted) this.hud.hideHint();
     });
 
+    const saveNow = () => this._saveMastery();
+    this.time.addEvent({ delay: SAVE_GAP_MS, loop: true, callback: saveNow });
+    window.addEventListener('pagehide', saveNow);
+
     this.time.delayedCall(HINT_MS, () => this.hud.hideHint());
 
     this._fitCamera();
     this.scale.on('resize', this._fitCamera, this);
-    this.events.once('shutdown', () => this.scale.off('resize', this._fitCamera, this));
+    this.events.once('shutdown', () => {
+      saveNow();
+      window.removeEventListener('pagehide', saveNow);
+      this.scale.off('resize', this._fitCamera, this);
+    });
   }
 
   update(time, delta) {
-    this.state.update(Math.min(delta, MAX_FRAME_MS));
+    if (!this.hud.isMasteryOpen) this.state.update(Math.min(delta, MAX_FRAME_MS));
     this._playEvents(this.state.drainEvents());
     this.lumpView.update(time, delta);
     this.vfx.update(delta);
     const { units, monsters, projectiles, tickAlpha, isOver, rally, result } = this.state;
     this.unitView.update(units, tickAlpha, time, delta, result === 'clear');
     this.monsterView.update(monsters, tickAlpha, time, delta);
-    this.projectileView.update(isOver ? [] : projectiles, tickAlpha);
+    this.projectileView.update(isOver ? [] : projectiles, tickAlpha, delta);
     this.healthBars.update(units, result === 'clear' ? [] : monsters, tickAlpha);
     this.rallyView.update(isOver ? null : rally, time);
     this.hud.update(this.state);
@@ -80,10 +98,7 @@ export class GameScene extends Phaser.Scene {
       switch (e.type) {
         case 'unitSpawned':
           this.unitView.add(e.unit);
-          if (e.unit.isElite) {
-            this.effects.pop('spark', e.unit.x, e.unit.y, 18);
-            this.effects.shockwave(e.unit.x, e.unit.y, TILE * 4, 500, COLORS.elite);
-          }
+          this._welcome(e.unit);
           break;
         case 'unitHit':
           this.unitView.hit(e.unit.id);
@@ -115,6 +130,7 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'masteryUnlocked':
           this.hud.toastMastery(e);
+          this._saveMastery();
           break;
         case 'strike':
           this.unitView.strike(e.unitId);
@@ -141,6 +157,21 @@ export class GameScene extends Phaser.Scene {
       }
     }
     if (exposureChanged) this.lumpView.refreshExposure();
+  }
+
+  /** 희귀 이상은 등장할 때 반짝이고, 전설은 알림도 띄운다 */
+  _welcome(unit) {
+    if (unit.rarity < 3) return;
+    const legend = unit.rarity === 4;
+    if (legend) {
+      this.effects.pop('spark', unit.x, unit.y, 24);
+      this.hud.toastUnit(unit);
+    }
+    this.effects.shockwave(unit.x, unit.y, TILE * (legend ? 5 : 3), legend ? 600 : 400, RARITY_VIEW[unit.rarity - 1].color);
+  }
+
+  _saveMastery() {
+    this.save.set('mastery', this.state.mastery.counts);
   }
 
   _playClear() {
@@ -170,5 +201,14 @@ export class GameScene extends Phaser.Scene {
     const cam = this.cameras.main;
     cam.setZoom(Math.min(width, height) / (this.worldSize - VIEW_TRIM));
     cam.centerOn(this.worldSize / 2, this.worldSize / 2);
+  }
+}
+
+/** 브라우저 설정에 따라 접근만 해도 오류가 날 수 있다 */
+function browserStorage() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
   }
 }

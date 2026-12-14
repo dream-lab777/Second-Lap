@@ -7,7 +7,6 @@ export class Projectile {
     this.id = id;
     this.weapon = shooter.weapon;
     this.stats = shooter.stats;
-    this.isElite = shooter.isElite;
     this.x = shooter.x;
     this.y = shooter.y;
     this.prevX = this.x;

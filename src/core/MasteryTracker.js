@@ -1,29 +1,39 @@
 import { MASTERY } from '../data/mastery.js';
 
-/** 무기별 숙련도 누적과 해금 단계 */
+/** 무기별 숙련도. 누적치만 저장하고 레벨은 누적치에서 계산한다 */
 export class MasteryTracker {
-  constructor() {
-    this.progress = Object.fromEntries(Object.keys(MASTERY).map((id) => [id, { count: 0, level: 0 }]));
+  /** @param {Record<string, number>} saved 이전 판까지의 누적치 */
+  constructor(saved = {}) {
+    this.counts = Object.fromEntries(Object.keys(MASTERY).map((id) => [id, cleanCount(saved?.[id])]));
   }
 
   level(weaponId) {
-    return this.progress[weaponId].level;
+    const { needs } = MASTERY[weaponId];
+    const locked = needs.findIndex((need) => this.counts[weaponId] < need);
+    return locked === -1 ? needs.length : locked;
   }
 
-  /** 누적하고, 새로 해금된 단계 목록을 돌려준다 */
+  /** 누적하고, 이번에 레벨이 올랐으면 새 레벨을 돌려준다 (아니면 0) */
   add(weaponId, metric) {
-    const { metric: wanted, tiers } = MASTERY[weaponId];
-    if (metric !== wanted) return [];
-    const p = this.progress[weaponId];
-    p.count++;
-    const unlocked = [];
-    while (p.level < tiers.length && p.count >= tiers[p.level].need) unlocked.push(tiers[p.level++]);
-    return unlocked;
+    const { metric: wanted, needs } = MASTERY[weaponId];
+    if (metric !== wanted) return 0;
+    this.counts[weaponId]++;
+    return needs.indexOf(this.counts[weaponId]) + 1;
   }
 
-  /** UI용: 현재 누적, 해금 단계, 다음 단계(없으면 null) */
+  reset() {
+    for (const id of Object.keys(this.counts)) this.counts[id] = 0;
+  }
+
+  /** UI용: 누적치, 레벨, 다음 레벨까지의 목표(최고 레벨이면 null)와 이번 레벨 안에서의 진행률 0~1 */
   info(weaponId) {
-    const { count, level } = this.progress[weaponId];
-    return { count, level, next: MASTERY[weaponId].tiers[level] ?? null };
+    const { needs } = MASTERY[weaponId];
+    const count = this.counts[weaponId];
+    const level = this.level(weaponId);
+    const next = needs[level] ?? null;
+    const from = needs[level - 1] ?? 0;
+    return { count, level, maxLevel: needs.length, next, ratio: next ? (count - from) / (next - from) : 1 };
   }
 }
+
+const cleanCount = (n) => (Number.isFinite(n) && n > 0 ? Math.floor(n) : 0);

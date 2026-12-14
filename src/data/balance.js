@@ -3,16 +3,27 @@
 export const TICK_MS = 50; // core 고정 틱 간격
 
 export const START_SHARDS = 0;
-export const START_UNITS = [{ weapon: 'pickaxe', count: 5 }];
+export const START_UNITS = [{ weapon: 'pickaxe', count: 5, rarity: 1 }];
 export const UNIT_CAP = 150; // 동시에 존재할 수 있는 소인 수 (성능 상한)
 
 export const PASSIVE_SHARDS_PER_SEC = 0.5; // 기본 보급: 블록을 부수지 않아도 들어오는 파편
 
-// 정예 소인
-export const ELITE = { chance: 0.08, hpMul: 2, damageMul: 1.8 };
+// 랜덤 소환. 무기별 비율은 weapons.js의 summonWeight
+export const SUMMON = { cost: 15, batch: 5 };
 
-// 타격 이펙트 등급 (1~4). 장비가 mods.vfxTier로 3~4등급을 줄 수 있다
-export const VFX = { baseTier: 1, boostedTier: 2, maxTier: 4, boostedMasteryLevel: 2, defaultElement: 'neutral' };
+// 희귀도 1~4단계. statMul은 체력과 모든 피해에 곱한다. 크기와 색은 view/theme.js
+export const RARITIES = [
+  { level: 1, name: '일반', chance: 0.65, statMul: 1, vfxTier: 1 },
+  { level: 2, name: '고급', chance: 0.24, statMul: 1.4, vfxTier: 1 },
+  { level: 3, name: '희귀', chance: 0.09, statMul: 2, vfxTier: 2 },
+  { level: 4, name: '전설', chance: 0.02, statMul: 3.2, vfxTier: 2 },
+];
+
+// 유물을 아무리 겹쳐도 넘지 못하는 선
+export const STAT_LIMITS = { minAttackIntervalSec: 0.15, maxChainChance: 0.8, minCommonChance: 0.2 };
+
+// 타격 이펙트 등급 (1~4). 희귀도가 1~2등급을 정하고, 장비가 mods.vfxTier로 3~4등급을 줄 수 있다
+export const VFX = { maxTier: 4, defaultElement: 'neutral' };
 
 export const FIELD_MARGIN = 4; // 덩어리 바깥 빈 땅 두께(칸)
 

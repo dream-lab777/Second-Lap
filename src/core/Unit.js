@@ -3,11 +3,11 @@ import { Mover } from './Mover.js';
 /** 소인 한 명 */
 export class Unit extends Mover {
   /** @param {{ stats: object }} options stats는 statCalculator의 결과 */
-  constructor({ id, weapon, stats, isElite = false, x, y, rng }) {
+  constructor({ id, weapon, stats, rarity = 1, x, y, rng }) {
     super({ id, x, y, hp: stats.maxHp });
     this.weapon = weapon; // weapons.js의 정의 객체
     this.stats = stats;
-    this.isElite = isElite;
+    this.rarity = rarity; // 1 일반 ~ 4 전설
     // 같은 칸에 여러 명이 서도 겹쳐 보이지 않게 하는 개인별 위치 차이
     this.spread = { side: (rng() - 0.5) * 0.7, depth: rng() * 0.25 };
     this.cooldown = rng() * stats.attackIntervalSec;

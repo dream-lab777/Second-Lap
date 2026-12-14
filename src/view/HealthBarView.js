@@ -8,7 +8,7 @@ export class HealthBarView {
 
   update(units, monsters, alpha) {
     this.g.clear();
-    for (const u of units) if (u.hp < u.maxHp) this._bar(u, alpha, u.isElite ? 30 : 22, 0x7be07b);
+    for (const u of units) if (u.hp < u.maxHp) this._bar(u, alpha, 18 + u.rarity * 4, 0x7be07b);
     for (const m of monsters) if (m.hp < m.maxHp) this._bar(m, alpha, m.maxHp > 100 ? 46 : 26, COLORS.danger);
   }
 

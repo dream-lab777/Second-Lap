@@ -8,3 +8,13 @@ export function createRng(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** weights의 비율대로 하나를 골라 그 번호를 돌려준다 (합이 1이나 100이 아니어도 된다) */
+export function pickWeighted(weights, rng) {
+  let roll = rng() * weights.reduce((sum, w) => sum + w, 0);
+  for (let i = 0; i < weights.length; i++) {
+    roll -= weights[i];
+    if (roll < 0) return i;
+  }
+  return weights.length - 1;
+}

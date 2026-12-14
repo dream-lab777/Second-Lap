@@ -65,10 +65,12 @@ export function createTextures(scene) {
     g.fillStyle(0xe9d4ff).fillCircle(8, 8, 5);
     g.fillStyle(0xffffff).fillCircle(8, 8, 2.5);
   });
+  // 희귀도 표시 (흰색으로 그리고 theme.js의 RARITY_VIEW 색을 입힌다)
   bake('aura', 40, 40, () => {
-    g.fillStyle(COLORS.elite, 0.28).fillCircle(20, 20, 19);
-    g.lineStyle(3, COLORS.elite).strokeCircle(20, 20, 14);
+    g.fillStyle(0xffffff, 0.28).fillCircle(20, 20, 19);
+    g.lineStyle(3, 0xffffff).strokeCircle(20, 20, 14);
   });
+  bake('outline', 40, 40, () => g.lineStyle(3.5, 0xffffff).strokeCircle(20, 20, 13));
 
   // 몬스터: 오른쪽을 바라보는 모습
   bake('mite', 30, 26, () => {
@@ -103,9 +105,9 @@ export function createTextures(scene) {
 
   // 타격 이펙트 (흰색으로 그리고 쓸 때 색을 입힌다). 이름은 theme.js의 VFX_LIMITS.sprites와 맞춘다
   bake('vfx-ring', 128, 128, () => g.lineStyle(7, 0xffffff).strokeCircle(64, 64, 59));
-  bake('vfx-blast', 64, 64, () => {
-    for (let r = 32; r > 0; r -= 4) g.fillStyle(0xffffff, 0.16).fillCircle(32, 32, r);
-    g.fillStyle(0xffffff, 0.9).fillCircle(32, 32, 11);
+  bake('vfx-puff', 64, 64, () => {
+    g.fillStyle(0xffffff, 0.5).fillCircle(32, 32, 32);
+    g.fillStyle(0xffffff, 0.75).fillCircle(32, 32, 26);
   });
   bake('vfx-star', 32, 32, () => {
     g.fillStyle(0xffffff).fillTriangle(0, 16, 16, 12, 16, 20).fillTriangle(32, 16, 16, 12, 16, 20);

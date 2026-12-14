@@ -1,10 +1,9 @@
 import Phaser from 'phaser';
-import { TILE, COLORS, toWorld } from './theme.js';
+import { TILE, COLORS, RARITY_VIEW, toWorld } from './theme.js';
 
 const SWING_MS = { pickaxe: 190, sword: 200, mage: 260, hammer: 330 };
 const LUNGE_PX = { pickaxe: 7, sword: 9, mage: -4, hammer: 10 }; // 음수는 발사 반동
 const SCALE = { pickaxe: 1.2, sword: 1.35, mage: 1.25, hammer: 1.5 };
-const ELITE_SCALE = 1.35;
 const FLASH_MS = 90;
 
 /** 소인들을 그린다: 뒤뚱거리는 걸음, 블록으로 달려들었다 튕겨 나오는 타격 모션 */
@@ -17,8 +16,9 @@ export class UnitView {
   add(unit) {
     const tool = this.scene.add.image(0, 0, `tool-${unit.weapon.id}`).setOrigin(0.05, 0.5).setDepth(3);
     const body = this.scene.add.image(0, 0, `body-${unit.weapon.id}`).setDepth(4);
-    const scale = SCALE[unit.weapon.id] * (unit.isElite ? ELITE_SCALE : 1);
-    const aura = unit.isElite ? this.scene.add.image(0, 0, 'aura').setDepth(2.5) : null;
+    const look = RARITY_VIEW[unit.rarity - 1];
+    const scale = SCALE[unit.weapon.id] * look.scale;
+    const aura = look.mark ? this.scene.add.image(0, 0, look.mark).setTint(look.color).setDepth(2.5) : null;
     const mid = this.scene.state.grid.size / 2;
     this.items.set(unit.id, {
       body, tool, aura, scale,
@@ -81,7 +81,8 @@ export class UnitView {
 
       item.body.setPosition(bx, by).setRotation(item.angle + waddle);
       item.body.setScale(item.scale * (1 + s * 0.18), item.scale * (1 - s * 0.14));
-      item.aura?.setPosition(bx, by).setScale(item.scale * (0.78 + Math.sin(time / 180 + item.phase) * 0.07));
+      const pulse = unit.rarity > 2 ? Math.sin(time / 180 + item.phase) * 0.07 : 0;
+      item.aura?.setPosition(bx, by).setScale(item.scale * (0.78 + pulse));
       const side = item.angle + 1.2;
       item.tool.setPosition(bx + Math.cos(side) * 5, by + Math.sin(side) * 5);
       item.tool.setRotation(item.angle + swing + waddle).setScale(item.scale);

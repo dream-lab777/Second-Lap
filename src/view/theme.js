@@ -28,6 +28,14 @@ export const WEAPON_COLORS = { pickaxe: 0xffd23f, sword: 0xf2f5f7, mage: 0xb57bf
 
 export const MONSTER_COLORS = { mite: 0xe2557a, beetle: 0x9c3b2e };
 
+/** 희귀도 1~4단계의 크기와 색. mark: outline 얇은 테두리, aura 빛나는 오라 */
+export const RARITY_VIEW = [
+  { scale: 1, color: 0xffffff, mark: null },
+  { scale: 1.12, color: 0x3fe0b0, mark: 'outline' },
+  { scale: 1.25, color: 0xb06bff, mark: 'aura' },
+  { scale: 1.42, color: COLORS.elite, mark: 'aura' },
+];
+
 // 타격 이펙트 등급 1~4. size 크기 배율, layers 링·폭발·베기 겹 수, shake 화면 흔들림 세기
 export const VFX_TIERS = [
   { size: 1, layers: 1, particles: 1, bouncePx: 6, shake: 0 },
@@ -38,9 +46,18 @@ export const VFX_TIERS = [
 
 /** 동시에 보일 수 있는 이펙트 수 상한 (성능) */
 export const VFX_LIMITS = {
-  sprites: { ring: 48, blast: 48, slash: 32, star: 64, bolt: 16 },
+  sprites: { ring: 48, puff: 24, slash: 32, star: 64, bolt: 16 },
   particles: 400,
   shakeGapMs: 400,
+};
+
+/** 마법사 이펙트. 여럿이 함께 쏴도 눈이 편하도록 옅게 두고, 겹치는 폭발은 합친다 */
+export const MAGIC_VFX = {
+  puffAlpha: 0.3,
+  ringAlpha: 0.35,
+  trailAlpha: 0.35,
+  trailGapMs: 45,
+  merge: { windowMs: 100, radius: 1.2 },
 };
 
 const NEUTRAL_VFX = { pickaxe: 0xffe08a, sword: 0xffffff, mage: COLORS.magic, hammer: 0xd9f3ff, chain: 0x8fe3ff };

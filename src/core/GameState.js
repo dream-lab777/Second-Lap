@@ -7,15 +7,18 @@ import { chooseTarget } from './targeting.js';
 import { tracePath, tracePathToStart } from './pathfinding.js';
 import { generateStage, shuffle } from './stageGenerator.js';
 import { calcUnitStats, calcGlobalStats, EMPTY_EQUIPMENT } from './statCalculator.js';
-import { createRng } from './rng.js';
+import { createRng, pickWeighted } from './rng.js';
 import { WEAPONS } from '../data/weapons.js';
 import { MONSTERS, NESTS } from '../data/monsters.js';
-import { RELICS, RELIC_CHOICES } from '../data/relics.js';
+import { MASTERY } from '../data/mastery.js';
+import { RELICS, RELIC_CHOICES, RELIC_SHOP } from '../data/relics.js';
 import {
-  TICK_MS, START_SHARDS, START_UNITS, UNIT_CAP, BLOCK_TYPES, RALLY_CLEAR_RADIUS, PASSIVE_SHARDS_PER_SEC, COMBAT,
+  TICK_MS, START_SHARDS, START_UNITS, UNIT_CAP, BLOCK_TYPES, RALLY_CLEAR_RADIUS, PASSIVE_SHARDS_PER_SEC, COMBAT, SUMMON,
 } from '../data/balance.js';
 
-const CHEAPEST = Math.min(...Object.values(WEAPONS).map((w) => w.cost));
+const WEAPON_LIST = Object.values(WEAPONS);
+const SUMMON_WEIGHTS = WEAPON_LIST.map((w) => w.summonWeight);
+const READY = 1e-9; // 부동소수 오차를 감안한 '공격 준비 끝' 기준
 const DIR4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 /** 타격 이벤트에 싣는 연출 정보. attacker는 소인 또는 투사체 */
@@ -28,11 +31,11 @@ const vfxOf = ({ weapon, stats }) => ({ weaponId: weapon.id, vfxTier: stats.vfxT
 export class GameState {
   /**
    * @param {object} options
-   * grid를 주면 스테이지 생성을 건너뛰고, eliteChance를 주면 정예 확률을 고정한다 (테스트용)
+   * grid를 주면 스테이지 생성을 건너뛴다 (테스트용). mastery는 이전 판까지의 숙련도 누적치
    */
   constructor({
     stage, grid, seed = 1, startUnits = START_UNITS, startShards = START_SHARDS,
-    equipment = EMPTY_EQUIPMENT, eliteChance = null,
+    equipment = EMPTY_EQUIPMENT, mastery = {},
   }) {
     this.rng = createRng(seed);
     this.grid = grid ?? generateStage(stage, this.rng);
@@ -40,26 +43,28 @@ export class GameState {
     this.units = [];
     this.monsters = [];
     this.projectiles = [];
-    this.mastery = new MasteryTracker();
-    this.relics = []; // 고른 유물 id
+    this.mastery = new MasteryTracker(mastery);
+    this.relics = []; // 얻은 유물 id. 같은 유물을 여러 번 얻으면 그만큼 들어 있다
+    this.relicsBought = 0;
     this.equipment = equipment;
     this.globals = calcGlobalStats(this);
     this.rally = null; // { x, y }
     this.relicOffer = null; // 고르기를 기다리는 유물 id 목록. 있는 동안 시간이 멈춘다
+    this.offerIsFree = false;
     this.result = null; // null(진행 중) | 'clear' | 'defeat'
     this.elapsedMs = 0;
     this.blocksDestroyed = 0;
     this.monstersKilled = 0;
-    this._eliteOverride = eliteChance;
     this._offersWaiting = 0;
     this._passiveBank = 0;
+    this._bonusBank = 0;
     this._nextId = 1;
     this._crowd = new Map(); // 블록 index → 노리는 소인 수
     this._events = [];
     this._accumulatorMs = 0;
 
-    for (const { weapon, count } of startUnits) {
-      for (let i = 0; i < count; i++) this._spawnAtEdge(WEAPONS[weapon]);
+    for (const { weapon, count, rarity = 1 } of startUnits) {
+      for (let i = 0; i < count; i++) this._spawnAtEdge(WEAPONS[weapon], rarity);
     }
   }
 
@@ -76,18 +81,28 @@ export class GameState {
     return this.isOver || this.isPaused ? 1 : this._accumulatorMs / TICK_MS;
   }
 
-  canSummon(weaponId) {
-    const weapon = WEAPONS[weaponId];
-    return !!weapon && !this.isOver && !this.isPaused && this.shards >= weapon.cost && this.units.length < UNIT_CAP;
+  canSummon(count = 1) {
+    return Number.isInteger(count) && count > 0 && !this.isOver && !this.isPaused
+      && this.shards >= SUMMON.cost * count && this.units.length + count <= UNIT_CAP;
+  }
+
+  get relicCost() {
+    return RELIC_SHOP.baseCost + RELIC_SHOP.stepCost * this.relicsBought;
+  }
+
+  canBuyRelic() {
+    return !this.isOver && !this.isPaused && this.shards >= this.relicCost;
   }
 
   /** 명령 적용. 성공 여부 반환 */
   applyCommand(cmd) {
+    if (cmd.type === CommandType.RESET_MASTERY) return this._resetMastery();
     if (this.isOver) return false;
     if (cmd.type === CommandType.CHOOSE_RELIC) return this._chooseRelic(cmd.relicId);
     if (this.isPaused) return false;
     switch (cmd.type) {
-      case CommandType.SUMMON: return this._summon(cmd.weaponId);
+      case CommandType.SUMMON: return this._summon(cmd.count);
+      case CommandType.BUY_RELIC: return this._buyRelic();
       case CommandType.RALLY: return this._setRally(cmd);
       case CommandType.CLEAR_RALLY: return this._clearRally();
       default: return false;
@@ -132,11 +147,12 @@ export class GameState {
       this._passiveBank -= 1;
       this.shards += 1;
     }
-    if (this.units.length === 0 && this.shards < CHEAPEST) {
+    if (this.units.length === 0 && this.shards < SUMMON.cost) {
       this.result = 'defeat';
       this._events.push({ type: 'defeated' });
     } else if (this._offersWaiting > 0) {
-      this._offerRelics();
+      this._offersWaiting--;
+      this._offerRelics(true);
     }
   }
 
@@ -144,7 +160,8 @@ export class GameState {
 
   _stepUnit(unit, dtSec) {
     if (!unit.alive || this.isOver) return;
-    unit.cooldown = Math.max(0, unit.cooldown - dtSec);
+    // 틱보다 잘게 줄어든 공격 간격도 반영되도록 남은 시간을 다음 공격으로 넘긴다
+    unit.cooldown = Math.max(-dtSec, unit.cooldown - dtSec);
     unit.repathLeft -= dtSec;
 
     const foe = this._pickFoe(unit);
@@ -190,7 +207,7 @@ export class GameState {
     unit.attacking = unit.distanceTo(foe) <= (unit.stats.range || COMBAT.meleeReach);
     if (unit.attacking) {
       unit.path = [];
-      if (unit.cooldown === 0) this._attack(unit, foe);
+      if (unit.cooldown <= READY) this._attack(unit, foe);
       return;
     }
     if (unit.repathLeft <= 0) {
@@ -210,7 +227,7 @@ export class GameState {
     // 원거리 무기는 사거리 안에 들어오면 멈춰 서서 쏜다
     if (unit.stats.range && unit.distanceTo(unit.target) <= unit.stats.range) unit.path = [];
     unit.attacking = unit.walk(unit.stats.speed * dtSec, this.grid);
-    if (unit.attacking && unit.cooldown === 0) this._attack(unit, unit.target);
+    if (unit.attacking && unit.cooldown <= READY) this._attack(unit, unit.target);
   }
 
   _retarget(unit) {
@@ -232,7 +249,7 @@ export class GameState {
 
   /** @param aim 블록 또는 몬스터 */
   _attack(unit, aim) {
-    unit.cooldown = unit.stats.attackIntervalSec;
+    unit.cooldown += unit.stats.attackIntervalSec;
     this._events.push({
       type: 'strike', unitId: unit.id, x: aim.x, y: aim.y, fromX: unit.x, fromY: unit.y,
       onMonster: aim instanceof Monster, splash: unit.stats.splash, ...vfxOf(unit),
@@ -243,7 +260,8 @@ export class GameState {
     }
     if (unit.stats.splash) this._damageArea(aim, unit.stats.splash, 1, unit);
     else this._damageOne(aim, unit);
-    if (unit.stats.chain && !(aim instanceof Monster)) this._chain(unit, aim);
+    const { chain } = unit.stats;
+    if (chain && !(aim instanceof Monster)) this._chain(unit, aim, chain.chance, chain.damage);
   }
 
   _stepProjectile(projectile, dtSec) {
@@ -282,9 +300,8 @@ export class GameState {
     for (const m of caught) this._damageMonster(m, monsterDamage * ratio, attacker);
   }
 
-  /** 연쇄 파쇄: 확률로 상하좌우 블록 하나에 추가 피해 */
-  _chain(unit, block) {
-    const { chance, damage } = unit.stats.chain;
+  /** 확률로 상하좌우 블록 하나에 추가 피해 */
+  _chain(unit, block, chance, damage) {
     if (this.rng() >= chance) return;
     const around = DIR4.map(([dx, dy]) => this.grid.blockAt(block.x + dx, block.y + dy)).filter(Boolean);
     if (around.length === 0) return;
@@ -305,6 +322,8 @@ export class GameState {
     this._gainShards(BLOCK_TYPES[block.type].shards);
     if (this.rng() < attacker.stats.bonusShardChance) this.shards += 1;
     this._train(attacker.weapon.id, 'blocks');
+    const { breakChainChance, blockDamage } = attacker.stats;
+    if (breakChainChance > 0) this._chain(attacker, block, breakChainChance, blockDamage);
 
     if (block.type === 'relic') this._offersWaiting++;
     if (NESTS[block.type]) this._hatch(block);
@@ -326,7 +345,10 @@ export class GameState {
     this._events.push({ type: 'monsterDied', monster });
     this._gainShards(monster.def.shards);
     if (attacker instanceof Unit) attacker.heal(attacker.stats.healOnKill);
-    if (this.globals.spawnOnKill) this._spawn(WEAPONS[this.globals.spawnOnKill], monster.cell.x, monster.cell.y);
+    const { spawnOnKill } = this.globals;
+    for (let i = 0; i < (spawnOnKill?.count ?? 0); i++) {
+      this._spawn(WEAPONS[spawnOnKill.weaponId], this._rollRarity(), monster.cell.x, monster.cell.y);
+    }
   }
 
   _damageUnit(unit, amount) {
@@ -341,7 +363,15 @@ export class GameState {
   _gainShards(base) {
     if (base <= 0) return;
     const { shardBonus } = this.globals;
-    this.shards += base + (shardBonus > 0 ? Math.max(1, Math.round(base * shardBonus)) : 0);
+    if (shardBonus === 0) {
+      this.shards += base;
+      return;
+    }
+    // 최소 1을 보장하고, 1을 넘는 소수점은 모았다가 준다
+    this._bonusBank += Math.max(1, base * shardBonus);
+    const bonus = Math.floor(this._bonusBank + READY);
+    this._bonusBank -= bonus;
+    this.shards += base + bonus;
   }
 
   // ── 몬스터 ───────────────────────────────────────────
@@ -410,17 +440,33 @@ export class GameState {
   // ── 성장 ─────────────────────────────────────────────
 
   _train(weaponId, metric) {
-    for (const tier of this.mastery.add(weaponId, metric)) {
-      this._refreshStats();
-      this._events.push({ type: 'masteryUnlocked', weaponId, level: this.mastery.level(weaponId), text: tier.text });
-    }
+    const level = this.mastery.add(weaponId, metric);
+    if (level === 0) return;
+    this._refreshStats();
+    this._events.push({ type: 'masteryUnlocked', weaponId, level, text: MASTERY[weaponId].milestones[level]?.text ?? null });
   }
 
-  _offerRelics() {
-    this._offersWaiting--;
-    const left = Object.keys(RELICS).filter((id) => !this.relics.includes(id));
-    if (left.length === 0) return;
-    this.relicOffer = shuffle(left, this.rng).slice(0, RELIC_CHOICES);
+  _resetMastery() {
+    this.mastery.reset();
+    this._refreshStats();
+    return true;
+  }
+
+  _buyRelic() {
+    if (!this.canBuyRelic()) return false;
+    this.shards -= this.relicCost;
+    this.relicsBought++;
+    this._offerRelics(false);
+    return true;
+  }
+
+  /** 가진 유물도 다시 나온다. 상한까지 모은 것만 빠진다 */
+  _offerRelics(isFree) {
+    const open = Object.values(RELICS)
+      .filter(({ id, maxStacks = Infinity }) => this.relics.filter((r) => r === id).length < maxStacks)
+      .map((relic) => relic.id);
+    this.relicOffer = shuffle(open, this.rng).slice(0, RELIC_CHOICES);
+    this.offerIsFree = isFree;
     this._accumulatorMs = 0;
   }
 
@@ -430,41 +476,45 @@ export class GameState {
     this.relicOffer = null;
     this.globals = calcGlobalStats(this);
     this._refreshStats();
-    if (this._offersWaiting > 0) this._offerRelics();
     return true;
   }
 
-  _statsFor(weapon, isElite) {
+  _statsFor(weapon, rarity) {
     return calcUnitStats({
-      weapon, isElite, masteryLevel: this.mastery.level(weapon.id), relics: this.relics, equipment: this.equipment,
+      weapon, rarity, masteryLevel: this.mastery.level(weapon.id), relics: this.relics, equipment: this.equipment,
     });
   }
 
   _refreshStats() {
-    for (const u of this.units) if (u.alive) u.setStats(this._statsFor(u.weapon, u.isElite));
+    for (const u of this.units) if (u.alive) u.setStats(this._statsFor(u.weapon, u.rarity));
   }
 
   // ── 소환과 집결 ──────────────────────────────────────
 
-  _summon(weaponId) {
-    if (!this.canSummon(weaponId)) return false;
-    this.shards -= WEAPONS[weaponId].cost;
-    this._spawnAtEdge(WEAPONS[weaponId]);
+  _summon(count) {
+    if (!this.canSummon(count)) return false;
+    this.shards -= SUMMON.cost * count;
+    for (let i = 0; i < count; i++) {
+      this._spawnAtEdge(WEAPON_LIST[pickWeighted(SUMMON_WEIGHTS, this.rng)], this._rollRarity());
+    }
     return true;
   }
 
-  /** 덩어리를 둘러싼 원 위의 임의 지점에서 등장 */
-  _spawnAtEdge(weapon) {
-    const mid = (this.grid.size - 1) / 2;
-    const angle = this.rng() * Math.PI * 2;
-    this._spawn(weapon, mid + Math.cos(angle) * mid, mid + Math.sin(angle) * mid);
+  _rollRarity() {
+    return pickWeighted(this.globals.rarityChances, this.rng) + 1;
   }
 
-  _spawn(weapon, x, y) {
+  /** 덩어리를 둘러싼 원 위의 임의 지점에서 등장 */
+  _spawnAtEdge(weapon, rarity) {
+    const mid = (this.grid.size - 1) / 2;
+    const angle = this.rng() * Math.PI * 2;
+    this._spawn(weapon, rarity, mid + Math.cos(angle) * mid, mid + Math.sin(angle) * mid);
+  }
+
+  _spawn(weapon, rarity, x, y) {
     if (this.units.length >= UNIT_CAP) return;
-    const isElite = this.rng() < (this._eliteOverride ?? this.globals.eliteChance);
     const unit = new Unit({
-      id: this._nextId++, weapon, isElite, stats: this._statsFor(weapon, isElite), x, y, rng: this.rng,
+      id: this._nextId++, weapon, rarity, stats: this._statsFor(weapon, rarity), x, y, rng: this.rng,
     });
     this.units.push(unit);
     this._events.push({ type: 'unitSpawned', unit });
