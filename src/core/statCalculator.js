@@ -1,9 +1,9 @@
 import { MASTERY, MASTERY_PER_LEVEL } from '../data/mastery.js';
-import { RELICS } from '../data/relics.js';
-import { RARITIES, STAT_LIMITS, VFX } from '../data/balance.js';
+import { RELICS, RELIC_STARS } from '../data/relics.js';
+import { RARITIES, STAT_LIMITS, VFX, SUMMON, PASSIVE_SHARDS_PER_SEC } from '../data/balance.js';
 
 /**
- * 3단계 대장간 장비용 훅. 유물과 같은 모양({ weapon?, mods })의 객체를 슬롯에 넣으면 합산된다.
+ * 4단계 대장간 장비용 훅. 유물과 같은 모양({ weapon?, mods })의 객체를 슬롯에 넣으면 합산된다.
  * 제작품 데이터만 늘리면 되고 이 파일은 고칠 필요가 없다. 슬롯 이름은 자유.
  * 예: { sword: { weapon: 'sword', mods: { monsterDamageAdd: 3, vfxTier: 3, vfxElement: 'fire' } } }
  */
@@ -26,11 +26,39 @@ export function mergeMods(list) {
   return out;
 }
 
+/** 등급 배율 k를 적용한다. Add는 k배, Mul은 k제곱. 나머지는 그대로 */
+export function scaleMods(mods, k) {
+  const out = {};
+  for (const [key, value] of Object.entries(mods)) {
+    if (typeof value !== 'number') out[key] = value;
+    else if (key.endsWith('Mul')) out[key] = value ** k;
+    else if (key.endsWith('Add')) out[key] = value * k;
+    else out[key] = value;
+  }
+  return out;
+}
+
+/** 유물 하나 { id, star }. 예전 모양(문자열 id)은 ★2(기준 수치)로 본다 */
+export const toRelic = (relic) => (typeof relic === 'string' ? { id: relic, star: 2 } : relic);
+
+/** 해당 등급에서 실제로 적용되는 유물 효과 (설명 문장에도 쓴다) */
+export function relicMods(id, star) {
+  const k = RELIC_STARS.scale[Math.min(RELIC_STARS.scale.length, Math.max(1, star)) - 1];
+  return scaleMods(RELICS[id].mods, k);
+}
+
 /** 유물(중복 포함)과 장비에서 해당 무기용(weaponId) 또는 판 전체용(undefined) 보정치만 고른다 */
 function collectMods(relics, equipment, weaponId) {
-  return [...relics.map((id) => RELICS[id]), ...Object.values(equipment).filter(Boolean)]
-    .filter((source) => source.weapon === weaponId)
-    .map((source) => source.mods);
+  const fromRelics = relics.map(toRelic)
+    .filter(({ id }) => RELICS[id]?.weapon === weaponId)
+    .map(({ id, star }) => relicMods(id, star));
+  const fromEquipment = Object.values(equipment).filter((source) => source && source.weapon === weaponId).map((source) => source.mods);
+  return [...fromRelics, ...fromEquipment];
+}
+
+/** 스테이지 기믹 같은 판 전체 보정. appliesTo: 'melee'면 사거리 0인 무기만 */
+function fieldModsFor(fieldMods, weapon) {
+  return fieldMods.filter(({ appliesTo }) => !appliesTo || (appliesTo === 'melee' && weapon.range === 0)).map((f) => f.mods);
 }
 
 /** 영구 숙련도: 레벨마다의 기본 보상과 도달한 마일스톤 */
@@ -45,12 +73,16 @@ function masteryMods(weaponId, level) {
 /**
  * 유닛 한 명의 최종 스탯.
  * (무기 + 덧셈 보정) × (1 + 유물 % 합계) × 곱셈 보정 × 희귀도 배율
+ * @param fieldMods [{ appliesTo?, mods }] 스테이지 기믹처럼 판 전체에 걸리는 보정
  */
-export function calcUnitStats({ weapon, rarity = 1, masteryLevel = 0, relics = [], equipment = EMPTY_EQUIPMENT }) {
+export function calcUnitStats({
+  weapon, rarity = 1, masteryLevel = 0, relics = [], equipment = EMPTY_EQUIPMENT, fieldMods = [],
+}) {
   const m = mergeMods([
     ...masteryMods(weapon.id, masteryLevel),
     ...collectMods(relics, equipment, weapon.id),
     ...collectMods(relics, equipment, undefined),
+    ...fieldModsFor(fieldMods, weapon),
   ]);
   const rank = RARITIES[rarity - 1];
   const damage = (1 + (m.damagePctAdd ?? 0)) * m.damageMul * rank.statMul;
@@ -64,25 +96,48 @@ export function calcUnitStats({ weapon, rarity = 1, masteryLevel = 0, relics = [
     range: weapon.range > 0 ? weapon.range + (m.rangeAdd ?? 0) : 0,
     speed: weapon.speed * (m.speedMul ?? 1),
     splash: weapon.splash,
-    damageTakenMul: m.damageTakenMul ?? 1,
+    damageTakenMul: Math.max(STAT_LIMITS.minDamageTakenMul, m.damageTakenMul ?? 1),
     healOnKill: m.healOnKillAdd ?? 0,
     bonusShardChance: m.bonusShardChanceAdd ?? 0,
     breakChainChance: m.breakChainChanceAdd ?? 0,
-    slow: m.slow ?? null,
-    blast: m.blast ?? null,
+    slow: slowOf(m),
+    blast: blastOf(m),
     chain: chainChance > 0 ? { chance: chainChance, damage: m.chainDamageAdd ?? 0 } : null,
     vfxTier: Math.min(VFX.maxTier, Math.max(rank.vfxTier, m.vfxTier ?? 0)),
     vfxElement: m.vfxElement ?? VFX.defaultElement,
   };
 }
 
+/** 숙련도 둔화에 유물 강화를 더한다. 유물만 있으면 유물 수치로 둔화가 생긴다 */
+function slowOf(m) {
+  const pctAdd = m.slowPctAdd ?? 0;
+  const secAdd = m.slowSecAdd ?? 0;
+  if (!m.slow && pctAdd <= 0) return null;
+  return {
+    mul: Math.max(STAT_LIMITS.minSlowMul, (m.slow?.mul ?? 1) - pctAdd),
+    sec: (m.slow?.sec ?? 0) + secAdd,
+  };
+}
+
+/** 숙련도 폭발에 유물 폭발 비율을 더한다 */
+function blastOf(m) {
+  const ratioAdd = m.blastRatioAdd ?? 0;
+  if (!m.blast && ratioAdd <= 0) return null;
+  return { radius: m.blast?.radius ?? 1, ratio: (m.blast?.ratio ?? 0) + ratioAdd };
+}
+
 /** 특정 유닛이 아니라 판 전체에 적용되는 스탯 */
 export function calcGlobalStats({ relics = [], equipment = EMPTY_EQUIPMENT }) {
   const m = mergeMods(collectMods(relics, equipment, undefined));
+  const summonCost = Math.max(SUMMON.minCost, Math.round(SUMMON.cost * (1 - (m.summonDiscountAdd ?? 0))));
   return {
     rarityChances: rarityChances(m.rareChanceAdd ?? 0, m.legendChanceAdd ?? 0),
     shardBonus: m.shardBonusAdd ?? 0,
-    spawnOnKill: m.spawnOnKill ? { weaponId: m.spawnOnKill, count: m.spawnOnKillCountAdd ?? 1 } : null,
+    spawnOnKillChance: m.spawnOnKillChanceAdd ?? 0,
+    coreDamageMul: 1 + (m.coreDamagePctAdd ?? 0),
+    bossDamageMul: 1 + (m.bossDamagePctAdd ?? 0),
+    passivePerSec: PASSIVE_SHARDS_PER_SEC * (1 + (m.passiveIncomePctAdd ?? 0)),
+    summonCost,
   };
 }
 
@@ -92,4 +147,15 @@ function rarityChances(rareAdd, legendAdd) {
   const wanted = rareAdd + legendAdd;
   const scale = wanted > 0 ? Math.min(1, (common - STAT_LIMITS.minCommonChance) / wanted) : 0;
   return [common - wanted * scale, fine, rare + rareAdd * scale, legend + legendAdd * scale];
+}
+
+/**
+ * 유물 등급 ★1~★5의 등장 확률. 스테이지와 이번 판에 얻은 유물 수가 늘수록 ★1에서 위로 옮겨 간다
+ * @param stage 스테이지 번호(1부터), draws 이번 판에 이미 얻은 유물 수
+ */
+export function relicStarChances(stage, draws) {
+  const { chances, shiftPerStage, shiftPerDraw, maxShift, shiftTo, minCommon } = RELIC_STARS;
+  const wanted = Math.min(maxShift, shiftPerStage * Math.max(0, stage - 1) + shiftPerDraw * Math.max(0, draws));
+  const shift = Math.min(wanted, chances[0] - minCommon);
+  return chances.map((c, i) => (i === 0 ? c - shift : c + shift * shiftTo[i - 1]));
 }

@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import { calcUnitStats, calcGlobalStats, mergeMods } from '../../src/core/statCalculator.js';
 import { WEAPONS } from '../../src/data/weapons.js';
 import { MASTERY } from '../../src/data/mastery.js';
-import { RELICS } from '../../src/data/relics.js';
 import { RARITIES, STAT_LIMITS } from '../../src/data/balance.js';
 
 const { pickaxe, sword, mage, hammer } = WEAPONS;
@@ -60,8 +59,8 @@ describe('유물 중첩', () => {
     expect(calcUnitStats({ weapon: sword, relics: times('steelShield', 3) }).maxHp).toBeCloseTo(sword.hp * 2.5);
     expect(calcUnitStats({ weapon: mage, relics: times('arcaneAmplifier', 2) }).monsterDamage).toBeCloseTo(mage.monsterDamage * 1.7);
     expect(calcUnitStats({ weapon: hammer, relics: times('overloadHammer', 2) }).attackIntervalSec)
-      .toBeCloseTo(hammer.attackIntervalSec * 0.75 ** 2);
-    expect(calcGlobalStats({ relics: times('lootCall', 3) }).spawnOnKill).toEqual({ weaponId: 'pickaxe', count: 3 });
+      .toBeCloseTo(hammer.attackIntervalSec * 0.8 ** 2);
+    expect(calcGlobalStats({ relics: times('lootCall', 3) }).spawnOnKillChance).toBeCloseTo(1.5);
   });
 
   it('공격 간격은 0.15초, 연쇄 확률은 80% 아래로 묶인다', () => {
@@ -69,12 +68,8 @@ describe('유물 중첩', () => {
     expect(calcUnitStats({ weapon: pickaxe, relics: times('chainCrush', 9) }).chain).toEqual({ chance: 0.8, damage: 27 });
   });
 
-  it('상한까지 모을 수 있는 수(maxStacks)에서 실제로 상한에 닿는다', () => {
-    const { overloadHammer, goldenBlood } = RELICS;
-    expect(calcUnitStats({ weapon: hammer, relics: times('overloadHammer', overloadHammer.maxStacks) }).attackIntervalSec)
-      .toBe(STAT_LIMITS.minAttackIntervalSec);
-    expect(calcGlobalStats({ relics: times('goldenBlood', goldenBlood.maxStacks) }).rarityChances[0])
-      .toBeCloseTo(STAT_LIMITS.minCommonChance);
+  it('황금 혈통을 많이 모으면 일반 확률이 하한에 닿는다', () => {
+    expect(calcGlobalStats({ relics: times('goldenBlood', 10) }).rarityChances[0]).toBeCloseTo(STAT_LIMITS.minCommonChance);
   });
 
   it('황금 혈통은 일반에서 빼서 희귀 +3%p, 전설 +1.5%p를 올린다. 합은 항상 1이다', () => {
@@ -111,8 +106,13 @@ describe('영구 숙련도 보상', () => {
     expect(at(sword, 5).monsterDamage).toBeCloseTo((sword.monsterDamage + 4) * 1.2);
   });
 
-  it('누적 기준은 10단계이고 검/방패는 40%다', () => {
+  it('누적 기준은 10단계이고 무기마다 최고 기준만 다르다', () => {
     expect(MASTERY.pickaxe.needs).toEqual([150, 400, 850, 1600, 2800, 4500, 7000, 10500, 15000, 21000]);
-    expect(MASTERY.sword.needs).toEqual([60, 160, 340, 640, 1120, 1800, 2800, 4200, 6000, 8400]);
+    expect(Object.fromEntries(Object.entries(MASTERY).map(([id, m]) => [id, m.needs.at(-1)])))
+      .toEqual({ pickaxe: 21000, hammer: 12000, mage: 5500, sword: 55000 });
+    for (const { needs } of Object.values(MASTERY)) {
+      expect(needs).toHaveLength(10);
+      needs.forEach((n, i) => i > 0 && expect(n).toBeGreaterThan(needs[i - 1]));
+    }
   });
 });

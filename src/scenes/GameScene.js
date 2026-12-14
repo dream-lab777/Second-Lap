@@ -2,8 +2,10 @@ import Phaser from 'phaser';
 import { GameState } from '../core/GameState.js';
 import { summon, rallyAt, clearRally, buyRelic, chooseRelic, resetMastery } from '../core/commands.js';
 import { SaveStorage } from '../core/saveStorage.js';
+import { cleanProgress, afterRun, chooseStage, addLoot } from '../core/metaProgress.js';
 import { STAGES, DEFAULT_STAGE } from '../data/stages.js';
-import { TILE, COLORS, RARITY_VIEW, toCell } from '../view/theme.js';
+import { MATERIALS } from '../data/materials.js';
+import { TILE, COLORS, RARITY_VIEW, THEME_VIEW, toCell } from '../view/theme.js';
 import { createTextures } from '../view/textures.js';
 import { LumpView } from '../view/LumpView.js';
 import { UnitView } from '../view/UnitView.js';
@@ -14,6 +16,7 @@ import { EffectsView } from '../view/EffectsView.js';
 import { VfxManager } from '../view/VfxManager.js';
 import { RallyView } from '../view/RallyView.js';
 import { HudView } from '../view/HudView.js';
+import { SoundManager } from '../view/SoundManager.js';
 
 const MAX_FRAME_MS = 250; // 탭 전환 등으로 프레임이 크게 밀렸을 때 상한
 const HINT_MS = 15000;
@@ -21,22 +24,35 @@ const SAVE_GAP_MS = 3000;
 const CLEAR_DELAY_MS = 1900;
 const DEFEAT_DELAY_MS = 900;
 const VIEW_TRIM = TILE * 4; // 바깥 빈 땅을 잘라 덩어리를 크게 보여 준다
+const HIT_SOUNDS = { pickaxe: 'hitPickaxe', sword: 'hitSword', mage: 'hitMage', hammer: 'hitHammer' };
+
+let save = null; // 장면을 다시 시작해도 같은 세이브를 쓴다 (저장소가 막혀 있어도 접속 중에는 유지)
 
 export class GameScene extends Phaser.Scene {
   constructor() {
     super('GameScene');
   }
 
-  create() {
+  /** @param data restart({ stage })로 넘긴 다음 판 스테이지 번호 */
+  create(data) {
     createTextures(this);
-    this.save = new SaveStorage(browserStorage());
+    save ??= new SaveStorage(browserStorage());
+    this.save = save;
+    this.runSaved = false;
+    this.skipSave = false;
+    const progress = cleanProgress(this.save.get('progress'));
+    const stageNumber = chooseStage(progress, data?.stage ?? progress.current).current;
+    this.save.set('progress', { ...progress, current: stageNumber });
+
     this.state = new GameState({
-      stage: STAGES[DEFAULT_STAGE], seed: Math.floor(Math.random() * 2 ** 32), mastery: this.save.get('mastery', {}),
+      stage: STAGES[DEFAULT_STAGE], stageNumber, seed: Math.floor(Math.random() * 2 ** 32), mastery: this.save.get('mastery', {}),
     });
+    const look = THEME_VIEW[this.state.stage.theme.id];
+    this.cameras.main.setBackgroundColor(look.ground);
     this.worldSize = this.state.grid.size * TILE;
     this._drawGround();
 
-    this.lumpView = new LumpView(this, this.state.grid);
+    this.lumpView = new LumpView(this, this.state.grid, look.tint);
     this.unitView = new UnitView(this);
     this.monsterView = new MonsterView(this);
     this.projectileView = new ProjectileView(this);
@@ -44,16 +60,39 @@ export class GameScene extends Phaser.Scene {
     this.effects = new EffectsView(this);
     this.vfx = new VfxManager(this, { lumpView: this.lumpView, effects: this.effects });
     this.rallyView = new RallyView(this);
+    this.sfx = new SoundManager({ muted: !!this.save.get('settings', {}).muted });
     this.hud = new HudView({
       onSummon: (count) => this.state.applyCommand(summon(count)),
       onBuyRelic: () => this.state.applyCommand(buyRelic()),
       onChooseRelic: (id) => this.state.applyCommand(chooseRelic(id)),
-      onRestart: () => this.scene.restart(),
+      onNextStage: () => this._startStage(this.state.stage.number + 1),
+      onRetry: () => this._startStage(this.state.stage.number),
       onResetMastery: () => {
         this.state.applyCommand(resetMastery());
         this._saveMastery();
       },
+      onToggleMute: () => {
+        const muted = !this.sfx.muted;
+        this.sfx.setMuted(muted);
+        this.save.set('settings', { ...this.save.get('settings', {}), muted });
+        return muted;
+      },
+      onExportSave: () => {
+        this._saveMastery();
+        return this.save.exportText();
+      },
+      onImportSave: (text) => {
+        const result = this.save.importText(text);
+        if (result.ok) {
+          // 지금 판의 숙련도로 덮어쓰지 않도록 저장을 건너뛰고 새 판을 연다
+          this.skipSave = true;
+          this.time.delayedCall(900, () => this.scene.restart());
+        }
+        return result;
+      },
     });
+    this.hud.setStage(this.state.stage);
+    this.hud.setMuted(this.sfx.muted);
 
     this.input.on('pointerdown', (pointer) => {
       const accepted = pointer.rightButtonDown()
@@ -72,6 +111,7 @@ export class GameScene extends Phaser.Scene {
     this.scale.on('resize', this._fitCamera, this);
     this.events.once('shutdown', () => {
       saveNow();
+      this.sfx.destroy();
       window.removeEventListener('pagehide', saveNow);
       this.scale.off('resize', this._fitCamera, this);
     });
@@ -89,6 +129,11 @@ export class GameScene extends Phaser.Scene {
     this.healthBars.update(units, result === 'clear' ? [] : monsters, tickAlpha);
     this.rallyView.update(isOver ? null : rally, time);
     this.hud.update(this.state);
+  }
+
+  _startStage(stageNumber) {
+    this.save.set('progress', chooseStage(this.save.get('progress'), stageNumber));
+    this.scene.restart({ stage: stageNumber });
   }
 
   /** core에서 일어난 일을 연출로 바꾼다 */
@@ -114,8 +159,12 @@ export class GameScene extends Phaser.Scene {
         case 'monsterSpawned':
           this.monsterView.add(e.monster);
           break;
+        case 'bossSpawned':
+          this._bossArrives(e.monsters);
+          break;
         case 'monsterStrike':
           this.monsterView.strike(e.monsterId);
+          if (e.splash) this.effects.shockwave(e.x, e.y, TILE * e.splash * 2.2, 300, COLORS.danger);
           break;
         case 'monsterHit':
           this.monsterView.hit(e.monster.id);
@@ -123,7 +172,11 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'monsterDied':
           this.monsterView.remove(e.monster.id);
-          this.effects.pop(e.monster.def.id, e.monster.x, e.monster.y, 22);
+          this.effects.pop(e.monster.def.id, e.monster.x, e.monster.y, e.monster.isBoss ? 60 : 22);
+          if (e.monster.isBoss) {
+            this.effects.shake(500, 0.012);
+            this.sfx.play('bossDown');
+          }
           break;
         case 'projectileLanded':
           this.vfx.magicImpact(e);
@@ -135,6 +188,7 @@ export class GameScene extends Phaser.Scene {
         case 'strike':
           this.unitView.strike(e.unitId);
           this.vfx.strike(e);
+          this.sfx.play(HIT_SOUNDS[e.weaponId]);
           break;
         case 'chained':
           this.vfx.chain(e);
@@ -146,13 +200,37 @@ export class GameScene extends Phaser.Scene {
         case 'blockDestroyed':
           this.lumpView.remove(e.block);
           this.effects.burst(e.block);
+          this.sfx.play(e.block.type === 'core' ? 'coreBreak' : 'blockBreak');
           exposureChanged = true;
           break;
+        case 'blocksRepaired':
+          this.lumpView.repaired(e.blocks);
+          for (const b of e.blocks) this.effects.repairGlow(b);
+          break;
+        case 'ventWarning':
+          this.effects.ventWarning(e.x, e.y, e.sec);
+          this.sfx.play('ventWarn');
+          break;
+        case 'ventErupted':
+          this.effects.ventErupt(e.x, e.y, e.radius);
+          this.sfx.play('vent');
+          break;
+        case 'relicOffered':
+          this.sfx.play('relic');
+          break;
+        case 'lootGained':
+          // 룬과 보스 재료만 알린다 (지역 재료는 결과 화면에서)
+          if (MATERIALS[e.id].kind === 'rune' || ['golemCore', 'guardianHeart'].includes(e.id)) this.hud.toastLoot(e);
+          break;
         case 'cleared':
+          this._finishRun();
+          this.sfx.play('clear');
           this._playClear();
           break;
         case 'defeated':
-          this.time.delayedCall(DEFEAT_DELAY_MS, () => this.hud.showResult(this.state));
+          this._finishRun();
+          this.sfx.play('defeat');
+          this.time.delayedCall(DEFEAT_DELAY_MS, () => this._showResult());
           break;
       }
     }
@@ -161,17 +239,41 @@ export class GameScene extends Phaser.Scene {
 
   /** 희귀 이상은 등장할 때 반짝이고, 전설은 알림도 띄운다 */
   _welcome(unit) {
-    if (unit.rarity < 3) return;
+    if (unit.rarity < 3) {
+      this.sfx.play('summon');
+      return;
+    }
     const legend = unit.rarity === 4;
     if (legend) {
       this.effects.pop('spark', unit.x, unit.y, 24);
       this.hud.toastUnit(unit);
     }
+    this.sfx.play(legend ? 'legendSummon' : 'rareSummon');
     this.effects.shockwave(unit.x, unit.y, TILE * (legend ? 5 : 3), legend ? 600 : 400, RARITY_VIEW[unit.rarity - 1].color);
   }
 
+  _bossArrives(monsters) {
+    for (const m of monsters) this.effects.shockwave(m.x, m.y, TILE * 8, 800, COLORS.danger);
+    this.effects.shake(600, 0.01);
+    this.hud.toastBoss(monsters);
+    this.sfx.play('boss');
+  }
+
   _saveMastery() {
-    this.save.set('mastery', this.state.mastery.counts);
+    if (!this.skipSave) this.save.set('mastery', this.state.mastery.counts);
+  }
+
+  /** 판이 끝나면 한 번만: 숙련도, 스테이지 진행, 이번 판 재료를 저장한다 */
+  _finishRun() {
+    if (this.runSaved || this.skipSave) return;
+    this.runSaved = true;
+    this._saveMastery();
+    this.save.set('progress', afterRun(this.save.get('progress'), this.state.stage.number, this.state.result));
+    this.save.set('materials', addLoot(this.save.get('materials'), this.state.loot));
+  }
+
+  _showResult() {
+    this.hud.showResult(this.state, this.save.get('materials', {}));
   }
 
   _playClear() {
@@ -183,11 +285,11 @@ export class GameScene extends Phaser.Scene {
     this.effects.shake(700, 0.014);
     this.effects.shockwave(mid, mid, this.worldSize * 1.3, 900, 0xffc857);
     this.lumpView.collapse((block) => this.effects.burst(block));
-    this.time.delayedCall(CLEAR_DELAY_MS, () => this.hud.showResult(this.state));
+    this.time.delayedCall(CLEAR_DELAY_MS, () => this._showResult());
   }
 
   _drawGround() {
-    const g = this.add.graphics().fillStyle(COLORS.groundDot);
+    const g = this.add.graphics().fillStyle(COLORS.groundDot, 0.6);
     const rnd = new Phaser.Math.RandomDataGenerator(['ground']);
     for (let i = 0; i < 500; i++) {
       const at = () => rnd.between(-this.worldSize, this.worldSize * 2);

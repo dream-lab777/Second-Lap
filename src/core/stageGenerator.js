@@ -1,8 +1,11 @@
 import { BlockGrid } from './BlockGrid.js';
 import { FIELD_MARGIN } from '../data/balance.js';
 
-/** 스테이지 정의 → 블록 격자. 외곽은 사인파를 겹쳐 울퉁불퉁하게 만든다 */
-export function generateStage(stage, rng) {
+/**
+ * 스테이지 정의 → 블록 격자. 외곽은 사인파를 겹쳐 울퉁불퉁하게 만든다
+ * @param hpMul 스테이지 번호에 따른 블록 체력 배율 (core/stageProgress.js)
+ */
+export function generateStage(stage, rng, hpMul = 1) {
   const size = stage.gridSize + FIELD_MARGIN * 2;
   const grid = new BlockGrid(size);
   const mid = (size - 1) / 2;
@@ -26,6 +29,9 @@ export function generateStage(stage, rng) {
     }
   }
   if (stage.buried) buryBlocks(grid, stage, rng);
+  if (hpMul !== 1) {
+    for (const b of grid.blocks) if (b) b.hp = b.maxHp = Math.round(b.maxHp * hpMul);
+  }
   grid.refreshOpen();
   return grid;
 }

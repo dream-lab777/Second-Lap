@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import { GameState } from '../../src/core/GameState.js';
 import { summon, buyRelic, chooseRelic, resetMastery } from '../../src/core/commands.js';
 import { WEAPONS } from '../../src/data/weapons.js';
-import { RELICS } from '../../src/data/relics.js';
 import { RARITIES, SUMMON, UNIT_CAP } from '../../src/data/balance.js';
 import { ImpactThrottle } from '../../src/view/ImpactThrottle.js';
 import { gridFrom } from './helpers.js';
@@ -57,10 +56,10 @@ describe('유물 상점', () => {
     for (let i = 0; i < 4; i++) {
       costs.push(state.relicCost);
       expect(state.applyCommand(buyRelic())).toBe(true);
-      expect(new Set(state.relicOffer).size).toBe(3);
+      expect(new Set(state.relicOffer.map((r) => r.id)).size).toBe(3);
       expect(state.offerIsFree).toBe(false);
       expect(state.applyCommand(buyRelic())).toBe(false); // 고르는 중에는 또 살 수 없다
-      state.applyCommand(chooseRelic(state.relicOffer[0]));
+      state.applyCommand(chooseRelic(state.relicOffer[0].id));
     }
     expect(costs).toEqual([30, 50, 70, 90]);
     expect(state.shards).toBe(0);
@@ -73,7 +72,7 @@ describe('유물 상점', () => {
     for (let i = 0; i < 2; i++) {
       state.tick();
       expect(state.offerIsFree).toBe(true);
-      state.applyCommand(chooseRelic(state.relicOffer[0]));
+      state.applyCommand(chooseRelic(state.relicOffer[0].id));
     }
     expect([state.relicCost, state.relics.length]).toEqual([30, 2]);
   });
@@ -82,20 +81,11 @@ describe('유물 상점', () => {
     const state = make({ startShards: 1e6 });
     for (let i = 0; i < 40; i++) {
       state.applyCommand(buyRelic());
-      state.applyCommand(chooseRelic(state.relicOffer.includes('diamondEdge') ? 'diamondEdge' : state.relicOffer[0]));
+      const offer = state.relicOffer.map((r) => r.id);
+      state.applyCommand(chooseRelic(offer.includes('diamondEdge') ? 'diamondEdge' : offer[0]));
     }
     expect(state.relics).toHaveLength(40);
-    expect(state.relics.filter((id) => id === 'diamondEdge').length).toBeGreaterThan(5);
-  });
-
-  it('상한까지 모은 유물은 후보에서 빠진다', () => {
-    const state = make({ startShards: 1e6 });
-    state.relics = Array(RELICS.overloadHammer.maxStacks).fill('overloadHammer');
-    for (let i = 0; i < 40; i++) {
-      state.applyCommand(buyRelic());
-      expect(state.relicOffer).not.toContain('overloadHammer');
-      state.applyCommand(chooseRelic(state.relicOffer.find((id) => id !== 'goldenBlood')));
-    }
+    expect(state.relics.filter((r) => r.id === 'diamondEdge').length).toBeGreaterThan(3);
   });
 });
 

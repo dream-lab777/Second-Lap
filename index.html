@@ -10,6 +10,8 @@
   <body>
     <main id="game"></main>
     <div id="top">
+      <p id="stage-label"><b id="stage-name"></b> <span id="stage-theme"></span></p>
+      <div id="boss-bars" aria-live="polite"></div>
       <ul id="relics" aria-label="보유 유물"></ul>
       <p id="hint">덩어리를 누르면 소인들이 그쪽으로 몰려갑니다</p>
       <div id="toasts" role="status"></div>
@@ -25,6 +27,7 @@
         <button id="buy-relic" type="button"><b>유물 뽑기</b><span id="relic-cost" class="cost"></span></button>
       </div>
       <button id="mastery-open" type="button" title="무기별 숙련도 자세히 보기"></button>
+      <button id="mute" type="button" aria-pressed="false" title="효과음 끄기/켜기">🔊</button>
     </footer>
     <section id="relic-modal" class="overlay" role="dialog" aria-modal="true" aria-labelledby="relic-title" tabindex="-1" hidden>
       <h2 id="relic-title">유물 발견! 하나를 고르세요</h2>
@@ -34,6 +37,16 @@
       <h2 id="mastery-title">무기 숙련도</h2>
       <p>모든 판에 걸쳐 쌓이고 사라지지 않습니다</p>
       <div id="mastery-list"></div>
+      <section id="save-box" aria-labelledby="save-title">
+        <h3 id="save-title">세이브 옮기기</h3>
+        <p>숙련도, 최고 스테이지, 재료를 문자열로 내보내 다른 기기에 붙여 넣을 수 있습니다</p>
+        <textarea id="save-text" rows="3" spellcheck="false" aria-label="세이브 문자열"></textarea>
+        <div class="foot">
+          <button id="save-export" type="button">세이브 내보내기 (복사)</button>
+          <button id="save-import" type="button">세이브 불러오기</button>
+        </div>
+        <p id="save-status" role="status"></p>
+      </section>
       <div class="foot">
         <button id="mastery-reset" type="button"></button>
         <button id="mastery-close" type="button">닫기</button>
@@ -43,7 +56,11 @@
       <h1 id="result-title"></h1>
       <p id="result-lead"></p>
       <dl id="result-stats"></dl>
-      <button id="restart" type="button">새 덩어리 부수기</button>
+      <section id="result-loot" aria-label="이번 판 획득 재료"></section>
+      <div class="result-buttons">
+        <button id="next-stage" type="button">다음 스테이지</button>
+        <button id="restart" type="button">현재 스테이지 재도전</button>
+      </div>
     </section>
     <script type="module" src="/src/main.js"></script>
   </body>

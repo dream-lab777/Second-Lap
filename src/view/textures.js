@@ -92,6 +92,34 @@ export function createTextures(scene) {
     g.fillStyle(0xffd23f).fillCircle(46, 20, 2.6).fillCircle(46, 28, 2.6);
   });
 
+  // 보스: 오른쪽을 바라보는 모습
+  bake('golem', 64, 64, () => {
+    g.fillStyle(COLORS.outline).fillRoundedRect(6, 8, 50, 48, 12);
+    g.fillStyle(MONSTER_COLORS.golem).fillRoundedRect(9, 11, 44, 42, 10);
+    g.fillStyle(0x6b707d).fillRoundedRect(13, 15, 16, 14, 4).fillRoundedRect(15, 34, 18, 14, 4);
+    g.fillStyle(COLORS.outline).fillRoundedRect(44, 2, 16, 18, 5).fillRoundedRect(44, 44, 16, 18, 5); // 주먹
+    g.fillStyle(0xa3a8b5).fillRoundedRect(46, 4, 12, 14, 4).fillRoundedRect(46, 46, 12, 14, 4);
+    g.fillStyle(0xffb347).fillCircle(44, 25, 3.5).fillCircle(44, 39, 3.5); // 빛나는 눈
+  });
+  bake('guardian', 72, 72, () => {
+    g.fillStyle(COLORS.outline).fillCircle(36, 36, 33);
+    g.fillStyle(MONSTER_COLORS.guardian).fillCircle(36, 36, 30);
+    g.fillStyle(0x3a1658).fillCircle(32, 36, 20);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      g.fillStyle(COLORS.outline).fillTriangle(36 + Math.cos(a) * 27, 36 + Math.sin(a) * 27,
+        36 + Math.cos(a + 0.25) * 36, 36 + Math.sin(a + 0.25) * 36, 36 + Math.cos(a - 0.12) * 34, 36 + Math.sin(a - 0.12) * 34);
+    }
+    g.fillStyle(0xff4fd8).fillCircle(44, 36, 9);
+    g.fillStyle(0xffffff).fillCircle(46, 34, 3.5);
+  });
+  bake('vent', TILE, TILE, () => {
+    g.fillStyle(0xffffff, 0.35).fillCircle(16, 16, 15);
+    g.lineStyle(3, 0xffffff).strokeCircle(16, 16, 13);
+    g.lineStyle(2.5, 0xffffff).lineBetween(16, 8, 16, 18);
+    g.fillStyle(0xffffff).fillCircle(16, 23, 2);
+  });
+
   // 묻힌 블록의 힌트 무늬
   bake('hint-relic', TILE, TILE, () => {
     g.lineStyle(3, 0xffcf4a).lineBetween(4, 9, 13, 15).lineBetween(13, 15, 11, 27).lineBetween(13, 15, 27, 19).lineBetween(22, 18, 26, 6);

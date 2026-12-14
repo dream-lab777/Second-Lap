@@ -1,0 +1,154 @@
+import { SoundThrottle } from './SoundThrottle.js';
+import { SOUND } from './theme.js';
+
+/**
+ * 외부 음원 없이 Web Audio API로 효과음을 합성한다.
+ * 브라우저는 사용자가 한 번 누르거나 키를 쳐야 소리를 허락하므로 그때 AudioContext를 만든다.
+ * 모든 소리는 압축기(compressor)를 거쳐 여러 개가 겹쳐도 갑자기 커지지 않는다
+ */
+export class SoundManager {
+  constructor({ muted = false } = {}) {
+    this.muted = muted;
+    this.ctx = null;
+    this.throttle = new SoundThrottle(SOUND.limits);
+    this._unlock = () => this._start();
+    for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, this._unlock, { passive: true });
+  }
+
+  setMuted(muted) {
+    this.muted = muted;
+    if (this.master) this.master.gain.setTargetAtTime(muted ? 0 : SOUND.volume, this.ctx.currentTime, 0.02);
+  }
+
+  destroy() {
+    for (const type of ['pointerdown', 'keydown']) window.removeEventListener(type, this._unlock);
+  }
+
+  _start() {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      return;
+    }
+    const Ctx = window.AudioContext ?? window.webkitAudioContext;
+    if (!Ctx) return;
+    this.ctx = shared.ctx ??= new Ctx();
+    this.master = this.ctx.createGain();
+    this.master.gain.value = this.muted ? 0 : SOUND.volume;
+    const comp = this.ctx.createDynamicsCompressor();
+    comp.threshold.value = -18;
+    comp.ratio.value = 6;
+    this.master.connect(comp).connect(this.ctx.destination);
+    this.noise = shared.noise ??= makeNoise(this.ctx);
+  }
+
+  /** 소리 하나. name은 아래 RECIPES의 키 */
+  play(name) {
+    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+    const recipe = RECIPES[name];
+    if (!recipe) return;
+    if (!this.throttle.allow(name, this.ctx.currentTime * 1000, recipe.ms)) return;
+    recipe.make(this, this.ctx.currentTime);
+  }
+
+  // ── 합성 재료 ──
+
+  /** 음 하나. slide가 있으면 그 주파수로 미끄러진다 */
+  tone(t, { freq, slide = null, ms, type = 'sine', gain = 0.3, attack = 0.004 }) {
+    const osc = this.ctx.createOscillator();
+    const amp = this.ctx.createGain();
+    const end = t + ms / 1000;
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    if (slide) osc.frequency.exponentialRampToValueAtTime(slide, end);
+    envelope(amp.gain, t, end, gain, attack);
+    osc.connect(amp).connect(this.master);
+    osc.start(t);
+    osc.stop(end + 0.02);
+  }
+
+  /** 걸러 낸 잡음 (부서지는 소리, 휘두르는 소리) */
+  hiss(t, { ms, filter = 'lowpass', freq = 1000, slide = null, q = 1, gain = 0.3 }) {
+    const src = this.ctx.createBufferSource();
+    const biquad = this.ctx.createBiquadFilter();
+    const amp = this.ctx.createGain();
+    const end = t + ms / 1000;
+    src.buffer = this.noise;
+    biquad.type = filter;
+    biquad.frequency.setValueAtTime(freq, t);
+    if (slide) biquad.frequency.exponentialRampToValueAtTime(slide, end);
+    biquad.Q.value = q;
+    envelope(amp.gain, t, end, gain, 0.002);
+    src.connect(biquad).connect(amp).connect(this.master);
+    src.start(t, Math.random() * 0.5);
+    src.stop(end + 0.02);
+  }
+
+  /** 음 여러 개를 차례로 (팡파르, 클리어음) */
+  notes(t, freqs, { stepMs, ms, type = 'triangle', gain = 0.22 }) {
+    freqs.forEach((freq, i) => this.tone(t + (i * stepMs) / 1000, { freq, ms, type, gain }));
+  }
+}
+
+const shared = { ctx: null, noise: null }; // 장면을 다시 시작해도 오디오 장치는 하나만
+
+function envelope(param, t, end, peak, attack) {
+  param.setValueAtTime(0.0001, t);
+  param.exponentialRampToValueAtTime(peak, t + attack);
+  param.exponentialRampToValueAtTime(0.0001, end);
+}
+
+function makeNoise(ctx) {
+  const buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  return buffer;
+}
+
+const C5 = 523.25;
+const semi = (n) => C5 * 2 ** (n / 12);
+
+/** 소리 만드는 법. ms는 동시 재생 수를 셀 때 쓰는 길이 */
+const RECIPES = {
+  hitPickaxe: { ms: 70, make: (s, t) => {
+    s.hiss(t, { ms: 45, filter: 'bandpass', freq: 3600, q: 2, gain: 0.18 });
+    s.tone(t, { freq: 1300, slide: 900, ms: 50, type: 'triangle', gain: 0.08 });
+  } },
+  hitSword: { ms: 110, make: (s, t) => {
+    s.hiss(t, { ms: 100, filter: 'highpass', freq: 1800, slide: 5000, gain: 0.16 });
+    s.tone(t + 0.03, { freq: 1700, ms: 80, type: 'triangle', gain: 0.05 });
+  } },
+  hitMage: { ms: 130, make: (s, t) => s.tone(t, { freq: 520, slide: 1250, ms: 120, gain: 0.08 }) },
+  hitHammer: { ms: 200, make: (s, t) => {
+    s.tone(t, { freq: 140, slide: 45, ms: 190, gain: 0.4 });
+    s.hiss(t, { ms: 140, freq: 500, gain: 0.25 });
+  } },
+  blockBreak: { ms: 120, make: (s, t) => s.hiss(t, { ms: 120, freq: 1400, slide: 300, gain: 0.22 }) },
+  coreBreak: { ms: 420, make: (s, t) => {
+    s.tone(t, { freq: 90, slide: 35, ms: 400, gain: 0.5 });
+    s.hiss(t, { ms: 380, freq: 900, slide: 120, gain: 0.35 });
+  } },
+  summon: { ms: 80, make: (s, t) => s.tone(t, { freq: 660, slide: 990, ms: 70, type: 'square', gain: 0.05 }) },
+  rareSummon: { ms: 260, make: (s, t) => s.notes(t, [semi(4), semi(7), semi(12)], { stepMs: 70, ms: 150, gain: 0.14 }) },
+  legendSummon: { ms: 900, make: (s, t) => {
+    s.notes(t, [semi(0), semi(4), semi(7), semi(12)], { stepMs: 110, ms: 260, gain: 0.2 });
+    s.notes(t + 0.48, [semi(16), semi(19)], { stepMs: 0, ms: 420, type: 'sawtooth', gain: 0.07 });
+  } },
+  relic: { ms: 600, make: (s, t) => {
+    s.tone(t, { freq: semi(12), ms: 550, gain: 0.16 });
+    s.tone(t + 0.09, { freq: semi(19), ms: 500, gain: 0.12 });
+  } },
+  boss: { ms: 1500, make: (s, t) => {
+    s.tone(t, { freq: 55, ms: 1400, type: 'sawtooth', gain: 0.22, attack: 0.15 });
+    s.tone(t, { freq: 82.4, ms: 1400, type: 'sawtooth', gain: 0.12, attack: 0.2 });
+    s.hiss(t, { ms: 1200, freq: 300, gain: 0.2 });
+  } },
+  bossDown: { ms: 900, make: (s, t) => {
+    s.tone(t, { freq: 160, slide: 30, ms: 850, type: 'sawtooth', gain: 0.25 });
+    s.hiss(t, { ms: 800, freq: 1200, slide: 150, gain: 0.3 });
+  } },
+  vent: { ms: 450, make: (s, t) => s.hiss(t, { ms: 450, freq: 250, slide: 1800, q: 0.7, gain: 0.3 }) },
+  ventWarn: { ms: 200, make: (s, t) => s.tone(t, { freq: 880, ms: 160, type: 'square', gain: 0.04 }) },
+  clear: { ms: 1300, make: (s, t) => s.notes(t, [semi(0), semi(4), semi(7), semi(12), semi(16), semi(19), semi(24)], { stepMs: 90, ms: 380, gain: 0.18 }) },
+  defeat: { ms: 1100, make: (s, t) => s.notes(t, [semi(0), semi(-2), semi(-5), semi(-9)], { stepMs: 220, ms: 400, type: 'sine', gain: 0.18 }) },
+  click: { ms: 40, make: (s, t) => s.tone(t, { freq: 1500, ms: 30, type: 'square', gain: 0.03 }) },
+};

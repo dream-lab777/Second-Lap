@@ -9,7 +9,8 @@ export const UNIT_CAP = 150; // 동시에 존재할 수 있는 소인 수 (성�
 export const PASSIVE_SHARDS_PER_SEC = 0.5; // 기본 보급: 블록을 부수지 않아도 들어오는 파편
 
 // 랜덤 소환. 무기별 비율은 weapons.js의 summonWeight
-export const SUMMON = { cost: 15, batch: 5 };
+// minCost: 할인 유물을 아무리 모아도 1명 비용은 이 아래로 내려가지 않는다
+export const SUMMON = { cost: 15, batch: 5, minCost: 8 };
 
 // 희귀도 1~4단계. statMul은 체력과 모든 피해에 곱한다. 크기와 색은 view/theme.js
 export const RARITIES = [
@@ -20,7 +21,11 @@ export const RARITIES = [
 ];
 
 // 유물을 아무리 겹쳐도 넘지 못하는 선
-export const STAT_LIMITS = { minAttackIntervalSec: 0.15, maxChainChance: 0.8, minCommonChance: 0.2 };
+export const STAT_LIMITS = {
+  minAttackIntervalSec: 0.15, maxChainChance: 0.8, minCommonChance: 0.2,
+  minSlowMul: 0.2, // 둔화로 남는 이동 속도의 하한
+  minDamageTakenMul: 0.25, // 받는 피해 감소의 하한
+};
 
 // 타격 이펙트 등급 (1~4). 희귀도가 1~2등급을 정하고, 장비가 mods.vfxTier로 3~4등급을 줄 수 있다
 export const VFX = { maxTier: 4, defaultElement: 'neutral' };
@@ -29,13 +34,14 @@ export const FIELD_MARGIN = 4; // 덩어리 바깥 빈 땅 두께(칸)
 
 // 블록 종류별 수치. shards = 파괴 시 얻는 파편
 // buried: 중층에 묻힌 특수 블록. 노출되기 전에는 범위 피해로 부서지지 않는다 (최소 체력 1)
+// layer: outer 외피, mid 중층(자가 수복·재료 드롭 대상), core 코어. 체력은 스테이지 배율을 곱해 쓴다
 export const BLOCK_TYPES = {
-  shell: { name: '외피', hp: 12, shards: 1 },
-  rock: { name: '중층', hp: 70, shards: 3 },
-  core: { name: '코어', hp: 1200, shards: 0 },
-  relic: { name: '유물', hp: 70, shards: 3, buried: true },
-  nest: { name: '몬스터 둥지', hp: 70, shards: 3, buried: true },
-  eliteNest: { name: '정예 둥지', hp: 70, shards: 3, buried: true },
+  shell: { name: '외피', hp: 12, shards: 1, layer: 'outer' },
+  rock: { name: '중층', hp: 70, shards: 3, layer: 'mid' },
+  core: { name: '코어', hp: 1200, shards: 0, layer: 'core' },
+  relic: { name: '유물', hp: 70, shards: 3, layer: 'mid', buried: true },
+  nest: { name: '몬스터 둥지', hp: 70, shards: 3, layer: 'mid', buried: true },
+  eliteNest: { name: '정예 둥지', hp: 70, shards: 3, layer: 'mid', buried: true },
 };
 
 // 목표 블록 선택 점수 (낮을수록 우선)

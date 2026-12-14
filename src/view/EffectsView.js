@@ -1,5 +1,5 @@
 import { BLOCK_TYPES } from '../data/balance.js';
-import { TILE, BLOCK_COLORS, COLORS, WEAPON_COLORS, MONSTER_COLORS, toWorld } from './theme.js';
+import { TILE, BLOCK_COLORS, COLORS, WEAPON_COLORS, MONSTER_COLORS, VENT_VIEW, toWorld } from './theme.js';
 
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -13,6 +13,8 @@ export class EffectsView {
       ...Object.fromEntries(Object.entries(WEAPON_COLORS).map(([id, c]) => [id, [c, COLORS.body, 0xffffff]])),
       ...Object.fromEntries(Object.entries(MONSTER_COLORS).map(([id, c]) => [id, [c, 0x5a1730, 0xffa08c]])),
       spark: [COLORS.elite, 0xffffff],
+      vent: [VENT_VIEW.erupt, VENT_VIEW.warn, 0xffe08a],
+      repair: [0x7fe3b0, 0xd9fff0],
     };
     for (const [key, tint] of Object.entries(palettes)) {
       this.emitters[key] = scene.add
@@ -56,6 +58,24 @@ export class EffectsView {
     this.scene.tweens.add({
       targets: ring, scale: size / 128, alpha: 0, duration: ms, ease: 'Cubic.Out', onComplete: () => ring.destroy(),
     });
+  }
+
+  /** [지열 분출] 경고: 붉은 표시가 깜빡이다 사라진다 */
+  ventWarning(x, y, sec) {
+    const mark = this.scene.add.image(toWorld(x), toWorld(y), 'vent').setDepth(1.8).setTint(VENT_VIEW.warn).setAlpha(0.3);
+    this.scene.tweens.add({ targets: mark, alpha: 0.95, scale: 1.25, duration: 180, yoyo: true, repeat: Math.max(0, Math.round((sec * 1000) / 360) - 1), onComplete: () => mark.destroy() });
+  }
+
+  /** [지열 분출] 솟구치는 불기둥 */
+  ventErupt(x, y, radius) {
+    this.pop('vent', x, y, 26);
+    this.shockwave(x, y, TILE * radius * 2.4, 380, VENT_VIEW.erupt);
+  }
+
+  /** [자가 수복] 회복한 블록에서 초록 빛 */
+  repairGlow(block) {
+    this.emitters.repair.setEmitterAngle({ min: 240, max: 300 });
+    this.emitters.repair.explode(4, toWorld(block.x), toWorld(block.y));
   }
 
   shake(ms, intensity) {

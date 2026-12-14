@@ -1,9 +1,27 @@
+import { migrateMasteryV1 } from './MasteryTracker.js';
+
 const KEY = 'tiny-breakers-save';
-const VERSION = 1;
+const GAME = 'tiny-breakers';
+const MAX_IMPORT_CHARS = 200_000;
+
+/**
+ * 세이브 스키마 버전. 올릴 때는 MIGRATIONS에 이전 버전 → 다음 버전 변환을 추가한다.
+ *
+ * 버전 2 (MVP 3단계) 항목:
+ * - mastery: { pickaxe, sword, mage, hammer } 무기별 숙련도 누적 점수 (data/mastery.js의 gains 기준)
+ * - progress: { best, current } best = 도달한 최고 스테이지, current = 다음에 시작할 스테이지
+ * - materials: { [재료·룬 id]: 개수 } (data/materials.js)
+ * - settings: { muted } 효과음 끔
+ */
+export const SAVE_VERSION = 2;
+
+const MIGRATIONS = {
+  // 1 → 2: 숙련도 기준 변경 (검/방패 타격 수 → 피해량, 마법사 처치 합산, 망치 기준 하향)
+  1: (data) => ({ ...data, mastery: migrateMasteryV1(data.mastery) }),
+};
 
 /**
  * 판이 끝나도 남는 영구 저장. 항목(section)별로 나눠 담는다.
- * 지금은 'mastery'만 쓰고, 3단계의 재료·제작품·도감도 항목만 추가하면 된다.
  * 저장소를 쓸 수 없거나 내용이 깨졌으면 조용히 빈 상태로 시작해 게임은 계속된다.
  */
 export class SaveStorage {
@@ -28,10 +46,43 @@ export class SaveStorage {
     return this._write();
   }
 
+  /** 다른 기기로 옮길 수 있는 세이브 문자열 */
+  exportText() {
+    return JSON.stringify({ game: GAME, version: SAVE_VERSION, data: this.data });
+  }
+
+  /**
+   * 내보낸 문자열을 검사해 지금 세이브를 통째로 바꾼다. 예전 버전이면 옮겨서 적용한다.
+   * @returns {{ ok: true } | { ok: false, reason: string }}
+   */
+  importText(text) {
+    if (typeof text !== 'string' || text.trim() === '') return { ok: false, reason: '붙여 넣은 내용이 없습니다' };
+    if (text.length > MAX_IMPORT_CHARS) return { ok: false, reason: '내용이 너무 깁니다' };
+    let parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      return { ok: false, reason: '세이브 문자열 형식이 아닙니다' };
+    }
+    if (!isRecord(parsed) || (parsed.game !== undefined && parsed.game !== GAME)) {
+      return { ok: false, reason: '이 게임의 세이브가 아닙니다' };
+    }
+    const data = upgrade(parsed);
+    if (!data) return { ok: false, reason: '지원하지 않는 세이브 버전입니다' };
+    this.data = data;
+    return this._write() ? { ok: true } : { ok: true, warning: '이 브라우저에 저장하지 못해 이번 접속 동안만 유지됩니다' };
+  }
+
   _read() {
     try {
       const saved = JSON.parse(this.backend.getItem(KEY));
-      return saved?.version === VERSION && isRecord(saved.data) ? saved.data : {};
+      const data = upgrade(saved);
+      if (!data) return {};
+      if (saved.version !== SAVE_VERSION) {
+        this.data = data;
+        this._write();
+      }
+      return data;
     } catch {
       return {};
     }
@@ -39,12 +90,21 @@ export class SaveStorage {
 
   _write() {
     try {
-      this.backend.setItem(KEY, JSON.stringify({ version: VERSION, data: this.data }));
+      this.backend.setItem(KEY, JSON.stringify({ version: SAVE_VERSION, data: this.data }));
       return true;
     } catch {
       return false;
     }
   }
+}
+
+/** { version, data }를 현재 버전의 data로. 읽을 수 없으면 null */
+function upgrade(saved) {
+  if (!isRecord(saved) || !isRecord(saved.data) || !Number.isInteger(saved.version)) return null;
+  if (saved.version > SAVE_VERSION || saved.version < 1) return null;
+  let data = saved.data;
+  for (let v = saved.version; v < SAVE_VERSION; v++) data = MIGRATIONS[v](data);
+  return data;
 }
 
 const isRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);

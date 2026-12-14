@@ -26,7 +26,29 @@ export const BLOCK_COLORS = {
 /** 무기별 구분 색 (모자·버튼 테두리). 무기를 추가하면 여기에도 색을 추가 */
 export const WEAPON_COLORS = { pickaxe: 0xffd23f, sword: 0xf2f5f7, mage: 0xb57bff, hammer: 0x58c7f3 };
 
-export const MONSTER_COLORS = { mite: 0xe2557a, beetle: 0x9c3b2e };
+export const MONSTER_COLORS = { mite: 0xe2557a, beetle: 0x9c3b2e, golem: 0x8a8f9e, guardian: 0x5b2a86 };
+
+/** 몬스터 크기 배율과 공격할 때 앞으로 튀어나오는 거리(px). 보스는 오라 색도 */
+export const MONSTER_VIEW = {
+  mite: { scale: 1.05, lungePx: 7 },
+  beetle: { scale: 1.15, lungePx: 11 },
+  golem: { scale: 1.55, lungePx: 14, aura: 0xffb347 },
+  guardian: { scale: 1.75, lungePx: 16, aura: 0xc06bff },
+};
+
+/** 덩어리 테마별 색. tint는 블록에 곱하는 색, ground는 바탕색 (stages.js의 THEMES와 같은 키) */
+export const THEME_VIEW = {
+  rock: { tint: 0xffffff, ground: 0x23403a, accent: 0xffc857 },
+  ice: { tint: 0xbfe2ff, ground: 0x24404f, accent: 0x9fe0ff },
+  machine: { tint: 0xe6d3a8, ground: 0x33352c, accent: 0x7fe3b0 },
+  volcano: { tint: 0xd89a86, ground: 0x3a2424, accent: 0xff6a3d },
+};
+
+/** 유물 등급 ★1~★5 테두리 색: 회색, 초록, 파랑, 보라, 황금 */
+export const STAR_COLORS = [0xb7bcc2, 0x5fd16b, 0x4aa3ff, 0xb06bff, 0xffc93c];
+
+/** 지열 분출 연출 */
+export const VENT_VIEW = { warn: 0xff3b1f, erupt: 0xff8a3d };
 
 /** 희귀도 1~4단계의 크기와 색. mark: outline 얇은 테두리, aura 빛나는 오라 */
 export const RARITY_VIEW = [
@@ -70,3 +92,16 @@ export const vfxColor = (kind, element) => ELEMENT_COLORS[element] ?? NEUTRAL_VF
 export const toWorld = (cell) => (cell + 0.5) * TILE;
 export const toCell = (world) => world / TILE - 0.5;
 export const cssColor = (hex) => `#${hex.toString(16).padStart(6, '0')}`;
+
+/**
+ * 효과음 (view/SoundManager.js). volume은 전체 음량.
+ * maxVoices: 동시에 날 수 있는 소리 수, gapMs: 같은 소리 사이 최소 간격 (소인 150명이 동시에 쳐도 찢어지지 않게)
+ */
+export const SOUND = {
+  volume: 0.5,
+  limits: {
+    maxVoices: 14,
+    defaultGapMs: 60,
+    gapMs: { hitPickaxe: 45, hitSword: 60, hitMage: 70, hitHammer: 90, blockBreak: 50, summon: 50, ventWarn: 150, click: 30 },
+  },
+};

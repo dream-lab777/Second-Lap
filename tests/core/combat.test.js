@@ -125,7 +125,7 @@ describe('마법사', () => {
   });
 
   it('숙련도 Lv.5 폭발은 주변 블록에 40% 피해를 준다', () => {
-    const state = make(ROW, { startUnits: only('mage'), mastery: { mage: 2800 } });
+    const state = make(ROW, { startUnits: only('mage'), mastery: { mage: MASTERY.mage.needs[4] } });
     let landed;
     tickUntil(state, () => (landed = state.drainEvents().find((e) => e.type === 'projectileLanded')));
     expect(landed.blast).toBe(true);
@@ -138,12 +138,13 @@ describe('마법사', () => {
 
 describe('숙련도 해금', () => {
   it.each(Object.keys(MASTERY))('%s: 기준 직전에는 잠겨 있고 도달하면 열려 이미 나온 소인에게도 적용된다', (id) => {
-    const { metric, needs, milestones } = MASTERY[id];
+    const { gains, needs, milestones } = MASTERY[id];
+    const [kind] = Object.keys(gains);
     needs.forEach((need, i) => {
       const state = make(EMPTY, { startUnits: only(id), mastery: { [id]: need - 1 } });
       const before = state.units[0].stats.monsterDamage;
       expect(state.mastery.level(id)).toBe(i);
-      state._train(id, metric);
+      state._train(id, kind, 1 / gains[kind]);
       expect(state.mastery.level(id)).toBe(i + 1);
       expect(state.drainEvents().at(-1)).toMatchObject({
         type: 'masteryUnlocked', weaponId: id, level: i + 1, text: milestones[i + 1]?.text ?? null,
@@ -170,23 +171,24 @@ describe('유물', () => {
     const state = make(withBlock('R'));
     openNest(state);
     state.tick();
-    expect(new Set(state.relicOffer).size).toBe(3);
+    expect(new Set(state.relicOffer.map((r) => r.id)).size).toBe(3);
+    expect(state.relicOffer.every((r) => r.star >= 1 && r.star <= 5)).toBe(true);
     const frozen = state.elapsedMs;
     state.update(1000);
     expect(state.elapsedMs).toBe(frozen);
     expect(state.applyCommand(summon())).toBe(false);
 
     const [pick] = state.relicOffer;
-    const other = Object.keys(RELICS).find((id) => !state.relicOffer.includes(id));
+    const other = Object.keys(RELICS).find((id) => !state.relicOffer.some((r) => r.id === id));
     expect(state.applyCommand(chooseRelic(other))).toBe(false);
-    expect(state.applyCommand(chooseRelic(pick))).toBe(true);
+    expect(state.applyCommand(chooseRelic(pick.id))).toBe(true);
     expect(state.relics).toEqual([pick]);
     state.update(1000);
     expect(state.elapsedMs).toBeGreaterThan(frozen);
   });
 
-  const own = (state, id) => {
-    state.relicOffer = [id];
+  const own = (state, id, star = 2) => {
+    state.relicOffer = [{ id, star }];
     state.applyCommand(chooseRelic(id));
   };
 
@@ -204,12 +206,13 @@ describe('유물', () => {
     expect(state.shards - before).toBe(BLOCK_TYPES.shell.shards + 1);
   });
 
-  it('전리품 소집은 처치할 때마다 곡괭이 소인을 부른다', () => {
+  it('전리품 소집은 처치 시 확률로 소인을 부르고, 100%를 넘으면 확정으로 부른다', () => {
     const state = make(withBlock('N'), { startUnits: only('sword') });
-    own(state, 'lootCall');
+    own(state, 'lootCall', 4); // 50% × 2.2 = 110%
     openNest(state);
+    state.rng = () => 0.5; // 남은 10%는 빗나간다
     state._damageMonster(state.monsters[0], 9999, state.units[0]);
-    expect(state.units.filter((u) => u.weapon.id === 'pickaxe')).toHaveLength(1);
+    expect(state.units).toHaveLength(2);
   });
 });
 
@@ -259,7 +262,7 @@ describe('타격 연출 정보', () => {
     const rows = EMPTY.map((row, y) => (y === 4 ? '...rrr...' : row));
     const state = make(rows, { startUnits: only('pickaxe', 5) });
     const id = 'chainCrush';
-    state.relicOffer = [id];
+    state.relicOffer = [{ id, star: 2 }];
     state.applyCommand(chooseRelic(id));
     const e = eventsUntil(state, 'chained');
     expect(Math.abs(e.x - e.fromX) + Math.abs(e.y - e.fromY)).toBe(1);

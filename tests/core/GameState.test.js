@@ -128,7 +128,7 @@ describe('스테이지 한 판', () => {
   it('소환과 유물 구매를 번갈아 하면 끝까지 진행되고, 소인과 몬스터는 블록 안으로 들어가지 않는다', () => {
     const state = new GameState({ stage: STAGES.lump, seed: 7 });
     tickUntil(state, () => {
-      if (state.relicOffer) state.applyCommand(chooseRelic(state.relicOffer[0]));
+      if (state.relicOffer) state.applyCommand(chooseRelic(state.relicOffer[0].id));
       if (state.units.length > 15) state.applyCommand(buyRelic());
       else state.applyCommand(summon());
       for (const m of [...state.units, ...state.monsters]) expect(state.grid.isOpen(m.cell.x, m.cell.y)).toBe(true);

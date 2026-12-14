@@ -1,8 +1,10 @@
 import { WEAPONS } from '../data/weapons.js';
-import { RELICS } from '../data/relics.js';
+import { RELICS, RELIC_STARS } from '../data/relics.js';
 import { MASTERY, MASTERY_PER_LEVEL } from '../data/mastery.js';
-import { PASSIVE_SHARDS_PER_SEC, RARITIES, SUMMON } from '../data/balance.js';
-import { RARITY_VIEW, WEAPON_COLORS, cssColor } from './theme.js';
+import { MATERIALS } from '../data/materials.js';
+import { RARITIES, SUMMON } from '../data/balance.js';
+import { relicMods } from '../core/statCalculator.js';
+import { RARITY_VIEW, WEAPON_COLORS, STAR_COLORS, THEME_VIEW, cssColor } from './theme.js';
 
 const TOAST_MS = 3000;
 const MAX_TOASTS = 3;
@@ -11,36 +13,47 @@ const RESET_CONFIRM_MS = 4000;
 
 const $ = (id) => document.getElementById(id);
 const weaponColor = (id) => cssColor(WEAPON_COLORS[id]);
+const starColor = (star) => cssColor(STAR_COLORS[star - 1]);
+const stars = (star) => '★'.repeat(star);
+
+/** 유물 설명 (등급 수치 반영) */
+export const relicText = ({ id, star }) => RELICS[id].desc(relicMods(id, star));
 
 /** 화면 위아래 UI와 모달 (HTML). 상태를 읽어 표시하고, 버튼은 콜백만 호출한다 */
 export class HudView {
-  constructor({ onSummon, onBuyRelic, onChooseRelic, onRestart, onResetMastery }) {
+  constructor({
+    onSummon, onBuyRelic, onChooseRelic, onNextStage, onRetry, onResetMastery, onToggleMute, onExportSave, onImportSave,
+  }) {
     this.onChooseRelic = onChooseRelic;
     this.onResetMastery = onResetMastery;
+    this.onExportSave = onExportSave;
+    this.onImportSave = onImportSave;
     this.shownOffer = null;
     this.shownRelics = 0;
+    this.shownBosses = '';
     this.mastery = null;
     for (const id of ['result', 'relic-modal', 'mastery-modal']) $(id).hidden = true;
     $('relics').replaceChildren();
     $('toasts').replaceChildren();
+    $('boss-bars').replaceChildren();
     $('hint').classList.remove('gone');
-    $('income').textContent = `+${PASSIVE_SHARDS_PER_SEC}/초`;
 
     this.summonButtons = [[$('summon-one'), 1], [$('summon-many'), SUMMON.batch]];
-    for (const [button, count] of this.summonButtons) {
-      button.querySelector('.cost').textContent = SUMMON.cost * count;
-      button.onclick = () => onSummon(count);
-    }
+    for (const [button, count] of this.summonButtons) button.onclick = () => onSummon(count);
     $('summon-many').querySelector('b').textContent = `×${SUMMON.batch} 소환`;
     $('summon-one').title = oddsText();
     $('buy-relic').onclick = onBuyRelic;
-    $('restart').onclick = onRestart;
+    $('restart').onclick = onRetry;
+    $('next-stage').onclick = onNextStage;
+    $('mute').onclick = () => this.setMuted(onToggleMute());
     $('mastery-open').onclick = () => this._openMastery();
     $('mastery-close').onclick = () => this._closeMastery();
     $('mastery-modal').onkeydown = (e) => {
       if (e.key === 'Escape') this._closeMastery();
     };
     $('mastery-reset').onclick = () => this._askReset();
+    $('save-export').onclick = () => this._exportSave();
+    $('save-import').onclick = () => this._importSave();
 
     this.chips = Object.values(WEAPONS).map(({ id, name }) => {
       const chip = document.createElement('span');
@@ -58,11 +71,28 @@ export class HudView {
     return !$('mastery-modal').hidden;
   }
 
+  /** 스테이지 번호와 테마 표시. 테마 색을 바탕에 입힌다 */
+  setStage({ number, theme, bosses }) {
+    $('stage-name').textContent = `스테이지 ${number}`;
+    $('stage-theme').textContent = `${theme.name} · ${theme.desc}${bosses.length ? ' · 보스 출현' : ''}`;
+    $('stage-label').style.setProperty('--accent', cssColor(THEME_VIEW[theme.id].accent));
+    document.body.style.setProperty('--ground', cssColor(THEME_VIEW[theme.id].ground));
+  }
+
+  setMuted(muted) {
+    $('mute').textContent = muted ? '🔇' : '🔊';
+    $('mute').setAttribute('aria-pressed', String(muted));
+  }
+
   update(state) {
     this.mastery = state.mastery;
     setText($('shards'), state.shards);
     setText($('units'), state.units.length);
-    for (const [button, count] of this.summonButtons) setDisabled(button, !state.canSummon(count));
+    setText($('income'), `+${+state.globals.passivePerSec.toFixed(2)}/초`);
+    for (const [button, count] of this.summonButtons) {
+      setText(button.querySelector('.cost'), state.summonCost * count);
+      setDisabled(button, !state.canSummon(count));
+    }
     setText($('relic-cost'), state.relicCost);
     setDisabled($('buy-relic'), !state.canBuyRelic());
 
@@ -77,6 +107,28 @@ export class HudView {
     }
     if (state.relicOffer !== this.shownOffer) this._showOffer(state);
     if (state.relics.length !== this.shownRelics) this._showRelics(state.relics);
+    this._showBosses(state.isOver ? [] : state.bosses);
+  }
+
+  // ── 보스 체력 바 ─────────────────────────────────────
+
+  _showBosses(bosses) {
+    const key = bosses.map((b) => b.id).join();
+    if (key !== this.shownBosses) {
+      this.shownBosses = key;
+      $('boss-bars').replaceChildren(...bosses.map((b) => {
+        const bar = document.createElement('div');
+        bar.className = `boss-bar ${b.def.boss}`;
+        bar.dataset.id = b.id;
+        bar.innerHTML = `<b>${b.def.name}</b><span class="hp"><i></i></span>`;
+        return bar;
+      }));
+    }
+    for (const b of bosses) {
+      const fill = $('boss-bars').querySelector(`[data-id="${b.id}"] i`);
+      const width = `${Math.max(0, (b.hp / b.maxHp) * 100).toFixed(1)}%`;
+      if (fill && fill.style.width !== width) fill.style.width = width;
+    }
   }
 
   // ── 유물 ─────────────────────────────────────────────
@@ -87,14 +139,18 @@ export class HudView {
     if (!relicOffer) return;
     $('relic-title').textContent = offerIsFree ? '묻힌 유물 발견! 하나를 고르세요' : '유물 뽑기! 하나를 고르세요';
     const openedAt = performance.now();
-    $('relic-cards').replaceChildren(...relicOffer.map((id) => {
-      const { name, desc, weapon } = RELICS[id];
-      const owned = relics.filter((r) => r === id).length;
+    $('relic-cards').replaceChildren(...relicOffer.map((offer) => {
+      const { id, star } = offer;
+      const { name, weapon } = RELICS[id];
+      const owned = relics.filter((r) => r.id === id).length;
       const card = document.createElement('button');
       card.type = 'button';
+      card.className = `star-${star}`;
+      card.style.setProperty('--star', starColor(star));
       if (weapon) card.style.setProperty('--weapon', weaponColor(weapon));
-      card.innerHTML = `<small>${weapon ? WEAPONS[weapon].name : '전체'}${owned ? ` · 보유 ×${owned}` : ''}</small>`
-        + `<b>${name}</b><span>${desc}</span>`;
+      card.innerHTML = `<em>${stars(star)} ${RELIC_STARS.names[star - 1]}</em>`
+        + `<small>${weapon ? WEAPONS[weapon].name : '전체'}${owned ? ` · 보유 ×${owned}` : ''}</small>`
+        + `<b>${name}</b><span>${relicText(offer)}</span>`;
       card.onclick = () => {
         if (performance.now() - openedAt > CARD_GUARD_MS) this.onChooseRelic(id);
       };
@@ -103,23 +159,29 @@ export class HudView {
     $('relic-modal').focus();
   }
 
+  /** 같은 유물은 배지 하나로 묶고, 가장 높은 등급 색으로 테두리를 칠한다 */
   _showRelics(relics) {
     this.shownRelics = relics.length;
-    $('relics').replaceChildren(...[...new Set(relics)].map((id) => {
-      const stacks = relics.filter((r) => r === id).length;
+    const groups = new Map();
+    for (const r of relics) groups.set(r.id, [...(groups.get(r.id) ?? []), r]);
+    $('relics').replaceChildren(...[...groups].map(([id, list]) => {
+      const best = Math.max(...list.map((r) => r.star));
       const badge = document.createElement('li');
-      badge.textContent = stacks > 1 ? `${RELICS[id].name} ×${stacks}` : RELICS[id].name;
-      badge.title = `${RELICS[id].desc}${stacks > 1 ? ` (${stacks}번 중첩)` : ''}`;
+      badge.style.setProperty('--star', starColor(best));
+      badge.textContent = `${stars(best)} ${RELICS[id].name}${list.length > 1 ? ` ×${list.length}` : ''}`;
+      badge.title = list.map((r) => `${stars(r.star)} ${relicText(r)}`).join('\n');
       return badge;
     }));
   }
 
-  // ── 숙련도 창 ────────────────────────────────────────
+  // ── 숙련도 창과 세이브 ────────────────────────────────
 
   _openMastery() {
     if (!this.mastery || !$('result').hidden || !$('relic-modal').hidden) return;
     this._cancelReset();
     this._renderMastery();
+    $('save-status').textContent = '';
+    $('save-text').value = '';
     $('mastery-modal').hidden = false;
     $('mastery-close').focus({ preventScroll: true });
     $('mastery-modal').scrollTop = 0;
@@ -134,8 +196,7 @@ export class HudView {
   _renderMastery() {
     $('mastery-list').innerHTML = Object.values(WEAPONS).map(({ id, name }) => {
       const { count, level, maxLevel, next, ratio } = this.mastery.info(id);
-      const { metric, milestones } = MASTERY[id];
-      const unit = metric === 'blocks' ? '파괴 블록' : '몬스터 타격';
+      const { unit, milestones } = MASTERY[id];
       const damage = Math.round(MASTERY_PER_LEVEL.damagePct * level * 100);
       const interval = ((1 - MASTERY_PER_LEVEL.attackIntervalMul ** level) * 100).toFixed(1);
       const rows = Object.entries(milestones)
@@ -148,6 +209,26 @@ export class HudView {
         <ul>${rows}</ul>
       </article>`;
     }).join('');
+  }
+
+  async _exportSave() {
+    const text = this.onExportSave();
+    $('save-text').value = text;
+    $('save-text').select();
+    try {
+      await navigator.clipboard.writeText(text);
+      $('save-status').textContent = '복사했습니다. 다른 기기의 같은 칸에 붙여 넣고 [세이브 불러오기]를 누르세요';
+    } catch {
+      $('save-status').textContent = '자동 복사가 막혀 있습니다. 위 칸의 글자를 직접 복사하세요';
+    }
+  }
+
+  _importSave() {
+    const text = $('save-text').value;
+    const result = this.onImportSave(text);
+    $('save-status').textContent = result.ok
+      ? `불러왔습니다. 새 판을 시작합니다${result.warning ? ` (${result.warning})` : ''}`
+      : `불러오지 못했습니다: ${result.reason}`;
   }
 
   /** 되돌릴 수 없으므로 한 번 더 눌러야 지운다 */
@@ -180,6 +261,14 @@ export class HudView {
     this._toast(cssColor(RARITY_VIEW[rarity - 1].color), `${RARITIES[rarity - 1].name} 등장!`, `${weapon.name} 소인`);
   }
 
+  toastBoss(monsters) {
+    this._toast('#ff5d5d', '보스 출현!', `${monsters.map((m) => m.def.name).join(', ')} — 처치하면 전용 재료와 룬 확정`);
+  }
+
+  toastLoot({ id, count }) {
+    this._toast('#c79bff', '획득', `${MATERIALS[id].name}${count > 1 ? ` ×${count}` : ''}`);
+  }
+
   /** 잠깐 떴다 사라지는 알림 */
   _toast(color, title, text) {
     const toast = document.createElement('div');
@@ -195,23 +284,34 @@ export class HudView {
     $('hint').classList.add('gone');
   }
 
-  showResult(state) {
+  /** @param totals 판이 끝난 뒤의 재료 총 보유량 */
+  showResult(state, totals) {
     const won = state.result === 'clear';
     $('mastery-modal').hidden = true;
     $('result').classList.toggle('defeat', !won);
-    $('result-title').textContent = won ? '해체 완료!' : '해체단 전멸';
+    $('result-title').textContent = won ? `스테이지 ${state.stage.number} 해체 완료!` : '해체단 전멸';
     $('result-lead').textContent = won
       ? `소인 ${state.units.length}명이 살아남았습니다`
-      : '소인도, 새로 부를 파편도 없습니다. 숙련도는 그대로 남아 있습니다';
+      : '소인도, 새로 부를 파편도 없습니다. 숙련도와 얻은 재료는 그대로 남아 있습니다';
     const stats = [
       [won ? '걸린 시간' : '생존 시간', formatTime(state.elapsedMs)],
       ['파괴 블록', state.blocksDestroyed],
       ['처치 몬스터', state.monstersKilled],
     ];
+    if (state.stage.bosses.length) stats.push(['처치 보스', `${state.bossesKilled}/${state.stage.bosses.length}`]);
     $('result-stats').innerHTML = stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
-    $('restart').textContent = won ? '새 덩어리 부수기' : '다시 도전하기';
+
+    const got = Object.entries(state.loot).filter(([, n]) => n > 0);
+    $('result-loot').innerHTML = got.length
+      ? `<h3>이번 판 획득</h3><ul>${got.map(([id, n]) => `<li class="${MATERIALS[id].kind}"><b>${MATERIALS[id].name}</b> +${n}`
+        + ` <small>보유 ${totals[id] ?? n}</small></li>`).join('')}</ul>`
+      : '<h3>이번 판 획득</h3><p>얻은 재료가 없습니다</p>';
+
+    $('next-stage').hidden = !won;
+    $('next-stage').textContent = `다음 스테이지 (${state.stage.number + 1})`;
+    $('restart').textContent = won ? '현재 스테이지 재도전' : '다시 도전하기';
     $('result').hidden = false;
-    $('restart').focus();
+    (won ? $('next-stage') : $('restart')).focus();
   }
 }
 

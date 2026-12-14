@@ -9,7 +9,8 @@ export class HealthBarView {
   update(units, monsters, alpha) {
     this.g.clear();
     for (const u of units) if (u.hp < u.maxHp) this._bar(u, alpha, 18 + u.rarity * 4, 0x7be07b);
-    for (const m of monsters) if (m.hp < m.maxHp) this._bar(m, alpha, m.maxHp > 100 ? 46 : 26, COLORS.danger);
+    // 보스는 화면 상단의 큰 체력 바(HudView)로 보여 준다
+    for (const m of monsters) if (!m.isBoss && m.hp < m.maxHp) this._bar(m, alpha, m.def.hp > 100 ? 46 : 26, COLORS.danger);
   }
 
   _bar(who, alpha, width, color) {

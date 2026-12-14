@@ -10,9 +10,11 @@ const BURIED_TINT = 0x8f8f9c; // 아직 노출되지 않은 안쪽 블록은 어
 
 /** 덩어리(블록 전체)를 그린다: 흔들림, 균열, 체력에 따른 색 변화 */
 export class LumpView {
-  constructor(scene, grid) {
+  /** @param themeTint 덩어리 테마 색 (theme.js의 THEME_VIEW). 모든 블록 색에 곱한다 */
+  constructor(scene, grid, themeTint = 0xffffff) {
     this.scene = scene;
     this.grid = grid;
+    this.themeTint = Phaser.Display.Color.IntegerToColor(themeTint);
     this.items = new Map(); // 블록 index → { image, crack, x, y, shakeLeft }
     this.shaking = new Set(); // 흔들리거나 떠오르는 중인 블록
     this.buried = []; // 유물·둥지 블록 (힌트 표시용)
@@ -100,7 +102,24 @@ export class LumpView {
     const base = Phaser.Display.Color.IntegerToColor(exposed ? 0xffffff : BURIED_TINT);
     const worn = Phaser.Display.Color.IntegerToColor(0x9a6a62);
     const c = Phaser.Display.Color.Interpolate.ColorWithColor(base, worn, 100, (1 - block.hp / block.maxHp) * 100);
-    image.setTint(Phaser.Display.Color.GetColor(c.r, c.g, c.b));
+    const t = this.themeTint;
+    image.setTint(Phaser.Display.Color.GetColor((c.r * t.red) / 255, (c.g * t.green) / 255, (c.b * t.blue) / 255));
+  }
+
+  /** [자가 수복] 회복한 블록의 색과 균열을 되돌린다 */
+  repaired(blocks) {
+    for (const block of blocks) {
+      const item = this.items.get(block.index);
+      if (!item) continue;
+      const stage = Math.min(CRACK_STAGES, Math.floor((1 - block.hp / block.maxHp) * (CRACK_STAGES + 1)));
+      if (stage === 0) {
+        item.crack?.destroy();
+        item.crack = null;
+      } else {
+        item.crack?.setTexture(`crack-${stage}`);
+      }
+      this._tint(item);
+    }
   }
 
   update(time, deltaMs) {
