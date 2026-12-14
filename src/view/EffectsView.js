@@ -3,7 +3,7 @@ import { TILE, BLOCK_COLORS, COLORS, WEAPON_COLORS, MONSTER_COLORS, toWorld } fr
 
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** 파편 파티클, 충격파, 화면 흔들림 */
+/** 블록·유닛·몬스터 파편, 사건용 충격파, 화면 흔들림. 무기 타격 연출은 VfxManager가 맡는다 */
 export class EffectsView {
   constructor(scene) {
     this.scene = scene;
@@ -12,7 +12,6 @@ export class EffectsView {
       ...Object.fromEntries(Object.entries(BLOCK_COLORS).map(([type, c]) => [type, [c.base, c.light, c.dark]])),
       ...Object.fromEntries(Object.entries(WEAPON_COLORS).map(([id, c]) => [id, [c, COLORS.body, 0xffffff]])),
       ...Object.fromEntries(Object.entries(MONSTER_COLORS).map(([id, c]) => [id, [c, 0x5a1730, 0xffa08c]])),
-      magic: [COLORS.magic, 0xffffff, 0x8f5be0],
       spark: [COLORS.elite, 0xffffff],
     };
     for (const [key, tint] of Object.entries(palettes)) {

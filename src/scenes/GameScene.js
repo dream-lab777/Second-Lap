@@ -10,6 +10,7 @@ import { MonsterView } from '../view/MonsterView.js';
 import { ProjectileView } from '../view/ProjectileView.js';
 import { HealthBarView } from '../view/HealthBarView.js';
 import { EffectsView } from '../view/EffectsView.js';
+import { VfxManager } from '../view/VfxManager.js';
 import { RallyView } from '../view/RallyView.js';
 import { HudView } from '../view/HudView.js';
 
@@ -36,6 +37,7 @@ export class GameScene extends Phaser.Scene {
     this.projectileView = new ProjectileView(this);
     this.healthBars = new HealthBarView(this);
     this.effects = new EffectsView(this);
+    this.vfx = new VfxManager(this, { lumpView: this.lumpView, effects: this.effects });
     this.rallyView = new RallyView(this);
     this.hud = new HudView({
       onSummon: (id) => this.state.applyCommand(summon(id)),
@@ -61,6 +63,7 @@ export class GameScene extends Phaser.Scene {
     this.state.update(Math.min(delta, MAX_FRAME_MS));
     this._playEvents(this.state.drainEvents());
     this.lumpView.update(time, delta);
+    this.vfx.update(delta);
     const { units, monsters, projectiles, tickAlpha, isOver, rally, result } = this.state;
     this.unitView.update(units, tickAlpha, time, delta, result === 'clear');
     this.monsterView.update(monsters, tickAlpha, time, delta);
@@ -108,15 +111,17 @@ export class GameScene extends Phaser.Scene {
           this.effects.pop(e.monster.def.id, e.monster.x, e.monster.y, 22);
           break;
         case 'projectileLanded':
-          this.effects.pop('magic', e.x, e.y, 4);
-          if (e.blast) this.effects.shockwave(e.x, e.y, TILE * 3.2, 240, COLORS.magic);
+          this.vfx.magicImpact(e);
           break;
         case 'masteryUnlocked':
           this.hud.toastMastery(e);
           break;
         case 'strike':
           this.unitView.strike(e.unitId);
-          if (e.weaponId === 'hammer') this.effects.shockwave(e.x, e.y);
+          this.vfx.strike(e);
+          break;
+        case 'chained':
+          this.vfx.chain(e);
           break;
         case 'blockHit':
           this.lumpView.hit(e.block, e.fromX, e.fromY);

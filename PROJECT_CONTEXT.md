@@ -2,7 +2,7 @@
 
 Gemini 리뷰용 요약. 매 단계가 끝날 때마다 갱신한다. 유닛·몬스터·유물·숙련도 수치 전체는 `docs/GDD.md`에 있다.
 
-- 기준일: 2026-12-13
+- 기준일: 2026-12-14
 - 현재 단계: **MVP 2단계 구현 완료, 사용자 플레이 테스트 대기**
 - 작업 브랜치: `tiny-breakers` (이전 게임 "팩션 워즈"는 `archive/faction-wars`에 보관)
 
@@ -18,7 +18,7 @@ Second-Lap/
 │  ├─ main.js                Phaser 시작, 화면 크기 대응
 │  ├─ style.css              UI 스타일
 │  ├─ data/
-│  │  ├─ balance.js          블록, 기본 보급, 정예, 목표 선택, 전투 공통 수치
+│  │  ├─ balance.js          블록, 기본 보급, 정예, 이펙트 등급, 목표 선택, 전투 공통 수치
 │  │  ├─ weapons.js          유닛 4종
 │  │  ├─ monsters.js         몬스터 2종, 둥지별 등장 수
 │  │  ├─ mastery.js          무기별 숙련도 단계
@@ -26,7 +26,7 @@ Second-Lap/
 │  │  └─ stages.js           덩어리 모양, 매장물 수와 간격
 │  ├─ core/                  순수 로직 (Phaser 없음)
 │  │  ├─ GameState.js        한 판의 상태, 틱 진행, 전투, 유물, 승패, 이벤트 발행
-│  │  ├─ statCalculator.js   최종 스탯 합산 (무기+숙련도+유물+장비, 정예 배율)
+│  │  ├─ statCalculator.js   최종 스탯과 이펙트 등급·속성 합산 (무기+숙련도+유물+장비, 정예 배율)
 │  │  ├─ MasteryTracker.js   숙련도 누적과 해금
 │  │  ├─ Mover.js            소인과 몬스터의 공통 이동
 │  │  ├─ Unit.js, Monster.js, Projectile.js
@@ -37,9 +37,9 @@ Second-Lap/
 │  │  ├─ commands.js         SUMMON, RALLY, CLEAR_RALLY, CHOOSE_RELIC
 │  │  └─ rng.js              시드 고정 난수
 │  ├─ scenes/GameScene.js    입력, 화면 조립, 이벤트를 연출로 변환
-│  └─ view/                  LumpView, UnitView, MonsterView, ProjectileView, HealthBarView,
+│  └─ view/                  VfxManager(무기별 타격 연출), LumpView, UnitView, MonsterView, ProjectileView, HealthBarView,
 │                            EffectsView, RallyView, HudView, textures, theme
-└─ tests/core/               BlockGrid, GameState, combat, statCalculator 단위 테스트 52개
+└─ tests/core/               BlockGrid, GameState, combat, statCalculator 단위 테스트 57개
 ```
 
 ## 구현 완료 기능
@@ -57,7 +57,8 @@ Second-Lap/
 - 기본 보급 (초당 파편 0.5)
 - 미니 체력 바, 피격 깜빡임, 사망 파티클
 - 패배 화면 (생존 시간, 파괴 블록, 처치 몬스터)
-- 장비용 훅: `GameState`의 `equipment`에 `{ weapon?, mods }` 객체를 넣으면 스탯에 합산됨 (현재 빈 객체)
+- 무기별 타격 이펙트와 이펙트 등급 1~4. 동시에 보이는 이펙트 수에 상한이 있고 이미지를 돌려 씀
+- 대장간 확장 훅: `GameState`의 `equipment`에 `{ weapon?, mods }` 객체를 넣으면 스탯에 합산됨 (현재 빈 객체). `mods`에 `vfxTier`(1~4)와 `vfxElement`를 넣으면 이펙트도 바뀜
 
 ## 핵심 수치
 
@@ -69,6 +70,7 @@ Second-Lap/
 
 - 시작: 곡괭이 소인 5명, 파편 0. 소인 최대 150명
 - 정예: 확률 8%, 체력 ×2, 피해 ×1.8
+- 이펙트 등급: 기본 1, 정예이거나 숙련도 2단계면 2, 장비로 3~4
 
 ### 난이도 시뮬레이션 (기획 수치 그대로)
 
@@ -92,16 +94,19 @@ Second-Lap/
 - 숙련도와 유물은 재시작하면 초기화
 - 파편 사냥꾼은 기본 보급에는 적용되지 않는다
 - 시작할 때 주는 소인 5명도 정예가 될 수 있다
+- 이펙트 등급은 더하지 않고 가장 높은 것 하나를 쓴다
+- 3~4등급 이펙트의 크기와 겹 수는 임시값 (`theme.js`의 `VFX_TIERS`)
+- 속성 색은 아직 무속성뿐이다. 정해지면 `theme.js`의 `ELEMENT_COLORS`에 추가한다
 - 코어는 9칸을 모두 부숴야 클리어, 소환 비용은 오르지 않는다
 
 ## 남은 이슈
 
 - 대응만 하면 거의 지지 않아, 익숙해지면 쉬울 수 있다 (플레이 테스트로 확인)
-- 후반에 파편이 크게 남는다. 3단계 장비가 쓸 곳이 될 수 있다
+- 후반에 파편이 크게 남는다. 3단계에서 쓸 곳이 필요할 수 있다
 - 효과음 없음
 - 실제 저사양 휴대폰에서 소인 100명 이상일 때의 프레임은 확인하지 못함
 
 ## 다음 할 일
 
 1. 사용자 플레이 테스트 후 난이도와 손맛 조정
-2. 3단계 착수 전에 정할 것: 장비 슬롯 종류와 획득 방법, 장비 효과 목록, 새 덩어리의 특징, 스테이지 진행 방식
+2. 3단계 착수 전에 정할 것: 속성과 등급 목록, 주재료·부산물 종류와 얻는 확률, 조합별 효과 규칙, 히든 레시피 목록, 병종별 슬롯 수, 새 덩어리의 특징과 스테이지 진행 방식

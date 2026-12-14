@@ -11,6 +11,9 @@ export const PASSIVE_SHARDS_PER_SEC = 0.5; // 기본 보급: 블록을 부수지
 // 정예 소인
 export const ELITE = { chance: 0.08, hpMul: 2, damageMul: 1.8 };
 
+// 타격 이펙트 등급 (1~4). 장비가 mods.vfxTier로 3~4등급을 줄 수 있다
+export const VFX = { baseTier: 1, boostedTier: 2, maxTier: 4, boostedMasteryLevel: 2, defaultElement: 'neutral' };
+
 export const FIELD_MARGIN = 4; // 덩어리 바깥 빈 땅 두께(칸)
 
 // 블록 종류별 수치. shards = 파괴 시 얻는 파편

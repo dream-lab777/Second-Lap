@@ -50,6 +50,24 @@ describe('스탯 합산', () => {
     expect(calcGlobalStats({ relics: ['goldenBlood'] }).eliteChance).toBeCloseTo(ELITE.chance + 0.1);
   });
 
+  it('이펙트 등급은 기본 1, 정예이거나 숙련도 2단계면 2다', () => {
+    expect(calcUnitStats({ weapon: hammer })).toMatchObject({ vfxTier: 1, vfxElement: 'neutral' });
+    expect(calcUnitStats({ weapon: hammer, masteryLevel: 1 }).vfxTier).toBe(1);
+    expect(calcUnitStats({ weapon: hammer, masteryLevel: 2 }).vfxTier).toBe(2);
+    expect(calcUnitStats({ weapon: hammer, isElite: true }).vfxTier).toBe(2);
+    expect(calcUnitStats({ weapon: hammer, masteryLevel: 2, isElite: true }).vfxTier).toBe(2);
+  });
+
+  it('장비의 이펙트 등급과 속성은 해당 무기에만 적용되고, 등급은 더하지 않고 높은 쪽을 쓴다', () => {
+    const equipment = {
+      sword: { weapon: 'sword', mods: { vfxTier: 3, vfxElement: 'fire' } },
+      charm: { mods: { vfxTier: 2 } },
+    };
+    expect(calcUnitStats({ weapon: sword, equipment, isElite: true })).toMatchObject({ vfxTier: 3, vfxElement: 'fire' });
+    expect(calcUnitStats({ weapon: mage, equipment })).toMatchObject({ vfxTier: 2, vfxElement: 'neutral' });
+    expect(calcUnitStats({ weapon: mage, equipment: { a: { mods: { vfxTier: 9 } } } }).vfxTier).toBe(4);
+  });
+
   it('Mul은 곱하고 나머지 숫자는 더한다', () => {
     expect(mergeMods([{ aMul: 2, b: 1 }, { aMul: 3, b: 4 }])).toEqual({ aMul: 6, b: 5 });
   });

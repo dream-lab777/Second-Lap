@@ -18,6 +18,9 @@ import {
 const CHEAPEST = Math.min(...Object.values(WEAPONS).map((w) => w.cost));
 const DIR4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
+/** 타격 이벤트에 싣는 연출 정보. attacker는 소인 또는 투사체 */
+const vfxOf = ({ weapon, stats }) => ({ weaponId: weapon.id, vfxTier: stats.vfxTier, vfxElement: stats.vfxElement });
+
 /**
  * 한 판의 전체 상태. Phaser와 무관한 순수 로직.
  * 화면 연출에 필요한 순간은 이벤트로 쌓이고, view가 drainEvents()로 가져간다.
@@ -230,7 +233,10 @@ export class GameState {
   /** @param aim 블록 또는 몬스터 */
   _attack(unit, aim) {
     unit.cooldown = unit.stats.attackIntervalSec;
-    this._events.push({ type: 'strike', unitId: unit.id, weaponId: unit.weapon.id, x: aim.x, y: aim.y });
+    this._events.push({
+      type: 'strike', unitId: unit.id, x: aim.x, y: aim.y, fromX: unit.x, fromY: unit.y,
+      onMonster: aim instanceof Monster, splash: unit.stats.splash, ...vfxOf(unit),
+    });
     if (unit.stats.range) {
       this.projectiles.push(new Projectile({ id: this._nextId++, shooter: unit, aim }));
       return;
@@ -245,7 +251,7 @@ export class GameState {
     projectile.move(dtSec);
     if (!projectile.landed) return;
     const { aim, stats } = projectile;
-    this._events.push({ type: 'projectileLanded', x: projectile.x, y: projectile.y, blast: !!stats.blast });
+    this._events.push({ type: 'projectileLanded', x: projectile.x, y: projectile.y, blast: !!stats.blast, ...vfxOf(projectile) });
     this._damageOne(aim, projectile);
     if (stats.blast) this._damageArea(projectile, stats.blast.radius, stats.blast.ratio, projectile, aim);
   }
@@ -283,6 +289,7 @@ export class GameState {
     const around = DIR4.map(([dx, dy]) => this.grid.blockAt(block.x + dx, block.y + dy)).filter(Boolean);
     if (around.length === 0) return;
     const pick = around[Math.floor(this.rng() * around.length)];
+    this._events.push({ type: 'chained', fromX: block.x, fromY: block.y, x: pick.x, y: pick.y, ...vfxOf(unit) });
     this._damageBlock(pick.x, pick.y, damage, unit);
   }
 

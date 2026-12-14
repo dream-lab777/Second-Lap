@@ -4,6 +4,8 @@ import { TILE, COLORS, toWorld } from './theme.js';
 import { BLOCK_VARIANTS, CRACK_STAGES } from './textures.js';
 
 const SHAKE_MS = 170;
+const BOUNCE_MS = 260;
+const BOUNCE_LAG_MS = 35; // 가운데에서 먼 블록일수록 늦게 떠오른다
 const BURIED_TINT = 0x8f8f9c; // 아직 노출되지 않은 안쪽 블록은 어둡게
 
 /** 덩어리(블록 전체)를 그린다: 흔들림, 균열, 체력에 따른 색 변화 */
@@ -12,7 +14,7 @@ export class LumpView {
     this.scene = scene;
     this.grid = grid;
     this.items = new Map(); // 블록 index → { image, crack, x, y, shakeLeft }
-    this.shaking = new Set();
+    this.shaking = new Set(); // 흔들리거나 떠오르는 중인 블록
     this.buried = []; // 유물·둥지 블록 (힌트 표시용)
 
     const mid = toWorld((grid.size - 1) / 2);
@@ -28,7 +30,7 @@ export class LumpView {
       const variant = (block.x * 7 + block.y * 13) % BLOCK_VARIANTS;
       const isBuried = !!BLOCK_TYPES[block.type].buried;
       const image = scene.add.image(x, y, `block-${isBuried ? 'rock' : block.type}-${variant}`);
-      const item = { block, image, crack: null, hint: null, x, y, shakeLeft: 0, dirX: 0, dirY: 0 };
+      const item = { block, image, crack: null, hint: null, x, y, shakeLeft: 0, dirX: 0, dirY: 0, bounceLeft: 0, bouncePx: 0 };
       this.items.set(block.index, item);
       if (isBuried) this.buried.push(item);
     }
@@ -53,6 +55,21 @@ export class LumpView {
       item.crack.setTexture(`crack-${stage}`);
     }
     this._tint(item);
+  }
+
+  /** 망치 충격: 주변 블록이 떠올랐다 내려앉는다. 이미 떠 있는 블록은 건드리지 않는다 */
+  bounce(cx, cy, radius, px) {
+    const x0 = Math.round(cx);
+    const y0 = Math.round(cy);
+    for (let y = y0 - radius; y <= y0 + radius; y++) {
+      for (let x = x0 - radius; x <= x0 + radius; x++) {
+        const item = this.items.get(this.grid.index(x, y));
+        if (!item || item.block.x !== x || item.bounceLeft > 0) continue;
+        item.bounceLeft = BOUNCE_MS + Math.hypot(x - x0, y - y0) * BOUNCE_LAG_MS;
+        item.bouncePx = px;
+        this.shaking.add(item);
+      }
+    }
   }
 
   remove(block) {
@@ -91,11 +108,15 @@ export class LumpView {
       item.shakeLeft = Math.max(0, item.shakeLeft - deltaMs);
       const k = item.shakeLeft / SHAKE_MS;
       const push = Math.sin(k * Math.PI * 3) * k * 4;
+      item.bounceLeft = Math.max(0, item.bounceLeft - deltaMs);
+      const lift = Math.sin(Math.min(1, item.bounceLeft / BOUNCE_MS) * Math.PI);
       const x = item.x + item.dirX * push;
-      const y = item.y + item.dirY * push;
-      item.image.setPosition(x, y).setScale(1 - k * 0.08);
-      item.crack?.setPosition(x, y);
-      if (item.shakeLeft === 0) this.shaking.delete(item);
+      const y = item.y + item.dirY * push - lift * item.bouncePx;
+      const scale = 1 - k * 0.08 + lift * item.bouncePx * 0.012;
+      item.image.setPosition(x, y).setScale(scale);
+      item.crack?.setPosition(x, y).setScale(scale);
+      item.hint?.setPosition(x, y);
+      if (item.shakeLeft === 0 && item.bounceLeft === 0) this.shaking.delete(item);
     }
     for (const item of this.buried) {
       if (!item.hint) continue;
@@ -105,7 +126,7 @@ export class LumpView {
         // 심장처럼 두근거리며 떨린다
         const beat = Math.max(0, Math.sin(time / 170 + item.x)) ** 2;
         item.hint.setAlpha(0.6 + beat * 0.4);
-        if (item.shakeLeft === 0) {
+        if (!this.shaking.has(item)) {
           const jitter = Math.sin(time / 23 + item.y) * beat * 1.6;
           item.image.setX(item.x + jitter);
           item.hint.setX(item.x + jitter);

@@ -101,6 +101,32 @@ export function createTextures(scene) {
     g.fillStyle(COLORS.danger).fillCircle(13, 14, 2.4).fillCircle(19, 14, 2.4);
   });
 
+  // 타격 이펙트 (흰색으로 그리고 쓸 때 색을 입힌다). 이름은 theme.js의 VFX_LIMITS.sprites와 맞춘다
+  bake('vfx-ring', 128, 128, () => g.lineStyle(7, 0xffffff).strokeCircle(64, 64, 59));
+  bake('vfx-blast', 64, 64, () => {
+    for (let r = 32; r > 0; r -= 4) g.fillStyle(0xffffff, 0.16).fillCircle(32, 32, r);
+    g.fillStyle(0xffffff, 0.9).fillCircle(32, 32, 11);
+  });
+  bake('vfx-star', 32, 32, () => {
+    g.fillStyle(0xffffff).fillTriangle(0, 16, 16, 12, 16, 20).fillTriangle(32, 16, 16, 12, 16, 20);
+    g.fillTriangle(16, 0, 12, 16, 20, 16).fillTriangle(16, 32, 12, 16, 20, 16);
+  });
+  bake('vfx-slash', 64, 64, () => {
+    // 바깥 호와 안쪽 호 사이를 채운 반달. 오른쪽이 날
+    const arc = (cx, r, a) => ({ x: cx + Math.cos(a) * r, y: 32 + Math.sin(a) * r });
+    const steps = Array.from({ length: 17 }, (_, i) => -1.35 + (i / 16) * 2.7);
+    const inner = steps.map((a) => ({ x: arc(32, 30, a).x - Math.cos((a / 1.35) * (Math.PI / 2)) * 11, y: arc(32, 30, a).y }));
+    g.fillStyle(0xffffff).fillPoints([...steps.map((a) => arc(32, 30, a)), ...inner.reverse()], true);
+  });
+  bake('vfx-bolt', 64, 20, () => {
+    const points = [[0, 10], [13, 3], [24, 14], [38, 5], [50, 16], [64, 10]];
+    for (const [width, alpha] of [[8, 0.35], [3, 1]]) {
+      g.lineStyle(width, 0xffffff, alpha);
+      for (let i = 1; i < points.length; i++) g.lineBetween(...points[i - 1], ...points[i]);
+    }
+  });
+  bake('vfx-streak', 12, 3, () => g.fillStyle(0xffffff).fillRect(0, 0, 12, 3));
+
   bake('chip', 8, 8, () => g.fillStyle(0xffffff).fillTriangle(0, 7, 4, 0, 8, 6));
   bake('ring', 128, 128, () => g.lineStyle(7, 0xffffff).strokeCircle(64, 64, 59));
   bake('glow', 256, 256, () => {

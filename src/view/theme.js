@@ -28,6 +28,28 @@ export const WEAPON_COLORS = { pickaxe: 0xffd23f, sword: 0xf2f5f7, mage: 0xb57bf
 
 export const MONSTER_COLORS = { mite: 0xe2557a, beetle: 0x9c3b2e };
 
+// 타격 이펙트 등급 1~4. size 크기 배율, layers 링·폭발·베기 겹 수, shake 화면 흔들림 세기
+export const VFX_TIERS = [
+  { size: 1, layers: 1, particles: 1, bouncePx: 6, shake: 0 },
+  { size: 1.35, layers: 2, particles: 1.6, bouncePx: 11, shake: 0.0018 },
+  { size: 1.6, layers: 3, particles: 2.2, bouncePx: 14, shake: 0.0026 },
+  { size: 1.9, layers: 4, particles: 3, bouncePx: 18, shake: 0.0036 },
+];
+
+/** 동시에 보일 수 있는 이펙트 수 상한 (성능) */
+export const VFX_LIMITS = {
+  sprites: { ring: 48, blast: 48, slash: 32, star: 64, bolt: 16 },
+  particles: 400,
+  shakeGapMs: 400,
+};
+
+const NEUTRAL_VFX = { pickaxe: 0xffe08a, sword: 0xffffff, mage: COLORS.magic, hammer: 0xd9f3ff, chain: 0x8fe3ff };
+
+/** 속성별 이펙트 색. 3단계에서 속성이 정해지면 { 속성: 색 }을 추가한다. 없는 속성은 무속성 색을 쓴다 */
+export const ELEMENT_COLORS = {};
+
+export const vfxColor = (kind, element) => ELEMENT_COLORS[element] ?? NEUTRAL_VFX[kind];
+
 export const toWorld = (cell) => (cell + 0.5) * TILE;
 export const toCell = (world) => world / TILE - 0.5;
 export const cssColor = (hex) => `#${hex.toString(16).padStart(6, '0')}`;

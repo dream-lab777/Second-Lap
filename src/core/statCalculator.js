@@ -1,22 +1,24 @@
 import { MASTERY } from '../data/mastery.js';
 import { RELICS } from '../data/relics.js';
-import { ELITE } from '../data/balance.js';
+import { ELITE, VFX } from '../data/balance.js';
 
 /**
- * 3단계 장비 슬롯용 훅. 유물과 같은 모양({ weapon?, mods })의 객체를 슬롯에 넣으면 합산된다.
- * 예: { hand: { weapon: 'sword', mods: { monsterDamageAdd: 3 } }, armor: null }
+ * 3단계 대장간 장비용 훅. 유물과 같은 모양({ weapon?, mods })의 객체를 슬롯에 넣으면 합산된다.
+ * 제작품 데이터만 늘리면 되고 이 파일은 고칠 필요가 없다. 슬롯 이름은 자유.
+ * 예: { sword: { weapon: 'sword', mods: { monsterDamageAdd: 3, vfxTier: 3, vfxElement: 'fire' } } }
  */
 export const EMPTY_EQUIPMENT = Object.freeze({});
 
 /**
  * 보정치 목록을 하나로 합친다. 이름이 Mul로 끝나면 곱하고, 나머지 숫자는 더한다.
- * 객체와 문자열은 나중 것이 우선한다.
+ * 이펙트 등급(vfxTier)은 가장 높은 것, 객체와 문자열은 나중 것이 우선한다.
  */
 export function mergeMods(list) {
   const out = {};
   for (const mods of list) {
     for (const [key, value] of Object.entries(mods)) {
-      if (key.endsWith('Mul')) out[key] = (out[key] ?? 1) * value;
+      if (key === 'vfxTier') out[key] = Math.max(out[key] ?? 0, value);
+      else if (key.endsWith('Mul')) out[key] = (out[key] ?? 1) * value;
       else if (typeof value === 'number') out[key] = (out[key] ?? 0) + value;
       else out[key] = value;
     }
@@ -40,6 +42,7 @@ export function calcUnitStats({ weapon, masteryLevel = 0, relics = [], equipment
     ...collectMods(relics, equipment, undefined),
   ]);
   const eliteDamage = isElite ? ELITE.damageMul : 1;
+  const boosted = isElite || masteryLevel >= VFX.boostedMasteryLevel;
 
   return {
     maxHp: (weapon.hp + (m.hpAdd ?? 0)) * (m.hpMul ?? 1) * (isElite ? ELITE.hpMul : 1),
@@ -55,6 +58,8 @@ export function calcUnitStats({ weapon, masteryLevel = 0, relics = [], equipment
     slow: m.slow ?? null,
     blast: m.blast ?? null,
     chain: m.chain ?? null,
+    vfxTier: Math.min(VFX.maxTier, Math.max(boosted ? VFX.boostedTier : VFX.baseTier, m.vfxTier ?? 0)),
+    vfxElement: m.vfxElement ?? VFX.defaultElement,
   };
 }
 

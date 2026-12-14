@@ -257,3 +257,34 @@ describe('패배 조건', () => {
     expect(state.result).toBeNull();
   });
 });
+
+describe('타격 연출 정보', () => {
+  const eventsUntil = (state, type) => {
+    const events = [];
+    tickUntil(state, () => events.push(...state.drainEvents()) && events.some((e) => e.type === type));
+    return events.find((e) => e.type === type);
+  };
+
+  it('타격 이벤트에 이펙트 등급과 속성이 실린다', () => {
+    const normal = make(withBlock('s'), { startUnits: only('pickaxe') });
+    expect(eventsUntil(normal, 'strike')).toMatchObject({ weaponId: 'pickaxe', vfxTier: 1, vfxElement: 'neutral', onMonster: false });
+    const elite = make(withBlock('r'), { startUnits: only('hammer'), eliteChance: 1 });
+    expect(eventsUntil(elite, 'strike')).toMatchObject({ weaponId: 'hammer', vfxTier: 2, splash: 1 });
+  });
+
+  it('마법탄은 장비의 이펙트를 착탄까지 들고 간다', () => {
+    const equipment = { mage: { weapon: 'mage', mods: { vfxTier: 4, vfxElement: 'ice' } } };
+    const state = make(withBlock('r'), { startUnits: only('mage'), equipment });
+    expect(eventsUntil(state, 'projectileLanded')).toMatchObject({ weaponId: 'mage', vfxTier: 4, vfxElement: 'ice' });
+  });
+
+  it('연쇄 파쇄가 터지면 두 블록을 잇는 이벤트가 나온다', () => {
+    const rows = EMPTY.map((row, y) => (y === 4 ? '...rrr...' : row));
+    const state = make(rows, { startUnits: only('pickaxe', 5) });
+    const id = Object.keys(RELICS).find((key) => RELICS[key].mods.chain);
+    state.relicOffer = [id];
+    state.applyCommand(chooseRelic(id));
+    const e = eventsUntil(state, 'chained');
+    expect(Math.abs(e.x - e.fromX) + Math.abs(e.y - e.fromY)).toBe(1);
+  });
+});
