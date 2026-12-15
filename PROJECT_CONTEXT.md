@@ -123,7 +123,7 @@ Second-Lap/
 
 - 버전 1 → 2 마이그레이션 (`saveStorage.js`의 `MIGRATIONS`): 숙련도만 변환. 무기마다 예전 기준의 레벨과 레벨 안 진행률을 새 기준에서 같은 위치로 옮긴다. 곡괭이는 기준이 같아 그대로.
 - 버전 2 → 3: `MIGRATIONS[2]`가 빈 `forge`를 더한다. 다른 항목은 그대로.
-- `forge.items`: `{ id, recipe, level, failBonus, spent, sockets? }` 배열. `recipe`는 `data/forge.js`의 `RECIPES` id(무기 `w_틀_지역_부산물`, 부적 `charmQuarry` 등), `level` 0~10, `failBonus` 누적 실패 보너스(0~1), `spent` 강화에 쓴 재료(분해 회수용), `sockets`는 무기만 `[runeId|null, ...]`(1~3칸, 순서 유지)
+- `forge.items`: `{ id, recipe, level, failBonus, spent, sockets? }` 배열. `recipe`는 `data/forge.js`의 `RECIPES` id(무기 `w_틀_지역_부산물`, 부적 `charmQuarry` 등), `level` 0~10, `failBonus` 누적 실패 보너스(0~1), `spent` 강화에 쓴 재료(분해 회수용), `sockets`는 무기만 `[runeId|null, ...]` (1~3칸, 순서 유지)
 - `forge.equipped`: `{ pickaxe: { weapon, charm }, sword: ..., mage: ..., hammer: ... }`, 값은 item id 또는 null
 - `forge.codex`: `{ [recipe id]: true }` 한 번이라도 만든 조합(분해해도 남음)
 - 불러오기(`importText`)는 각 항목 모양을 검사하고 `cleanForge`로 모르는 레시피·이상한 값·중복 장착을 걸러 낸다
