@@ -156,6 +156,19 @@ export function createTextures(scene) {
     }
   });
   bake('vfx-streak', 12, 3, () => g.fillStyle(0xffffff).fillRect(0, 0, 12, 3));
+  // 3~4등급 망치의 바닥 균열 장판: 가운데서 뻗는 갈라진 금
+  bake('vfx-crack', 96, 96, () => {
+    const branches = [[0.2, 44], [1.3, 38], [2.2, 46], [3.3, 40], [4.3, 45], [5.3, 37]];
+    for (const [width, alpha] of [[6, 0.3], [2.5, 1]]) {
+      g.lineStyle(width, 0xffffff, alpha);
+      for (const [a, len] of branches) {
+        const mid = { x: 48 + Math.cos(a + 0.25) * len * 0.5, y: 48 + Math.sin(a + 0.25) * len * 0.5 };
+        g.lineBetween(48, 48, mid.x, mid.y);
+        g.lineBetween(mid.x, mid.y, 48 + Math.cos(a) * len, 48 + Math.sin(a) * len);
+        g.lineBetween(mid.x, mid.y, mid.x + Math.cos(a + 0.9) * len * 0.3, mid.y + Math.sin(a + 0.9) * len * 0.3);
+      }
+    }
+  });
 
   bake('chip', 8, 8, () => g.fillStyle(0xffffff).fillTriangle(0, 7, 4, 0, 8, 6));
   bake('ring', 128, 128, () => g.lineStyle(7, 0xffffff).strokeCircle(64, 64, 59));

@@ -22,7 +22,7 @@ export const relicText = ({ id, star }) => RELICS[id].desc(relicMods(id, star));
 /** 화면 위아래 UI와 모달 (HTML). 상태를 읽어 표시하고, 버튼은 콜백만 호출한다 */
 export class HudView {
   constructor({
-    onSummon, onBuyRelic, onChooseRelic, onNextStage, onRetry, onResetMastery, onToggleMute, onExportSave, onImportSave,
+    onSummon, onBuyRelic, onChooseRelic, onNextStage, onRetry, onLobby, onResetMastery, onToggleMute, onExportSave, onImportSave,
   }) {
     this.onChooseRelic = onChooseRelic;
     this.onResetMastery = onResetMastery;
@@ -45,6 +45,19 @@ export class HudView {
     $('buy-relic').onclick = onBuyRelic;
     $('restart').onclick = onRetry;
     $('next-stage').onclick = onNextStage;
+    $('result-lobby').onclick = onLobby;
+    // 판 도중에는 한 번 더 눌러야 로비로 간다 (이번 판 재료를 잃으므로)
+    this.isOver = false;
+    $('to-lobby').classList.remove('armed');
+    $('to-lobby').onclick = () => {
+      const button = $('to-lobby');
+      if (this.isOver || button.classList.contains('armed')) return onLobby();
+      button.classList.add('armed');
+      this._toast('#ff7a6b', '로비로?', '한 번 더 누르면 이번 판을 포기합니다 (재료는 잃고 숙련도는 남음)');
+      clearTimeout(this.lobbyTimer);
+      this.lobbyTimer = setTimeout(() => button.classList.remove('armed'), RESET_CONFIRM_MS);
+      return undefined;
+    };
     $('mute').onclick = () => this.setMuted(onToggleMute());
     $('mastery-open').onclick = () => this._openMastery();
     $('mastery-close').onclick = () => this._closeMastery();
@@ -86,6 +99,7 @@ export class HudView {
 
   update(state) {
     this.mastery = state.mastery;
+    this.isOver = state.isOver;
     setText($('shards'), state.shards);
     setText($('units'), state.units.length);
     setText($('income'), `+${+state.globals.passivePerSec.toFixed(2)}/초`);
@@ -227,7 +241,7 @@ export class HudView {
     const text = $('save-text').value;
     const result = this.onImportSave(text);
     $('save-status').textContent = result.ok
-      ? `불러왔습니다. 새 판을 시작합니다${result.warning ? ` (${result.warning})` : ''}`
+      ? `불러왔습니다. 로비로 돌아갑니다${result.warning ? ` (${result.warning})` : ''}`
       : `불러오지 못했습니다: ${result.reason}`;
   }
 
@@ -292,7 +306,7 @@ export class HudView {
     $('result-title').textContent = won ? `스테이지 ${state.stage.number} 해체 완료!` : '해체단 전멸';
     $('result-lead').textContent = won
       ? `소인 ${state.units.length}명이 살아남았습니다`
-      : '소인도, 새로 부를 파편도 없습니다. 숙련도와 얻은 재료는 그대로 남아 있습니다';
+      : '소인도, 새로 부를 파편도 없습니다. 숙련도와 얻은 재료는 그대로 남아 있습니다. 로비 대장간에서 장비를 갖춰 보세요';
     const stats = [
       [won ? '걸린 시간' : '생존 시간', formatTime(state.elapsedMs)],
       ['파괴 블록', state.blocksDestroyed],

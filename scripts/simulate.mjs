@@ -6,6 +6,8 @@ import { MasteryTracker } from '../src/core/MasteryTracker.js';
 import { summon, buyRelic, chooseRelic } from '../src/core/commands.js';
 import { STAGES, DEFAULT_STAGE } from '../src/data/stages.js';
 import { MASTERY } from '../src/data/mastery.js';
+import { cleanForge, buildEquipment } from '../src/core/forgeLogic.js';
+import { weaponRecipeId } from '../src/data/forge.js';
 
 const RUNS = Number(process.argv[2]) || 20;
 const LIMIT_MS = 15 * 60 * 1000; // 15분 안에 못 끝내면 패배로 센다
@@ -23,8 +25,8 @@ const STRATEGIES = {
   lazy: { name: '5초에 1명씩 느긋하게', every: 5000, act: (s) => s.applyCommand(summon()) },
 };
 
-function play(stageNumber, seed, strategy, mastery = {}) {
-  const state = new GameState({ stage: STAGES[DEFAULT_STAGE], stageNumber, seed, mastery });
+function play(stageNumber, seed, strategy, mastery = {}, equipment = undefined) {
+  const state = new GameState({ stage: STAGES[DEFAULT_STAGE], stageNumber, seed, mastery, equipment });
   let wait = 0;
   while (!state.isOver && state.elapsedMs < LIMIT_MS) {
     if (state.relicOffer) {
@@ -94,3 +96,46 @@ for (const [id, m] of Object.entries(MASTERY)) {
 }
 console.log('\n## 판당 평균 재료 (위와 같은 판)');
 console.log(Object.entries(loot).map(([id, n]) => `${id} ${(n / games).toFixed(2)}`).join(', '));
+
+// 3) 대장간 장비 시나리오: 병종마다 무기(+부적)를 끼우고 10·20스테이지 승률 비교
+/** 병종별 무기 주재료. 병종 성격에 맞춘다 */
+const REGION_OF = { pickaxe: 'rockShard', sword: 'ancientGear', mage: 'obsidian', hammer: 'obsidian' };
+const CHARM_OF = { pickaxe: 'charmQuarry', sword: 'charmBulwark', mage: 'charmEmber', hammer: 'charmShatter' };
+function gearSet({ byproduct, level, runes = [], charmLevel = null }) {
+  const items = [];
+  const equipped = {};
+  for (const [i, id] of Object.keys(MASTERY).entries()) {
+    const weaponId = i * 2 + 1;
+    items.push({ id: weaponId, recipe: weaponRecipeId(id, REGION_OF[id], byproduct), level, sockets: runes.length ? runes : [null] });
+    equipped[id] = { weapon: weaponId, charm: null };
+    if (charmLevel !== null) {
+      items.push({ id: weaponId + 1, recipe: CHARM_OF[id], level: charmLevel });
+      equipped[id].charm = weaponId + 1;
+    }
+  }
+  return buildEquipment(cleanForge({ items, equipped }));
+}
+const GEAR = [
+  ['장비 없음', undefined],
+  ['일반 +5 (턱니)', gearSet({ byproduct: 'miteJaw', level: 5 })],
+  ['일반 +5 + 부적 +5', gearSet({ byproduct: 'miteJaw', level: 5, charmLevel: 5 })],
+  ['보스 +8 (수호자) + 룬 3개 + 부적 +8', gearSet({ byproduct: 'guardianHeart', level: 8, runes: ['runeAbyss', 'runeFlame', 'runeStone'], charmLevel: 8 })],
+];
+console.log('\n## 대장간 장비 시나리오 (소환하면서 유물도 구매, 숙련도 0 / 5)');
+for (const stageNumber of [10, 20]) {
+  for (const [name, equipment] of GEAR) {
+    const cells = [0, 5].map((level) => {
+      let wins = 0;
+      let time = 0;
+      for (let seed = 1; seed <= RUNS; seed++) {
+        const s = play(stageNumber, seed * 7919 + stageNumber, STRATEGIES.balanced, masteryAt(level), equipment);
+        if (s.result === 'clear') {
+          wins++;
+          time += s.elapsedMs;
+        }
+      }
+      return `${pct(wins, RUNS)} (${wins ? sec(time / wins) : '-'})`;
+    });
+    console.log(`스테이지 ${stageNumber} | ${name} | ${cells.join(' | ')}`);
+  }
+}

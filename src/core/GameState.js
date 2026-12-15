@@ -353,6 +353,7 @@ export class GameState {
     if (this.rng() < attacker.stats.bonusShardChance) this.shards += 1;
     this._train(attacker.weapon.id, 'blocks');
     if (layer === 'mid') this._rollDrops(DROPS.midBlock, block);
+    if (block.type === 'relic') this._rollDrops(DROPS.relicBlock, block);
     const { breakChainChance, blockDamage } = attacker.stats;
     if (breakChainChance > 0) this._chain(attacker, block, breakChainChance, blockDamage);
 
@@ -364,7 +365,8 @@ export class GameState {
 
   _damageMonster(monster, amount, attacker) {
     if (!monster.alive || this.isOver) return;
-    const dealt = Math.min(monster.hp, amount * (monster.isBoss ? this.globals.bossDamageMul : 1));
+    const bossMul = monster.isBoss ? this.globals.bossDamageMul * (attacker.stats.bossDamageMul ?? 1) : 1;
+    const dealt = Math.min(monster.hp, amount * bossMul);
     monster.hp = Math.max(0, monster.hp - dealt);
     this._events.push({ type: 'monsterHit', monster });
     if (attacker.stats.slow) monster.slow(attacker.stats.slow);
@@ -409,6 +411,7 @@ export class GameState {
   _clear() {
     this.result = 'clear';
     this._rollDrops(DROPS.clear, null);
+    if (this.stage.bosses.length === 0) this._rollDrops(DROPS.clearNoBoss, null);
     this._events.push({ type: 'cleared' });
   }
 

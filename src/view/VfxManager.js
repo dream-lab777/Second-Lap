@@ -1,4 +1,4 @@
-import { TILE, MAGIC_VFX, VFX_TIERS, VFX_LIMITS, vfxColor, toWorld } from './theme.js';
+import { TILE, MAGIC_VFX, VFX_TIERS, VFX_TIER_EXTRAS, VFX_LIMITS, vfxColor, toWorld } from './theme.js';
 import { ImpactThrottle } from './ImpactThrottle.js';
 
 /**
@@ -52,11 +52,19 @@ export class VfxManager {
     }
   }
 
-  /** 충격파 링, 주변 블록 바운스, 암석 파편. 등급이 오르면 겹 링과 화면 흔들림 */
+  /**
+   * 충격파 링, 주변 블록 바운스, 암석 파편. 등급이 오르면 겹 링과 화면 흔들림.
+   * 3~4등급(장비): 3·4중 충격파(layers), 바닥 균열 장판, 가운데 강한 팝업 섬광
+   */
   _hammer(e, tier, color) {
     this._rings(e.x, e.y, TILE * 3.4 * tier.size, 280, tier.layers, color);
     this._burst(this.debris, e.x, e.y, 7 * tier.particles);
     this.lumpView.bounce(e.x, e.y, e.splash, tier.bouncePx);
+    const extra = extrasOf('hammer', e.vfxTier);
+    if (extra) {
+      this._play('crack', e.x, e.y, { size: TILE * extra.crack, from: 0.85, ms: extra.crackMs, color, alpha: 0.85 });
+      this._play('star', e.x, e.y, { size: TILE * extra.pop, from: 0.4, ms: 160, color: 0xffffff });
+    }
     this._shake(tier);
   }
 
@@ -83,6 +91,15 @@ export class VfxManager {
     }
     this._rings(e.x, e.y, size * 1.3, 240, 1, color, MAGIC_VFX.ringAlpha);
     this._burst(this.motes, e.x, e.y, 3 * tier.particles, color);
+    // 3~4등급: 주변으로 번지는 연쇄 폭발. 합치기 판정을 통과한 착탄에만 붙어 눈부심 제한은 그대로다
+    const extra = extrasOf('mage', e.vfxTier);
+    if (!extra) return;
+    for (let i = 0; i < extra.chain; i++) {
+      const angle = i * ((Math.PI * 2) / extra.chain) + 0.6;
+      this._play('puff', e.x + Math.cos(angle) * extra.spread, e.y + Math.sin(angle) * extra.spread, {
+        size: size * 0.6, ms: 200, delay: blasts * 90 + i * extra.gapMs, color, alpha: MAGIC_VFX.puffAlpha,
+      });
+    }
   }
 
   /** 맞은 자리의 번쩍임과, 때린 쪽으로 튀는 스파크·돌가루 */
@@ -91,6 +108,12 @@ export class VfxManager {
     this._play('star', x, y, { size: TILE * 0.75 * tier.size, ms: 110, color, angle: back });
     this._burst(this.sparks, x, y, count * tier.particles, color, back, 50);
     if (!e.onMonster) this._burst(this.debris, x, y, 2 * tier.particles, null, back, 60);
+    // 3~4등급 곡괭이: 강한 파쇄 섬광과 사방으로 튀는 파편
+    const extra = e.weaponId === 'pickaxe' ? extrasOf('pickaxe', e.vfxTier) : null;
+    if (extra) {
+      this._play('star', x, y, { size: TILE * extra.flash, ms: 150, color: 0xffffff, angle: back + Math.PI / 4 });
+      this._burst(this.debris, x, y, extra.debris);
+    }
   }
 
   /** 반달 모양 베기. 등급이 오르면 반대 방향으로 한 번 더 */
@@ -103,6 +126,13 @@ export class VfxManager {
       });
     }
     this._burst(this.sparks, e.x, e.y, 3 * tier.particles, color, angle, 50);
+    // 3~4등급: 앞쪽으로 크게 뻗는 넓은 검기 호
+    const extra = extrasOf('sword', e.vfxTier);
+    if (extra) {
+      this._play('slash', e.x, e.y, {
+        size: TILE * 1.9 * tier.size * extra.arc, from: 0.6, ms: 220, delay: 40, color, alpha: extra.alpha, angle, spin: 0.5,
+      });
+    }
   }
 
   /** 연쇄 파쇄: 맞은 블록에서 옆 블록으로 번지는 번개 */
@@ -186,6 +216,9 @@ class SpritePool {
 }
 
 const tierOf = (n = 1) => VFX_TIERS[Math.min(VFX_TIERS.length, Math.max(1, n)) - 1];
+
+/** 3~4등급 추가 연출 설정. 2등급 이하면 null */
+const extrasOf = (weaponId, n = 1) => (n >= 3 ? VFX_TIER_EXTRAS[weaponId][Math.min(n, 4) - 3] : null);
 
 /** 때린 쪽으로 gap칸 나온 접점과, 맞은 곳에서 때린 쪽을 보는 각도 */
 function contact({ x, y, fromX, fromY }, gap) {

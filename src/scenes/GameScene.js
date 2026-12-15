@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import { GameState } from '../core/GameState.js';
 import { summon, rallyAt, clearRally, buyRelic, chooseRelic, resetMastery } from '../core/commands.js';
-import { SaveStorage } from '../core/saveStorage.js';
 import { cleanProgress, afterRun, chooseStage, addLoot } from '../core/metaProgress.js';
+import { cleanForge, buildEquipment } from '../core/forgeLogic.js';
+import { getSave } from './sharedSave.js';
 import { STAGES, DEFAULT_STAGE } from '../data/stages.js';
 import { MATERIALS } from '../data/materials.js';
 import { TILE, COLORS, RARITY_VIEW, THEME_VIEW, toCell } from '../view/theme.js';
@@ -26,18 +27,15 @@ const DEFEAT_DELAY_MS = 900;
 const VIEW_TRIM = TILE * 4; // 바깥 빈 땅을 잘라 덩어리를 크게 보여 준다
 const HIT_SOUNDS = { pickaxe: 'hitPickaxe', sword: 'hitSword', mage: 'hitMage', hammer: 'hitHammer' };
 
-let save = null; // 장면을 다시 시작해도 같은 세이브를 쓴다 (저장소가 막혀 있어도 접속 중에는 유지)
-
 export class GameScene extends Phaser.Scene {
   constructor() {
     super('GameScene');
   }
 
-  /** @param data restart({ stage })로 넘긴 다음 판 스테이지 번호 */
+  /** @param data 로비 출격이나 restart({ stage })로 넘긴 스테이지 번호 */
   create(data) {
     createTextures(this);
-    save ??= new SaveStorage(browserStorage());
-    this.save = save;
+    this.save = getSave();
     this.runSaved = false;
     this.skipSave = false;
     const progress = cleanProgress(this.save.get('progress'));
@@ -46,6 +44,7 @@ export class GameScene extends Phaser.Scene {
 
     this.state = new GameState({
       stage: STAGES[DEFAULT_STAGE], stageNumber, seed: Math.floor(Math.random() * 2 ** 32), mastery: this.save.get('mastery', {}),
+      equipment: buildEquipment(cleanForge(this.save.get('forge'))), // 로비에서 장착한 대장간 장비
     });
     const look = THEME_VIEW[this.state.stage.theme.id];
     this.cameras.main.setBackgroundColor(look.ground);
@@ -67,6 +66,7 @@ export class GameScene extends Phaser.Scene {
       onChooseRelic: (id) => this.state.applyCommand(chooseRelic(id)),
       onNextStage: () => this._startStage(this.state.stage.number + 1),
       onRetry: () => this._startStage(this.state.stage.number),
+      onLobby: () => this._toLobby(),
       onResetMastery: () => {
         this.state.applyCommand(resetMastery());
         this._saveMastery();
@@ -84,9 +84,9 @@ export class GameScene extends Phaser.Scene {
       onImportSave: (text) => {
         const result = this.save.importText(text);
         if (result.ok) {
-          // 지금 판의 숙련도로 덮어쓰지 않도록 저장을 건너뛰고 새 판을 연다
+          // 지금 판의 숙련도로 덮어쓰지 않도록 저장을 건너뛰고 로비로 간다
           this.skipSave = true;
-          this.time.delayedCall(900, () => this.scene.restart());
+          this.time.delayedCall(900, () => this.scene.start('LobbyScene'));
         }
         return result;
       },
@@ -129,6 +129,12 @@ export class GameScene extends Phaser.Scene {
     this.healthBars.update(units, result === 'clear' ? [] : monsters, tickAlpha);
     this.rallyView.update(isOver ? null : rally, time);
     this.hud.update(this.state);
+  }
+
+  /** 판 도중이면 이번 판 재료는 잃는다 (숙련도는 저장). 확인은 HudView가 받는다 */
+  _toLobby() {
+    this._saveMastery();
+    this.scene.start('LobbyScene');
   }
 
   _startStage(stageNumber) {
@@ -220,7 +226,7 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'lootGained':
           // 룬과 보스 재료만 알린다 (지역 재료는 결과 화면에서)
-          if (MATERIALS[e.id].kind === 'rune' || ['golemCore', 'guardianHeart'].includes(e.id)) this.hud.toastLoot(e);
+          if (['rune', 'special'].includes(MATERIALS[e.id].kind) || MATERIALS[e.id].boss) this.hud.toastLoot(e);
           break;
         case 'cleared':
           this._finishRun();
@@ -303,14 +309,5 @@ export class GameScene extends Phaser.Scene {
     const cam = this.cameras.main;
     cam.setZoom(Math.min(width, height) / (this.worldSize - VIEW_TRIM));
     cam.centerOn(this.worldSize / 2, this.worldSize / 2);
-  }
-}
-
-/** 브라우저 설정에 따라 접근만 해도 오류가 날 수 있다 */
-function browserStorage() {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
   }
 }

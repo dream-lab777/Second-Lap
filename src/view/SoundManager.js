@@ -151,4 +151,14 @@ const RECIPES = {
   clear: { ms: 1300, make: (s, t) => s.notes(t, [semi(0), semi(4), semi(7), semi(12), semi(16), semi(19), semi(24)], { stepMs: 90, ms: 380, gain: 0.18 }) },
   defeat: { ms: 1100, make: (s, t) => s.notes(t, [semi(0), semi(-2), semi(-5), semi(-9)], { stepMs: 220, ms: 400, type: 'sine', gain: 0.18 }) },
   click: { ms: 40, make: (s, t) => s.tone(t, { freq: 1500, ms: 30, type: 'square', gain: 0.03 }) },
+  // 대장간 (로비)
+  anvil: { ms: 300, make: (s, t) => {
+    s.tone(t, { freq: 1760, slide: 1600, ms: 260, type: 'triangle', gain: 0.12 });
+    s.tone(t, { freq: 2637, ms: 180, type: 'sine', gain: 0.06 });
+    s.hiss(t, { ms: 90, freq: 4000, gain: 0.12 });
+  } },
+  enhanceFail: { ms: 400, make: (s, t) => {
+    s.tone(t, { freq: 220, slide: 110, ms: 350, type: 'sawtooth', gain: 0.1 });
+    s.hiss(t, { ms: 200, freq: 600, slide: 200, gain: 0.12 });
+  } },
 };

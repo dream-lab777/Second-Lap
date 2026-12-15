@@ -3,9 +3,9 @@ import { RELICS, RELIC_STARS } from '../data/relics.js';
 import { RARITIES, STAT_LIMITS, VFX, SUMMON, PASSIVE_SHARDS_PER_SEC } from '../data/balance.js';
 
 /**
- * 4단계 대장간 장비용 훅. 유물과 같은 모양({ weapon?, mods })의 객체를 슬롯에 넣으면 합산된다.
- * 제작품 데이터만 늘리면 되고 이 파일은 고칠 필요가 없다. 슬롯 이름은 자유.
- * 예: { sword: { weapon: 'sword', mods: { monsterDamageAdd: 3, vfxTier: 3, vfxElement: 'fire' } } }
+ * 대장간 장비용 훅. 유물과 같은 모양({ weapon?, mods })의 객체를 슬롯에 넣으면 합산된다.
+ * 4단계부터 core/forgeLogic.js의 buildEquipment()가 장착 장비(강화·룬 포함)를 이 모양으로 만들어 준다.
+ * 예: { 'sword:weapon': { weapon: 'sword', mods: { monsterDamageAdd: 3, vfxTier: 3 } } }
  */
 export const EMPTY_EQUIPMENT = Object.freeze({});
 
@@ -98,6 +98,8 @@ export function calcUnitStats({
     splash: weapon.splash,
     damageTakenMul: Math.max(STAT_LIMITS.minDamageTakenMul, m.damageTakenMul ?? 1),
     healOnKill: m.healOnKillAdd ?? 0,
+    // 장비·룬의 보스 추가 피해. 판 전체 유물(거인 사냥꾼)의 bossDamagePctAdd와 따로 센다
+    bossDamageMul: 1 + (m.bossHitPctAdd ?? 0),
     bonusShardChance: m.bonusShardChanceAdd ?? 0,
     breakChainChance: m.breakChainChanceAdd ?? 0,
     slow: slowOf(m),

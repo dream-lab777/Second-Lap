@@ -333,9 +333,9 @@ describe('유물 20종과 등급', () => {
 });
 
 describe('재료와 룬', () => {
-  it('드롭 표의 id는 모두 정의된 재료이고, 재료는 지역 4·부산물 4·룬 6종이다', () => {
+  it('드롭 표의 id는 모두 정의된 재료이고, 재료는 지역 4·부산물 4·룬 6종·특수 1종이다', () => {
     const kinds = Object.values(MATERIALS).reduce((acc, m) => ({ ...acc, [m.kind]: (acc[m.kind] ?? 0) + 1 }), {});
-    expect(kinds).toEqual({ region: 4, byproduct: 4, rune: 6 });
+    expect(kinds).toEqual({ region: 4, byproduct: 4, rune: 6, special: 1 });
     const ids = [...DROPS.midBlock, ...DROPS.clear, ...Object.values(DROPS.monsters).flat()].map((d) => d.id);
     for (const id of ids) expect(id.startsWith('theme.') || !!MATERIALS[id]).toBe(true);
     for (const theme of Object.values(THEMES)) expect([MATERIALS[theme.material].kind, MATERIALS[theme.rune].kind]).toEqual(['region', 'rune']);

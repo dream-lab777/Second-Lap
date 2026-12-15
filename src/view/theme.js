@@ -66,9 +66,21 @@ export const VFX_TIERS = [
   { size: 1.9, layers: 4, particles: 3, bouncePx: 18, shake: 0.0036 },
 ];
 
+/**
+ * 3~4등급(대장간 장비)에서만 붙는 추가 연출. 인덱스 0 = 3등급, 1 = 4등급
+ * hammer: 균열 장판 크기(칸)·유지 시간, 강한 팝업 크기 / mage: 연쇄 폭발 수와 간격
+ * pickaxe: 파쇄 섬광 크기와 추가 파편 / sword: 넓은 검기 호 크기 배율과 투명도
+ */
+export const VFX_TIER_EXTRAS = {
+  hammer: [{ crack: 2.6, crackMs: 650, pop: 1.6 }, { crack: 3.4, crackMs: 900, pop: 2.2 }],
+  mage: [{ chain: 2, gapMs: 80, spread: 0.7 }, { chain: 3, gapMs: 70, spread: 0.9 }],
+  pickaxe: [{ flash: 1.4, debris: 4 }, { flash: 1.9, debris: 7 }],
+  sword: [{ arc: 1.5, alpha: 0.55 }, { arc: 1.9, alpha: 0.7 }],
+};
+
 /** 동시에 보일 수 있는 이펙트 수 상한 (성능) */
 export const VFX_LIMITS = {
-  sprites: { ring: 48, puff: 24, slash: 32, star: 64, bolt: 16 },
+  sprites: { ring: 48, puff: 24, slash: 32, star: 64, bolt: 16, crack: 12 },
   particles: 400,
   shakeGapMs: 400,
 };

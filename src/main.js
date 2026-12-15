@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GameScene } from './scenes/GameScene.js';
+import { LobbyScene } from './scenes/LobbyScene.js';
 import { COLORS } from './view/theme.js';
 
 const game = new Phaser.Game({
@@ -8,7 +9,7 @@ const game = new Phaser.Game({
   backgroundColor: COLORS.ground,
   scale: { mode: Phaser.Scale.RESIZE },
   disableContextMenu: true, // 우클릭은 집결 해제에 사용
-  scene: [GameScene],
+  scene: [LobbyScene, GameScene], // 처음에는 베이스캠프 로비
 });
 
 if (import.meta.env.DEV) window.__game = game; // 개발 중 콘솔 확인용

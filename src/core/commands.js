@@ -13,3 +13,21 @@ export const clearRally = () => ({ type: CommandType.CLEAR_RALLY });
 export const buyRelic = () => ({ type: CommandType.BUY_RELIC });
 export const chooseRelic = (relicId) => ({ type: CommandType.CHOOSE_RELIC, relicId });
 export const resetMastery = () => ({ type: CommandType.RESET_MASTERY });
+
+// 로비 대장간 입력. core/forgeLogic.js의 applyForgeCommand()에 전달한다
+export const ForgeCommandType = {
+  CRAFT: 'CRAFT', ENHANCE: 'ENHANCE', SOCKET_RUNE: 'SOCKET_RUNE', EXTRACT_RUNE: 'EXTRACT_RUNE',
+  DISMANTLE: 'DISMANTLE', EQUIP: 'EQUIP', UNEQUIP: 'UNEQUIP',
+};
+
+/** 무기는 이때 소켓 수(1~3)가 한 번 정해진다 */
+export const craftItem = (recipeId) => ({ type: ForgeCommandType.CRAFT, recipeId });
+export const enhanceItem = (itemId) => ({ type: ForgeCommandType.ENHANCE, itemId });
+/** 빈 소켓에 룬을 박는다 (무료) */
+export const socketRune = (itemId, index, runeId) => ({ type: ForgeCommandType.SOCKET_RUNE, itemId, index, runeId });
+/** 박힌 룬을 룬 추출석 1개를 써서 꺼낸다 */
+export const extractRune = (itemId, index) => ({ type: ForgeCommandType.EXTRACT_RUNE, itemId, index });
+/** destroyRunes: 박힌 룬과 함께 분해해도 된다고 확인받았을 때 true */
+export const dismantleItem = (itemId, destroyRunes = false) => ({ type: ForgeCommandType.DISMANTLE, itemId, destroyRunes });
+export const equipItem = (classId, itemId) => ({ type: ForgeCommandType.EQUIP, classId, itemId });
+export const unequipItem = (classId, slot) => ({ type: ForgeCommandType.UNEQUIP, classId, slot });
