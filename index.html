@@ -16,6 +16,12 @@
       <p id="hint">덩어리를 누르면 소인들이 그쪽으로 몰려갑니다</p>
       <div id="toasts" role="status"></div>
     </div>
+    <ul id="loot-hud" aria-label="이번 판 전리품"></ul>
+    <div id="loot-fly" aria-hidden="true"></div>
+    <div id="merge-bar" hidden>
+      <div id="merge-classes"></div>
+      <button id="merge-all" type="button" title="모든 병종을 낮은 등급부터 되는 만큼 합칩니다"><b>일괄 합체</b></button>
+    </div>
     <footer id="hud">
       <dl class="stats">
         <div><dt>파편 <span id="income"></span></dt><dd id="shards">0</dd></div>
@@ -29,6 +35,7 @@
       <button id="mastery-open" type="button" title="무기별 숙련도 자세히 보기"></button>
       <button id="mute" type="button" aria-pressed="false" title="효과음 끄기/켜기">🔊</button>
       <button id="to-lobby" type="button" title="베이스캠프로 돌아가기">⛺</button>
+      <button id="dmg-toggle" type="button" aria-pressed="true" title="피해 숫자 끄기">123</button>
     </footer>
     <section id="relic-modal" class="overlay" role="dialog" aria-modal="true" aria-labelledby="relic-title" tabindex="-1" hidden>
       <h2 id="relic-title">유물 발견! 하나를 고르세요</h2>
@@ -94,7 +101,21 @@
       <section id="lobby-settings" class="overlay" role="dialog" aria-modal="true" aria-labelledby="lobby-settings-title" hidden>
         <h2 id="lobby-settings-title">설정</h2>
         <section class="save-box">
-          <h3>세이브 옮기기</h3>
+          <h3>화면</h3>
+          <label class="check"><input id="lobby-dmg" type="checkbox" /> 전투 중 피해 숫자 표시</label>
+        </section>
+        <section class="save-box">
+          <h3>저장 슬롯</h3>
+          <p>지금 진행 상황을 슬롯에 복사해 둡니다. 자동 저장은 그대로 계속됩니다</p>
+          <div id="lobby-slots" class="slots"></div>
+          <div class="foot">
+            <button type="button" data-action="file-save">파일로 저장 (.json)</button>
+            <button type="button" data-action="file-load">파일에서 불러오기</button>
+            <input id="lobby-file" type="file" accept=".json,application/json,text/plain" hidden />
+          </div>
+        </section>
+        <section class="save-box">
+          <h3>세이브 옮기기 (문자열)</h3>
           <p>숙련도, 스테이지, 재료, 대장간 장비(소켓·강화·도감 포함)를 문자열로 내보내 다른 기기에 붙여 넣을 수 있습니다</p>
           <textarea id="lobby-save-text" rows="4" spellcheck="false" aria-label="세이브 문자열"></textarea>
           <div class="foot">

@@ -3,7 +3,7 @@ import { RELICS, RELIC_STARS } from '../data/relics.js';
 import { MASTERY, MASTERY_PER_LEVEL } from '../data/mastery.js';
 import { MATERIALS } from '../data/materials.js';
 import { RARITIES, SUMMON } from '../data/balance.js';
-import { relicMods } from '../core/statCalculator.js';
+import { relicMods, abilitiesOf } from '../core/statCalculator.js';
 import { RARITY_VIEW, WEAPON_COLORS, STAR_COLORS, THEME_VIEW, cssColor } from './theme.js';
 
 const TOAST_MS = 3000;
@@ -23,6 +23,7 @@ export const relicText = ({ id, star }) => RELICS[id].desc(relicMods(id, star));
 export class HudView {
   constructor({
     onSummon, onBuyRelic, onChooseRelic, onNextStage, onRetry, onLobby, onResetMastery, onToggleMute, onExportSave, onImportSave,
+    onMerge, onToggleDamage,
   }) {
     this.onChooseRelic = onChooseRelic;
     this.onResetMastery = onResetMastery;
@@ -59,6 +60,21 @@ export class HudView {
       return undefined;
     };
     $('mute').onclick = () => this.setMuted(onToggleMute());
+    $('dmg-toggle').onclick = () => this.setDamageNumbers(onToggleDamage());
+
+    // 3합체: 병종별 버튼과 일괄 합체. 합칠 수 있을 때만 보인다
+    $('merge-all').onclick = () => onMerge(null);
+    this.mergeButtons = Object.values(WEAPONS).map(({ id, name }) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.style.setProperty('--weapon', weaponColor(id));
+      button.innerHTML = `<b>${name}</b> 합체 <span></span>`;
+      button.title = `${name} 같은 등급 3명 → 한 단계 위 1명`;
+      button.onclick = () => onMerge(id);
+      return { id, button, count: button.querySelector('span') };
+    });
+    $('merge-classes').replaceChildren(...this.mergeButtons.map((m) => m.button));
+    this.shownMerge = '';
     $('mastery-open').onclick = () => this._openMastery();
     $('mastery-close').onclick = () => this._closeMastery();
     $('mastery-modal').onkeydown = (e) => {
@@ -84,12 +100,19 @@ export class HudView {
     return !$('mastery-modal').hidden;
   }
 
-  /** 스테이지 번호와 테마 표시. 테마 색을 바탕에 입힌다 */
-  setStage({ number, theme, bosses }) {
-    $('stage-name').textContent = `스테이지 ${number}`;
-    $('stage-theme').textContent = `${theme.name} · ${theme.desc}${bosses.length ? ' · 보스 출현' : ''}`;
+  /** 스테이지 번호와 테마 표시. 테마 색을 바탕에 입힌다. 토벌전이면 토벌전 이름 */
+  setStage({ number, theme, bosses, raid, map }) {
+    $('stage-name').textContent = raid ? raid.name : `스테이지 ${number}`;
+    $('stage-theme').textContent = raid
+      ? '보스를 쓰러뜨리면 클리어 · 호위 포탑 주의'
+      : `${map ? `${map.sizeName} ` : ''}${theme.name} · ${theme.desc}${bosses.length ? ' · 보스 출현' : ''}`;
     $('stage-label').style.setProperty('--accent', cssColor(THEME_VIEW[theme.id].accent));
     document.body.style.setProperty('--ground', cssColor(THEME_VIEW[theme.id].ground));
+  }
+
+  setDamageNumbers(on) {
+    $('dmg-toggle').setAttribute('aria-pressed', String(on));
+    $('dmg-toggle').title = on ? '피해 숫자 끄기' : '피해 숫자 켜기';
   }
 
   setMuted(muted) {
@@ -119,9 +142,36 @@ export class HudView {
       const width = `${Math.floor(info.ratio * 100)}%`;
       if (fill.style.width !== width) fill.style.width = width;
     }
+    this._showMerge(state);
     if (state.relicOffer !== this.shownOffer) this._showOffer(state);
     if (state.relics.length !== this.shownRelics) this._showRelics(state.relics);
     this._showBosses(state.isOver ? [] : state.bosses);
+  }
+
+  // ── 3합체 ────────────────────────────────────────────
+
+  _showMerge(state) {
+    const counts = state.canMerge() ? state.mergeCounts() : {};
+    const key = this.mergeButtons.map((m) => counts[m.id] ?? 0).join();
+    if (key === this.shownMerge) return;
+    this.shownMerge = key;
+    $('merge-bar').hidden = !state.canMerge();
+    document.body.style.setProperty('--hud-h', `${$('hud').offsetHeight}px`);
+    for (const { id, button, count } of this.mergeButtons) {
+      const n = counts[id] ?? 0;
+      button.hidden = n === 0;
+      count.textContent = n > 1 ? `×${n}` : '';
+    }
+  }
+
+  toastMerge({ unit }) {
+    const ability = abilitiesOf(unit.weapon, unit.rarity).at(-1);
+    this._toast(cssColor(RARITY_VIEW[unit.rarity - 1].color), `${RARITIES[unit.rarity - 1].name} ${unit.weapon.name} 합체!`,
+      ability ? `[${ability.name}] ${ability.desc}` : '체력과 피해가 올랐습니다');
+  }
+
+  toastCore() {
+    this._toast('#ffd75e', '코어 발견!', '빛나는 코어를 부수면 해체 완료');
   }
 
   // ── 보스 체력 바 ─────────────────────────────────────
@@ -272,7 +322,8 @@ export class HudView {
   }
 
   toastUnit({ rarity, weapon }) {
-    this._toast(cssColor(RARITY_VIEW[rarity - 1].color), `${RARITIES[rarity - 1].name} 등장!`, `${weapon.name} 소인`);
+    const ability = abilitiesOf(weapon, rarity).at(-1);
+    this._toast(cssColor(RARITY_VIEW[rarity - 1].color), `${RARITIES[rarity - 1].name} 등장!`, `${weapon.name} 소인${ability ? ` · [${ability.name}]` : ''}`);
   }
 
   toastBoss(monsters) {
@@ -301,9 +352,13 @@ export class HudView {
   /** @param totals 판이 끝난 뒤의 재료 총 보유량 */
   showResult(state, totals) {
     const won = state.result === 'clear';
+    const { raid } = state.stage;
     $('mastery-modal').hidden = true;
+    $('merge-bar').hidden = true;
     $('result').classList.toggle('defeat', !won);
-    $('result-title').textContent = won ? `스테이지 ${state.stage.number} 해체 완료!` : '해체단 전멸';
+    $('result-title').textContent = raid
+      ? (won ? `${raid.name} 성공!` : '토벌 실패')
+      : (won ? `스테이지 ${state.stage.number} 해체 완료!` : '해체단 전멸');
     $('result-lead').textContent = won
       ? `소인 ${state.units.length}명이 살아남았습니다`
       : '소인도, 새로 부를 파편도 없습니다. 숙련도와 얻은 재료는 그대로 남아 있습니다. 로비 대장간에서 장비를 갖춰 보세요';
@@ -321,9 +376,9 @@ export class HudView {
         + ` <small>보유 ${totals[id] ?? n}</small></li>`).join('')}</ul>`
       : '<h3>이번 판 획득</h3><p>얻은 재료가 없습니다</p>';
 
-    $('next-stage').hidden = !won;
+    $('next-stage').hidden = !won || !!raid;
     $('next-stage').textContent = `다음 스테이지 (${state.stage.number + 1})`;
-    $('restart').textContent = won ? '현재 스테이지 재도전' : '다시 도전하기';
+    $('restart').textContent = raid ? '토벌전 다시 도전' : won ? '현재 스테이지 재도전' : '다시 도전하기';
     $('result').hidden = false;
     (won ? $('next-stage') : $('restart')).focus();
   }
@@ -334,6 +389,7 @@ function oddsText() {
   const total = Object.values(WEAPONS).reduce((sum, w) => sum + w.summonWeight, 0);
   const weapons = Object.values(WEAPONS).map((w) => `${w.name} ${Math.round((w.summonWeight / total) * 100)}%`);
   const rarities = RARITIES.map((r) => `${r.name} ${Math.round(r.chance * 100)}%`);
+  // 같은 병종·같은 등급 3명을 합치면 한 단계 위가 된다 (영웅·전설은 특수 능력)
   return `${weapons.join(', ')}\n기본 희귀도: ${rarities.join(', ')}`;
 }
 

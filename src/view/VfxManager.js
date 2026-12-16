@@ -1,4 +1,6 @@
-import { TILE, MAGIC_VFX, VFX_TIERS, VFX_TIER_EXTRAS, VFX_LIMITS, vfxColor, toWorld } from './theme.js';
+import {
+  TILE, MAGIC_VFX, VFX_TIERS, VFX_TIER_EXTRAS, VFX_LIMITS, TURRET_VIEW, RARITY_VIEW, vfxColor, toWorld,
+} from './theme.js';
 import { ImpactThrottle } from './ImpactThrottle.js';
 
 /**
@@ -34,6 +36,10 @@ export class VfxManager {
     this.motes = particles('chip', {
       speed: { min: 50, max: 130 }, lifespan: { min: 140, max: 280 }, scale: { start: 0.7, end: 0.1 }, alpha: { start: 0.7, end: 0 },
     });
+    // 레이저 포탑의 조준선과 광선. 매 프레임 다시 그린다
+    this.lines = scene.add.graphics().setDepth(6.6).setBlendMode('ADD');
+    this.aims = []; // { turret, unit, leftMs, ms }
+    this.beams = []; // { x1, y1, x2, y2, leftMs }
     this.debris = particles('chip', {
       speed: { min: 60, max: 210 }, lifespan: { min: 260, max: 560 }, scale: { start: 1.3, end: 0.2 },
       rotate: { start: 0, end: 360 }, gravityY: 320, tint: [0x9b95b3, 0x76708f, 0xcfc6b4],
@@ -147,10 +153,105 @@ export class VfxManager {
     this._burst(this.sparks, e.x, e.y, 4 * tier.particles, color);
   }
 
+  // ── 희귀도 특수 능력 (MVP 4.5A) ─────────────────────────
+
+  /** [회전 베기] 소인 둘레를 한 바퀴 도는 검기 */
+  cleave(e) {
+    const tier = tierOf(e.vfxTier);
+    const color = vfxColor('sword', e.vfxElement);
+    for (let i = 0; i < 3; i++) {
+      this._play('slash', e.x, e.y, { size: TILE * e.reach * 2.2, from: 0.7, ms: 220, delay: i * 40, color, angle: (i * Math.PI * 2) / 3, spin: 2 });
+    }
+    this._rings(e.x, e.y, TILE * e.reach * 2.4, 220, 1, color, 0.5 * tier.size);
+  }
+
+  /** [균열 파쇄] 부순 자리에서 옆 블록으로 번지는 균열 */
+  shatter(e) {
+    const color = vfxColor('pickaxe', e.vfxElement);
+    for (const t of e.targets) {
+      const angle = Math.atan2(t.y - e.y, t.x - e.x);
+      this._play('bolt', (e.x + t.x) / 2, (e.y + t.y) / 2, { size: TILE * 1.3, from: 1, ms: 200, color, angle });
+    }
+    this._play('crack', e.x, e.y, { size: TILE * 2, from: 0.8, ms: 380, color, alpha: 0.7 });
+  }
+
+  /** [지휘관 오라] 검기 반격: 소인에서 공격한 적까지 날아가는 베기 */
+  counterWave(e) {
+    const color = vfxColor('sword', e.vfxElement);
+    const angle = Math.atan2(e.y - e.fromY, e.x - e.fromX);
+    this._play('bolt', (e.fromX + e.x) / 2, (e.fromY + e.y) / 2, { size: TILE * Math.max(1, Math.hypot(e.x - e.fromX, e.y - e.fromY)), from: 1, ms: 200, color, angle });
+    this._play('slash', e.x, e.y, { size: TILE * 2.4, from: 0.6, ms: 200, color: 0xffd75e, angle, spin: 1 });
+  }
+
+  /** [충격파 강화] 기절한 몬스터 머리 위 별 */
+  stunned(monster) {
+    this._play('star', monster.x, monster.y - 0.6, { size: TILE * 0.9, ms: 420, color: 0xfff3a0, spin: 3 });
+  }
+
+  /** 3합체: 가운데서 빛 기둥과 등급 색 고리 */
+  merge(e) {
+    const color = RARITY_VIEW[e.rarity - 1].color;
+    this._rings(e.x, e.y, TILE * (2.5 + e.rarity * 0.6), 420, 2, color);
+    this._play('star', e.x, e.y, { size: TILE * (1.6 + e.rarity * 0.3), from: 0.2, ms: 380, delay: 260, color: 0xffffff });
+    this._burst(this.sparks, e.x, e.y, 10 + e.rarity * 4, color);
+  }
+
+  // ── 레이저 포탑 ────────────────────────────────────────
+
+  /** 조준 시작: 포탑에서 목표 소인까지 붉은 조준선 (경고) */
+  turretAim(e) {
+    this.aims = this.aims.filter((a) => a.turret !== e.turret);
+    this.aims.push({ turret: e.turret, unit: e.unit, leftMs: e.sec * 1000, ms: e.sec * 1000 });
+  }
+
+  turretCancel(turret) {
+    this.aims = this.aims.filter((a) => a.turret !== turret);
+  }
+
+  /** 광선 발사: 굵은 빛줄기와 맞은 자리 불꽃 */
+  turretBeam(e) {
+    this.turretCancel(e.turret);
+    this.beams.push({ x1: e.turret.x, y1: e.turret.y, x2: e.x, y2: e.y, leftMs: TURRET_VIEW.beamMs });
+    this._play('star', e.x, e.y, { size: TILE * 1.2, ms: 160, color: TURRET_VIEW.beam });
+    this._burst(this.sparks, e.x, e.y, 6, TURRET_VIEW.beam);
+  }
+
+  /** 포탑 파괴: 금속 파편과 주변 연쇄 충격 */
+  turretDestroyed(e) {
+    this._rings(e.x, e.y, TILE * (e.radius * 2 + 1.5), 320, 2, TURRET_VIEW.beam);
+    this._burst(this.debris, e.x, e.y, 16);
+    this._burst(this.sparks, e.x, e.y, 12, TURRET_VIEW.beam);
+  }
+
+  _drawLines(deltaMs) {
+    const g = this.lines.clear();
+    for (const a of this.aims) {
+      a.leftMs -= deltaMs;
+      if (!a.unit.alive || !a.turret.alive) a.leftMs = 0;
+      if (a.leftMs <= 0) continue;
+      const t = 1 - a.leftMs / a.ms;
+      const blink = 0.35 + 0.45 * Math.abs(Math.sin(t * Math.PI * (2 + t * 6)));
+      g.lineStyle(TURRET_VIEW.aimWidth, TURRET_VIEW.aim, blink);
+      g.lineBetween(toWorld(a.turret.x), toWorld(a.turret.y), toWorld(a.unit.x), toWorld(a.unit.y));
+      g.strokeCircle(toWorld(a.unit.x), toWorld(a.unit.y), TILE * (0.6 - t * 0.25));
+    }
+    this.aims = this.aims.filter((a) => a.leftMs > 0);
+    for (const b of this.beams) {
+      b.leftMs -= deltaMs;
+      const k = Math.max(0, b.leftMs / TURRET_VIEW.beamMs);
+      g.lineStyle(TURRET_VIEW.beamWidth * k, TURRET_VIEW.beam, k);
+      g.lineBetween(toWorld(b.x1), toWorld(b.y1), toWorld(b.x2), toWorld(b.y2));
+      g.lineStyle(TURRET_VIEW.beamWidth * 0.35 * k, TURRET_VIEW.core, k);
+      g.lineBetween(toWorld(b.x1), toWorld(b.y1), toWorld(b.x2), toWorld(b.y2));
+    }
+    this.beams = this.beams.filter((b) => b.leftMs > 0);
+  }
+
   update(deltaMs) {
     this.clockMs += deltaMs;
     this.shakeWaitMs = Math.max(0, this.shakeWaitMs - deltaMs);
     for (const pool of Object.values(this.pools)) pool.update(deltaMs);
+    this._drawLines(deltaMs);
   }
 
   _play(key, x, y, options) {

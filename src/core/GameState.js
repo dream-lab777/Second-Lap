@@ -1,27 +1,31 @@
 import { Unit } from './Unit.js';
 import { Monster } from './Monster.js';
 import { Projectile } from './Projectile.js';
+import { Turret } from './Turret.js';
 import { MasteryTracker } from './MasteryTracker.js';
 import { CommandType } from './commands.js';
 import { chooseTarget } from './targeting.js';
 import { tracePath, tracePathToStart } from './pathfinding.js';
-import { generateStage, shuffle } from './stageGenerator.js';
+import { generateStage, generateRaid, shuffle } from './stageGenerator.js';
 import { calcUnitStats, calcGlobalStats, relicStarChances, EMPTY_EQUIPMENT } from './statCalculator.js';
-import { stageInfo } from './stageProgress.js';
+import { stageInfo, raidInfo } from './stageProgress.js';
 import { createRng, pickWeighted } from './rng.js';
 import { WEAPONS } from '../data/weapons.js';
 import { MONSTERS, NESTS } from '../data/monsters.js';
 import { MASTERY } from '../data/mastery.js';
 import { RELICS, RELIC_CHOICES, RELIC_SHOP } from '../data/relics.js';
 import { DROPS } from '../data/materials.js';
+import { TURRETS } from '../data/turrets.js';
+import { CORE_HINT } from '../data/stages.js';
 import {
-  TICK_MS, START_SHARDS, START_UNITS, UNIT_CAP, BLOCK_TYPES, RALLY_CLEAR_RADIUS, COMBAT,
+  TICK_MS, START_SHARDS, START_UNITS, UNIT_CAP, BLOCK_TYPES, RALLY_CLEAR_RADIUS, COMBAT, RARITIES, MERGE,
 } from '../data/balance.js';
 
 const WEAPON_LIST = Object.values(WEAPONS);
 const SUMMON_WEIGHTS = WEAPON_LIST.map((w) => w.summonWeight);
 const READY = 1e-9; // 부동소수 오차를 감안한 '공격 준비 끝' 기준
 const DIR4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const DIR8 = [...DIR4, [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
 /** 타격 이벤트에 싣는 연출 정보. attacker는 소인 또는 투사체 */
 const vfxOf = ({ weapon, stats }) => ({ weaponId: weapon.id, vfxTier: stats.vfxTier, vfxElement: stats.vfxElement });
@@ -38,15 +42,20 @@ export class GameState {
    * @param {object} options
    * stageNumber: 스테이지 번호(1부터). 테마, 체력 배율, 보스가 정해진다.
    * grid를 주면 스테이지 생성을 건너뛴다 (테스트용). mastery는 이전 판까지의 숙련도 누적 점수
+   * stage를 생략하면 스테이지 번호에 맞는 맵(크기·실루엣·포탑 수)을 쓴다 (stageProgress.mapLayout)
+   * raid: 보스 토벌전 id (data/stages.js의 RAIDS). 주면 스테이지 대신 토벌전 경기장으로 시작한다
    */
   constructor({
-    stage, stageNumber = 1, grid, seed = 1, startUnits = START_UNITS, startShards = START_SHARDS,
-    equipment = EMPTY_EQUIPMENT, mastery = {},
+    stage, stageNumber = 1, grid, seed = 1, startUnits = START_UNITS, startShards,
+    equipment = EMPTY_EQUIPMENT, mastery = {}, raid = null,
   }) {
     this.rng = createRng(seed);
-    this.stage = stageInfo(stageNumber);
-    this.grid = grid ?? generateStage(stage, this.rng, this.stage.blockHpMul);
-    this.shards = startShards;
+    this.stage = (raid && raidInfo(raid)) || stageInfo(stageNumber);
+    const { raid: raidDef } = this.stage;
+    if (grid) this.grid = grid;
+    else if (raidDef) this.grid = generateRaid(raidDef, this.rng, this.stage.blockHpMul);
+    else this.grid = generateStage(stage ? { ...this.stage.map, ...stage } : this.stage.map, this.rng, this.stage.blockHpMul);
+    this.shards = startShards ?? raidDef?.startShards ?? START_SHARDS;
     this.units = [];
     this.monsters = [];
     this.projectiles = [];
@@ -69,7 +78,17 @@ export class GameState {
     this.vents = []; // 경고 중인 지열 분출 { x, y, leftSec }
     this._gimmickSec = 0;
     this._coreRing = coreRing(this.grid);
-    this._bossesDue = this.stage.bosses.length > 0;
+    this._bossesDue = this.stage.bosses.length > 0 && !raidDef;
+    this.turrets = this.grid.blocks.filter((b) => b && BLOCK_TYPES[b.type].turret).map((block) => new Turret({
+      id: 0, block, def: TURRETS[BLOCK_TYPES[block.type].turret], damageMul: this.stage.monsterDamageMul,
+    }));
+    this.coreCenter = this.grid.coreCenter ?? centerOf(this.grid, 'core');
+    this.coreRevealed = false; // 코어 블록이 하나라도 노출됐는지
+    this._hintSec = 0;
+    this._hintFrom = null; // 마지막 신호 뒤로 코어 근처에서 부서진 블록 위치
+    this._auras = [];
+    this._strongHit = false; // 연타·반격처럼 강한 한 방 (피해 숫자 강조용)
+    this._shattering = false;
     this._offersWaiting = 0;
     this._passiveBank = 0;
     this._bonusBank = 0;
@@ -77,10 +96,22 @@ export class GameState {
     this._crowd = new Map(); // 블록 index → 노리는 소인 수
     this._events = [];
     this._accumulatorMs = 0;
+    for (const t of this.turrets) t.id = this._nextId++;
 
     for (const { weapon, count, rarity = 1 } of startUnits) {
       for (let i = 0; i < count; i++) this._spawnAtEdge(WEAPONS[weapon], rarity);
     }
+    if (raidDef) {
+      // 토벌전: 보스가 경기장 가운데에 바로 나타난다
+      const { x, y } = this.grid.arenaCenter;
+      this._events.push({ type: 'bossSpawned', monsters: this._spawnMonsters(this.stage.bosses, x, y) });
+    }
+    this._refreshTurrets();
+    this._checkCoreRevealed();
+  }
+
+  get isRaid() {
+    return !!this.stage.raid;
   }
 
   get isOver() {
@@ -130,6 +161,7 @@ export class GameState {
       case CommandType.BUY_RELIC: return this._buyRelic();
       case CommandType.RALLY: return this._setRally(cmd);
       case CommandType.CLEAR_RALLY: return this._clearRally();
+      case CommandType.MERGE: return this._merge(cmd.weaponId ?? null);
       default: return false;
     }
   }
@@ -159,13 +191,17 @@ export class GameState {
       m.prevX = m.x;
       m.prevY = m.y;
     }
+    this._auras = this.units.filter((u) => u.alive && u.stats.aura);
     this.units.forEach((u) => this._stepUnit(u, dtSec));
     this.projectiles.forEach((p) => this._stepProjectile(p, dtSec));
     this.monsters.forEach((m) => this._stepMonster(m, dtSec));
+    this.turrets.forEach((t) => this._stepTurret(t, dtSec));
     this._stepGimmick(dtSec);
+    this._stepCoreHint(dtSec);
     this.units = this.units.filter((u) => u.alive);
     this.monsters = this.monsters.filter((m) => m.alive);
     this.projectiles = this.projectiles.filter((p) => !p.landed);
+    this.turrets = this.turrets.filter((t) => t.alive);
     if (this.isOver) return;
 
     this._passiveBank += this.globals.passivePerSec * dtSec;
@@ -190,6 +226,7 @@ export class GameState {
     // 틱보다 잘게 줄어든 공격 간격도 반영되도록 남은 시간을 다음 공격으로 넘긴다
     unit.cooldown = Math.max(-dtSec, unit.cooldown - dtSec);
     unit.repathLeft -= dtSec;
+    unit.counterLeft = Math.max(0, unit.counterLeft - dtSec);
 
     const foe = this._pickFoe(unit);
     if (foe) {
@@ -250,6 +287,10 @@ export class GameState {
   _dig(unit, dtSec) {
     // 노리던 블록이 다른 소인에게 부서졌으면 새로 고른다
     if (unit.target && unit.target.hp <= 0) this._release(unit);
+    // 포탑 사냥꾼(검/방패)은 깨어난 포탑이 생기면 하던 일을 놓고 그쪽으로 간다
+    if (unit.target && unit.weapon.huntsTurrets && !this._isActiveTurret(unit.target) && this._activeTurretBlocks().size) {
+      this._release(unit);
+    }
     if (!unit.target && !this._retarget(unit)) return;
 
     // 원거리 무기는 사거리 안에 들어오면 멈춰 서서 쏜다
@@ -259,7 +300,10 @@ export class GameState {
   }
 
   _retarget(unit) {
-    const choice = chooseTarget(this.grid, unit.cell, this.rally, (i) => this._crowd.get(i) ?? 0);
+    const crowdOf = (i) => this._crowd.get(i) ?? 0;
+    const turrets = this._activeTurretBlocks();
+    const choice = (unit.weapon.huntsTurrets && turrets.size && chooseTarget(this.grid, unit.cell, null, crowdOf, (i) => turrets.has(i)))
+      || chooseTarget(this.grid, unit.cell, this.rally, crowdOf, null, turrets);
     if (!choice) return false;
     unit.assign(choice);
     this._crowd.set(choice.block.index, (this._crowd.get(choice.block.index) ?? 0) + 1);
@@ -277,19 +321,68 @@ export class GameState {
 
   /** @param aim 블록 또는 몬스터 */
   _attack(unit, aim) {
-    unit.cooldown += unit.stats.attackIntervalSec;
+    const { stats } = unit;
+    unit.cooldown += stats.attackIntervalSec;
+    unit.hits++;
+    // [고속 연타]·[대지 강타] every번째 공격은 강한 한 방
+    const combo = stats.combo && unit.hits % stats.combo.every === 0 ? stats.combo : null;
+    const splash = stats.splash + (combo?.splashAdd ?? 0);
     this._events.push({
       type: 'strike', unitId: unit.id, x: aim.x, y: aim.y, fromX: unit.x, fromY: unit.y,
-      onMonster: aim instanceof Monster, splash: unit.stats.splash, ...vfxOf(unit),
+      onMonster: aim instanceof Monster, splash, combo: !!combo, ...vfxOf(unit),
     });
-    if (unit.stats.range) {
-      this.projectiles.push(new Projectile({ id: this._nextId++, shooter: unit, aim }));
+    if (stats.range) {
+      this._shoot(unit, aim);
       return;
     }
-    if (unit.stats.splash) this._damageArea(aim, unit.stats.splash, 1, unit);
-    else this._damageOne(aim, unit);
-    const { chain } = unit.stats;
+    this._strongHit = !!combo;
+    const hits = combo?.hits ?? 1;
+    for (let i = 0; i < hits; i++) {
+      if (aim.hp <= 0) break;
+      if (splash) this._damageArea(aim, splash, 1, unit);
+      else this._damageOne(aim, unit);
+    }
+    this._strongHit = false;
+    if (stats.cleave && (aim instanceof Monster || this._isActiveTurret(aim))) this._cleave(unit, aim);
+    const { chain } = stats;
     if (chain && !(aim instanceof Monster)) this._chain(unit, aim, chain.chance, chain.damage);
+  }
+
+  /** 마법탄 발사. [이중 영창]이면 옆 목표로 갈라지는 여러 발, 한 발 피해는 shotDamageMul배 */
+  _shoot(unit, aim) {
+    const { shots, shotDamageMul } = unit.stats;
+    const aims = [aim];
+    for (let i = 1; i < shots; i++) aims.push(this._nearbyAim(aim, aims) ?? aim);
+    aims.forEach((target, i) => {
+      this.projectiles.push(new Projectile({
+        id: this._nextId++, shooter: unit, aim: target, damageMul: shotDamageMul, spread: shots > 1 ? (i - (shots - 1) / 2) * 0.35 : 0,
+      }));
+    });
+  }
+
+  /** aim 옆의 다른 목표: 몬스터면 2칸 안의 다른 몬스터, 블록이면 맞닿은 노출 블록 */
+  _nearbyAim(aim, taken) {
+    if (aim instanceof Monster) {
+      return this.monsters.find((m) => m.alive && !taken.includes(m) && m.distanceTo(aim) <= 2) ?? null;
+    }
+    for (const [dx, dy] of DIR8) {
+      const b = this.grid.blockAt(aim.x + dx, aim.y + dy);
+      if (b && !taken.includes(b) && this.grid.exposed.has(b.index)) return b;
+    }
+    return null;
+  }
+
+  /** [회전 베기] 주변의 다른 적(몬스터·깨어난 포탑)까지 함께 벤다 */
+  _cleave(unit, aim) {
+    const { count, reach } = unit.stats.cleave;
+    const near = (p) => unit.distanceTo(p) <= reach + (p.def?.bodyRadius ?? 0);
+    const others = [
+      ...this.monsters.filter((m) => m.alive && m !== aim && near(m)),
+      ...this.turrets.filter((t) => t.active && t.alive && t.block !== aim && near(t)).map((t) => t.block),
+    ].sort((a, b) => unit.distanceTo(a) - unit.distanceTo(b)).slice(0, count - 1);
+    if (others.length === 0) return;
+    this._events.push({ type: 'cleave', unitId: unit.id, x: unit.x, y: unit.y, reach, ...vfxOf(unit) });
+    for (const target of others) this._damageOne(target, unit);
   }
 
   _stepProjectile(projectile, dtSec) {
@@ -342,25 +435,61 @@ export class GameState {
     if (this.isOver) return;
     const target = this.grid.blockAt(x, y);
     if (!target) return;
-    const layer = BLOCK_TYPES[target.type].layer;
-    const hit = this.grid.damage(x, y, layer === 'core' ? amount * this.globals.coreDamageMul : amount);
+    const type = BLOCK_TYPES[target.type];
+    const { layer } = type;
+    let dealt = amount;
+    if (layer === 'core') dealt *= this.globals.coreDamageMul;
+    if (type.turret) dealt *= attacker.stats.turretDamageMul ?? 1;
+    const before = target.hp;
+    const hit = this.grid.damage(x, y, dealt);
     const { block, destroyed } = hit;
     this._events.push({ type: destroyed ? 'blockDestroyed' : 'blockHit', block, fromX: attacker.x, fromY: attacker.y });
+    this._damageNumber(block, before - Math.max(0, block.hp), attacker, !!type.turret, `b${block.index}`);
     if (!destroyed) return;
 
     this.blocksDestroyed++;
-    this._gainShards(BLOCK_TYPES[block.type].shards);
+    this._gainShards(type.shards);
     if (this.rng() < attacker.stats.bonusShardChance) this.shards += 1;
     this._train(attacker.weapon.id, 'blocks');
     if (layer === 'mid') this._rollDrops(DROPS.midBlock, block);
     if (block.type === 'relic') this._rollDrops(DROPS.relicBlock, block);
-    const { breakChainChance, blockDamage } = attacker.stats;
+    this._noteCoreDig(block);
+    const { breakChainChance, blockDamage, shatter } = attacker.stats;
     if (breakChainChance > 0) this._chain(attacker, block, breakChainChance, blockDamage);
+    if (shatter && !this._shattering) this._shatter(attacker, block, shatter);
 
     if (block.type === 'relic') this._offersWaiting++;
     if (NESTS[block.type]) this._hatch(block);
+    if (type.turret) this._turretDestroyed(block, attacker);
+    this._refreshTurrets();
     this._checkBosses();
+    this._checkCoreRevealed();
     if (block.type === 'core' && this.grid.remaining.core === 0) this._clear();
+  }
+
+  /** 코어 블록이 처음 노출되면 진짜 모습이 드러나고 탐지 신호가 멈춘다 */
+  _checkCoreRevealed() {
+    if (this.coreRevealed || !this._coreRing.some((i) => this.grid.blocks[i]?.type === 'core' && this.grid.exposed.has(i))) return;
+    this.coreRevealed = true;
+    this._events.push({ type: 'coreRevealed', x: this.coreCenter?.x, y: this.coreCenter?.y });
+  }
+
+  /** [균열 파쇄] 부순 블록과 맞닿은 노출 블록 몇 개에 충격파. 충격파로 부서진 블록은 다시 퍼지지 않는다 */
+  _shatter(attacker, block, { count, ratio }) {
+    const around = DIR8.map(([dx, dy]) => this.grid.blockAt(block.x + dx, block.y + dy))
+      .filter((b) => b && this.grid.exposed.has(b.index)).slice(0, count);
+    if (around.length === 0) return;
+    this._events.push({ type: 'shattered', x: block.x, y: block.y, targets: around.map((b) => ({ x: b.x, y: b.y })), ...vfxOf(attacker) });
+    this._shattering = true;
+    for (const b of around) this._damageBlock(b.x, b.y, attacker.stats.blockDamage * ratio, attacker);
+    this._shattering = false;
+  }
+
+  /** 떠오르는 피해 숫자용 이벤트. heavy: 포탑·보스처럼 단단한 대상 */
+  _damageNumber(at, amount, attacker, heavy, key) {
+    if (!(amount > 0)) return;
+    const strong = this._strongHit || (attacker.rarity ?? 1) >= 3;
+    this._events.push({ type: 'damage', key, x: at.x, y: at.y, amount, strong, heavy });
   }
 
   _damageMonster(monster, amount, attacker) {
@@ -369,7 +498,9 @@ export class GameState {
     const dealt = Math.min(monster.hp, amount * bossMul);
     monster.hp = Math.max(0, monster.hp - dealt);
     this._events.push({ type: 'monsterHit', monster });
+    this._damageNumber(monster, dealt, attacker, monster.isBoss, `m${monster.id}`);
     if (attacker.stats.slow) monster.slow(attacker.stats.slow);
+    if (attacker.stats.stun) this._stun(monster, attacker);
     this._train(attacker.weapon.id, 'monsterDamage', dealt);
     if (monster.alive) return;
 
@@ -378,20 +509,78 @@ export class GameState {
     this._events.push({ type: 'monsterDied', monster });
     this._gainShards(monster.def.shards);
     this._train(attacker.weapon.id, 'kills');
-    this._rollDrops(DROPS.monsters[monster.def.id] ?? [], monster);
+    // 토벌전 보스는 처치 드롭 대신 클리어 보상(RAIDS.drops)을 준다
+    if (!(this.isRaid && monster.isBoss)) this._rollDrops(DROPS.monsters[monster.def.id] ?? [], monster);
     if (attacker instanceof Unit) attacker.heal(attacker.stats.healOnKill);
     const chance = this.globals.spawnOnKillChance;
     const free = Math.floor(chance) + (this.rng() < chance % 1 ? 1 : 0);
     for (let i = 0; i < free; i++) this._spawn(this._rollWeapon(), this._rollRarity(), monster.cell.x, monster.cell.y);
+    if (this.isRaid && monster.isBoss && this.bosses.length === 0) this._clear();
   }
 
-  _damageUnit(unit, amount) {
+  /** [충격파 강화] 기절과 넉백. 보스는 밀리지 않는다. 기절이 끝난 뒤 잠깐은 다시 기절하지 않는다 */
+  _stun(monster, attacker) {
+    if (!monster.alive || monster.stunLeft > 0 || monster.stunGuard > 0) return;
+    const { sec, knockback, guardSec } = attacker.stats.stun;
+    monster.stunLeft = sec;
+    monster.stunGuard = sec + guardSec;
+    monster.path = [];
+    if (!monster.isBoss && knockback > 0) {
+      const dx = monster.x - attacker.x;
+      const dy = monster.y - attacker.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = monster.x + (dx / len) * knockback;
+      const ny = monster.y + (dy / len) * knockback;
+      if (this.grid.isOpen(Math.round(nx), Math.round(ny))) {
+        monster.x = nx;
+        monster.y = ny;
+        monster.cell = { x: Math.round(nx), y: Math.round(ny) };
+      }
+    }
+    this._events.push({ type: 'monsterStunned', monster, sec });
+  }
+
+  /**
+   * 소인이 맞는다. 보호막이 먼저 막고, 주변 [지휘관 오라]가 피해를 줄인다.
+   * @param source 공격한 몬스터나 포탑 ([지휘관 오라] 검기 반격 대상). 지열처럼 없으면 null
+   */
+  _damageUnit(unit, amount, source = null) {
     if (!unit.alive) return;
-    unit.hp = Math.max(0, unit.hp - amount * unit.stats.damageTakenMul);
+    let left = amount * unit.stats.damageTakenMul * this._auraMul(unit);
+    if (unit.shield > 0) {
+      const absorbed = Math.min(unit.shield, left);
+      unit.shield -= absorbed;
+      left -= absorbed;
+    }
+    unit.hp = Math.max(0, unit.hp - left);
     this._events.push({ type: 'unitHit', unit });
-    if (unit.alive) return;
+    if (unit.alive) {
+      if (source && unit.stats.counter) this._counter(unit, source);
+      return;
+    }
     this._release(unit);
     this._events.push({ type: 'unitDied', unit });
+  }
+
+  /** 주변(자신 제외) [지휘관 오라] 중 가장 강한 피해 감소 */
+  _auraMul(unit) {
+    let mul = 1;
+    for (const a of this._auras) {
+      if (a !== unit && a.alive && a.distanceTo(unit) <= a.stats.aura.radius) mul = Math.min(mul, a.stats.aura.damageTakenMul);
+    }
+    return mul;
+  }
+
+  /** [지휘관 오라] 맞으면 공격한 적에게 검기를 날린다 (재사용 대기 있음) */
+  _counter(unit, source) {
+    const { ratio, range, cooldownSec } = unit.stats.counter;
+    if (unit.counterLeft > 0 || !source.alive || unit.distanceTo(source) > range) return;
+    unit.counterLeft = cooldownSec;
+    this._events.push({ type: 'counterWave', unitId: unit.id, fromX: unit.x, fromY: unit.y, x: source.x, y: source.y, ...vfxOf(unit) });
+    this._strongHit = true;
+    if (source instanceof Monster) this._damageMonster(source, unit.stats.monsterDamage * ratio, unit);
+    else this._damageBlock(source.x, source.y, unit.stats.monsterDamage * ratio, unit);
+    this._strongHit = false;
   }
 
   _gainShards(base) {
@@ -410,8 +599,12 @@ export class GameState {
 
   _clear() {
     this.result = 'clear';
-    this._rollDrops(DROPS.clear, null);
-    if (this.stage.bosses.length === 0) this._rollDrops(DROPS.clearNoBoss, null);
+    if (this.isRaid) {
+      this._rollDrops(this.stage.raid.drops, null);
+    } else {
+      this._rollDrops(DROPS.clear, null);
+      if (this.stage.bosses.length === 0) this._rollDrops(DROPS.clearNoBoss, null);
+    }
     this._events.push({ type: 'cleared' });
   }
 
@@ -471,6 +664,12 @@ export class GameState {
 
   _stepMonster(monster, dtSec) {
     if (!monster.alive || this.isOver) return;
+    monster.stunGuard = Math.max(0, monster.stunGuard - dtSec);
+    if (monster.stunLeft > 0) {
+      monster.stunLeft = Math.max(0, monster.stunLeft - dtSec);
+      monster.attacking = false;
+      return;
+    }
     monster.cooldown = Math.max(0, monster.cooldown - dtSec);
     monster.repathLeft -= dtSec;
     if (monster.repathLeft <= 0 || !monster.prey?.alive) {
@@ -485,9 +684,9 @@ export class GameState {
         monster.cooldown = def.attackIntervalSec;
         this._events.push({ type: 'monsterStrike', monsterId: monster.id, x: prey.x, y: prey.y, splash: def.splash ?? 0 });
         if (def.splash) {
-          for (const u of this.units) if (u.alive && u.distanceTo(prey) <= def.splash) this._damageUnit(u, monster.damage);
+          for (const u of this.units) if (u.alive && u.distanceTo(prey) <= def.splash) this._damageUnit(u, monster.damage, monster);
         } else {
-          this._damageUnit(prey, monster.damage);
+          this._damageUnit(prey, monster.damage, monster);
         }
       }
     } else if (prey) {
@@ -514,6 +713,103 @@ export class GameState {
     if (!prey) return;
     const path = tracePath(this.grid, prev, this.grid.index(prey.cell.x, prey.cell.y));
     monster.path = [...path.slice(0, -1), { x: prey.x, y: prey.y }];
+  }
+
+  // ── 레이저 포탑 ──────────────────────────────────────
+
+  /** 노출된 포탑을 깨운다 (블록이 부서질 때마다 확인) */
+  _refreshTurrets() {
+    for (const t of this.turrets) {
+      if (t.active || !t.alive || !this.grid.exposed.has(t.block.index)) continue;
+      t.active = true;
+      t.cooldown = t.def.aimSec; // 깨어나자마자 쏘지는 않는다
+      this._events.push({ type: 'turretActivated', turret: t });
+      // 사거리 안에서 파던 소인은 다시 골라 포탑부터 부수게 한다
+      for (const u of this.units) if (u.alive && u.target && t.distanceTo(u) <= t.def.range + 1) this._release(u);
+    }
+  }
+
+  _isActiveTurret(block) {
+    return this.turrets.some((t) => t.block === block && t.active && t.alive);
+  }
+
+  /** 깨어 있는 포탑 블록 index (검/방패 우선 목표) */
+  _activeTurretBlocks() {
+    return new Set(this.turrets.filter((t) => t.active && t.alive).map((t) => t.block.index));
+  }
+
+  /** 쿨다운이 끝나면 사거리 안 가장 가까운 소인을 aimSec 동안 조준하고 광선을 쏜다 */
+  _stepTurret(turret, dtSec) {
+    if (!turret.active || !turret.alive || this.isOver) return;
+    const { def } = turret;
+    if (turret.aim) {
+      turret.aimLeft -= dtSec;
+      if (turret.aimLeft > READY) return;
+      const target = turret.aim;
+      turret.aim = null;
+      turret.cooldown = def.intervalSec - def.aimSec;
+      if (!target.alive || turret.distanceTo(target) > def.range + def.lockLeeway) {
+        this._events.push({ type: 'turretMissed', turret });
+        return;
+      }
+      this._events.push({ type: 'turretFired', turret, x: target.x, y: target.y });
+      this._damageUnit(target, turret.damage, turret);
+      return;
+    }
+    turret.cooldown = Math.max(0, turret.cooldown - dtSec);
+    if (turret.cooldown > READY) return;
+    let best = null;
+    let bestDist = def.range;
+    for (const u of this.units) {
+      const d = u.alive ? turret.distanceTo(u) : Infinity;
+      if (d <= bestDist) {
+        bestDist = d;
+        best = u;
+      }
+    }
+    if (!best) return;
+    turret.aim = best;
+    turret.aimLeft = def.aimSec;
+    this._events.push({ type: 'turretAiming', turret, unit: best, sec: def.aimSec });
+  }
+
+  /** 포탑 파괴: 주변 블록 연쇄 피해, 지역 재료 1~2개 */
+  _turretDestroyed(block, attacker) {
+    const turret = this.turrets.find((t) => t.block === block);
+    if (turret) turret.aim = null;
+    this._rollDrops(DROPS.turret, block);
+    const { radius, damage } = TURRETS[BLOCK_TYPES[block.type].turret].burst;
+    this._events.push({ type: 'turretDestroyed', x: block.x, y: block.y, radius });
+    for (let y = block.y - radius; y <= block.y + radius; y++) {
+      for (let x = block.x - radius; x <= block.x + radius; x++) {
+        if (x !== block.x || y !== block.y) this._damageBlock(x, y, damage * this.stage.blockHpMul, attacker);
+      }
+    }
+  }
+
+  // ── 코어 탐지 신호 ────────────────────────────────────
+
+  /** 코어 근처(CORE_HINT.radius칸 안)에서 블록이 부서지면 기억해 둔다 */
+  _noteCoreDig(block) {
+    if (this.coreRevealed || !this.coreCenter) return;
+    if (Math.hypot(block.x - this.coreCenter.x, block.y - this.coreCenter.y) <= CORE_HINT.radius) this._hintFrom = { x: block.x, y: block.y };
+  }
+
+  /** everySec마다: 코어 근처를 부쉈거나 파고 있는 소인이 있으면 코어 쪽을 가리키는 신호 */
+  _stepCoreHint(dtSec) {
+    if (this.coreRevealed || !this.coreCenter || this.isOver) return;
+    this._hintSec += dtSec;
+    if (this._hintSec + READY < CORE_HINT.everySec) return;
+    this._hintSec -= CORE_HINT.everySec;
+    const c = this.coreCenter;
+    let from = this._hintFrom;
+    if (!from) {
+      const digger = this.units.find((u) => u.alive && u.attacking && u.target
+        && Math.hypot(u.target.x - c.x, u.target.y - c.y) <= CORE_HINT.radius);
+      if (digger) from = { x: digger.target.x, y: digger.target.y };
+    }
+    this._hintFrom = null;
+    if (from) this._events.push({ type: 'coreHint', x: from.x, y: from.y, coreX: c.x, coreY: c.y });
   }
 
   // ── 덩어리 테마 기믹 ───────────────────────────────────
@@ -561,7 +857,7 @@ export class GameState {
       if (vent.leftSec > READY) continue;
       this._events.push({ type: 'ventErupted', x: vent.x, y: vent.y, radius });
       for (const u of this.units) {
-        if (u.alive && u.distanceTo(vent) <= radius) this._damageUnit(u, damage * this.stage.monsterDamageMul);
+        if (u.alive && u.distanceTo(vent) <= radius) this._damageUnit(u, damage * this.stage.monsterDamageMul, null);
       }
     }
     this.vents = this.vents.filter((v) => v.leftSec > READY);
@@ -649,12 +945,70 @@ export class GameState {
   }
 
   _spawn(weapon, rarity, x, y) {
-    if (this.units.length >= UNIT_CAP) return;
+    if (this.units.length >= UNIT_CAP) return null;
     const unit = new Unit({
       id: this._nextId++, weapon, rarity, stats: this._statsFor(weapon, rarity), x, y, rng: this.rng,
     });
+    unit.shield = unit.stats.shield; // [회전 베기] 소환·합체 보호막
     this.units.push(unit);
     this._events.push({ type: 'unitSpawned', unit });
+    return unit;
+  }
+
+  // ── 3합체 ────────────────────────────────────────────
+
+  /** 병종별로 지금 할 수 있는 합체 횟수 (연쇄 합체는 세지 않는다). HUD 버튼용 */
+  mergeCounts() {
+    const out = {};
+    for (const id of Object.keys(WEAPONS)) {
+      let n = 0;
+      for (let r = 1; r < RARITIES.length; r++) {
+        n += Math.floor(this.units.filter((u) => u.alive && u.weapon.id === id && u.rarity === r).length / MERGE.count);
+      }
+      out[id] = n;
+    }
+    return out;
+  }
+
+  canMerge(weaponId = null) {
+    if (this.isOver || this.isPaused) return false;
+    const counts = this.mergeCounts();
+    return weaponId ? counts[weaponId] > 0 : Object.values(counts).some((n) => n > 0);
+  }
+
+  /**
+   * 같은 병종·같은 등급 MERGE.count명 → 한 단계 위 1명. 낮은 등급부터 되는 만큼 반복한다 (연쇄 포함).
+   * weaponId가 null이면 모든 병종. 새 소인은 세 명의 가운데에 가장 가까운 자리에서 나온다
+   */
+  _merge(weaponId) {
+    if (!this.canMerge(weaponId)) return false;
+    const ids = weaponId ? [weaponId] : Object.keys(WEAPONS);
+    for (const id of ids) {
+      for (let rarity = 1; rarity < RARITIES.length; rarity++) {
+        for (;;) {
+          const group = this.units.filter((u) => u.alive && u.weapon.id === id && u.rarity === rarity);
+          if (group.length < MERGE.count) break;
+          // 가장 오래된 소인과 그에게 가장 가까운 소인들을 묶는다
+          const [anchor, ...rest] = group.sort((a, b) => a.id - b.id);
+          const picked = [anchor, ...rest.sort((a, b) => anchor.distanceTo(a) - anchor.distanceTo(b)).slice(0, MERGE.count - 1)];
+          const cx = picked.reduce((s, u) => s + u.x, 0) / picked.length;
+          const cy = picked.reduce((s, u) => s + u.y, 0) / picked.length;
+          const spot = [...picked].sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy))[0];
+          for (const u of picked) {
+            this._release(u);
+            u.hp = 0;
+          }
+          this.units = this.units.filter((u) => !picked.includes(u));
+          const unit = this._spawn(WEAPONS[id], rarity + 1, spot.x, spot.y);
+          unit.cell = { ...spot.cell };
+          this._events.push({
+            type: 'unitsMerged', unit, rarity: rarity + 1, weaponId: id,
+            from: picked.map((u) => ({ id: u.id, x: u.x, y: u.y })), x: spot.x, y: spot.y,
+          });
+        }
+      }
+    }
+    return true;
   }
 
   _setRally({ x, y }) {
@@ -676,6 +1030,16 @@ export class GameState {
   _redirectAll() {
     for (const unit of this.units) this._release(unit);
   }
+}
+
+/** 그 종류 블록들의 가운데 칸 (테스트용 격자처럼 coreCenter가 없을 때). 없으면 null */
+function centerOf(grid, type) {
+  const list = grid.blocks.filter((b) => b?.type === type);
+  if (list.length === 0) return null;
+  return {
+    x: Math.round(list.reduce((s, b) => s + b.x, 0) / list.length),
+    y: Math.round(list.reduce((s, b) => s + b.y, 0) / list.length),
+  };
 }
 
 /**

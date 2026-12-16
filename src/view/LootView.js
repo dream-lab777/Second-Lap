@@ -1,0 +1,100 @@
+import { MATERIALS } from '../data/materials.js';
+import { MATERIAL_VIEW, toWorld, cssColor } from './theme.js';
+
+const $ = (id) => document.getElementById(id);
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** 재료 아이콘 색과 글자 (이름 첫 글자) */
+export function materialIcon(id) {
+  const m = MATERIALS[id];
+  const color = MATERIAL_VIEW.ids[id] ?? MATERIAL_VIEW.kinds[m.kind];
+  return `<i class="mat-icon ${m.kind}" style="--mat:${cssColor(color)}">${m.name[0]}</i>`;
+}
+
+/**
+ * 이번 판 전리품 표시 (MVP 4.5A).
+ * 떨어진 자리에 아이콘이 튀어 올랐다가 popMs 뒤 포물선을 그리며 오른쪽 위 전리품 칸으로 날아간다.
+ * 도착하면 그 재료의 숫자가 늘고 통통 튄다. 위치가 없는 보상(클리어 보상)은 바로 더한다
+ */
+export class LootView {
+  constructor(scene) {
+    this.scene = scene;
+    this.counts = {};
+    this.layer = $('loot-fly');
+    this.list = $('loot-hud');
+    this.layer.replaceChildren();
+    this.list.replaceChildren();
+  }
+
+  /** @param e core의 lootGained 이벤트 { id, count, x, y } */
+  gain(e) {
+    if (e.x === null || calm) {
+      this._add(e.id, e.count);
+      return;
+    }
+    const from = this._screenOf(e.x, e.y);
+    const icon = document.createElement('span');
+    icon.className = 'loot-drop';
+    icon.innerHTML = `${materialIcon(e.id)}${e.count > 1 ? `<b>×${e.count}</b>` : ''}`;
+    icon.style.left = `${from.x}px`;
+    icon.style.top = `${from.y}px`;
+    this.layer.append(icon);
+    const to = this._slotOf(e.id);
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const lift = -Math.max(60, Math.abs(dx) * 0.25);
+    icon.animate([
+      { transform: 'translate(-50%, -50%) scale(0.4)', opacity: 0 },
+      { transform: 'translate(-50%, -110%) scale(1.15)', opacity: 1, offset: 0.12 },
+      { transform: 'translate(-50%, -80%) scale(1)', opacity: 1, offset: 0.4 },
+    ], { duration: MATERIAL_VIEW.popMs, easing: 'ease-out', fill: 'forwards' }).finished.then(() => {
+      if (!icon.isConnected) return undefined;
+      const fly = icon.animate([
+        { transform: 'translate(-50%, -80%) scale(1)' },
+        { transform: `translate(calc(-50% + ${dx * 0.5}px), calc(-80% + ${dy * 0.5 + lift}px)) scale(0.9)`, offset: 0.5 },
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.6)`, opacity: 0.9 },
+      ], { duration: MATERIAL_VIEW.flyMs, easing: 'ease-in', fill: 'forwards' });
+      return fly.finished.then(() => {
+        icon.remove();
+        this._add(e.id, e.count);
+      });
+    }).catch(() => icon.remove());
+  }
+
+  /** 판이 끝나 장면을 떠날 때 날아가던 아이콘을 지운다 */
+  clear() {
+    this.layer.replaceChildren();
+  }
+
+  _add(id, count) {
+    this.counts[id] = (this.counts[id] ?? 0) + count;
+    let row = this.list.querySelector(`[data-id="${id}"]`);
+    if (!row) {
+      row = document.createElement('li');
+      row.dataset.id = id;
+      row.title = MATERIALS[id].name;
+      row.innerHTML = `${materialIcon(id)}<span>× <b></b></span>`;
+      this.list.append(row);
+    }
+    row.querySelector('b').textContent = this.counts[id];
+    row.classList.remove('bump');
+    void row.offsetWidth; // 애니메이션 다시 시작
+    row.classList.add('bump');
+  }
+
+  /** 월드 칸 좌표 → 화면(페이지) 좌표 */
+  _screenOf(x, y) {
+    const cam = this.scene.cameras.main;
+    const rect = this.scene.game.canvas.getBoundingClientRect();
+    const sx = (toWorld(x) - cam.worldView.x) * cam.zoom;
+    const sy = (toWorld(y) - cam.worldView.y) * cam.zoom;
+    return { x: rect.left + sx * (rect.width / cam.width), y: rect.top + sy * (rect.height / cam.height) };
+  }
+
+  /** 날아갈 곳: 그 재료 칸, 아직 없으면 전리품 목록 맨 아래 */
+  _slotOf(id) {
+    const row = this.list.querySelector(`[data-id="${id}"] .mat-icon`);
+    const rect = (row ?? this.list).getBoundingClientRect();
+    return row ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : { x: rect.left + 16, y: rect.bottom + 14 };
+  }
+}

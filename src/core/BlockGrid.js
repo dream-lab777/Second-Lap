@@ -15,6 +15,7 @@ export class BlockGrid {
     this.exposed = new Set(); // 노출된 블록 index
     this.remaining = {}; // 종류별 남은 블록 수
     this.version = 0; // 열린 칸이 바뀔 때마다 증가 (길찾기 캐시 무효화용)
+    this.coreCenter = null; // 숨긴 3×3 코어의 가운데 칸 { x, y } (stageGenerator가 정한다)
   }
 
   index(x, y) {
@@ -66,7 +67,7 @@ export class BlockGrid {
 
   /**
    * 블록 하나에 피해. 부서지면 열린 칸과 노출 블록을 갱신한다.
-   * 아직 노출되지 않은 유물·둥지는 체력 1 아래로 내려가지 않는다.
+   * 아직 노출되지 않은 유물·둥지·포탑은 체력 1 아래로 내려가지 않는다.
    * @returns {{ block: object, destroyed: boolean } | null} 블록이 없으면 null
    */
   damage(x, y, amount) {

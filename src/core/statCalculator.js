@@ -70,6 +70,19 @@ function masteryMods(weaponId, level) {
   ];
 }
 
+/** 희귀도 특수 능력 (weapons.js의 abilities). 전설은 영웅 능력도 함께 가진다 */
+export function abilityMods(weapon, rarity) {
+  return Object.entries(weapon.abilities ?? {})
+    .filter(([need]) => rarity >= Number(need))
+    .sort(([a], [b]) => Number(a) - Number(b))
+    .map(([, ability]) => ability.mods);
+}
+
+/** 이 희귀도에서 가진 특수 능력 목록 (이름·설명 표시용) */
+export function abilitiesOf(weapon, rarity) {
+  return Object.entries(weapon.abilities ?? {}).filter(([need]) => rarity >= Number(need)).map(([, ability]) => ability);
+}
+
 /**
  * 유닛 한 명의 최종 스탯.
  * (무기 + 덧셈 보정) × (1 + 유물 % 합계) × 곱셈 보정 × 희귀도 배율
@@ -83,13 +96,15 @@ export function calcUnitStats({
     ...collectMods(relics, equipment, weapon.id),
     ...collectMods(relics, equipment, undefined),
     ...fieldModsFor(fieldMods, weapon),
+    ...abilityMods(weapon, rarity),
   ]);
   const rank = RARITIES[rarity - 1];
   const damage = (1 + (m.damagePctAdd ?? 0)) * m.damageMul * rank.statMul;
   const chainChance = Math.min(STAT_LIMITS.maxChainChance, m.chainChanceAdd ?? 0);
 
+  const maxHp = (weapon.hp + (m.hpAdd ?? 0)) * (1 + (m.hpPctAdd ?? 0)) * (m.hpMul ?? 1) * rank.statMul;
   return {
-    maxHp: (weapon.hp + (m.hpAdd ?? 0)) * (1 + (m.hpPctAdd ?? 0)) * (m.hpMul ?? 1) * rank.statMul,
+    maxHp,
     blockDamage: (weapon.blockDamage + (m.blockDamageAdd ?? 0)) * (m.blockDamageMul ?? 1) * damage,
     monsterDamage: (weapon.monsterDamage + (m.monsterDamageAdd ?? 0)) * (m.monsterDamageMul ?? 1) * damage,
     attackIntervalSec: Math.max(STAT_LIMITS.minAttackIntervalSec, weapon.attackIntervalSec * m.attackIntervalMul),
@@ -105,6 +120,17 @@ export function calcUnitStats({
     slow: slowOf(m),
     blast: blastOf(m),
     chain: chainChance > 0 ? { chance: chainChance, damage: m.chainDamageAdd ?? 0 } : null,
+    // ── 희귀도 특수 능력 (MVP 4.5A) ──
+    shots: 1 + (m.extraShotsAdd ?? 0),
+    shotDamageMul: m.shotDamageMul ?? 1,
+    combo: m.combo ?? null,
+    shatter: m.shatter ?? null,
+    stun: m.stun ?? null,
+    turretDamageMul: m.turretDamageMul ?? 1,
+    cleave: m.cleave ?? null,
+    shield: maxHp * (m.shieldPctAdd ?? 0),
+    aura: m.aura ?? null,
+    counter: m.counter ?? null,
     vfxTier: Math.min(VFX.maxTier, Math.max(rank.vfxTier, m.vfxTier ?? 0)),
     vfxElement: m.vfxElement ?? VFX.defaultElement,
   };

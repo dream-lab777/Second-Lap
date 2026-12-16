@@ -4,12 +4,76 @@ export const STAGES = {
     id: 'lump',
     name: '미확인 덩어리',
     gridSize: 25,
-    radius: 11.3, // 평균 반지름
+    radius: 11.3, // 평균 반지름 (격자 25 기준. 큰 맵은 radiusRatio로 늘린다)
+    radiusRatio: 0.452, // 반지름 = 격자 크기 × 이 값
     wobble: 0.9, // 외곽이 울퉁불퉁한 정도 (비정형)
-    rockRatio: 0.64, // 중심에서 외곽까지의 비율이 이보다 작으면 중층
+    rockRatio: 0.64, // 외피 두께 = 반지름 × (1 - rockRatio). 외곽에서 이보다 깊으면 중층
     coreHalf: 1, // 1 = 3×3 코어
+    coreDepth: 0.7, // 코어는 바깥에서 가장 깊은 자리 깊이의 이 비율 이상인 곳 중 무작위 (얕으면 보스가 너무 일찍 나온다)
     buried: { relic: 3, nest: 3, eliteNest: 2 }, // 중층에 묻는 특수 블록 수
     buriedSpacing: 3, // 특수 블록끼리 떨어지는 최소 칸 수
+    turrets: [0, 0], // 레이저 포탑 수 [최소, 최대]. 스테이지별 수는 MAP_SIZES
+    turretSpacing: 5, // 포탑끼리 떨어지는 최소 칸 수
+    silhouette: 'round',
+  },
+};
+
+/**
+ * 스테이지 번호별 맵 크기 (MVP 4.5A). 위에서부터 처음 맞는 규칙을 쓴다.
+ * every 스테이지마다 offset번째 (5, 15, 25... 대형 / 10, 20, 30... 초대형)
+ * buried·turrets는 그 크기에서 묻는 특수 블록과 포탑 수
+ */
+export const MAP_SIZES = [
+  { every: 10, offset: 0, name: '초대형', gridSize: 35, buried: { relic: 5, nest: 3, eliteNest: 2 }, turrets: [4, 5] },
+  { every: 10, offset: 5, name: '대형', gridSize: 31, buried: { relic: 4, nest: 3, eliteNest: 2 }, turrets: [2, 3] },
+  { every: 1, offset: 0, name: '보통', gridSize: 25, buried: { relic: 3, nest: 3, eliteNest: 2 }, turrets: [1, 2] },
+];
+
+/**
+ * 덩어리 실루엣 6종. 스테이지 번호 순서대로 SILHOUETTE_CYCLE을 돈다 (테마 4종과 엇갈려 조합이 바뀐다).
+ * 모양 계산은 core/stageGenerator.js의 SHAPES가 id별로 맡는다. 수치는 반지름 R에 대한 비율
+ * shellMul: 외피 두께 배율 (팔다리가 가는 모양은 얇게 해서 중층이 남게 한다)
+ */
+export const SILHOUETTES = {
+  round: { id: 'round', name: '불규칙 암석', shellMul: 1 },
+  chest: { id: 'chest', name: '거대 보물상자', shellMul: 0.85, halfW: 0.92, halfH: 0.7, knob: 0.16, lock: 0.14 },
+  ruin: { id: 'ruin', name: '십자형 고대 유적', shellMul: 0.7, arm: 0.44, plaza: 0.64, erode: 0.35 },
+  crystal: { id: 'crystal', name: '수정 군집', shellMul: 0.7, base: 0.74, spikes: [5, 7], spikeWidth: 0.34 },
+  cave: { id: 'cave', name: '동굴 암반', shellMul: 1, cavities: [3, 4], cavityRadius: [1.2, 1.9] },
+  statue: { id: 'statue', name: '고대 모루상', shellMul: 0.6 },
+};
+
+export const SILHOUETTE_CYCLE = ['round', 'chest', 'ruin', 'crystal', 'cave', 'statue'];
+
+/**
+ * 코어 은닉 (MVP 4.5A). 코어는 중층 안 임의 위치에 숨고, 드러나기 전에는 중층 블록처럼 보인다.
+ * 코어 중심에서 radius칸(직선 거리) 안의 블록을 부수거나 그 블록을 파고 있으면 everySec마다 코어 쪽을 가리키는 신호가 난다
+ */
+export const CORE_HINT = { radius: 4, everySec: 2.5 };
+
+/**
+ * 보스 토벌전 (MVP 4.5A). unlockStage를 처음 클리어하면 열린다.
+ * stage: 체력·피해 배율을 가져올 스테이지 번호. arena: 경기장 한 변(칸), ring: 바깥 작은 암석 고리
+ * turrets: 보스 옆 호위 포탑 수, turretDistance: 보스에서 떨어진 칸 수
+ * startShards: 경기장에 캘 덩어리가 거의 없어 처음에 한 번에 받는 파편 (토벌 판정이 이 값에 크게 좌우된다)
+ * drops: 클리어 확정 보상 (보스 처치 드롭 대신 이것만 준다)
+ */
+export const RAIDS = {
+  golem: {
+    id: 'golem', name: '골렘 토벌전', boss: 'golem', unlockStage: 5, stage: 5, theme: 'rock',
+    arena: 19, ring: { inner: 7.2, outer: 8.9, gaps: 4, gapWidth: 0.42 }, turrets: 2, turretDistance: 3.5, startShards: 200,
+    drops: [
+      { id: 'golemCore', chance: 1 }, { id: 'golemCore', chance: 0.5 },
+      { id: 'runeExtractor', chance: 1 }, { id: 'runeAbyss', chance: 1 },
+    ],
+  },
+  guardian: {
+    id: 'guardian', name: '수호자 토벌전', boss: 'guardian', unlockStage: 10, stage: 10, theme: 'rock',
+    arena: 19, ring: { inner: 7.2, outer: 8.9, gaps: 4, gapWidth: 0.42 }, turrets: 2, turretDistance: 3.5, startShards: 450,
+    drops: [
+      { id: 'guardianHeart', chance: 1 }, { id: 'guardianHeart', chance: 0.5 },
+      { id: 'runeExtractor', chance: 1 }, { id: 'runeAbyss', chance: 1 },
+    ],
   },
 };
 

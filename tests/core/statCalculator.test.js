@@ -17,7 +17,7 @@ describe('스탯 합산', () => {
     }
   });
 
-  it.each([[1, 1, 1], [2, 1.4, 1], [3, 2, 2], [4, 3.2, 2]])('희귀도 %i단계: 체력과 피해 ×%d, 이펙트 %i등급', (rarity, mul, vfxTier) => {
+  it.each([[1, 1, 1], [2, 1.35, 1], [3, 1.75, 2], [4, 2.4, 2]])('희귀도 %i단계: 체력과 피해 ×%d, 이펙트 %i등급', (rarity, mul, vfxTier) => {
     const stats = calcUnitStats({ weapon: sword, rarity });
     expect(stats.maxHp).toBeCloseTo(sword.hp * mul);
     expect(stats.blockDamage).toBeCloseTo(sword.blockDamage * mul);
@@ -26,10 +26,12 @@ describe('스탯 합산', () => {
     expect(stats.vfxTier).toBe(vfxTier);
   });
 
-  it('무기 + 유물 + 장비를 더한 뒤 숙련도와 희귀도 배율을 곱한다', () => {
+  it('무기 + 유물 + 장비를 더한 뒤 숙련도와 희귀도 배율을 곱한다 (영웅 곡괭이는 [고속 연타] 블록 피해 ×1.5)', () => {
     const equipment = { hand: { weapon: 'pickaxe', mods: { blockDamageAdd: 1 } }, armor: null };
-    const stats = calcUnitStats({ weapon: pickaxe, masteryLevel: 1, relics: ['diamondEdge'], equipment, rarity: 3 });
-    expect(stats.blockDamage).toBeCloseTo((pickaxe.blockDamage + 2 + 1) * 1.04 * 2);
+    const stats = calcUnitStats({ weapon: pickaxe, masteryLevel: 1, relics: ['diamondEdge'], equipment, rarity: 2 });
+    expect(stats.blockDamage).toBeCloseTo((pickaxe.blockDamage + 2 + 1) * 1.04 * 1.35);
+    const epic = calcUnitStats({ weapon: pickaxe, masteryLevel: 1, relics: ['diamondEdge'], equipment, rarity: 3 });
+    expect(epic.blockDamage).toBeCloseTo((pickaxe.blockDamage + 2 + 1) * 1.04 * 1.75 * 1.5);
     expect(stats.attackIntervalSec).toBeCloseTo(pickaxe.attackIntervalSec * 0.98);
   });
 
@@ -69,13 +71,13 @@ describe('유물 중첩', () => {
   });
 
   it('황금 혈통을 많이 모으면 일반 확률이 하한에 닿는다', () => {
-    expect(calcGlobalStats({ relics: times('goldenBlood', 10) }).rarityChances[0]).toBeCloseTo(STAT_LIMITS.minCommonChance);
+    expect(calcGlobalStats({ relics: times('goldenBlood', 25) }).rarityChances[0]).toBeCloseTo(STAT_LIMITS.minCommonChance);
   });
 
-  it('황금 혈통은 일반에서 빼서 희귀 +3%p, 전설 +1.5%p를 올린다. 합은 항상 1이다', () => {
+  it('황금 혈통은 일반에서 빼서 영웅 +2%p, 전설 +0.5%p를 올린다. 합은 항상 1이다', () => {
     expect(calcGlobalStats({}).rarityChances).toEqual(RARITIES.map((r) => r.chance));
     const [common, fine, rare, legend] = calcGlobalStats({ relics: times('goldenBlood', 2) }).rarityChances;
-    expect([common, fine, rare, legend].map((n) => +n.toFixed(4))).toEqual([0.56, 0.24, 0.15, 0.05]);
+    expect([common, fine, rare, legend].map((n) => +n.toFixed(4))).toEqual([0.67, 0.21, 0.1, 0.02]);
     for (const n of [0, 1, 10, 50]) {
       const chances = calcGlobalStats({ relics: times('goldenBlood', n) }).rarityChances;
       expect(chances.reduce((a, b) => a + b)).toBeCloseTo(1);

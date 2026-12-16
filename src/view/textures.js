@@ -125,6 +125,23 @@ export function createTextures(scene) {
     g.lineStyle(3, 0xffcf4a).lineBetween(4, 9, 13, 15).lineBetween(13, 15, 11, 27).lineBetween(13, 15, 27, 19).lineBetween(22, 18, 26, 6);
     g.fillStyle(0xfff6cf).fillCircle(13, 15, 2.8).fillCircle(24, 10, 2);
   });
+  bake('hint-turret', TILE, TILE, () => {
+    g.lineStyle(2, COLORS.danger, 0.8).strokeCircle(16, 16, 9);
+    g.fillStyle(COLORS.danger, 0.9).fillCircle(16, 16, 3.2);
+    g.lineStyle(1.5, COLORS.danger, 0.6).lineBetween(16, 3, 16, 9).lineBetween(16, 23, 16, 29).lineBetween(3, 16, 9, 16).lineBetween(23, 16, 29, 16);
+  });
+  // 깨어난 포탑 머리 (흰색 렌즈는 theme.js의 TURRET_VIEW 색을 입힌다)
+  bake('turret-head', TILE, TILE, () => {
+    g.fillStyle(COLORS.outline).fillCircle(16, 16, 11);
+    g.fillStyle(0x3a4152).fillCircle(16, 16, 9.5);
+    g.fillStyle(0xffffff).fillCircle(16, 16, 5.5);
+    g.fillStyle(COLORS.outline).fillRect(22, 13, 9, 6);
+  });
+  // 코어 탐지 신호 화살표 (오른쪽을 가리킨다)
+  bake('compass', 40, 24, () => {
+    g.fillStyle(0xffffff, 0.35).fillTriangle(4, 2, 38, 12, 4, 22);
+    g.fillStyle(0xffffff).fillTriangle(10, 6, 34, 12, 10, 18);
+  });
   bake('hint-nest', TILE, TILE, () => {
     g.fillStyle(COLORS.danger, 0.35).fillRoundedRect(1, 1, TILE - 2, TILE - 3, 5);
     g.fillStyle(0x3d0d1b).fillCircle(16, 15, 8);

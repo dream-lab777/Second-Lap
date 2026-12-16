@@ -7,7 +7,9 @@ import {
   FORGE_FRAMES, FORGE_REGIONS, FORGE_BYPRODUCTS, WEAPON_RECIPES, CHARM_RECIPES, SOCKET_CHANCES, ENHANCE,
   RUNE_EXTRACT_COST, weaponRecipeId,
 } from '../data/forge.js';
-import { stageInfo } from '../core/stageProgress.js';
+import { stageInfo, unlockedRaids } from '../core/stageProgress.js';
+import { RAIDS, SILHOUETTES } from '../data/stages.js';
+import { SAVE_SLOTS } from '../data/balance.js';
 import { calcUnitStats } from '../core/statCalculator.js';
 import {
   recipeOf, findItem, equippedAt, canAfford, enhanceChance, greatChance, enhanceCost, dismantleRefund,
@@ -53,8 +55,13 @@ const socketText = (item) => (item.sockets ? item.sockets.map((r) => (r ? MATERI
  * 탭: 원정 출격 / 대장간 / 장비 장착 & 숙련도 / 도감 / 심연 탐사(준비 중)
  */
 export class LobbyView {
-  constructor({ onSortie, onForge, onToggleMute, onExportSave, onImportSave }) {
+  constructor({
+    onSortie, onRaid, onForge, onToggleMute, onExportSave, onImportSave, onSlot, onToggleDamage,
+  }) {
     this.onSortie = onSortie;
+    this.onRaid = onRaid;
+    this.onSlot = onSlot; // (action: 'save'|'load'|'delete'|'info', slot) → 결과
+    this.onToggleDamage = onToggleDamage;
     this.onForge = onForge;
     this.onExportSave = onExportSave;
     this.onImportSave = onImportSave;
@@ -69,6 +76,15 @@ export class LobbyView {
     this.root.onclick = (e) => this._click(e);
     this.root.onchange = (e) => this._change(e);
     $('lobby-mute').onclick = () => this.setMuted(onToggleMute());
+    $('lobby-dmg').onchange = (e) => {
+      e.stopPropagation();
+      e.target.checked = this.onToggleDamage();
+    };
+    $('lobby-file').onchange = (e) => {
+      e.stopPropagation();
+      this._readFile(e.target.files?.[0]);
+      e.target.value = '';
+    };
     $('lobby-settings').onkeydown = (e) => {
       if (e.key === 'Escape') $('lobby-settings').hidden = true;
     };
@@ -155,11 +171,32 @@ export class LobbyView {
         <p>${info.theme.desc}</p>
         <p>${bosses.length ? `<b class="danger">보스 출현:</b> ${bosses.join(', ')}` : '보스 없음'}</p>
         <p class="muted">블록 체력 ×${info.blockHpMul.toFixed(2)}, 몬스터 체력 ×${info.monsterHpMul.toFixed(2)}</p>
+        <p class="muted">${info.map.sizeName} 맵 ${info.map.gridSize}×${info.map.gridSize} · ${SILHOUETTES[info.map.silhouette].name} · 레이저 포탑 ${info.map.turrets.join('~')}기 · 코어 위치 숨김</p>
         <h3>주요 드롭</h3><ul class="drops">${drops.map((d) => `<li>${d}</li>`).join('')}</ul>
         <h3>장착 장비</h3><ul class="gear-sum">${gear}</ul>
         <button type="button" class="primary big" data-action="sortie" data-stage="${chosen}">출격 시작 — 스테이지 ${chosen}</button>
       </section>
+      ${this._raids()}
     </div>`;
+  }
+
+  /** [보스 토벌전] 5·10스테이지를 처음 클리어하면 열린다 */
+  _raids() {
+    const { progress, raids } = this.model;
+    const open = unlockedRaids(progress);
+    const rows = Object.values(RAIDS).map((r) => {
+      const unlocked = open.includes(r.id);
+      const reward = r.drops.map((d) => `${MATERIALS[d.id].name}${d.chance < 1 ? ` (${pct(d.chance)})` : ''}`).join(', ');
+      const cleared = raids?.cleared?.[r.id] ?? 0;
+      return `<article class="raid${unlocked ? '' : ' locked'}">
+        <h3>${r.name} · ${MONSTERS[r.boss].name}</h3>
+        <p>${unlocked ? `${r.arena}×${r.arena} 경기장, 호위 포탑 ${r.turrets}기 · 클리어 ${cleared}회` : `${r.unlockStage}스테이지를 처음 클리어하면 열립니다`}</p>
+        <p class="muted">확정 보상: ${reward}</p>
+        <button type="button" class="primary" data-action="raid" data-raid="${r.id}" ${unlocked ? '' : 'disabled'}>${unlocked ? '토벌 출격' : '잠김'}</button>
+      </article>`;
+    }).join('');
+    return `<section class="card raids-card"><h2>보스 토벌전</h2><p class="muted">보스를 쓰러뜨리면 클리어. 스테이지 진행에는 영향이 없습니다</p>
+      <div class="raids">${rows}</div></section>`;
   }
 
   // ── 2) 대장간 ────────────────────────────────────────
@@ -341,6 +378,19 @@ export class LobbyView {
         return this.render(this.model);
       case 'sortie':
         return this.onSortie(Number(d.stage));
+      case 'raid':
+        return this.onRaid(d.raid);
+      case 'slot-save':
+        return this._slot('save', Number(d.slot));
+      case 'slot-load':
+        return this._slot('load', Number(d.slot));
+      case 'slot-delete':
+        return this._slot('delete', Number(d.slot));
+      case 'file-save':
+        return this._saveFile();
+      case 'file-load':
+        $('lobby-file').click();
+        return undefined;
       case 'forge-view':
         this.forgeView = d.view;
         return this.render(this.model);
@@ -468,8 +518,83 @@ export class LobbyView {
   _openSettings() {
     $('lobby-save-text').value = '';
     $('lobby-save-status').textContent = '';
+    $('lobby-dmg').checked = this.model.showDamageNumbers;
+    this._renderSlots();
     $('lobby-settings').hidden = false;
     $('lobby-settings').querySelector('button').focus();
+  }
+
+  // ── 저장 슬롯 3개와 파일 저장 (MVP 4.5A) ─────────────────
+
+  _renderSlots() {
+    $('lobby-slots').innerHTML = Array.from({ length: SAVE_SLOTS }, (_, i) => {
+      const slot = i + 1;
+      const info = this.onSlot('info', slot);
+      const armed = this.armedSave === slot;
+      const body = info
+        ? `<p>${info.savedAt ? new Date(info.savedAt).toLocaleString('ko-KR') : '시각 모름'}</p><p>최고 스테이지 ${info.best} · 장비 ${info.items}개</p>`
+        : '<p class="muted">빈 슬롯</p>';
+      return `<div class="slot"><h4>슬롯 ${slot}</h4>${body}<div class="row">
+        <button type="button" data-action="slot-save" data-slot="${slot}">${armed ? '덮어쓰기 확인' : '여기에 저장'}</button>
+        <button type="button" data-action="slot-load" data-slot="${slot}" ${info ? '' : 'disabled'}>불러오기</button>
+        <button type="button" data-action="slot-delete" data-slot="${slot}" ${info ? '' : 'disabled'}>${this.armedDelete === slot ? '삭제 확인' : '삭제'}</button>
+      </div></div>`;
+    }).join('');
+  }
+
+  /** 덮어쓰기와 삭제는 한 번 더 눌러야 한다 */
+  _slot(action, slot) {
+    const status = $('lobby-save-status');
+    if (action === 'save') {
+      if (this.onSlot('info', slot) && this.armedSave !== slot) {
+        this.armedSave = slot;
+        this._renderSlots();
+        status.textContent = `슬롯 ${slot}에 이미 저장이 있습니다. 한 번 더 누르면 덮어씁니다`;
+        return;
+      }
+      this.armedSave = null;
+      status.textContent = this.onSlot('save', slot) ? `슬롯 ${slot}에 저장했습니다` : '저장하지 못했습니다 (브라우저 저장소가 막혀 있음)';
+    } else if (action === 'delete') {
+      if (this.armedDelete !== slot) {
+        this.armedDelete = slot;
+        this._renderSlots();
+        status.textContent = `한 번 더 누르면 슬롯 ${slot}을 지웁니다`;
+        return;
+      }
+      this.armedDelete = null;
+      this.onSlot('delete', slot);
+      status.textContent = `슬롯 ${slot}을 지웠습니다`;
+    } else {
+      const result = this.onSlot('load', slot);
+      status.textContent = result.ok ? `슬롯 ${slot}을 불러왔습니다${result.warning ? ` (${result.warning})` : ''}` : `불러오지 못했습니다: ${result.reason}`;
+    }
+    this._renderSlots();
+  }
+
+  /** 지금 세이브를 .json 파일로 바로 내려받는다 */
+  _saveFile() {
+    const text = this.onExportSave();
+    const stamp = new Date().toISOString().slice(0, 10).replaceAll('-', '');
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `tiny-breakers-save-${stamp}.json`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    $('lobby-save-status').textContent = `${a.download} 파일로 저장했습니다`;
+  }
+
+  /** 고른 파일(.json 또는 예전 문자열 백업)을 불러온다 */
+  async _readFile(file) {
+    if (!file) return;
+    const text = await file.text();
+    const result = this.onImportSave(text);
+    $('lobby-save-status').textContent = result.ok
+      ? `${file.name}을 불러왔습니다${result.warning ? ` (${result.warning})` : ''}`
+      : `불러오지 못했습니다: ${result.reason}`;
+    this._renderSlots();
   }
 
   async _exportSave() {

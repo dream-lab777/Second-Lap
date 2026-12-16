@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
 import { GameState } from '../core/GameState.js';
-import { summon, rallyAt, clearRally, buyRelic, chooseRelic, resetMastery } from '../core/commands.js';
-import { cleanProgress, afterRun, chooseStage, addLoot } from '../core/metaProgress.js';
+import { summon, rallyAt, clearRally, buyRelic, chooseRelic, resetMastery, mergeUnits } from '../core/commands.js';
+import { cleanProgress, afterRun, afterRaid, chooseStage, addLoot } from '../core/metaProgress.js';
 import { cleanForge, buildEquipment } from '../core/forgeLogic.js';
+import { unlockedRaids } from '../core/stageProgress.js';
+import { showsDamageNumbers } from '../core/saveStorage.js';
 import { getSave } from './sharedSave.js';
-import { STAGES, DEFAULT_STAGE } from '../data/stages.js';
 import { MATERIALS } from '../data/materials.js';
 import { TILE, COLORS, RARITY_VIEW, THEME_VIEW, toCell } from '../view/theme.js';
 import { createTextures } from '../view/textures.js';
@@ -18,13 +19,15 @@ import { VfxManager } from '../view/VfxManager.js';
 import { RallyView } from '../view/RallyView.js';
 import { HudView } from '../view/HudView.js';
 import { SoundManager } from '../view/SoundManager.js';
+import { DamageNumberView } from '../view/DamageNumberView.js';
+import { LootView } from '../view/LootView.js';
 
 const MAX_FRAME_MS = 250; // 탭 전환 등으로 프레임이 크게 밀렸을 때 상한
 const HINT_MS = 15000;
 const SAVE_GAP_MS = 3000;
 const CLEAR_DELAY_MS = 1900;
 const DEFEAT_DELAY_MS = 900;
-const VIEW_TRIM = TILE * 4; // 바깥 빈 땅을 잘라 덩어리를 크게 보여 준다
+const VIEW_PAD = 1.5; // 덩어리 둘레로 남겨 보여 줄 빈 땅(칸)
 const HIT_SOUNDS = { pickaxe: 'hitPickaxe', sword: 'hitSword', mage: 'hitMage', hammer: 'hitHammer' };
 
 export class GameScene extends Phaser.Scene {
@@ -32,18 +35,20 @@ export class GameScene extends Phaser.Scene {
     super('GameScene');
   }
 
-  /** @param data 로비 출격이나 restart({ stage })로 넘긴 스테이지 번호 */
+  /** @param data 로비 출격이나 restart로 넘긴 { stage } 또는 보스 토벌전 { raid } */
   create(data) {
     createTextures(this);
     this.save = getSave();
     this.runSaved = false;
     this.skipSave = false;
     const progress = cleanProgress(this.save.get('progress'));
+    // 토벌전은 열린 것만 들어갈 수 있다. 스테이지 진행은 바꾸지 않는다
+    const raid = data?.raid && unlockedRaids(progress).includes(data.raid) ? data.raid : null;
     const stageNumber = chooseStage(progress, data?.stage ?? progress.current).current;
-    this.save.set('progress', { ...progress, current: stageNumber });
+    if (!raid) this.save.set('progress', { ...progress, current: stageNumber });
 
     this.state = new GameState({
-      stage: STAGES[DEFAULT_STAGE], stageNumber, seed: Math.floor(Math.random() * 2 ** 32), mastery: this.save.get('mastery', {}),
+      stageNumber, raid, seed: Math.floor(Math.random() * 2 ** 32), mastery: this.save.get('mastery', {}),
       equipment: buildEquipment(cleanForge(this.save.get('forge'))), // 로비에서 장착한 대장간 장비
     });
     const look = THEME_VIEW[this.state.stage.theme.id];
@@ -60,12 +65,22 @@ export class GameScene extends Phaser.Scene {
     this.vfx = new VfxManager(this, { lumpView: this.lumpView, effects: this.effects });
     this.rallyView = new RallyView(this);
     this.sfx = new SoundManager({ muted: !!this.save.get('settings', {}).muted });
+    this.damageNumbers = new DamageNumberView(this);
+    this.damageNumbers.setEnabled(showsDamageNumbers(this.save.get('settings')));
+    this.loot = new LootView(this);
     this.hud = new HudView({
       onSummon: (count) => this.state.applyCommand(summon(count)),
       onBuyRelic: () => this.state.applyCommand(buyRelic()),
       onChooseRelic: (id) => this.state.applyCommand(chooseRelic(id)),
       onNextStage: () => this._startStage(this.state.stage.number + 1),
-      onRetry: () => this._startStage(this.state.stage.number),
+      onRetry: () => (this.state.isRaid ? this.scene.restart({ raid: this.state.stage.raid.id }) : this._startStage(this.state.stage.number)),
+      onMerge: (weaponId) => this.state.applyCommand(mergeUnits(weaponId)),
+      onToggleDamage: () => {
+        const on = !this.damageNumbers.enabled;
+        this.damageNumbers.setEnabled(on);
+        this.save.set('settings', { ...this.save.get('settings', {}), showDamageNumbers: on });
+        return on;
+      },
       onLobby: () => this._toLobby(),
       onResetMastery: () => {
         this.state.applyCommand(resetMastery());
@@ -93,6 +108,7 @@ export class GameScene extends Phaser.Scene {
     });
     this.hud.setStage(this.state.stage);
     this.hud.setMuted(this.sfx.muted);
+    this.hud.setDamageNumbers(this.damageNumbers.enabled);
 
     this.input.on('pointerdown', (pointer) => {
       const accepted = pointer.rightButtonDown()
@@ -112,6 +128,7 @@ export class GameScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       saveNow();
       this.sfx.destroy();
+      this.loot.clear();
       window.removeEventListener('pagehide', saveNow);
       this.scale.off('resize', this._fitCamera, this);
     });
@@ -122,6 +139,7 @@ export class GameScene extends Phaser.Scene {
     this._playEvents(this.state.drainEvents());
     this.lumpView.update(time, delta);
     this.vfx.update(delta);
+    this.damageNumbers.update(delta);
     const { units, monsters, projectiles, tickAlpha, isOver, rally, result } = this.state;
     this.unitView.update(units, tickAlpha, time, delta, result === 'clear');
     this.monsterView.update(monsters, tickAlpha, time, delta);
@@ -225,8 +243,59 @@ export class GameScene extends Phaser.Scene {
           this.sfx.play('relic');
           break;
         case 'lootGained':
-          // 룬과 보스 재료만 알린다 (지역 재료는 결과 화면에서)
+          this.loot.gain(e);
+          // 룬과 보스 재료는 알림도 띄운다
           if (['rune', 'special'].includes(MATERIALS[e.id].kind) || MATERIALS[e.id].boss) this.hud.toastLoot(e);
+          break;
+        case 'damage':
+          this.damageNumbers.add(e);
+          break;
+        case 'coreHint':
+          this.lumpView.coreHint(e);
+          break;
+        case 'coreRevealed':
+          this.lumpView.revealCore();
+          this.effects.shockwave(e.x, e.y, TILE * 6, 700, 0xffd75e);
+          this.hud.toastCore();
+          this.sfx.play('relic');
+          break;
+        case 'turretActivated':
+          this.lumpView.activateTurret(e.turret);
+          this.effects.shockwave(e.turret.x, e.turret.y, TILE * 4, 400, COLORS.danger);
+          this.sfx.play('ventWarn');
+          break;
+        case 'turretAiming':
+          this.vfx.turretAim(e);
+          break;
+        case 'turretMissed':
+          this.vfx.turretCancel(e.turret);
+          break;
+        case 'turretFired':
+          this.vfx.turretBeam(e);
+          this.sfx.play('hitMage');
+          break;
+        case 'turretDestroyed':
+          this.vfx.turretDestroyed(e);
+          this.effects.shake(200, 0.006);
+          this.sfx.play('coreBreak');
+          break;
+        case 'unitsMerged':
+          this.unitView.merge(e);
+          this.vfx.merge(e);
+          this.sfx.play(e.rarity >= 3 ? 'legendSummon' : 'rareSummon');
+          if (e.rarity >= 3) this.hud.toastMerge(e);
+          break;
+        case 'cleave':
+          this.vfx.cleave(e);
+          break;
+        case 'shattered':
+          this.vfx.shatter(e);
+          break;
+        case 'counterWave':
+          this.vfx.counterWave(e);
+          break;
+        case 'monsterStunned':
+          this.vfx.stunned(e.monster);
           break;
         case 'cleared':
           this._finishRun();
@@ -274,7 +343,8 @@ export class GameScene extends Phaser.Scene {
     if (this.runSaved || this.skipSave) return;
     this.runSaved = true;
     this._saveMastery();
-    this.save.set('progress', afterRun(this.save.get('progress'), this.state.stage.number, this.state.result));
+    if (this.state.isRaid) this.save.set('raids', afterRaid(this.save.get('raids'), this.state.stage.raid.id, this.state.result));
+    else this.save.set('progress', afterRun(this.save.get('progress'), this.state.stage.number, this.state.result));
     this.save.set('materials', addLoot(this.save.get('materials'), this.state.loot));
   }
 
@@ -283,13 +353,13 @@ export class GameScene extends Phaser.Scene {
   }
 
   _playClear() {
-    const mid = (this.state.grid.size - 1) / 2;
+    const c = this.state.coreCenter ?? this.state.grid.arenaCenter;
     for (const m of this.state.monsters) {
       this.monsterView.remove(m.id);
       this.effects.pop(m.def.id, m.x, m.y, 22);
     }
     this.effects.shake(700, 0.014);
-    this.effects.shockwave(mid, mid, this.worldSize * 1.3, 900, 0xffc857);
+    this.effects.shockwave(c.x, c.y, this.worldSize * 1.3, 900, 0xffc857);
     this.lumpView.collapse((block) => this.effects.burst(block));
     this.time.delayedCall(CLEAR_DELAY_MS, () => this._showResult());
   }
@@ -303,11 +373,31 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** 화면 비율과 무관하게 덩어리 전체가 보이도록 맞춘다 */
+  /**
+   * 화면 비율과 무관하게 덩어리 전체가 보이도록 맞춘다 (25·31·35 맵 모두).
+   * 처음 블록이 놓인 범위(+VIEW_PAD칸)를 기준으로 하므로 실루엣마다 꽉 차게 보인다
+   */
   _fitCamera() {
+    this.bounds ??= blockBounds(this.state.grid);
     const { width, height } = this.scale.gameSize;
     const cam = this.cameras.main;
-    cam.setZoom(Math.min(width, height) / (this.worldSize - VIEW_TRIM));
-    cam.centerOn(this.worldSize / 2, this.worldSize / 2);
+    const b = this.bounds;
+    const w = (b.maxX - b.minX + 1 + VIEW_PAD * 2) * TILE;
+    const h = (b.maxY - b.minY + 1 + VIEW_PAD * 2) * TILE;
+    cam.setZoom(Math.min(width / w, height / h));
+    cam.centerOn(((b.minX + b.maxX + 1) / 2) * TILE, ((b.minY + b.maxY + 1) / 2) * TILE);
   }
+}
+
+/** 블록이 놓인 칸의 범위 */
+function blockBounds(grid) {
+  const out = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+  for (const b of grid.blocks) {
+    if (!b) continue;
+    out.minX = Math.min(out.minX, b.x);
+    out.minY = Math.min(out.minY, b.y);
+    out.maxX = Math.max(out.maxX, b.x);
+    out.maxY = Math.max(out.maxY, b.y);
+  }
+  return out;
 }

@@ -34,8 +34,9 @@ export class EffectsView {
   /** 맞은 쪽(소인 방향)으로 부스러기가 튄다 */
   chip(block, fromX, fromY) {
     const deg = (Math.atan2(fromY - block.y, fromX - block.x) * 180) / Math.PI;
-    // 묻힌 블록은 정체가 드러나지 않게 중층 색 부스러기를 쓴다
-    const emitter = this.emitters[BLOCK_TYPES[block.type].buried ? 'rock' : block.type];
+    // 묻힌 블록과 드러나지 않은 코어는 정체가 드러나지 않게 중층 색 부스러기를 쓴다
+    const hidden = BLOCK_TYPES[block.type].buried || (block.type === 'core' && !this.scene.state?.coreRevealed);
+    const emitter = this.emitters[hidden ? 'rock' : block.type];
     emitter.setEmitterAngle({ min: deg - 55, max: deg + 55 });
     const edge = TILE * 0.4;
     const rad = (deg * Math.PI) / 180;

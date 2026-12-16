@@ -1,4 +1,5 @@
 import { MATERIALS } from '../data/materials.js';
+import { RAIDS } from '../data/stages.js';
 
 /**
  * 판 바깥에 남는 진행 상황(스테이지, 재료)을 다루는 순수 함수들.
@@ -41,6 +42,25 @@ export function addLoot(saved, loot) {
     if (MATERIALS[id] && Number.isInteger(n) && n > 0) out[id] = (out[id] ?? 0) + n;
   }
   return out;
+}
+
+export const defaultRaids = () => ({ cleared: {} });
+
+/** 저장된 토벌전 기록 ('raids' 항목). 모르는 id나 이상한 횟수는 버린다 */
+export function cleanRaids(saved) {
+  const cleared = {};
+  for (const id of Object.keys(RAIDS)) {
+    const n = saved?.cleared?.[id];
+    if (Number.isInteger(n) && n > 0) cleared[id] = n;
+  }
+  return { cleared };
+}
+
+/** 토벌전이 끝난 뒤: 이기면 클리어 횟수 +1. 스테이지 진행은 바꾸지 않는다 */
+export function afterRaid(saved, raidId, result) {
+  const raids = cleanRaids(saved);
+  if (result === 'clear' && RAIDS[raidId]) raids.cleared[raidId] = (raids.cleared[raidId] ?? 0) + 1;
+  return raids;
 }
 
 const toStage = (n) => (Number.isInteger(n) && n > 0 ? n : 1);

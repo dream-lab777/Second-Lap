@@ -8,14 +8,17 @@ const DIR4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
  * - 평소: 걸어서 가장 가까운 노출 블록
  * - 집결 핑이 있으면: 핑에 가장 가까운 노출 블록
  * @param {(blockIndex: number) => number} crowdOf 그 블록을 이미 노리는 소인 수
+ * @param {(blockIndex: number) => boolean} [only] 이 조건을 만족하는 블록만 고른다 (예: 깨어난 포탑)
+ * @param {Set<number>} [threats] 먼저 부술 블록 (깨어난 포탑). 점수를 TARGETING.turretBonus만큼 깎는다
  * @returns {{ block: object, stand: {x, y}, path: {x, y}[] } | null}
  */
-export function chooseTarget(grid, cell, rally, crowdOf) {
+export function chooseTarget(grid, cell, rally, crowdOf, only = null, threats = null) {
   const { dist, prev } = walkDistances(grid, cell.x, cell.y);
   let best = null;
   let bestScore = Infinity;
 
   for (const i of grid.exposed) {
+    if (only && !only(i)) continue;
     const block = grid.blocks[i];
     let standIndex = -1;
     for (const [dx, dy] of DIR4) {
@@ -25,7 +28,7 @@ export function chooseTarget(grid, cell, rally, crowdOf) {
     }
     if (standIndex === -1) continue;
 
-    let score = crowdOf(i) * TARGETING.crowdWeight;
+    let score = crowdOf(i) * TARGETING.crowdWeight - (threats?.has(i) ? TARGETING.turretBonus : 0);
     if (rally) {
       score += Math.hypot(block.x - rally.x, block.y - rally.y) * TARGETING.rallyWeight;
       score += dist[standIndex] * TARGETING.rallyPathWeight;

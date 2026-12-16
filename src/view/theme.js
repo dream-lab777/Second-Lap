@@ -21,6 +21,36 @@ export const BLOCK_COLORS = {
   relic: { base: 0xffcf4a, light: 0xfff0a8, dark: 0xb98317 },
   nest: { base: 0xd8434e, light: 0xff8a7d, dark: 0x7c1f35 },
   eliteNest: { base: 0xd8434e, light: 0xff8a7d, dark: 0x7c1f35 },
+  // 레이저 포탑: 깨어나면 금속 받침 위에 붉은 렌즈가 보인다
+  turret: { base: 0x59627a, light: 0x8d98b0, dark: 0x2c3242 },
+};
+
+/** 레이저 포탑 연출. aim 조준선, beam 광선, lens 렌즈 */
+export const TURRET_VIEW = { aim: 0xff3b3b, beam: 0xff6a5a, core: 0xfff1e8, lens: 0xff2d2d, aimWidth: 2, beamWidth: 7, beamMs: 170 };
+
+/** 코어 탐지 신호: 금빛·청록 나침반 화살표가 코어 쪽을 가리키며 잠깐 맥동한다 */
+export const CORE_HINT_VIEW = { colors: [0xffd75e, 0x5fe8ff], ms: 1300, alpha: 0.55, offset: 0.6 };
+
+/**
+ * 떠오르는 피해 숫자 (view/DamageNumberView.js). 같은 대상을 mergeMs 안에 또 때리면 숫자를 합친다.
+ * normal 흰색 작게, strong(영웅·전설·연타) 금색, heavy(포탑·보스를 강하게) 주황 크게
+ */
+export const DAMAGE_TEXT = {
+  pool: 60, mergeMs: 120, riseMs: 700, risePx: 22,
+  normal: { size: 11, color: '#ffffff' },
+  strong: { size: 15, color: '#ffd75e' },
+  heavy: { size: 18, color: '#ff9a3d' },
+};
+
+/** 재료 아이콘 색 (data/materials.js의 id). 없으면 kind 색 */
+export const MATERIAL_VIEW = {
+  kinds: { region: 0xc9a66b, byproduct: 0xe2557a, rune: 0xb57bff, special: 0x5fe8ff },
+  ids: {
+    rockShard: 0xc9a66b, iceCrystal: 0x9fe0ff, ancientGear: 0x7fe3b0, obsidian: 0xff6a3d,
+    golemCore: 0xffb347, guardianHeart: 0xff4fd8, runeAbyss: 0x8a3bff, runeExtractor: 0x5fe8ff,
+  },
+  popMs: 500, // 떨어진 자리에서 튀어 오른 뒤 날아가기까지
+  flyMs: 650,
 };
 
 /** 무기별 구분 색 (모자·버튼 테두리). 무기를 추가하면 여기에도 색을 추가 */
@@ -50,10 +80,10 @@ export const STAR_COLORS = [0xb7bcc2, 0x5fd16b, 0x4aa3ff, 0xb06bff, 0xffc93c];
 /** 지열 분출 연출 */
 export const VENT_VIEW = { warn: 0xff3b1f, erupt: 0xff8a3d };
 
-/** 희귀도 1~4단계의 크기와 색. mark: outline 얇은 테두리, aura 빛나는 오라 */
+/** 희귀도 1~4단계(일반·고급·영웅·전설)의 크기와 색: 흰색, 초록, 보라, 금색. mark: outline 얇은 테두리, aura 빛나는 오라 */
 export const RARITY_VIEW = [
   { scale: 1, color: 0xffffff, mark: null },
-  { scale: 1.12, color: 0x3fe0b0, mark: 'outline' },
+  { scale: 1.12, color: 0x5fd16b, mark: 'outline' },
   { scale: 1.25, color: 0xb06bff, mark: 'aura' },
   { scale: 1.42, color: COLORS.elite, mark: 'aura' },
 ];

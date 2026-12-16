@@ -1,4 +1,5 @@
 // 공통 규칙 수치. 거리 단위는 "칸"(타일 1개 = 1)
+import { TURRETS } from './turrets.js';
 
 export const TICK_MS = 50; // core 고정 틱 간격
 
@@ -12,13 +13,17 @@ export const PASSIVE_SHARDS_PER_SEC = 0.5; // 기본 보급: 블록을 부수지
 // minCost: 할인 유물을 아무리 모아도 1명 비용은 이 아래로 내려가지 않는다
 export const SUMMON = { cost: 15, batch: 5, minCost: 8 };
 
-// 희귀도 1~4단계. statMul은 체력과 모든 피해에 곱한다. 크기와 색은 view/theme.js
+// 희귀도 1~4단계 (MVP 4.5A 재조정). statMul은 체력과 모든 피해에 곱한다. 크기와 색은 view/theme.js
+// 3단계 이상은 무기별 특수 능력이 붙는다 (weapons.js의 abilities)
 export const RARITIES = [
-  { level: 1, name: '일반', chance: 0.65, statMul: 1, vfxTier: 1 },
-  { level: 2, name: '고급', chance: 0.24, statMul: 1.4, vfxTier: 1 },
-  { level: 3, name: '희귀', chance: 0.09, statMul: 2, vfxTier: 2 },
-  { level: 4, name: '전설', chance: 0.02, statMul: 3.2, vfxTier: 2 },
+  { level: 1, name: '일반', chance: 0.72, statMul: 1, vfxTier: 1 },
+  { level: 2, name: '고급', chance: 0.21, statMul: 1.35, vfxTier: 1 },
+  { level: 3, name: '영웅', chance: 0.06, statMul: 1.75, vfxTier: 2 },
+  { level: 4, name: '전설', chance: 0.01, statMul: 2.4, vfxTier: 2 },
 ];
+
+// 3합체: 같은 병종·같은 등급 소인 count명 → 한 단계 위 1명
+export const MERGE = { count: 3 };
 
 // 유물을 아무리 겹쳐도 넘지 못하는 선
 export const STAT_LIMITS = {
@@ -42,7 +47,12 @@ export const BLOCK_TYPES = {
   relic: { name: '유물', hp: 70, shards: 3, layer: 'mid', buried: true },
   nest: { name: '몬스터 둥지', hp: 70, shards: 3, layer: 'mid', buried: true },
   eliteNest: { name: '정예 둥지', hp: 70, shards: 3, layer: 'mid', buried: true },
+  // 레이저 포탑 (turrets.js). turret: 포탑 정의 id
+  turret: { name: '레이저 포탑', hp: 70 * TURRETS.laser.hpMul, shards: TURRETS.laser.shards, layer: 'mid', buried: true, turret: 'laser' },
 };
+
+// 영구 세이브 슬롯 수 (core/saveStorage.js)
+export const SAVE_SLOTS = 3;
 
 // 목표 블록 선택 점수 (낮을수록 우선)
 export const TARGETING = {
@@ -50,6 +60,7 @@ export const TARGETING = {
   crowdWeight: 0.45, // 이미 그 블록을 노리는 소인 1명당 벌점 (한 블록에 다 몰리지 않게)
   rallyWeight: 3, // 집결 핑이 있을 때: 핑까지의 거리
   rallyPathWeight: 0.05,
+  turretBonus: 6, // 깨어난 레이저 포탑은 걸음 수 이만큼 가깝게 친다 (근처 소인이 포탑부터 부수게)
 };
 
 export const RALLY_CLEAR_RADIUS = 1.2; // 핑에서 이 거리 안을 다시 누르면 해제

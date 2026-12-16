@@ -12,6 +12,8 @@ export class Monster extends Mover {
     this.cooldown = rng() * def.attackIntervalSec;
     this.slowLeft = 0;
     this.slowMul = 1;
+    this.stunLeft = 0; // [충격파 강화] 기절 남은 시간
+    this.stunGuard = 0; // 다시 기절하지 않는 남은 시간
     this._field = null;
   }
 

@@ -284,8 +284,8 @@ describe('장착과 스탯·이펙트 연동', () => {
   });
 });
 
-describe('세이브 버전 3', () => {
-  it('버전 2 세이브를 잃지 않고 옮기며 빈 대장간을 더한다', () => {
+describe('세이브 버전 3 → 4', () => {
+  it('버전 2 세이브를 잃지 않고 옮기며 빈 대장간(v3)과 피해 숫자 설정·토벌전 기록(v4)을 더한다', () => {
     const v2 = {
       version: 2,
       data: {
@@ -293,12 +293,13 @@ describe('세이브 버전 3', () => {
       },
     };
     const save = new SaveStorage(fakeBackend(JSON.stringify(v2)));
-    expect(SAVE_VERSION).toBe(3);
+    expect(SAVE_VERSION).toBe(4);
     expect(save.get('mastery')).toEqual({ pickaxe: 300 });
     expect(save.get('progress')).toEqual({ best: 7, current: 4 });
     expect(save.get('materials')).toEqual({ rockShard: 9, runeFang: 2 });
-    expect(save.get('settings')).toEqual({ muted: true });
+    expect(save.get('settings')).toEqual({ muted: true, showDamageNumbers: true });
     expect(save.get('forge')).toEqual(defaultForge());
+    expect(save.get('raids')).toEqual({ cleared: {} });
   });
 
   it('장비·소켓·강화·장착·도감까지 내보내고 그대로 불러온다', () => {

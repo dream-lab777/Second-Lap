@@ -1,8 +1,10 @@
 import { migrateMasteryV1 } from './MasteryTracker.js';
-import { cleanProgress, cleanMaterials } from './metaProgress.js';
+import { cleanProgress, cleanMaterials, cleanRaids, defaultRaids } from './metaProgress.js';
 import { defaultForge, cleanForge } from './forgeLogic.js';
+import { SAVE_SLOTS } from '../data/balance.js';
 
 const KEY = 'tiny-breakers-save';
+const SLOT_KEY = 'tiny-breakers-slot-'; // 수동 저장 슬롯 1~SAVE_SLOTS
 const GAME = 'tiny-breakers';
 const MAX_IMPORT_CHARS = 200_000;
 
@@ -18,15 +20,28 @@ const MAX_IMPORT_CHARS = 200_000;
  * 버전 3 (MVP 4단계) 추가:
  * - forge: { items, equipped, codex, nextItemId } 대장간 장비·장착·도감 (core/forgeLogic.js 참고)
  * - materials에 룬 추출석(runeExtractor)이 들어올 수 있다
+ *
+ * 버전 4 (MVP 4.5A) 추가:
+ * - settings.showDamageNumbers: 떠오르는 피해 숫자 표시 (기본 켬)
+ * - raids: { cleared: { [토벌전 id]: 클리어 횟수 } }. 열림 여부는 progress.best로 정한다 (stageProgress.unlockedRaids)
  */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 const MIGRATIONS = {
   // 1 → 2: 숙련도 기준 변경 (검/방패 타격 수 → 피해량, 마법사 처치 합산, 망치 기준 하향)
   1: (data) => ({ ...data, mastery: migrateMasteryV1(data.mastery) }),
   // 2 → 3: 대장간 항목 추가. 나머지 항목은 그대로 둔다
   2: (data) => ({ ...data, forge: defaultForge() }),
+  // 3 → 4: 피해 숫자 설정과 토벌전 기록 추가
+  3: (data) => ({
+    ...data,
+    settings: { ...(isRecord(data.settings) ? data.settings : {}), showDamageNumbers: true },
+    raids: defaultRaids(),
+  }),
 };
+
+/** 피해 숫자 표시 여부 (설정이 없으면 켬) */
+export const showsDamageNumbers = (settings) => settings?.showDamageNumbers !== false;
 
 /**
  * 판이 끝나도 남는 영구 저장. 항목(section)별로 나눠 담는다.
@@ -83,6 +98,62 @@ export class SaveStorage {
     return this._write() ? { ok: true } : { ok: true, warning: '이 브라우저에 저장하지 못해 이번 접속 동안만 유지됩니다' };
   }
 
+  // ── 수동 저장 슬롯 (MVP 4.5A). 자동 저장(KEY)과 따로 SLOT_KEY + 번호에 통째로 담는다 ──
+
+  /**
+   * 지금 세이브를 슬롯에 복사한다
+   * @param now 저장 시각(ms). 순수 로직을 위해 화면 쪽에서 넘긴다
+   */
+  saveSlot(slot, now) {
+    if (!validSlot(slot)) return false;
+    try {
+      this.backend.setItem(SLOT_KEY + slot, JSON.stringify({ game: GAME, version: SAVE_VERSION, savedAt: now, data: this.data }));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** 슬롯 카드용 요약. 비었거나 읽을 수 없으면 null */
+  slotInfo(slot) {
+    const saved = this._readSlot(slot);
+    if (!saved) return null;
+    const data = upgrade(saved);
+    if (!data) return null;
+    const forge = cleanForge(data.forge);
+    return {
+      slot, savedAt: Number.isFinite(saved.savedAt) ? saved.savedAt : null,
+      best: cleanProgress(data.progress).best, items: forge.items.length,
+    };
+  }
+
+  /** 슬롯의 세이브로 지금 세이브를 바꾼다. 결과 모양은 importText와 같다 */
+  loadSlot(slot) {
+    const saved = this._readSlot(slot);
+    if (!saved) return { ok: false, reason: '빈 슬롯입니다' };
+    return this.importText(JSON.stringify(saved));
+  }
+
+  deleteSlot(slot) {
+    if (!validSlot(slot)) return false;
+    try {
+      this.backend.removeItem(SLOT_KEY + slot);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  _readSlot(slot) {
+    if (!validSlot(slot)) return null;
+    try {
+      const saved = JSON.parse(this.backend.getItem(SLOT_KEY + slot));
+      return isRecord(saved) ? saved : null;
+    } catch {
+      return null;
+    }
+  }
+
   _read() {
     try {
       const saved = JSON.parse(this.backend.getItem(KEY));
@@ -122,13 +193,15 @@ function upgrade(saved) {
  * 스테이지·재료·대장간은 읽을 수 있는 값만 남긴다
  */
 function cleanImported(data) {
-  for (const key of ['mastery', 'settings', 'progress', 'materials', 'forge']) {
+  for (const key of ['mastery', 'settings', 'progress', 'materials', 'forge', 'raids']) {
     if (data[key] !== undefined && !isRecord(data[key])) return null;
   }
-  const out = { ...data, forge: cleanForge(data.forge) };
+  const out = { ...data, forge: cleanForge(data.forge), raids: cleanRaids(data.raids) };
   if (data.progress) out.progress = cleanProgress(data.progress);
   if (data.materials) out.materials = cleanMaterials(data.materials);
   return out;
 }
+
+const validSlot = (slot) => Number.isInteger(slot) && slot >= 1 && slot <= SAVE_SLOTS;
 
 const isRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);

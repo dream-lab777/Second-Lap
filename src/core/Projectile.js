@@ -1,14 +1,23 @@
 /**
  * 마법탄. 발사 순간의 스탯을 들고 날아가므로 쏜 소인이 죽어도 그대로 맞는다.
  * 몬스터를 노리면 따라가고, 도중에 죽으면 마지막 위치에 떨어진다.
+ * damageMul: [이중 영창]처럼 여러 발로 나눌 때 한 발의 피해 배율. spread: 출발 위치를 옆으로 벌리는 칸 수
  */
 export class Projectile {
-  constructor({ id, shooter, aim }) {
+  constructor({ id, shooter, aim, damageMul = 1, spread = 0 }) {
     this.id = id;
     this.weapon = shooter.weapon;
-    this.stats = shooter.stats;
-    this.x = shooter.x;
-    this.y = shooter.y;
+    this.rarity = shooter.rarity;
+    this.stats = damageMul === 1 ? shooter.stats : {
+      ...shooter.stats,
+      blockDamage: shooter.stats.blockDamage * damageMul,
+      monsterDamage: shooter.stats.monsterDamage * damageMul,
+    };
+    const dx = aim.x - shooter.x;
+    const dy = aim.y - shooter.y;
+    const len = Math.hypot(dx, dy) || 1;
+    this.x = shooter.x - (dy / len) * spread;
+    this.y = shooter.y + (dx / len) * spread;
     this.prevX = this.x;
     this.prevY = this.y;
     this.aim = aim; // 블록 또는 몬스터

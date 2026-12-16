@@ -26,7 +26,27 @@ export class UnitView {
       swingLeft: 0,
       phase: unit.id * 1.7,
       flashLeft: 0,
+      hiddenLeft: 0,
     });
+  }
+
+  /**
+   * 3합체 연출: 사라진 세 명의 모습이 가운데로 모여 빛나고, 새 소인은 모인 뒤에 나타난다
+   * @param e core의 unitsMerged 이벤트
+   */
+  merge(e) {
+    const ms = 320;
+    for (const from of e.from) {
+      this.remove(from.id);
+      const ghost = this.scene.add.image(toWorld(from.x), toWorld(from.y), `body-${e.weaponId}`)
+        .setDepth(4.5).setScale(SCALE[e.weaponId]).setTintFill(RARITY_VIEW[e.rarity - 1].color);
+      this.scene.tweens.add({
+        targets: ghost, x: toWorld(e.x), y: toWorld(e.y), scale: SCALE[e.weaponId] * 0.6, alpha: 0.4,
+        duration: ms, ease: 'Cubic.In', onComplete: () => ghost.destroy(),
+      });
+    }
+    const item = this.items.get(e.unit.id);
+    if (item) item.hiddenLeft = ms;
   }
 
   strike(unitId) {
@@ -54,6 +74,13 @@ export class UnitView {
     for (const unit of units) {
       const item = this.items.get(unit.id);
       if (!item) continue;
+      if (item.hiddenLeft > 0) {
+        item.hiddenLeft -= deltaMs;
+        const show = item.hiddenLeft <= 0;
+        item.body.setVisible(show);
+        item.tool.setVisible(show);
+        item.aura?.setVisible(show);
+      }
       if (item.flashLeft > 0 && (item.flashLeft -= deltaMs) <= 0) item.body.clearTint();
       const kind = unit.weapon.id;
       const x = toWorld(unit.prevX + (unit.x - unit.prevX) * alpha);

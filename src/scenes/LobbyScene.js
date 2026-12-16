@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { cleanProgress, chooseStage, cleanMaterials } from '../core/metaProgress.js';
+import { cleanProgress, chooseStage, cleanMaterials, cleanRaids } from '../core/metaProgress.js';
+import { showsDamageNumbers } from '../core/saveStorage.js';
 import { cleanForge, applyForgeCommand } from '../core/forgeLogic.js';
 import { MasteryTracker } from '../core/MasteryTracker.js';
 import { createRng } from '../core/rng.js';
@@ -28,6 +29,20 @@ export class LobbyScene extends Phaser.Scene {
     this.sfx = new SoundManager({ muted: !!this.save.get('settings', {}).muted });
     this.view = new LobbyView({
       onSortie: (stage) => this._sortie(stage),
+      onRaid: (raid) => this.scene.start('GameScene', { raid }),
+      onToggleDamage: () => {
+        const on = !showsDamageNumbers(this.save.get('settings'));
+        this.save.set('settings', { ...this.save.get('settings', {}), showDamageNumbers: on });
+        return on;
+      },
+      onSlot: (action, slot) => {
+        if (action === 'info') return this.save.slotInfo(slot);
+        if (action === 'save') return this.save.saveSlot(slot, Date.now());
+        if (action === 'delete') return this.save.deleteSlot(slot);
+        const result = this.save.loadSlot(slot);
+        if (result.ok) this._afterLoad();
+        return result;
+      },
       onForge: (command) => this._forge(command),
       onToggleMute: () => {
         const muted = !this.sfx.muted;
@@ -38,7 +53,7 @@ export class LobbyScene extends Phaser.Scene {
       onExportSave: () => this.save.exportText(),
       onImportSave: (text) => {
         const result = this.save.importText(text);
-        if (result.ok) this.view.render(this._model());
+        if (result.ok) this._afterLoad();
         return result;
       },
     });
@@ -50,6 +65,13 @@ export class LobbyScene extends Phaser.Scene {
     });
   }
 
+  /** 세이브를 바꿔 넣은 뒤: 화면과 음소거 상태를 새 세이브에 맞춘다 */
+  _afterLoad() {
+    this.sfx.setMuted(!!this.save.get('settings', {}).muted);
+    this.view.setMuted(this.sfx.muted);
+    this.view.render(this._model());
+  }
+
   /** 로비 화면이 읽는 상태 */
   _model() {
     return {
@@ -57,6 +79,8 @@ export class LobbyScene extends Phaser.Scene {
       materials: cleanMaterials(this.save.get('materials')),
       forge: cleanForge(this.save.get('forge')),
       mastery: new MasteryTracker(this.save.get('mastery', {})),
+      raids: cleanRaids(this.save.get('raids')),
+      showDamageNumbers: showsDamageNumbers(this.save.get('settings')),
     };
   }
 

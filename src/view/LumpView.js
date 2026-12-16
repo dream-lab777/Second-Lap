@@ -1,14 +1,18 @@
 import Phaser from 'phaser';
 import { BLOCK_TYPES } from '../data/balance.js';
-import { TILE, COLORS, toWorld } from './theme.js';
+import { TILE, COLORS, TURRET_VIEW, CORE_HINT_VIEW, toWorld } from './theme.js';
 import { BLOCK_VARIANTS, CRACK_STAGES } from './textures.js';
 
 const SHAKE_MS = 170;
 const BOUNCE_MS = 260;
 const BOUNCE_LAG_MS = 35; // 가운데에서 먼 블록일수록 늦게 떠오른다
 const BURIED_TINT = 0x8f8f9c; // 아직 노출되지 않은 안쪽 블록은 어둡게
+const HINT_TEXTURE = { relic: 'hint-relic', nest: 'hint-nest', eliteNest: 'hint-nest', turret: 'hint-turret' };
 
-/** 덩어리(블록 전체)를 그린다: 흔들림, 균열, 체력에 따른 색 변화 */
+/**
+ * 덩어리(블록 전체)를 그린다: 흔들림, 균열, 체력에 따른 색 변화.
+ * 코어는 드러나기 전까지 중층 블록과 똑같이 그리고(위장), 노출된 코어 칸만 진짜 모습으로 바꾼다
+ */
 export class LumpView {
   /** @param themeTint 덩어리 테마 색 (theme.js의 THEME_VIEW). 모든 블록 색에 곱한다 */
   constructor(scene, grid, themeTint = 0xffffff) {
@@ -17,11 +21,13 @@ export class LumpView {
     this.themeTint = Phaser.Display.Color.IntegerToColor(themeTint);
     this.items = new Map(); // 블록 index → { image, crack, x, y, shakeLeft }
     this.shaking = new Set(); // 흔들리거나 떠오르는 중인 블록
-    this.buried = []; // 유물·둥지 블록 (힌트 표시용)
+    this.buried = []; // 유물·둥지·포탑 블록 (힌트 표시용)
+    this.compasses = []; // 코어 탐지 신호 화살표 { image, leftMs, angle }
+    this.coreRevealed = false;
 
     const mid = toWorld((grid.size - 1) / 2);
     const floor = scene.add.graphics();
-    floor.fillStyle(0x000000, 0.2).fillCircle(mid, mid + 10, TILE * 12.6);
+    floor.fillStyle(0x000000, 0.2).fillCircle(mid, mid + 10, TILE * grid.size * 0.38);
     const blocks = grid.blocks.filter(Boolean);
     floor.fillStyle(COLORS.pit);
     for (const b of blocks) floor.fillRect(b.x * TILE - 1, b.y * TILE - 1, TILE + 2, TILE + 2);
@@ -31,13 +37,49 @@ export class LumpView {
       const y = toWorld(block.y);
       const variant = (block.x * 7 + block.y * 13) % BLOCK_VARIANTS;
       const isBuried = !!BLOCK_TYPES[block.type].buried;
-      const image = scene.add.image(x, y, `block-${isBuried ? 'rock' : block.type}-${variant}`);
-      const item = { block, image, crack: null, hint: null, x, y, shakeLeft: 0, dirX: 0, dirY: 0, bounceLeft: 0, bouncePx: 0 };
+      const disguised = isBuried || block.type === 'core';
+      const image = scene.add.image(x, y, `block-${disguised ? 'rock' : block.type}-${variant}`);
+      const item = {
+        block, image, variant, disguised, crack: null, hint: null, head: null, x, y, shakeLeft: 0, dirX: 0, dirY: 0, bounceLeft: 0, bouncePx: 0,
+      };
       this.items.set(block.index, item);
       if (isBuried) this.buried.push(item);
     }
-    this.glow = scene.add.image(mid, mid, 'glow').setTint(0xff7a4a).setBlendMode(Phaser.BlendModes.ADD).setDepth(5);
+    const core = grid.coreCenter;
+    this.glow = scene.add.image(toWorld(core?.x ?? 0), toWorld(core?.y ?? 0), 'glow')
+      .setTint(0xff7a4a).setBlendMode(Phaser.BlendModes.ADD).setDepth(5).setVisible(false);
     this.refreshExposure();
+  }
+
+  /** 코어가 처음 드러났다: 빛이 켜지고 노출된 코어 칸이 진짜 모습이 된다 */
+  revealCore() {
+    this.coreRevealed = true;
+    if (this.grid.coreCenter) this.glow.setVisible(true);
+    this.refreshExposure();
+  }
+
+  /**
+   * 코어 탐지 신호: 부순 자리에서 코어 쪽을 가리키는 금빛·청록 화살표가 잠깐 맥동한다.
+   * 거리를 알려 주지 않고 방향만 은은하게 보여 준다
+   */
+  coreHint({ x, y, coreX, coreY }) {
+    const angle = Math.atan2(coreY - y, coreX - x);
+    const { offset, ms } = CORE_HINT_VIEW;
+    const image = this.scene.add.image(toWorld(x + Math.cos(angle) * offset), toWorld(y + Math.sin(angle) * offset), 'compass')
+      .setRotation(angle).setDepth(7).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+    this.compasses.push({ image, leftMs: ms, angle, x, y });
+  }
+
+  /** 포탑이 깨어났다: 금속 받침과 붉은 렌즈 */
+  activateTurret(turret) {
+    const item = this.items.get(turret.block.index);
+    if (!item) return;
+    item.image.setTexture(`block-turret-${item.variant}`);
+    item.disguised = false;
+    item.hint?.destroy();
+    item.hint = null;
+    item.head = this.scene.add.image(item.x, item.y, 'turret-head').setTint(TURRET_VIEW.lens).setDepth(1.6);
+    this._tint(item);
   }
 
   hit(block, fromX, fromY) {
@@ -80,6 +122,7 @@ export class LumpView {
     item.image.destroy();
     item.crack?.destroy();
     item.hint?.destroy();
+    item.head?.destroy();
     this.buried = this.buried.filter((b) => b !== item);
     this.items.delete(block.index);
     this.shaking.delete(item);
@@ -87,18 +130,25 @@ export class LumpView {
 
   /** 블록이 부서져 노출 상태가 바뀌었을 때 호출 */
   refreshExposure() {
-    for (const item of this.items.values()) this._tint(item);
+    for (const item of this.items.values()) {
+      // 노출된 코어 칸은 위장을 벗는다
+      if (item.disguised && item.block.type === 'core' && this.grid.exposed.has(item.block.index)) {
+        item.disguised = false;
+        item.image.setTexture(`block-core-${item.variant}`);
+      }
+      this._tint(item);
+    }
     for (const item of this.buried) {
       const { block } = item;
-      if (item.hint || !this.grid.isHinted(block.x, block.y)) continue;
-      item.hint = this.scene.add.image(item.x, item.y, block.type === 'relic' ? 'hint-relic' : 'hint-nest').setDepth(1.5);
+      if (item.hint || item.head || !this.grid.isHinted(block.x, block.y)) continue;
+      item.hint = this.scene.add.image(item.x, item.y, HINT_TEXTURE[block.type]).setDepth(1.5);
       if (block.type === 'eliteNest') item.hint.setScale(1.2);
     }
   }
 
-  /** 체력이 줄수록 검붉게. 묻혀 있는 블록은 어둡게 (코어는 항상 밝게) */
-  _tint({ block, image }) {
-    const exposed = block.type === 'core' || this.grid.exposed.has(block.index);
+  /** 체력이 줄수록 검붉게. 묻혀 있는 블록은 어둡게 (드러난 코어는 항상 밝게) */
+  _tint({ block, image, disguised }) {
+    const exposed = (block.type === 'core' && !disguised) || this.grid.exposed.has(block.index);
     const base = Phaser.Display.Color.IntegerToColor(exposed ? 0xffffff : BURIED_TINT);
     const worn = Phaser.Display.Color.IntegerToColor(0x9a6a62);
     const c = Phaser.Display.Color.Interpolate.ColorWithColor(base, worn, 100, (1 - block.hp / block.maxHp) * 100);
@@ -135,11 +185,28 @@ export class LumpView {
       item.image.setPosition(x, y).setScale(scale);
       item.crack?.setPosition(x, y).setScale(scale);
       item.hint?.setPosition(x, y);
+      item.head?.setPosition(x, y);
       if (item.shakeLeft === 0 && item.bounceLeft === 0) this.shaking.delete(item);
     }
+    for (const c of this.compasses) {
+      c.leftMs -= deltaMs;
+      const t = 1 - c.leftMs / CORE_HINT_VIEW.ms; // 0 → 1
+      const color = CORE_HINT_VIEW.colors[Math.floor(time / 260) % CORE_HINT_VIEW.colors.length];
+      const push = Math.sin(t * Math.PI * 3) * 0.12;
+      c.image.setTint(color).setAlpha(CORE_HINT_VIEW.alpha * Math.sin(Math.min(1, t) * Math.PI))
+        .setPosition(toWorld(c.x + Math.cos(c.angle) * (CORE_HINT_VIEW.offset + push)), toWorld(c.y + Math.sin(c.angle) * (CORE_HINT_VIEW.offset + push)));
+      if (c.leftMs <= 0) c.image.destroy();
+    }
+    this.compasses = this.compasses.filter((c) => c.leftMs > 0);
     for (const item of this.buried) {
+      if (item.head) {
+        item.head.setAlpha(0.75 + Math.sin(time / 140 + item.x) * 0.25);
+        continue;
+      }
       if (!item.hint) continue;
-      if (item.block.type === 'relic') {
+      if (item.block.type === 'turret') {
+        item.hint.setAlpha(0.45 + Math.abs(Math.sin(time / 240 + item.y)) * 0.45);
+      } else if (item.block.type === 'relic') {
         item.hint.setAlpha(0.6 + Math.abs(Math.sin(time / 300 + item.x)) * 0.4);
       } else {
         // 심장처럼 두근거리며 떨린다
@@ -155,12 +222,14 @@ export class LumpView {
     if (this.glow.visible) this.glow.setScale(1 + Math.sin(time / 420) * 0.08).setAlpha(0.65 + Math.sin(time / 420) * 0.2);
   }
 
-  /** 클리어 연출: 남은 블록이 중심에서 바깥으로 차례로 터진다 */
+  /** 클리어 연출: 남은 블록이 코어 자리에서 바깥으로 차례로 터진다 */
   collapse(onBlock) {
     this.glow.setVisible(false);
     const mid = toWorld((this.grid.size - 1) / 2);
+    const cx = this.grid.coreCenter ? toWorld(this.grid.coreCenter.x) : mid;
+    const cy = this.grid.coreCenter ? toWorld(this.grid.coreCenter.y) : mid;
     for (const item of [...this.items.values()]) {
-      const delay = Math.hypot(item.x - mid, item.y - mid) * 2;
+      const delay = Math.hypot(item.x - cx, item.y - cy) * 2;
       this.scene.time.delayedCall(delay, () => {
         onBlock(item.block);
         this.remove(item.block);

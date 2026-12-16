@@ -30,6 +30,7 @@ export const MATERIALS = {
  * - relicBlock: 묻힌 유물 블록을 부술 때 (중층 드롭과 따로 한 번 더)
  * - clear: 스테이지를 클리어했을 때
  * - clearNoBoss: 보스가 나오지 않는 스테이지를 클리어했을 때 추가로
+ * - turret: 레이저 포탑을 부술 때
  * - monsters: 몬스터별 처치 보상. 보스는 확정 드롭
  */
 export const DROPS = {
@@ -40,6 +41,8 @@ export const DROPS = {
     { id: 'theme.rune', chance: 0.6 }, // 3단계 40% → 4단계 60% (돌·불꽃 룬 부족 보정)
   ],
   clearNoBoss: [{ id: 'runeExtractor', chance: 0.15 }],
+  // 레이저 포탑을 부술 때: 지역 재료 1~2개 확정 (MVP 4.5A)
+  turret: [{ id: 'theme.material', chance: 1 }, { id: 'theme.material', chance: 0.5 }],
   monsters: {
     mite: [{ id: 'miteJaw', chance: 0.3 }, { id: 'runeWind', chance: 0.02 }],
     beetle: [{ id: 'beetleShell', chance: 0.6 }, { id: 'runeIron', chance: 0.08 }, { id: 'runeFang', chance: 0.06 }],
