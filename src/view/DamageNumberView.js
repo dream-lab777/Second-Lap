@@ -1,4 +1,4 @@
-import { DAMAGE_TEXT, TILE, toWorld } from './theme.js';
+import { DAMAGE_TEXT, TILE, PIXEL, toWorld } from './theme.js';
 
 /**
  * 떠오르는 피해 숫자. core의 'damage' 이벤트를 받아 그린다.
@@ -11,7 +11,7 @@ export class DamageNumberView {
     this.enabled = true;
     this.clockMs = 0;
     this.items = Array.from({ length: DAMAGE_TEXT.pool }, () => ({
-      text: scene.add.text(0, 0, '', { fontFamily: 'system-ui, sans-serif', fontStyle: 'bold', stroke: '#1b1418', strokeThickness: 3 })
+      text: scene.add.text(0, 0, '', { fontFamily: PIXEL.font, fontStyle: 'bold', stroke: '#1b1418', strokeThickness: 3 })
         .setOrigin(0.5, 1).setDepth(9).setVisible(false),
       key: null, amount: 0, bornMs: 0, lastMs: 0, x: 0, y: 0, style: null,
     }));

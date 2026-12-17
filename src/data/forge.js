@@ -178,3 +178,14 @@ export const WEAPON_VFX_TIERS = {
   normal: [{ minLevel: 0, tier: 2 }, { minLevel: 5, tier: 3 }, { minLevel: 8, tier: 4 }],
   boss: [{ minLevel: 0, tier: 3 }, { minLevel: 5, tier: 4 }],
 };
+
+/**
+ * 체험형 대장간 (MVP 4.5B). 판정은 바꾸지 않는 손맛 연출이다 (성공률·소켓 확률은 위 표 그대로).
+ * 제작: 레시피 재료를 종류마다 한 번씩 화로에 넣고 → 불을 지피면 smeltMs 동안 녹인 뒤 제작 명령을 보낸다.
+ * 강화: 모루를 anvilHits번 두드리면 강화 명령을 보낸다. skip이 켜져 있으면 언제든 바로 결과를 볼 수 있다
+ */
+export const FORGE_RITUAL = {
+  anvilHits: 3,
+  smeltMs: 1200,
+  skip: true,
+};

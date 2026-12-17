@@ -98,6 +98,15 @@
         <section data-panel="abyss" role="tabpanel" hidden></section>
       </div>
       <div id="lobby-notice" role="status" aria-live="polite"></div>
+      <section id="forge-ritual" class="overlay" role="dialog" aria-modal="true" aria-labelledby="ritual-title" hidden>
+        <h2 id="ritual-title"></h2>
+        <p id="ritual-guide" class="ritual-guide"></p>
+        <div id="ritual-stage" class="ritual-stage"></div>
+        <span class="bar ritual-bar" aria-hidden="true"><i id="ritual-fill"></i></span>
+        <div id="ritual-tray" class="ritual-tray"></div>
+        <p id="ritual-result" class="ritual-result" role="status" aria-live="polite"></p>
+        <div id="ritual-buttons" class="foot"></div>
+      </section>
       <section id="lobby-settings" class="overlay" role="dialog" aria-modal="true" aria-labelledby="lobby-settings-title" hidden>
         <h2 id="lobby-settings-title">설정</h2>
         <section class="save-box">

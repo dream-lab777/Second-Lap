@@ -16,7 +16,8 @@ body {
   height: 100dvh;
   background: var(--ground);
   color: var(--text);
-  font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  font-family: 'Galmuri11', 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif; /* 도트 한글 (view/fonts.js) */
+  -webkit-font-smoothing: none;
   user-select: none;
   -webkit-user-select: none;
   touch-action: manipulation;
@@ -24,7 +25,7 @@ body {
 button { font: inherit; color: inherit; cursor: pointer; }
 button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 #game { flex: 1; min-height: 0; overflow: hidden; cursor: crosshair; touch-action: none; }
-#game canvas { display: block; }
+#game canvas { display: block; image-rendering: pixelated; }
 
 /* 상단: 유물 배지, 안내, 알림 */
 #top {
@@ -419,4 +420,93 @@ body.in-lobby #top, body.in-lobby #hud, body.in-lobby #loot-hud, body.in-lobby #
 }
 @media (prefers-reduced-motion: reduce) {
   .toast, .notice { animation-timing-function: step-end; }
+}
+
+/* ── 도트 UI (MVP 4.5B) ───────────────────────────────
+   둥근 모서리를 없애고, 모서리를 한 칸씩 깎은 계단 테두리(clip-path)와
+   왼쪽 위 밝음·오른쪽 아래 어둠의 안쪽 그림자로 도트 창틀을 만든다 */
+:root {
+  --px: 2px; /* 도트 1칸 */
+  --px-notch: polygon(0 var(--px), var(--px) var(--px), var(--px) 0, calc(100% - var(--px)) 0, calc(100% - var(--px)) var(--px), 100% var(--px),
+    100% calc(100% - var(--px)), calc(100% - var(--px)) calc(100% - var(--px)), calc(100% - var(--px)) 100%, var(--px) 100%, var(--px) calc(100% - var(--px)), 0 calc(100% - var(--px)));
+  --px-bevel: inset calc(var(--px) * -1) calc(var(--px) * -1) 0 rgb(0 0 0 / 0.35), inset var(--px) var(--px) 0 rgb(255 255 255 / 0.1);
+}
+*, *::before, *::after { border-radius: 0 !important; }
+button, .card, .boss-bar, .toast, #hint, #stage-label, #loot-hud li, #merge-bar, .save-box, #save-box,
+#mastery-list article, .notice, #lobby-res li, #lobby-slots .slot, .raid, .bar, .boss-bar .hp {
+  clip-path: var(--px-notch);
+}
+button, .card, #mastery-list article, .save-box, #save-box, #lobby-slots .slot, .raid { box-shadow: var(--px-bevel); }
+button:focus-visible { outline-offset: -5px; }
+button:not(:disabled):active { box-shadow: inset var(--px) var(--px) 0 rgb(0 0 0 / 0.35); }
+#lobby button.primary { background: #d9a948; box-shadow: inset calc(var(--px) * -1) calc(var(--px) * -2) 0 #9c6d1d, inset var(--px) var(--px) 0 #ffe2a0; }
+#lobby button.primary:not(:disabled):active { box-shadow: inset var(--px) var(--px) 0 #9c6d1d; }
+#relic-cards .star-4, #relic-cards .star-5 { box-shadow: var(--px-bevel), inset 0 0 0 var(--px) var(--star); }
+.boss-bar .hp i, .bar i { transition-timing-function: steps(6); }
+.boss-bar .hp i { background: repeating-linear-gradient(90deg, #ff3b3b 0 6px, #ff6a4a 6px 8px); }
+.boss-bar.final .hp i { background: repeating-linear-gradient(90deg, #8a3bff 0 6px, #c04fff 6px 8px); }
+.stats dd, .actions .cost, #result h1, #result-stats dd { font-weight: 700; letter-spacing: 0; }
+.mat-icon { box-shadow: inset 0 calc(var(--px) * -1.5) rgb(0 0 0 / 0.25); }
+#lobby .card { box-shadow: var(--px-bevel), 0 6px 0 -2px rgb(0 0 0 / 0.4); }
+.notice.great { background: #3b2d12; text-shadow: 2px 2px 0 #7a4f0a; }
+
+/* ── 체험형 대장간 (MVP 4.5B): 화로 투입 제작, 모루 3회 강화 ── */
+#lobby #forge-ritual { z-index: 6; gap: 12px; background: rgb(12 10 16 / 0.96); }
+#lobby #forge-ritual h2 { font-size: clamp(18px, 4.5vw, 26px); }
+#forge-ritual img { image-rendering: pixelated; pointer-events: none; }
+.ritual-guide { min-height: 1.4em; color: var(--l-muted, var(--muted)); font-size: 14px; }
+.ritual-stage { position: relative; display: grid; place-items: center; min-height: 190px; }
+.ritual-bar { width: min(320px, 80vw); height: 8px; }
+.ritual-bar i { background: repeating-linear-gradient(90deg, #ffb347 0 6px, #ff7a3d 6px 8px); transition: width 0.1s steps(4); }
+#forge-ritual .ritual-stage button { padding: 0; border: 0; background: none; box-shadow: none; clip-path: none; }
+.furnace { position: relative; width: 160px; height: 160px; }
+.furnace img { position: absolute; inset: 0; width: 160px; height: 160px; }
+.furnace .fire { opacity: 0; }
+.furnace.lit .fire.a { animation: flick 0.24s steps(1) infinite; }
+.furnace.lit .fire.b { animation: flick 0.24s steps(1) infinite reverse; }
+.furnace.lit { filter: drop-shadow(0 0 18px #ff7a3d); }
+.furnace.ready { animation: ready 0.8s steps(2) infinite; }
+.furnace.hover { filter: drop-shadow(0 0 10px #ffd75e); }
+.furnace.gulp { animation: gulp 0.25s steps(3); }
+.furnace.nope { animation: nope 0.3s steps(4); }
+.furnace.done { filter: drop-shadow(0 0 14px #ffd75e); }
+@keyframes flick { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes ready { 50% { filter: drop-shadow(0 0 12px #ffb347); } }
+@keyframes gulp { 50% { transform: scale(1.05, 0.95); } }
+@keyframes nope { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.ritual-tray { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.feed-chip, .feed-ghost { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 12px; border: 2px solid #8a6a3a; background: #2b2233; color: var(--text); font-size: 14px; touch-action: none; }
+.feed-chip b, .feed-ghost b { color: var(--shard); }
+.feed-chip.fed { opacity: 0.35; border-style: dashed; }
+.feed-chip.lifted { opacity: 0.4; }
+.feed-ghost { position: fixed; z-index: 20; pointer-events: none; margin: 0; }
+.feed-ghost.held { transform: rotate(-4deg); filter: drop-shadow(0 6px 0 rgb(0 0 0 / 0.5)); }
+.anvil { position: relative; width: 220px; height: 190px; cursor: pointer; }
+.anvil .anvil-img { position: absolute; left: 30px; bottom: 6px; width: 160px; height: 100px; }
+.anvil .blade { position: absolute; left: 70px; bottom: 96px; width: 80px; height: 8px; background: #d5dde2; box-shadow: inset 0 -2px #8d98b0, 0 0 0 2px #1b1418; }
+.anvil .hammer { position: absolute; right: 4px; top: 4px; width: 80px; height: 80px; transform-origin: 90% 90%; transform: rotate(30deg); }
+.anvil.strike .hammer { animation: swing 0.16s steps(3); }
+.anvil.strike .blade { animation: glowHit 0.3s steps(3); }
+.anvil.strike { animation: thump 0.16s steps(2); }
+.anvil.shined .blade { background: #ffe7a6; box-shadow: 0 0 16px 4px #ffd75e, 0 0 0 2px #1b1418; }
+.anvil.failed .blade { background: #7a7f8a; transform: translateY(2px) rotate(-3deg); }
+.anvil.failed { animation: nope 0.3s steps(4); }
+@keyframes swing { 0% { transform: rotate(30deg); } 50% { transform: rotate(-55deg) translate(-14px, 18px); } 100% { transform: rotate(30deg); } }
+@keyframes thump { 50% { transform: translateY(3px); } }
+@keyframes glowHit { 0% { background: #fff6cf; box-shadow: 0 0 14px 4px #ffb347, 0 0 0 2px #1b1418; } }
+.sparks { position: absolute; left: 110px; bottom: 104px; width: 0; height: 0; pointer-events: none; }
+.sparks i { position: absolute; width: 4px; height: 4px; background: #ffd75e; box-shadow: 0 0 0 1px #ff7a3d; animation: spark 0.45s steps(6) forwards; }
+@keyframes spark { to { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
+.ritual-bubble { position: absolute; left: calc(50% + var(--x, 0px)); top: 6px; translate: -50% 0; font-size: 22px; font-weight: 700; color: #fff; text-shadow: 2px 2px 0 #1b1418, -2px -2px 0 #1b1418, 2px -2px 0 #1b1418, -2px 2px 0 #1b1418; pointer-events: none; animation: bubble 0.6s steps(6) forwards; }
+.ritual-bubble.gold { font-size: 30px; color: #ffd75e; }
+.ritual-bubble.fail { font-size: 30px; color: #ff7a6b; }
+@keyframes bubble { 0% { transform: translateY(8px) scale(0.6); } 30% { transform: translateY(-6px) scale(1.1); } 100% { transform: translateY(-26px); opacity: 0; } }
+.ritual-result { display: grid; gap: 4px; min-height: 3.2em; }
+.ritual-result b { font-size: 26px; }
+.ritual-result.success b, .ritual-result.great b { color: #ffd75e; }
+.ritual-result.great b { animation: great 0.6s ease 2; }
+.ritual-result.fail b, .ritual-result.error { color: #ff7a6b; }
+@media (prefers-reduced-motion: reduce) {
+  .furnace.lit .fire.b { animation: none; }
+  .anvil.strike .hammer, .anvil.strike, .ritual-bubble { animation-duration: 0.01s; }
 }

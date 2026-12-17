@@ -16,9 +16,10 @@ import {
   itemVfxTier, itemMods, buildEquipment, hintUnlocked, canEquip,
 } from '../core/forgeLogic.js';
 import {
-  craftItem, enhanceItem, socketRune, extractRune, dismantleItem, equipItem, unequipItem,
+  socketRune, extractRune, dismantleItem, equipItem, unequipItem,
 } from '../core/commands.js';
 import { WEAPON_COLORS, THEME_VIEW, cssColor } from './theme.js';
+import { ForgeRitualView } from './ForgeRitualView.js';
 
 const $ = (id) => document.getElementById(id);
 const CLASSES = Object.keys(WEAPONS);
@@ -56,7 +57,7 @@ const socketText = (item) => (item.sockets ? item.sockets.map((r) => (r ? MATERI
  */
 export class LobbyView {
   constructor({
-    onSortie, onRaid, onForge, onToggleMute, onExportSave, onImportSave, onSlot, onToggleDamage,
+    onSortie, onRaid, onForge, onSfx, onToggleMute, onExportSave, onImportSave, onSlot, onToggleDamage,
   }) {
     this.onSortie = onSortie;
     this.onRaid = onRaid;
@@ -65,6 +66,8 @@ export class LobbyView {
     this.onForge = onForge;
     this.onExportSave = onExportSave;
     this.onImportSave = onImportSave;
+    // 체험형 대장간 (4.5B): 제작·강화 버튼은 화로·모루 창을 열고, 연출이 끝나야 명령을 보낸다
+    this.ritual = new ForgeRitualView({ send: (command) => this._send(command), sfx: (name) => onSfx?.(name) });
     this.tab = 'sortie';
     this.forgeView = 'craft';
     this.craft = { kind: 'weapon', frame: 'pickaxe', region: 'rockShard', byproduct: 'miteJaw', charm: 'charmQuarry' };
@@ -101,6 +104,7 @@ export class LobbyView {
   close() {
     document.body.classList.remove('in-lobby');
     this.root.hidden = true;
+    this.ritual.close();
     $('lobby-settings').hidden = true;
     $('lobby-confirm').hidden = true;
   }
@@ -398,12 +402,12 @@ export class LobbyView {
         this.craft[d.group] = d.id;
         return this.render(this.model);
       case 'craft':
-        return this._send(craftItem(d.recipe));
+        return this._openCraft(d.recipe);
       case 'select-item':
         this.selectedItem = item;
         return this.render(this.model);
       case 'enhance':
-        return this._send(enhanceItem(item));
+        return this._openEnhance(item);
       case 'socket':
         return this._send(socketRune(item, Number(d.index), d.rune));
       case 'extract':
@@ -436,6 +440,34 @@ export class LobbyView {
     const { class: classId, slot } = el.dataset;
     if (el.value === '') this._send(unequipItem(classId, slot));
     else this._send(equipItem(classId, Number(el.value)));
+  }
+
+  _openCraft(recipeId) {
+    const recipe = WEAPON_RECIPES[recipeId] ?? CHARM_RECIPES[recipeId];
+    if (!recipe) return;
+    if (!canAfford(this.model.materials, recipe.cost)) {
+      this._notice('재료가 모자랍니다', 'error');
+      return;
+    }
+    this.ritual.openCraft(recipe, this.model.forge.codex[recipe.id] ? `${recipe.name} 제작` : '미발견 조합 제작');
+  }
+
+  /** 강화 창. 결과 뒤 [한 번 더]는 같은 장비를 다시 연다 (재료가 모자라거나 최대 강화면 알림만) */
+  _openEnhance(itemId) {
+    const item = findItem(this.model.forge, itemId);
+    if (!item) return;
+    if (item.level >= ENHANCE.maxLevel) {
+      this.ritual.close();
+      this._notice('최대 강화입니다', 'craft');
+      return;
+    }
+    if (!canAfford(this.model.materials, enhanceCost(item))) {
+      this.ritual.close();
+      this._notice('강화 재료가 모자랍니다', 'error');
+      return;
+    }
+    this.selectedItem = itemId;
+    this.ritual.openEnhance(item, `${itemName(item)} 강화 · 성공률 ${pct(enhanceChance(item))}`, () => this._openEnhance(itemId));
   }
 
   _send(command) {

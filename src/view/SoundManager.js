@@ -107,6 +107,13 @@ function makeNoise(ctx) {
 const C5 = 523.25;
 const semi = (n) => C5 * 2 ** (n / 12);
 
+/** 모루 한 번 (깡): 높은 쇳소리 + 짧은 충격 */
+function clang(s, t, freq) {
+  s.tone(t, { freq, slide: freq * 0.94, ms: 220, type: 'triangle', gain: 0.15 });
+  s.tone(t, { freq: freq * 1.5, ms: 140, gain: 0.07 });
+  s.hiss(t, { ms: 60, filter: 'highpass', freq: 3000, gain: 0.18 });
+}
+
 /** 소리 만드는 법. ms는 동시 재생 수를 셀 때 쓰는 길이 */
 const RECIPES = {
   hitPickaxe: { ms: 70, make: (s, t) => {
@@ -156,6 +163,28 @@ const RECIPES = {
     s.tone(t, { freq: 1760, slide: 1600, ms: 260, type: 'triangle', gain: 0.12 });
     s.tone(t, { freq: 2637, ms: 180, type: 'sine', gain: 0.06 });
     s.hiss(t, { ms: 90, freq: 4000, gain: 0.12 });
+  } },
+  // 체험형 대장간 (MVP 4.5B): 재료 투입 → 불 → 깡깡깡 → 띠링 / 퍽
+  feed: { ms: 120, make: (s, t) => {
+    s.tone(t, { freq: 320, slide: 140, ms: 110, type: 'square', gain: 0.06 });
+    s.hiss(t + 0.02, { ms: 80, freq: 900, gain: 0.08 });
+  } },
+  ignite: { ms: 700, make: (s, t) => {
+    s.hiss(t, { ms: 650, freq: 300, slide: 2400, q: 0.6, gain: 0.3 });
+    s.tone(t, { freq: 90, slide: 140, ms: 600, type: 'sawtooth', gain: 0.06, attack: 0.1 });
+  } },
+  clang1: { ms: 90, make: (s, t) => clang(s, t, 1480) },
+  clang2: { ms: 90, make: (s, t) => clang(s, t, 1660) },
+  clang3: { ms: 90, make: (s, t) => clang(s, t, 1975) },
+  ding: { ms: 700, make: (s, t) => {
+    s.tone(t, { freq: semi(19), ms: 300, gain: 0.16 });
+    s.tone(t + 0.11, { freq: semi(24), ms: 620, gain: 0.18 });
+    s.tone(t + 0.11, { freq: semi(31), ms: 420, type: 'triangle', gain: 0.05 });
+  } },
+  thud: { ms: 450, make: (s, t) => {
+    s.tone(t, { freq: 120, slide: 45, ms: 260, gain: 0.45 });
+    s.hiss(t, { ms: 220, freq: 420, slide: 120, gain: 0.32 });
+    s.tone(t + 0.12, { freq: 196, slide: 98, ms: 300, type: 'sawtooth', gain: 0.06 });
   } },
   enhanceFail: { ms: 400, make: (s, t) => {
     s.tone(t, { freq: 220, slide: 110, ms: 350, type: 'sawtooth', gain: 0.1 });

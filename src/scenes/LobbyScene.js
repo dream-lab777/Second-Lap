@@ -44,6 +44,7 @@ export class LobbyScene extends Phaser.Scene {
         return result;
       },
       onForge: (command) => this._forge(command),
+      onSfx: (name) => this.sfx.play(name),
       onToggleMute: () => {
         const muted = !this.sfx.muted;
         this.sfx.setMuted(muted);
@@ -93,7 +94,7 @@ export class LobbyScene extends Phaser.Scene {
     this.save.set('materials', result.materials);
     const e = result.event;
     const sound = e.type === 'enhanced'
-      ? { great: 'legendSummon', success: 'anvil', fail: 'enhanceFail' }[e.result]
+      ? { great: 'legendSummon', success: 'ding', fail: 'thud' }[e.result]
       : FORGE_SOUNDS[e.type];
     if (sound) this.sfx.play(sound);
     this.view.render(this._model(), e);

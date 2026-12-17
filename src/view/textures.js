@@ -1,213 +1,221 @@
-import { TILE, COLORS, BLOCK_COLORS, WEAPON_COLORS, MONSTER_COLORS } from './theme.js';
+import { TILE, COLORS, BLOCK_COLORS, WEAPON_COLORS, MONSTER_COLORS, PIXEL } from './theme.js';
+import { PixelArt, bakeArt, shade } from './pixelArt.js';
 
 export const BLOCK_VARIANTS = 3;
 export const CRACK_STAGES = 3;
 
-/** 이미지 파일 없이 도형으로 텍스처를 만든다. 나중에 같은 이름의 이미지로 교체 가능 */
+const P = PIXEL.scale; // 도트 1칸 = 월드 P픽셀
+const WOOD = 0x8a5a33;
+const STEEL = 0xd5dde2;
+const WHITE = 0xffffff;
+const O = COLORS.outline;
+
+/**
+ * 이미지 파일 없이 도트 그림으로 텍스처를 만든다 (MVP 4.5B).
+ * 텍스처 이름과 화면 크기는 도형 시절과 같아서 view 코드를 바꾸지 않아도 된다.
+ * 블록 16×16 도트, 소인 몸통 10×10 + 도구 (화면에서 약 16×16 도트), 보스 32×32~36×36 도트, 모두 2배로 굽는다
+ */
 export function createTextures(scene) {
   if (scene.textures.exists('chip')) return;
-  const g = scene.make.graphics({}, false);
-  const bake = (key, w, h, draw) => {
-    g.clear();
-    draw(g);
-    g.generateTexture(key, w, h);
+  const bake = (key, w, h, draw, scale = P) => {
+    const art = new PixelArt(w, h);
+    draw(art);
+    bakeArt(scene, key, art, scale);
   };
+  const T = TILE / P; // 블록 한 칸의 도트 수 (16)
 
   for (const [type, c] of Object.entries(BLOCK_COLORS)) {
-    for (let v = 0; v < BLOCK_VARIANTS; v++) bake(`block-${type}-${v}`, TILE, TILE, () => drawBlock(g, c, v));
+    for (let v = 0; v < BLOCK_VARIANTS; v++) bake(`block-${type}-${v}`, T, T, (a) => drawBlock(a, c, v));
   }
 
   const cracks = [
-    [[16, 3, 14, 11], [14, 11, 19, 16]],
-    [[19, 16, 15, 23], [14, 11, 5, 13], [19, 16, 28, 14]],
-    [[15, 23, 18, 30], [15, 23, 5, 25], [28, 14, 25, 5], [19, 16, 27, 26], [5, 13, 4, 6]],
+    [[8, 1, 7, 5], [7, 5, 9, 8]],
+    [[9, 8, 7, 11], [7, 5, 2, 6], [9, 8, 14, 7]],
+    [[7, 11, 9, 15], [7, 11, 2, 12], [14, 7, 12, 2], [9, 8, 13, 13], [2, 6, 2, 3]],
   ];
   for (let s = 1; s <= CRACK_STAGES; s++) {
-    bake(`crack-${s}`, TILE, TILE, () => {
-      g.lineStyle(1.5 + s * 0.5, COLORS.outline, 0.75);
-      for (const [x1, y1, x2, y2] of cracks.slice(0, s).flat()) g.lineBetween(x1, y1, x2, y2);
+    bake(`crack-${s}`, T, T, (a) => {
+      for (const [x1, y1, x2, y2] of cracks.slice(0, s).flat()) a.line(x1, y1, x2, y2, O, 0.8);
     });
   }
 
+  // 소인 몸통: 위에서 본 머리. 모자는 병종 색, 오른쪽에 눈 두 개 (바라보는 쪽)
   for (const [id, color] of Object.entries(WEAPON_COLORS)) {
-    bake(`body-${id}`, 20, 20, () => {
-      g.fillStyle(COLORS.outline).fillCircle(10, 10, 9);
-      g.fillStyle(COLORS.body).fillCircle(10, 10, 7.5);
-      g.fillStyle(color).fillCircle(8, 10, 5.8); // 위에서 본 모자
-      g.fillStyle(0xffffff, 0.45).fillCircle(7, 8, 2);
+    bake(`body-${id}`, 10, 10, (a) => {
+      a.disc(5, 5, 4, COLORS.body);
+      a.disc(4, 5, 3, color).shadeEdge(color, shade(color, 0.72));
+      a.set(3, 3, WHITE, 0.7).set(4, 3, WHITE, 0.4);
+      a.set(8, 4, O).set(8, 6, O);
+      a.outline(O);
     });
   }
   // 도구: 왼쪽 끝이 손잡이, 오른쪽 끝이 머리
-  bake('tool-pickaxe', 22, 18, () => {
-    g.lineStyle(3, 0x8a5a33).lineBetween(0, 9, 17, 9);
-    g.lineStyle(3.5, 0xe8eef0).lineBetween(17, 9, 13, 1).lineBetween(17, 9, 13, 17);
+  bake('tool-pickaxe', 11, 9, (a) => {
+    a.line(0, 4, 7, 4, WOOD);
+    a.line(8, 4, 6, 1, STEEL).line(8, 4, 6, 7, STEEL).set(8, 4, STEEL);
+    a.set(5, 1, WHITE).set(5, 7, shade(STEEL, 0.7));
+    a.outline(O);
   });
-  bake('tool-hammer', 26, 20, () => {
-    g.lineStyle(3.5, 0x8a5a33).lineBetween(0, 10, 17, 10);
-    g.fillStyle(COLORS.outline).fillRect(14, 0, 12, 20);
-    g.fillStyle(0xb9c7cf).fillRect(15.5, 1.5, 9, 17);
+  bake('tool-hammer', 13, 10, (a) => {
+    a.line(0, 5, 7, 5, WOOD);
+    a.rect(8, 1, 4, 8, 0xb9c7cf).rect(8, 1, 1, 8, WHITE, 0.6).rect(11, 1, 1, 8, shade(0xb9c7cf, 0.7));
+    a.outline(O);
   });
-
-  bake('tool-sword', 26, 24, () => {
-    g.lineStyle(4, 0xeef4f7).lineBetween(5, 5, 25, 5);
-    g.lineStyle(3, 0x8a5a33).lineBetween(0, 5, 6, 5).lineBetween(7, 1, 7, 9);
-    g.fillStyle(COLORS.outline).fillRoundedRect(10, 10, 9, 14, 4); // 방패
-    g.fillStyle(0x4f86c6).fillRoundedRect(11.5, 11.5, 6, 11, 3);
+  bake('tool-sword', 13, 12, (a) => {
+    a.rect(4, 2, 8, 1, 0xeef4f7).rect(4, 3, 8, 1, shade(0xeef4f7, 0.75)).set(12, 2, 0xeef4f7);
+    a.rect(0, 2, 3, 2, WOOD).rect(3, 0, 1, 6, 0xc9a66b);
+    a.rect(6, 6, 4, 5, 0x4f86c6).rect(6, 6, 4, 1, shade(0x4f86c6, 1.3)).set(7, 8, 0xffd23f).set(8, 8, 0xffd23f); // 방패
+    a.outline(O);
   });
-  bake('tool-mage', 26, 12, () => {
-    g.lineStyle(3, 0x8a5a33).lineBetween(0, 6, 18, 6);
-    g.fillStyle(COLORS.outline).fillCircle(20, 6, 6);
-    g.fillStyle(COLORS.magic).fillCircle(20, 6, 4.5);
-    g.fillStyle(0xffffff, 0.8).fillCircle(19, 5, 1.6);
+  bake('tool-mage', 13, 6, (a) => {
+    a.line(0, 3, 7, 3, WOOD);
+    a.disc(10, 3, 2.3, COLORS.magic).set(9, 2, WHITE);
+    a.outline(O);
   });
-  bake('orb', 16, 16, () => {
-    g.fillStyle(COLORS.magic, 0.4).fillCircle(8, 8, 8);
-    g.fillStyle(0xe9d4ff).fillCircle(8, 8, 5);
-    g.fillStyle(0xffffff).fillCircle(8, 8, 2.5);
+  bake('orb', 8, 8, (a) => {
+    a.disc(4, 4, 4, COLORS.magic, 0.4).disc(4, 4, 2.6, 0xe9d4ff).disc(4, 4, 1.2, WHITE);
   });
   // 희귀도 표시 (흰색으로 그리고 theme.js의 RARITY_VIEW 색을 입힌다)
-  bake('aura', 40, 40, () => {
-    g.fillStyle(0xffffff, 0.28).fillCircle(20, 20, 19);
-    g.lineStyle(3, 0xffffff).strokeCircle(20, 20, 14);
-  });
-  bake('outline', 40, 40, () => g.lineStyle(3.5, 0xffffff).strokeCircle(20, 20, 13));
+  bake('aura', 20, 20, (a) => a.disc(10, 10, 9.6, WHITE, 0.28).ring(10, 10, 7.8, 1.6, WHITE));
+  bake('outline', 20, 20, (a) => a.ring(10, 10, 7.4, 1.8, WHITE));
 
   // 몬스터: 오른쪽을 바라보는 모습
-  bake('mite', 30, 26, () => {
-    g.lineStyle(2, COLORS.outline);
-    for (const x of [9, 14, 19]) g.lineBetween(x, 13, x - 3, 1).lineBetween(x, 13, x - 3, 25);
-    g.fillStyle(COLORS.outline).fillEllipse(13, 13, 24, 18);
-    g.fillStyle(MONSTER_COLORS.mite).fillEllipse(13, 13, 21, 15);
-    g.fillStyle(0xffffff).fillCircle(21, 9, 2.8).fillCircle(21, 17, 2.8);
-    g.fillStyle(COLORS.outline).fillCircle(22, 9, 1.4).fillCircle(22, 17, 1.4);
+  bake('mite', 15, 13, (a) => {
+    for (const x of [4, 7, 10]) a.line(x, 6, x - 2, 1, O).line(x, 6, x - 2, 11, O);
+    const c = MONSTER_COLORS.mite;
+    a.ellipse(6.5, 6.5, 5.3, 4, c).shadeEdge(c, shade(c, 0.7));
+    a.rect(4, 4, 2, 1, shade(c, 1.35));
+    a.set(10, 4, WHITE).set(10, 8, WHITE).set(11, 4, O).set(11, 8, O);
+    a.outline(O);
   });
-  bake('beetle', 56, 48, () => {
-    g.lineStyle(4, COLORS.outline);
-    for (const x of [14, 24, 34]) g.lineBetween(x, 24, x - 5, 2).lineBetween(x, 24, x - 5, 46);
-    g.fillStyle(COLORS.outline).fillEllipse(23, 24, 44, 38).fillCircle(43, 24, 11);
-    g.lineBetween(46, 18, 55, 14).lineBetween(46, 30, 55, 34); // 집게
-    g.fillStyle(MONSTER_COLORS.beetle).fillEllipse(23, 24, 39, 33);
-    g.fillStyle(0xc9634a).fillEllipse(21, 16, 26, 9);
-    g.lineStyle(2.5, COLORS.outline).lineBetween(3, 24, 40, 24);
-    g.fillStyle(0xffd23f).fillCircle(46, 20, 2.6).fillCircle(46, 28, 2.6);
+  bake('beetle', 28, 24, (a) => {
+    for (const x of [7, 12, 17]) a.line(x, 12, x - 3, 2, O, 1, 2).line(x, 12, x - 3, 21, O, 1, 2);
+    a.line(23, 9, 27, 7, O, 1, 2).line(23, 14, 27, 16, O, 1, 2); // 집게
+    const c = MONSTER_COLORS.beetle;
+    a.ellipse(11.5, 12, 9.6, 8.2, c).disc(21.5, 12, 4.2, shade(c, 0.8));
+    a.shadeEdge(c, shade(c, 0.7));
+    a.ellipse(10.5, 8, 6, 2.2, 0xc9634a).rect(8, 7, 3, 1, 0xe48a6a);
+    a.line(2, 12, 19, 12, O);
+    a.set(23, 10, 0xffd23f).set(23, 13, 0xffd23f);
+    a.outline(O);
   });
 
-  // 보스: 오른쪽을 바라보는 모습
-  bake('golem', 64, 64, () => {
-    g.fillStyle(COLORS.outline).fillRoundedRect(6, 8, 50, 48, 12);
-    g.fillStyle(MONSTER_COLORS.golem).fillRoundedRect(9, 11, 44, 42, 10);
-    g.fillStyle(0x6b707d).fillRoundedRect(13, 15, 16, 14, 4).fillRoundedRect(15, 34, 18, 14, 4);
-    g.fillStyle(COLORS.outline).fillRoundedRect(44, 2, 16, 18, 5).fillRoundedRect(44, 44, 16, 18, 5); // 주먹
-    g.fillStyle(0xa3a8b5).fillRoundedRect(46, 4, 12, 14, 4).fillRoundedRect(46, 46, 12, 14, 4);
-    g.fillStyle(0xffb347).fillCircle(44, 25, 3.5).fillCircle(44, 39, 3.5); // 빛나는 눈
-  });
-  bake('guardian', 72, 72, () => {
-    g.fillStyle(COLORS.outline).fillCircle(36, 36, 33);
-    g.fillStyle(MONSTER_COLORS.guardian).fillCircle(36, 36, 30);
-    g.fillStyle(0x3a1658).fillCircle(32, 36, 20);
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      g.fillStyle(COLORS.outline).fillTriangle(36 + Math.cos(a) * 27, 36 + Math.sin(a) * 27,
-        36 + Math.cos(a + 0.25) * 36, 36 + Math.sin(a + 0.25) * 36, 36 + Math.cos(a - 0.12) * 34, 36 + Math.sin(a - 0.12) * 34);
+  // 보스: 오른쪽을 바라보는 모습 (32×32 도트 이상)
+  bake('golem', 32, 32, (a) => {
+    const c = MONSTER_COLORS.golem;
+    a.rect(4, 5, 23, 22, c).set(4, 5, null).set(26, 5, null).set(4, 26, null).set(26, 26, null);
+    a.shadeEdge(c, shade(c, 0.7));
+    a.rect(6, 7, 8, 7, 0x6b707d).rect(7, 17, 9, 7, 0x6b707d).rect(6, 7, 8, 1, shade(c, 1.2));
+    a.line(17, 9, 20, 13, shade(c, 0.6)).line(12, 15, 16, 16, shade(c, 0.6)); // 금
+    for (const y of [1, 23]) {
+      a.rect(22, y, 7, 8, 0xa3a8b5).rect(22, y, 7, 1, 0xc7ccd8).rect(28, y, 1, 8, shade(0xa3a8b5, 0.7)); // 주먹
     }
-    g.fillStyle(0xff4fd8).fillCircle(44, 36, 9);
-    g.fillStyle(0xffffff).fillCircle(46, 34, 3.5);
+    a.rect(21, 12, 2, 2, 0xffb347).rect(21, 18, 2, 2, 0xffb347).set(21, 12, 0xfff1c9).set(21, 18, 0xfff1c9); // 빛나는 눈
+    a.outline(O);
   });
-  bake('vent', TILE, TILE, () => {
-    g.fillStyle(0xffffff, 0.35).fillCircle(16, 16, 15);
-    g.lineStyle(3, 0xffffff).strokeCircle(16, 16, 13);
-    g.lineStyle(2.5, 0xffffff).lineBetween(16, 8, 16, 18);
-    g.fillStyle(0xffffff).fillCircle(16, 23, 2);
+  bake('guardian', 36, 36, (a) => {
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      const at = (r, d) => [18 + Math.cos(ang + d) * r, 18 + Math.sin(ang + d) * r];
+      a.poly([at(13, 0), at(17.5, 0.25), at(17, -0.12)], shade(MONSTER_COLORS.guardian, 0.8));
+    }
+    const c = MONSTER_COLORS.guardian;
+    a.disc(18, 18, 14.6, c).shadeEdge(c, shade(c, 0.7));
+    a.disc(16, 18, 9.8, 0x3a1658);
+    a.disc(22, 18, 4.4, 0xff4fd8).disc(23, 17, 1.6, WHITE);
+    a.ring(18, 18, 13, 1, shade(c, 1.35), 0.6);
+    a.outline(O);
+  });
+  bake('vent', T, T, (a) => {
+    a.disc(8, 8, 7.6, WHITE, 0.35).ring(8, 8, 6.8, 1.4, WHITE);
+    a.rect(7, 4, 2, 5, WHITE).rect(7, 11, 2, 2, WHITE);
   });
 
   // 묻힌 블록의 힌트 무늬
-  bake('hint-relic', TILE, TILE, () => {
-    g.lineStyle(3, 0xffcf4a).lineBetween(4, 9, 13, 15).lineBetween(13, 15, 11, 27).lineBetween(13, 15, 27, 19).lineBetween(22, 18, 26, 6);
-    g.fillStyle(0xfff6cf).fillCircle(13, 15, 2.8).fillCircle(24, 10, 2);
+  bake('hint-relic', T, T, (a) => {
+    for (const [x1, y1, x2, y2] of [[2, 4, 6, 7], [6, 7, 5, 13], [6, 7, 13, 9], [11, 9, 13, 3]]) a.line(x1, y1, x2, y2, 0xffcf4a, 1, 2);
+    a.rect(6, 7, 2, 2, 0xfff6cf).set(12, 5, 0xfff6cf);
   });
-  bake('hint-turret', TILE, TILE, () => {
-    g.lineStyle(2, COLORS.danger, 0.8).strokeCircle(16, 16, 9);
-    g.fillStyle(COLORS.danger, 0.9).fillCircle(16, 16, 3.2);
-    g.lineStyle(1.5, COLORS.danger, 0.6).lineBetween(16, 3, 16, 9).lineBetween(16, 23, 16, 29).lineBetween(3, 16, 9, 16).lineBetween(23, 16, 29, 16);
+  bake('hint-turret', T, T, (a) => {
+    a.ring(8, 8, 4.8, 1, COLORS.danger, 0.8).rect(7, 7, 2, 2, COLORS.danger, 0.9);
+    a.rect(8, 1, 1, 3, COLORS.danger, 0.6).rect(8, 12, 1, 3, COLORS.danger, 0.6).rect(1, 8, 3, 1, COLORS.danger, 0.6).rect(12, 8, 3, 1, COLORS.danger, 0.6);
   });
   // 깨어난 포탑 머리 (흰색 렌즈는 theme.js의 TURRET_VIEW 색을 입힌다)
-  bake('turret-head', TILE, TILE, () => {
-    g.fillStyle(COLORS.outline).fillCircle(16, 16, 11);
-    g.fillStyle(0x3a4152).fillCircle(16, 16, 9.5);
-    g.fillStyle(0xffffff).fillCircle(16, 16, 5.5);
-    g.fillStyle(COLORS.outline).fillRect(22, 13, 9, 6);
+  bake('turret-head', T, T, (a) => {
+    a.rect(11, 7, 5, 3, O);
+    a.disc(8, 8, 5.6, O).disc(8, 8, 4.7, 0x3a4152).disc(8, 8, 2.8, WHITE);
+    a.set(5, 5, shade(0x3a4152, 1.6)).set(6, 4, shade(0x3a4152, 1.6));
   });
   // 코어 탐지 신호 화살표 (오른쪽을 가리킨다)
-  bake('compass', 40, 24, () => {
-    g.fillStyle(0xffffff, 0.35).fillTriangle(4, 2, 38, 12, 4, 22);
-    g.fillStyle(0xffffff).fillTriangle(10, 6, 34, 12, 10, 18);
+  bake('compass', 20, 12, (a) => {
+    a.poly([[2, 1], [19, 6], [2, 11]], WHITE, 0.35).poly([[5, 3], [17, 6], [5, 9]], WHITE);
   });
-  bake('hint-nest', TILE, TILE, () => {
-    g.fillStyle(COLORS.danger, 0.35).fillRoundedRect(1, 1, TILE - 2, TILE - 3, 5);
-    g.fillStyle(0x3d0d1b).fillCircle(16, 15, 8);
-    g.fillStyle(COLORS.danger).fillCircle(13, 14, 2.4).fillCircle(19, 14, 2.4);
+  bake('hint-nest', T, T, (a) => {
+    a.rect(0, 0, 16, 15, COLORS.danger, 0.35).set(0, 0, null).set(15, 0, null).set(0, 14, null).set(15, 14, null);
+    a.disc(8, 7.5, 4.2, 0x3d0d1b).rect(6, 7, 1, 1, COLORS.danger).rect(9, 7, 1, 1, COLORS.danger);
   });
 
   // 타격 이펙트 (흰색으로 그리고 쓸 때 색을 입힌다). 이름은 theme.js의 VFX_LIMITS.sprites와 맞춘다
-  bake('vfx-ring', 128, 128, () => g.lineStyle(7, 0xffffff).strokeCircle(64, 64, 59));
-  bake('vfx-puff', 64, 64, () => {
-    g.fillStyle(0xffffff, 0.5).fillCircle(32, 32, 32);
-    g.fillStyle(0xffffff, 0.75).fillCircle(32, 32, 26);
+  bake('vfx-ring', 64, 64, (a) => a.ring(32, 32, 30, 3.5, WHITE));
+  bake('vfx-puff', 32, 32, (a) => a.disc(16, 16, 16, WHITE, 0.5).disc(16, 16, 13, WHITE, 0.75));
+  bake('vfx-star', 16, 16, (a) => {
+    a.poly([[0, 8], [8, 6], [8, 10]], WHITE).poly([[16, 8], [8, 6], [8, 10]], WHITE);
+    a.poly([[8, 0], [6, 8], [10, 8]], WHITE).poly([[8, 16], [6, 8], [10, 8]], WHITE);
   });
-  bake('vfx-star', 32, 32, () => {
-    g.fillStyle(0xffffff).fillTriangle(0, 16, 16, 12, 16, 20).fillTriangle(32, 16, 16, 12, 16, 20);
-    g.fillTriangle(16, 0, 12, 16, 20, 16).fillTriangle(16, 32, 12, 16, 20, 16);
-  });
-  bake('vfx-slash', 64, 64, () => {
+  bake('vfx-slash', 32, 32, (a) => {
     // 바깥 호와 안쪽 호 사이를 채운 반달. 오른쪽이 날
-    const arc = (cx, r, a) => ({ x: cx + Math.cos(a) * r, y: 32 + Math.sin(a) * r });
     const steps = Array.from({ length: 17 }, (_, i) => -1.35 + (i / 16) * 2.7);
-    const inner = steps.map((a) => ({ x: arc(32, 30, a).x - Math.cos((a / 1.35) * (Math.PI / 2)) * 11, y: arc(32, 30, a).y }));
-    g.fillStyle(0xffffff).fillPoints([...steps.map((a) => arc(32, 30, a)), ...inner.reverse()], true);
+    const outer = steps.map((t) => [16 + Math.cos(t) * 15, 16 + Math.sin(t) * 15]);
+    const inner = steps.map((t) => [16 + Math.cos(t) * 15 - Math.cos((t / 1.35) * (Math.PI / 2)) * 5.5, 16 + Math.sin(t) * 15]);
+    a.poly([...outer, ...inner.reverse()], WHITE);
   });
-  bake('vfx-bolt', 64, 20, () => {
-    const points = [[0, 10], [13, 3], [24, 14], [38, 5], [50, 16], [64, 10]];
-    for (const [width, alpha] of [[8, 0.35], [3, 1]]) {
-      g.lineStyle(width, 0xffffff, alpha);
-      for (let i = 1; i < points.length; i++) g.lineBetween(...points[i - 1], ...points[i]);
+  bake('vfx-bolt', 32, 10, (a) => {
+    const pts = [[0, 5], [6, 1], [12, 7], [19, 2], [25, 8], [31, 5]];
+    for (const [t, alpha] of [[3, 0.35], [1, 1]]) {
+      for (let i = 1; i < pts.length; i++) a.line(...pts[i - 1], ...pts[i], WHITE, alpha, t);
     }
   });
-  bake('vfx-streak', 12, 3, () => g.fillStyle(0xffffff).fillRect(0, 0, 12, 3));
+  bake('vfx-streak', 6, 2, (a) => a.rect(0, 0, 6, 2, WHITE));
   // 3~4등급 망치의 바닥 균열 장판: 가운데서 뻗는 갈라진 금
-  bake('vfx-crack', 96, 96, () => {
-    const branches = [[0.2, 44], [1.3, 38], [2.2, 46], [3.3, 40], [4.3, 45], [5.3, 37]];
-    for (const [width, alpha] of [[6, 0.3], [2.5, 1]]) {
-      g.lineStyle(width, 0xffffff, alpha);
-      for (const [a, len] of branches) {
-        const mid = { x: 48 + Math.cos(a + 0.25) * len * 0.5, y: 48 + Math.sin(a + 0.25) * len * 0.5 };
-        g.lineBetween(48, 48, mid.x, mid.y);
-        g.lineBetween(mid.x, mid.y, 48 + Math.cos(a) * len, 48 + Math.sin(a) * len);
-        g.lineBetween(mid.x, mid.y, mid.x + Math.cos(a + 0.9) * len * 0.3, mid.y + Math.sin(a + 0.9) * len * 0.3);
+  bake('vfx-crack', 48, 48, (a) => {
+    const branches = [[0.2, 22], [1.3, 19], [2.2, 23], [3.3, 20], [4.3, 22.5], [5.3, 18.5]];
+    for (const [t, alpha] of [[3, 0.3], [1, 1]]) {
+      for (const [ang, len] of branches) {
+        const mid = [24 + Math.cos(ang + 0.25) * len * 0.5, 24 + Math.sin(ang + 0.25) * len * 0.5];
+        a.line(24, 24, ...mid, WHITE, alpha, t);
+        a.line(...mid, 24 + Math.cos(ang) * len, 24 + Math.sin(ang) * len, WHITE, alpha, t);
+        a.line(...mid, mid[0] + Math.cos(ang + 0.9) * len * 0.3, mid[1] + Math.sin(ang + 0.9) * len * 0.3, WHITE, alpha, t);
       }
     }
   });
 
-  bake('chip', 8, 8, () => g.fillStyle(0xffffff).fillTriangle(0, 7, 4, 0, 8, 6));
-  bake('ring', 128, 128, () => g.lineStyle(7, 0xffffff).strokeCircle(64, 64, 59));
-  bake('glow', 256, 256, () => {
-    for (let r = 128; r > 0; r -= 8) g.fillStyle(0xffffff, 0.035).fillCircle(128, 128, r);
+  bake('chip', 4, 4, (a) => a.poly([[0, 4], [2, 0], [4, 3]], WHITE));
+  bake('ring', 64, 64, (a) => a.ring(32, 32, 30, 3.5, WHITE));
+  bake('glow', 128, 128, (a) => {
+    for (let r = 64; r > 0; r -= 4) a.disc(64, 64, r, WHITE, Math.min(1, 0.035 * ((64 - r) / 4 + 1)));
   });
-  bake('flag', 30, 40, () => {
-    g.fillStyle(COLORS.outline).fillRect(2, 0, 5, 40);
-    g.fillStyle(0xfff4df).fillRect(3, 1, 3, 38);
-    g.fillStyle(COLORS.rally).fillTriangle(6, 2, 29, 10, 6, 19);
+  bake('flag', 15, 20, (a) => {
+    a.rect(1, 0, 3, 20, O).rect(2, 0, 1, 19, 0xfff4df);
+    a.poly([[3, 1], [14.5, 5], [3, 9.5]], COLORS.rally).line(4, 2, 4, 8, shade(COLORS.rally, 1.25));
   });
-  g.destroy();
 }
 
-function drawBlock(g, c, variant) {
-  g.fillStyle(c.dark).fillRoundedRect(0, 0, TILE, TILE, 5);
-  g.fillStyle(c.light).fillRoundedRect(1, 1, TILE - 2, TILE - 6, 5);
-  g.fillStyle(c.base).fillRoundedRect(1, 4, TILE - 2, TILE - 9, 4);
+/** 블록: 위가 밝고 아래가 어두운 돌덩이. 무늬 3가지로 같은 블록이 반복돼 보이지 않게 한다 */
+function drawBlock(a, c, variant) {
+  a.rect(0, 0, 16, 16, c.dark);
+  a.rect(0, 0, 16, 13, c.light);
+  a.rect(0, 2, 16, 10, c.base);
+  a.rect(0, 1, 1, 12, c.light).rect(15, 2, 1, 11, shade(c.base, 0.82)); // 왼쪽 밝은 면, 오른쪽 그늘 (칸이 하나씩 보이게)
+  a.rect(1, 1, 3, 1, shade(c.light, 1.12));
+  for (const [x, y] of [[0, 0], [15, 0], [0, 15], [15, 15]]) a.set(x, y, null); // 둥근 모서리
+  a.set(1, 15, shade(c.dark, 0.8)).set(14, 15, shade(c.dark, 0.8));
   const specks = [
-    [[7, 10, 4], [20, 18, 5]],
-    [[19, 8, 5], [8, 19, 3]],
-    [[12, 14, 5], [24, 21, 3]],
+    [[3, 5, 2], [10, 9, 3]],
+    [[9, 4, 3], [4, 9, 2]],
+    [[6, 7, 3], [12, 10, 2]],
   ][variant];
-  specks.forEach(([x, y, s], i) => g.fillStyle(i ? c.dark : c.light, 0.5).fillRect(x, y, s, s * 0.7));
+  specks.forEach(([x, y, s], i) => {
+    a.rect(x, y, s, 1, i ? c.dark : c.light, 0.7);
+    if (s > 2) a.rect(x + 1, y + 1, s - 1, 1, i ? c.dark : c.light, 0.45);
+  });
 }

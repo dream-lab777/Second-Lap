@@ -1,6 +1,12 @@
 // 표현 전용 상수 (게임 규칙에 영향 없음)
 export const TILE = 32; // 1칸의 월드 픽셀 크기
 
+/**
+ * 도트 그래픽 (MVP 4.5B). 도트 1칸을 월드 scale픽셀로 굽는다 (블록 16×16 도트 = TILE).
+ * font는 DOM과 Phaser 글자에 함께 쓰는 도트 한글 글꼴 (갈무리, OFL)
+ */
+export const PIXEL = { scale: 2, font: "'Galmuri11', 'Malgun Gothic', sans-serif", fontWaitMs: 2500 };
+
 export const COLORS = {
   ground: 0x23403a,
   groundDot: 0x2e5048,
@@ -147,3 +153,9 @@ export const SOUND = {
     gapMs: { hitPickaxe: 45, hitSword: 60, hitMage: 70, hitHammer: 90, blockBreak: 50, summon: 50, ventWarn: 150, click: 30 },
   },
 };
+
+/**
+ * 체험형 대장간 연출 (view/ForgeRitualView.js, MVP 4.5B).
+ * hitCooldownMs 모루 연타 간격, revealMs 마지막 두드림 뒤 결과까지, dragPx 이만큼 끌면 끌어 넣기, artScale 화로·모루 도트 배율
+ */
+export const FORGE_VIEW = { hitCooldownMs: 150, revealMs: 420, tickMs: 50, sparks: 7, dragPx: 8, artScale: 5 };
