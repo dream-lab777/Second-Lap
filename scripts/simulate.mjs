@@ -129,6 +129,31 @@ if (runs('ab')) {
 }
 
 // 1) 스테이지 1·5·10·20 승률 (5 = 31×31 대형, 10·20 = 35×35 초대형, 포탑 포함)
+// 장비 묶음: 대장간 시나리오(base)와 토벌전(raid)이 함께 쓴다
+/** 병종별 무기 주재료. 병종 성격에 맞춘다 */
+const REGION_OF = { pickaxe: 'rockShard', sword: 'ancientGear', mage: 'obsidian', hammer: 'obsidian' };
+const CHARM_OF = { pickaxe: 'charmQuarry', sword: 'charmBulwark', mage: 'charmEmber', hammer: 'charmShatter' };
+function gearSet({ byproduct, level, runes = [], charmLevel = null }) {
+  const items = [];
+  const equipped = {};
+  for (const [i, id] of Object.keys(MASTERY).entries()) {
+    const weaponId = i * 2 + 1;
+    items.push({ id: weaponId, recipe: weaponRecipeId(id, REGION_OF[id], byproduct), level, sockets: runes.length ? runes : [null] });
+    equipped[id] = { weapon: weaponId, charm: null };
+    if (charmLevel !== null) {
+      items.push({ id: weaponId + 1, recipe: CHARM_OF[id], level: charmLevel });
+      equipped[id].charm = weaponId + 1;
+    }
+  }
+  return buildEquipment(cleanForge({ items, equipped }));
+}
+const GEAR = [
+  ['장비 없음', undefined],
+  ['일반 +5 (턱니)', gearSet({ byproduct: 'miteJaw', level: 5 })],
+  ['일반 +5 + 부적 +5', gearSet({ byproduct: 'miteJaw', level: 5, charmLevel: 5 })],
+  ['보스 +8 (수호자) + 룬 3개 + 부적 +8', gearSet({ byproduct: 'guardianHeart', level: 8, runes: ['runeAbyss', 'runeFlame', 'runeStone'], charmLevel: 8 })],
+];
+
 if (runs('base')) {
 console.log('\n## 스테이지별 승률 (숙련도 0 / 5 / 10)');
 for (const stageNumber of [1, 5, 10, 20]) {
@@ -174,29 +199,6 @@ console.log('\n## 판당 평균 재료 (위와 같은 판)');
 console.log(Object.entries(loot).map(([id, n]) => `${id} ${(n / games).toFixed(2)}`).join(', '));
 
 // 3) 대장간 장비 시나리오: 병종마다 무기(+부적)를 끼우고 10·20스테이지 승률 비교
-/** 병종별 무기 주재료. 병종 성격에 맞춘다 */
-const REGION_OF = { pickaxe: 'rockShard', sword: 'ancientGear', mage: 'obsidian', hammer: 'obsidian' };
-const CHARM_OF = { pickaxe: 'charmQuarry', sword: 'charmBulwark', mage: 'charmEmber', hammer: 'charmShatter' };
-function gearSet({ byproduct, level, runes = [], charmLevel = null }) {
-  const items = [];
-  const equipped = {};
-  for (const [i, id] of Object.keys(MASTERY).entries()) {
-    const weaponId = i * 2 + 1;
-    items.push({ id: weaponId, recipe: weaponRecipeId(id, REGION_OF[id], byproduct), level, sockets: runes.length ? runes : [null] });
-    equipped[id] = { weapon: weaponId, charm: null };
-    if (charmLevel !== null) {
-      items.push({ id: weaponId + 1, recipe: CHARM_OF[id], level: charmLevel });
-      equipped[id].charm = weaponId + 1;
-    }
-  }
-  return buildEquipment(cleanForge({ items, equipped }));
-}
-const GEAR = [
-  ['장비 없음', undefined],
-  ['일반 +5 (턱니)', gearSet({ byproduct: 'miteJaw', level: 5 })],
-  ['일반 +5 + 부적 +5', gearSet({ byproduct: 'miteJaw', level: 5, charmLevel: 5 })],
-  ['보스 +8 (수호자) + 룬 3개 + 부적 +8', gearSet({ byproduct: 'guardianHeart', level: 8, runes: ['runeAbyss', 'runeFlame', 'runeStone'], charmLevel: 8 })],
-];
 console.log('\n## 대장간 장비 시나리오 (소환·유물 + 포탑 집결, 숙련도 0 / 5)');
 for (const stageNumber of [10, 20]) {
   for (const [name, equipment] of GEAR) {
