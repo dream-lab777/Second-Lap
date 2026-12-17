@@ -42,13 +42,32 @@ export function createTextures(scene) {
     });
   }
 
-  // 소인 몸통: 위에서 본 머리. 모자는 병종 색, 오른쪽에 눈 두 개 (바라보는 쪽)
+  // 소인 몸통: 위에서 본 머리 12×12. 모자는 병종 색, 오른쪽에 눈 두 개 (바라보는 쪽, 왼쪽은 flipX)
+  // MVP 4.5C: 멀리서도 병종이 구분되도록 모자 실루엣을 다르게 한다
+  //   곡괭이 = 앞쪽 광부 등불, 검 = 뒤로 뻗은 붉은 깃털, 마법 = 뒤로 꺾인 뾰족 모자, 망치 = 위아래 뿔
+  const HAT_EXTRA = {
+    pickaxe: (a) => a.set(10, 6, 0xfff6b0).set(9, 6, WHITE),
+    sword: (a) => a.line(1, 6, 6, 6, 0xd84a4a).set(1, 5, 0xd84a4a).set(3, 6, 0xff7b6b),
+    mage: (a, c) => a.poly([[1, 4], [1, 8], [5, 6]], shade(c, 0.85)).set(1, 3, 0xffe27a),
+    hammer: (a) => a.rect(5, 1, 2, 2, 0xf1e6cf).rect(5, 9, 2, 2, 0xf1e6cf).set(5, 1, WHITE),
+  };
   for (const [id, color] of Object.entries(WEAPON_COLORS)) {
-    bake(`body-${id}`, 10, 10, (a) => {
-      a.disc(5, 5, 4, COLORS.body);
-      a.disc(4, 5, 3, color).shadeEdge(color, shade(color, 0.72));
-      a.set(3, 3, WHITE, 0.7).set(4, 3, WHITE, 0.4);
-      a.set(8, 4, O).set(8, 6, O);
+    bake(`body-${id}`, 12, 12, (a) => {
+      a.disc(6, 6, 4, COLORS.body);
+      a.disc(5, 6, 3.2, color).shadeEdge(color, shade(color, 0.68));
+      HAT_EXTRA[id]?.(a, color);
+      a.set(4, 4, WHITE, 0.75).set(5, 4, WHITE, 0.45);
+      a.set(9, 4, O).set(9, 8, O);
+      a.outline(O);
+    });
+  }
+  // 희귀도 배지 (MVP 4.5C): 머리 위의 마름모 1~3개. 흰색으로 그리고 RARITY_VIEW 색을 입힌다
+  for (let n = 1; n <= 3; n++) {
+    bake(`rank-${n + 1}`, 4 * n + 1, 5, (a) => {
+      for (let i = 0; i < n; i++) {
+        const x = 2 + i * 4;
+        a.set(x, 1, WHITE).rect(x - 1, 2, 3, 1, WHITE).set(x, 3, shade(WHITE, 0.7));
+      }
       a.outline(O);
     });
   }

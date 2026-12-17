@@ -1,15 +1,17 @@
-import Phaser from 'phaser';
-import { toWorld, MONSTER_VIEW } from './theme.js';
+import { toWorld, MONSTER_VIEW, MOTION } from './theme.js';
 
 const STRIKE_MS = 220;
 const FLASH_MS = 90;
 const SLOW_TINT = 0x8fc7ff;
 
-/** 몬스터를 그린다 */
+/**
+ * 몬스터를 그린다. MVP 4.5C: 회전하지 않고 좌우 반전(flipX)으로 방향을 바꾸며,
+ * 걸을 때 통통 튀고 공격할 때 먹잇감 쪽으로 짧게 찔러 들어간다
+ */
 export class MonsterView {
   constructor(scene) {
     this.scene = scene;
-    this.items = new Map(); // monster id → { image, angle, strikeLeft, flashLeft }
+    this.items = new Map(); // monster id → { image, aura, look, facing, lx, ly, strikeLeft, flashLeft }
   }
 
   add(monster) {
@@ -19,7 +21,10 @@ export class MonsterView {
     this.scene.tweens.add({ targets: image, scale: look.scale, duration: monster.isBoss ? 600 : 260, ease: 'Back.Out' });
     // 보스는 발밑에 맥동하는 오라
     const aura = look.aura ? this.scene.add.image(0, 0, 'aura').setTint(look.aura).setDepth(3.4).setScale(look.scale * 1.8) : null;
-    this.items.set(monster.id, { image, aura, look, angle: 0, strikeLeft: 0, flashLeft: 0 });
+    this.items.set(monster.id, {
+      image, aura, look, baseScale: look.scale, motion: monster.isBoss ? MOTION.boss : MOTION.monster,
+      facing: 1, lx: 1, ly: 0, strikeLeft: 0, flashLeft: 0,
+    });
   }
 
   strike(id) {
@@ -44,16 +49,30 @@ export class MonsterView {
       const item = this.items.get(m.id);
       if (!item) continue;
       const moving = m.x !== m.prevX || m.y !== m.prevY;
-      const goal = m.prey ? Math.atan2(m.prey.y - m.y, m.prey.x - m.x) : item.angle;
-      item.angle = Phaser.Math.Angle.RotateTo(item.angle, goal, deltaMs * 0.01);
+      // 좌우 방향: 먹잇감이 있으면 그쪽, 없으면 걷는 쪽
+      const dx = m.prey ? m.prey.x - m.x : moving ? m.x - m.prevX : 0;
+      if (Math.abs(dx) > MOTION.faceDeadzone) item.facing = Math.sign(dx);
+      if (m.prey) {
+        const len = Math.hypot(m.prey.x - m.x, m.prey.y - m.y) || 1;
+        item.lx = (m.prey.x - m.x) / len;
+        item.ly = (m.prey.y - m.y) / len;
+      }
       item.strikeLeft = Math.max(0, item.strikeLeft - deltaMs / STRIKE_MS);
       item.flashLeft = Math.max(0, item.flashLeft - deltaMs);
 
       const lunge = Math.sin(item.strikeLeft * Math.PI) * item.look.lungePx;
-      const x = toWorld(m.prevX + (m.x - m.prevX) * alpha) + Math.cos(item.angle) * lunge;
-      const y = toWorld(m.prevY + (m.y - m.prevY) * alpha) + Math.sin(item.angle) * lunge;
-      item.image.setPosition(x, y).setRotation(item.angle + (moving ? Math.sin(time / 45 + m.id) * 0.13 : 0));
-      item.aura?.setPosition(x, y).setAlpha(0.45 + Math.sin(time / 260) * 0.25);
+      const { bouncePx, stepMs, squash } = item.motion;
+      const step = moving ? Math.abs(Math.sin(time / stepMs + m.id * 1.3)) : 1;
+      const groundX = toWorld(m.prevX + (m.x - m.prevX) * alpha) + item.lx * lunge;
+      const groundY = toWorld(m.prevY + (m.y - m.prevY) * alpha) + item.ly * lunge;
+      const y = groundY - (moving ? step * bouncePx : 0);
+      item.image.setPosition(groundX, y).setFlipX(item.facing < 0);
+      // 등장 트윈이 끝난 뒤에만 착지 찌그러짐을 준다
+      if (!this.scene.tweens.isTweening(item.image)) {
+        const land = moving ? (1 - step) * squash : 0;
+        item.image.setScale(item.baseScale * (1 + land), item.baseScale * (1 - land));
+      }
+      item.aura?.setPosition(groundX, groundY).setAlpha(0.45 + Math.sin(time / 260) * 0.25);
       if (item.flashLeft > 0) item.image.setTintFill(0xffffff);
       else if (m.slowLeft > 0) item.image.setTint(SLOW_TINT);
       else item.image.clearTint();

@@ -88,6 +88,20 @@ export const STAR_COLORS = [0xb7bcc2, 0x5fd16b, 0x4aa3ff, 0xb06bff, 0xffc93c];
 /** 지열 분출 연출 */
 export const VENT_VIEW = { warn: 0xff3b1f, erupt: 0xff8a3d };
 
+/**
+ * 도트 캐릭터 움직임 (MVP 4.5C). 소인·몬스터·보스는 회전하지 않고 좌우 반전(flipX)으로 방향을 바꾼다.
+ * bouncePx 걸을 때 통통 튀는 높이, stepMs 한 걸음 주기, squash 착지할 때 눌리는 정도,
+ * faceDeadzone 이만큼(칸) 이상 좌우로 움직여야 방향을 바꾼다 (제자리 떨림 방지),
+ * rankOffsetPx 희귀도 배지가 머리 위로 떠 있는 높이
+ */
+export const MOTION = {
+  unit: { bouncePx: 3, stepMs: 85, squash: 0.08 },
+  monster: { bouncePx: 2, stepMs: 70, squash: 0.06 },
+  boss: { bouncePx: 3, stepMs: 150, squash: 0.05 },
+  faceDeadzone: 0.01,
+  rankOffsetPx: 15,
+};
+
 /** 희귀도 1~4단계(일반·고급·에픽·전설)의 크기와 색: 흰색, 초록, 보라, 금색. mark: outline 얇은 테두리, aura 빛나는 오라 */
 export const RARITY_VIEW = [
   { scale: 1, color: 0xffffff, mark: null },

@@ -1,16 +1,18 @@
-import Phaser from 'phaser';
-import { TILE, COLORS, RARITY_VIEW, toWorld } from './theme.js';
+import { TILE, COLORS, RARITY_VIEW, MOTION, toWorld } from './theme.js';
 
 const SWING_MS = { pickaxe: 190, sword: 200, mage: 260, hammer: 330 };
 const LUNGE_PX = { pickaxe: 7, sword: 9, mage: -4, hammer: 10 }; // 음수는 발사 반동
 const SCALE = { pickaxe: 1.2, sword: 1.35, mage: 1.25, hammer: 1.5 };
 const FLASH_MS = 90;
 
-/** 소인들을 그린다: 뒤뚱거리는 걸음, 블록으로 달려들었다 튕겨 나오는 타격 모션 */
+/**
+ * 소인들을 그린다: 통통 튀는 걸음, 블록으로 달려들었다 튕겨 나오는 타격 모션.
+ * MVP 4.5C: 몸은 회전하지 않고 좌우 반전(flipX)으로만 방향을 바꾼다. 도구 휘두르기만 기울어진다
+ */
 export class UnitView {
   constructor(scene) {
     this.scene = scene;
-    this.items = new Map(); // unit id → { body, tool, angle, swingLeft, phase }
+    this.items = new Map(); // unit id → { body, tool, aura, rank, facing, swingLeft, phase }
   }
 
   add(unit) {
@@ -19,10 +21,13 @@ export class UnitView {
     const look = RARITY_VIEW[unit.rarity - 1];
     const scale = SCALE[unit.weapon.id] * look.scale;
     const aura = look.mark ? this.scene.add.image(0, 0, look.mark).setTint(look.color).setDepth(2.5) : null;
+    // 멀리서도 희귀도가 보이도록 머리 위에 마름모 배지 (고급 1개, 에픽 2개, 전설 3개)
+    const rank = unit.rarity > 1 ? this.scene.add.image(0, 0, `rank-${unit.rarity}`).setTint(look.color).setDepth(4.6) : null;
     const mid = this.scene.state.grid.size / 2;
     this.items.set(unit.id, {
-      body, tool, aura, scale,
-      angle: Math.atan2(mid - unit.y, mid - unit.x),
+      body, tool, aura, rank, scale,
+      rankLift: MOTION.rankOffsetPx * look.scale,
+      facing: unit.x <= mid ? 1 : -1, // 1 오른쪽, -1 왼쪽. 처음에는 덩어리 쪽을 본다
       swingLeft: 0,
       phase: unit.id * 1.7,
       flashLeft: 0,
@@ -67,6 +72,7 @@ export class UnitView {
     item.body.destroy();
     item.tool.destroy();
     item.aura?.destroy();
+    item.rank?.destroy();
     this.items.delete(unitId);
   }
 
@@ -80,6 +86,7 @@ export class UnitView {
         item.body.setVisible(show);
         item.tool.setVisible(show);
         item.aura?.setVisible(show);
+        item.rank?.setVisible(show);
       }
       if (item.flashLeft > 0 && (item.flashLeft -= deltaMs) <= 0) item.body.clearTint();
       const kind = unit.weapon.id;
@@ -87,32 +94,43 @@ export class UnitView {
       const y = toWorld(unit.prevY + (unit.y - unit.prevY) * alpha);
 
       const moving = unit.x !== unit.prevX || unit.y !== unit.prevY;
-      let goal = item.angle;
       const aim = unit.foe ?? unit.target;
-      if (unit.attacking && aim) goal = Math.atan2(aim.y - unit.y, aim.x - unit.x);
-      else if (moving) goal = Math.atan2(unit.y - unit.prevY, unit.x - unit.prevX);
-      item.angle = Phaser.Math.Angle.RotateTo(item.angle, goal, deltaMs * 0.014);
+      // 좌우 방향: 공격 중이면 대상 쪽, 걸을 때는 가는 쪽. 아주 작은 좌우 움직임으로는 바꾸지 않는다
+      const dx = unit.attacking && aim ? aim.x - unit.x : moving ? unit.x - unit.prevX : 0;
+      if (Math.abs(dx) > MOTION.faceDeadzone) item.facing = Math.sign(dx);
+      const dir = item.facing;
 
       item.swingLeft = Math.max(0, item.swingLeft - deltaMs / SWING_MS[kind]);
       const s = item.swingLeft; // 1 = 맞는 순간, 0 = 동작 끝
-      // 맞는 순간 앞으로 파고들고, 그 반동으로 뒤로 튕긴 뒤 제자리로
+      // 맞는 순간 대상 쪽으로 파고들고, 그 반동으로 뒤로 튕긴 뒤 제자리로
       const lunge = s > 0 ? Math.cos((1 - s) * Math.PI * 1.5) * s * LUNGE_PX[kind] : 0;
+      let lx = dir;
+      let ly = 0;
+      if (aim) {
+        const len = Math.hypot(aim.x - unit.x, aim.y - unit.y) || 1;
+        lx = (aim.x - unit.x) / len;
+        ly = (aim.y - unit.y) / len;
+      }
       // 다음 타격 직전에는 도구를 들어 올린다
       const ready = unit.attacking ? 1 - Math.min(1, unit.cooldown / 0.18) : 0;
       const swing = s > 0 ? 0.5 - (1 - s) * 0.9 : -0.4 - ready * 0.8;
 
+      // 걸음 바운스: 소인마다 박자를 어긋나게 해서 떼가 물결치듯 튄다
+      const step = moving && !celebrating ? Math.abs(Math.sin(time / MOTION.unit.stepMs + item.phase)) : 1;
+      const bounce = moving && !celebrating ? step * MOTION.unit.bouncePx : 0;
+      const land = moving && !celebrating ? (1 - step) * MOTION.unit.squash : 0;
       const hop = celebrating ? Math.abs(Math.sin(time / 130 + item.phase)) * TILE * 0.35 : 0;
-      const waddle = moving && !celebrating ? Math.sin(time / 55 + item.phase) * 0.22 : 0;
-      const bx = x + Math.cos(item.angle) * lunge;
-      const by = y + Math.sin(item.angle) * lunge - hop;
+      const bx = x + lx * lunge;
+      const by = y + ly * lunge - hop - bounce;
 
-      item.body.setPosition(bx, by).setRotation(item.angle + waddle);
-      item.body.setScale(item.scale * (1 + s * 0.18), item.scale * (1 - s * 0.14));
+      item.body.setPosition(bx, by).setFlipX(dir < 0);
+      item.body.setScale(item.scale * (1 + s * 0.18 + land), item.scale * (1 - s * 0.14 - land));
       const pulse = unit.rarity > 2 ? Math.sin(time / 180 + item.phase) * 0.07 : 0;
-      item.aura?.setPosition(bx, by).setScale(item.scale * (0.78 + pulse));
-      const side = item.angle + 1.2;
-      item.tool.setPosition(bx + Math.cos(side) * 5, by + Math.sin(side) * 5);
-      item.tool.setRotation(item.angle + swing + waddle).setScale(item.scale);
+      item.aura?.setPosition(bx, y + ly * lunge - hop).setScale(item.scale * (0.78 + pulse));
+      item.rank?.setPosition(bx, by - item.rankLift);
+      // 도구는 앞쪽 아래에 들고, 휘두를 때만 기운다 (왼쪽을 볼 때는 거울처럼 반대로)
+      item.tool.setPosition(bx + dir * 2, by + 5).setFlipX(dir < 0).setOrigin(dir < 0 ? 0.95 : 0.05, 0.5);
+      item.tool.setRotation(dir * swing).setScale(item.scale);
     }
   }
 }
