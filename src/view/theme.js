@@ -39,7 +39,7 @@ export const CORE_HINT_VIEW = { colors: [0xffd75e, 0x5fe8ff], ms: 1300, alpha: 0
 
 /**
  * 떠오르는 피해 숫자 (view/DamageNumberView.js). 같은 대상을 mergeMs 안에 또 때리면 숫자를 합친다.
- * normal 흰색 작게, strong(영웅·전설·연타) 금색, heavy(포탑·보스를 강하게) 주황 크게
+ * normal 흰색 작게, strong(에픽·전설·연타) 금색, heavy(포탑·보스를 강하게) 주황 크게
  */
 export const DAMAGE_TEXT = {
   pool: 60, mergeMs: 120, riseMs: 700, risePx: 22,
@@ -86,7 +86,7 @@ export const STAR_COLORS = [0xb7bcc2, 0x5fd16b, 0x4aa3ff, 0xb06bff, 0xffc93c];
 /** 지열 분출 연출 */
 export const VENT_VIEW = { warn: 0xff3b1f, erupt: 0xff8a3d };
 
-/** 희귀도 1~4단계(일반·고급·영웅·전설)의 크기와 색: 흰색, 초록, 보라, 금색. mark: outline 얇은 테두리, aura 빛나는 오라 */
+/** 희귀도 1~4단계(일반·고급·에픽·전설)의 크기와 색: 흰색, 초록, 보라, 금색. mark: outline 얇은 테두리, aura 빛나는 오라 */
 export const RARITY_VIEW = [
   { scale: 1, color: 0xffffff, mark: null },
   { scale: 1.12, color: 0x5fd16b, mark: 'outline' },

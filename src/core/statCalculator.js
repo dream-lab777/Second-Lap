@@ -70,7 +70,7 @@ function masteryMods(weaponId, level) {
   ];
 }
 
-/** 희귀도 특수 능력 (weapons.js의 abilities). 전설은 영웅 능력도 함께 가진다 */
+/** 희귀도 특수 능력 (weapons.js의 abilities). 전설은 에픽 능력도 함께 가진다 */
 export function abilityMods(weapon, rarity) {
   return Object.entries(weapon.abilities ?? {})
     .filter(([need]) => rarity >= Number(need))
@@ -85,7 +85,7 @@ export function abilitiesOf(weapon, rarity) {
 
 /**
  * 유닛 한 명의 최종 스탯.
- * (무기 + 덧셈 보정) × (1 + 유물 % 합계) × 곱셈 보정 × 희귀도 배율
+ * (무기 + 덧셈 보정) × (1 + 유물 % 합계) × 곱셈 보정 × 희귀도 배율(체력·피해·공격 속도 따로)
  * @param fieldMods [{ appliesTo?, mods }] 스테이지 기믹처럼 판 전체에 걸리는 보정
  */
 export function calcUnitStats({
@@ -99,15 +99,15 @@ export function calcUnitStats({
     ...abilityMods(weapon, rarity),
   ]);
   const rank = RARITIES[rarity - 1];
-  const damage = (1 + (m.damagePctAdd ?? 0)) * m.damageMul * rank.statMul;
+  const damage = (1 + (m.damagePctAdd ?? 0)) * m.damageMul * rank.damageMul;
   const chainChance = Math.min(STAT_LIMITS.maxChainChance, m.chainChanceAdd ?? 0);
 
-  const maxHp = (weapon.hp + (m.hpAdd ?? 0)) * (1 + (m.hpPctAdd ?? 0)) * (m.hpMul ?? 1) * rank.statMul;
+  const maxHp = (weapon.hp + (m.hpAdd ?? 0)) * (1 + (m.hpPctAdd ?? 0)) * (m.hpMul ?? 1) * rank.hpMul;
   return {
     maxHp,
     blockDamage: (weapon.blockDamage + (m.blockDamageAdd ?? 0)) * (m.blockDamageMul ?? 1) * damage,
     monsterDamage: (weapon.monsterDamage + (m.monsterDamageAdd ?? 0)) * (m.monsterDamageMul ?? 1) * damage,
-    attackIntervalSec: Math.max(STAT_LIMITS.minAttackIntervalSec, weapon.attackIntervalSec * m.attackIntervalMul),
+    attackIntervalSec: Math.max(STAT_LIMITS.minAttackIntervalSec, (weapon.attackIntervalSec * m.attackIntervalMul) / rank.atkSpeedMul),
     range: weapon.range > 0 ? weapon.range + (m.rangeAdd ?? 0) : 0,
     speed: weapon.speed * (m.speedMul ?? 1),
     splash: weapon.splash,

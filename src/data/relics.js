@@ -26,7 +26,8 @@ export const RELICS = {
   leadWeight: { id: 'leadWeight', name: '납 추', desc: (m) => `망치에 맞은 몬스터 둔화 +${pct(m.slowPctAdd)}%, 지속 +${num(m.slowSecAdd)}초`, weapon: 'hammer', mods: { slowPctAdd: 0.2, slowSecAdd: 0.5 } },
   // ── 공통 ──
   shardHunter: { id: 'shardHunter', name: '파편 사냥꾼', desc: (m) => `블록·몬스터 파편 +${pct(m.shardBonusAdd)}% (최소 +1)`, mods: { shardBonusAdd: 0.35 } },
-  goldenBlood: { id: 'goldenBlood', name: '황금 혈통', desc: (m) => `영웅 소인 확률 +${pct(m.rareChanceAdd, 1)}%p, 전설 +${pct(m.legendChanceAdd, 1)}%p`, mods: { rareChanceAdd: 0.02, legendChanceAdd: 0.005 } },
+  // 4.5C: 새 확률표(에픽 4.5%, 전설 0.5%)에 맞춰 기존과 같은 상대 증가폭(에픽 약 1/3, 전설 1/2)으로 줄였다
+  goldenBlood: { id: 'goldenBlood', name: '황금 혈통', desc: (m) => `에픽 소인 확률 +${pct(m.rareChanceAdd, 2)}%p, 전설 +${pct(m.legendChanceAdd, 2)}%p`, mods: { rareChanceAdd: 0.015, legendChanceAdd: 0.0025 } },
   windBoots: { id: 'windBoots', name: '바람 장화', desc: (m) => `모든 소인 이동 속도 +${pct(m.speedMul - 1)}%`, mods: { speedMul: 1.12 } },
   lootCall: { id: 'lootCall', name: '전리품 소집', desc: (m) => `몬스터 처치 시 ${pct(m.spawnOnKillChanceAdd)}% 확률로 무료 소인 소환 (100% 넘으면 여러 명)`, mods: { spawnOnKillChanceAdd: 0.5 } },
   coreDrill: { id: 'coreDrill', name: '코어 천공기', desc: (m) => `코어 블록에 주는 피해 +${pct(m.coreDamagePctAdd)}%`, mods: { coreDamagePctAdd: 0.3 } },

@@ -232,9 +232,9 @@ describe('레이저 포탑', () => {
 });
 
 describe('희귀도 재조정과 3합체', () => {
-  it('희귀도 표: 72/21/6/1%, 배율 1/1.35/1.75/2.4', () => {
-    expect(RARITIES.map((r) => r.chance)).toEqual([0.72, 0.21, 0.06, 0.01]);
-    expect(RARITIES.map((r) => r.statMul)).toEqual([1, 1.35, 1.75, 2.4]);
+  it('희귀도 표 (4.5C): 78/17/4.5/0.5%, 합은 1', () => {
+    expect(RARITIES.map((r) => r.chance)).toEqual([0.78, 0.17, 0.045, 0.005]);
+    expect(RARITIES.reduce((sum, r) => sum + r.chance, 0)).toBeCloseTo(1);
   });
 
   it('같은 병종·같은 등급 3명이 한 단계 위 1명이 된다. 장비·숙련도·유물 스탯이 그대로 붙는다', () => {
@@ -254,7 +254,7 @@ describe('희귀도 재조정과 3합체', () => {
     expect(state.applyCommand(mergeUnits('pickaxe'))).toBe(false);
   });
 
-  it('일괄 합체는 모든 병종을 낮은 등급부터 연쇄로 합친다 (일반 9명 → 영웅 1명)', () => {
+  it('일괄 합체는 모든 병종을 낮은 등급부터 연쇄로 합친다 (일반 9명 → 에픽 1명)', () => {
     const state = make(open(9));
     for (let i = 0; i < 9; i++) state._spawn(hammer, 1, 1 + (i % 7), 1 + Math.floor(i / 7));
     for (let i = 0; i < 4; i++) state._spawn(mage, 2, 1 + i, 6);
@@ -272,13 +272,13 @@ describe('희귀도 재조정과 3합체', () => {
 });
 
 describe('특수 능력 8종', () => {
-  it('영웅·전설 능력 이름: 전설은 영웅 능력도 함께 가진다', () => {
+  it('에픽·전설 능력 이름: 전설은 에픽 능력도 함께 가진다', () => {
     expect(abilitiesOf(mage, 2)).toEqual([]);
     expect(abilitiesOf(mage, 3).map((a) => a.name)).toEqual(['이중 영창']);
     expect(abilitiesOf(mage, 4).map((a) => a.name)).toEqual(['이중 영창', '연쇄 폭렬']);
   });
 
-  it('[마법사 영웅] 이중 영창: 2발, 한 발 피해 75%, 옆 블록으로 갈라진다', () => {
+  it('[마법사 에픽] 이중 영창: 2발, 한 발 피해 75%, 옆 블록으로 갈라진다', () => {
     const state = make(['.......', '.......', '..rrr..', '.......', '.......', '.......', '.......']);
     const unit = state._spawn(mage, 3, 3, 5);
     state._attack(unit, state.grid.blockAt(3, 2));
@@ -292,7 +292,7 @@ describe('특수 능력 8종', () => {
     expect(calcUnitStats({ weapon: mage, rarity: 3 }).blast).toBeNull();
   });
 
-  it('[곡괭이 영웅] 고속 연타: 3번째 공격마다 2연타', () => {
+  it('[곡괭이 에픽] 고속 연타: 3번째 공격마다 2연타', () => {
     const state = make(put(open(9), 4, 1, 'r'));
     const unit = state._spawn(pickaxe, 3, 4, 2);
     const block = state.grid.blockAt(4, 1);
@@ -309,18 +309,23 @@ describe('특수 능력 8종', () => {
     const state = make(['.......', '.......', '.rrrrr.', '.......', '.......']);
     const unit = state._spawn(pickaxe, 4, 3, 3);
     expect(unit.stats.bonusShardChance).toBeCloseTo(0.3);
+    for (let x = 1; x <= 4; x++) { // 격자 크기는 줄 수(5)라 x=4까지
+      const b = state.grid.blockAt(x, 2);
+      b.hp = b.maxHp = 1e6; // 전설 배율이 커서 한 번에 부서지지 않게
+    }
     const target = state.grid.blockAt(3, 2);
     target.hp = 1;
     state._attack(unit, target);
-    expect(state.grid.blockAt(2, 2).hp).toBeLessThan(BLOCK_TYPES.rock.hp);
-    expect(state.grid.blockAt(4, 2).hp).toBeLessThan(BLOCK_TYPES.rock.hp);
-    expect(state.grid.blockAt(1, 2).hp).toBe(BLOCK_TYPES.rock.hp);
+    expect(state.grid.blockAt(2, 2).hp).toBeLessThan(1e6);
+    expect(state.grid.blockAt(4, 2).hp).toBeLessThan(1e6);
+    expect(state.grid.blockAt(1, 2).hp).toBe(1e6);
   });
 
-  it('[망치 영웅] 충격파 강화: 몬스터 0.5초 기절과 넉백, 기절 중에는 공격하지 않는다', () => {
+  it('[망치 에픽] 충격파 강화: 몬스터 0.5초 기절과 넉백, 기절 중에는 공격하지 않는다', () => {
     const state = make(open(9));
     const unit = state._spawn(hammer, 3, 4, 4);
     const [mite] = state._spawnMonsters(['mite'], 5, 4);
+    mite.hp = mite.maxHp = 1e6; // 에픽 배율로 한 번에 죽지 않게
     state._attack(unit, mite);
     expect(mite.stunLeft).toBeCloseTo(0.5);
     expect(mite.x).toBeGreaterThan(5);
@@ -347,7 +352,7 @@ describe('특수 능력 8종', () => {
     expect(strikes.map((e) => e.splash)).toEqual([1, 1, 2]);
   });
 
-  it('[검 영웅] 회전 베기: 주변 적 3체까지 함께 베고, 소환 때 최대 체력 30% 보호막', () => {
+  it('[검 에픽] 회전 베기: 주변 적 3체까지 함께 베고, 소환 때 최대 체력 30% 보호막', () => {
     const state = make(open(9));
     const unit = state._spawn(sword, 3, 4, 4);
     expect(unit.shield).toBeCloseTo(unit.maxHp * 0.3);

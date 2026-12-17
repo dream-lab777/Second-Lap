@@ -7,7 +7,7 @@ import { WEAPONS } from '../../src/data/weapons.js';
 import { MONSTERS } from '../../src/data/monsters.js';
 import { MASTERY } from '../../src/data/mastery.js';
 import { RELICS } from '../../src/data/relics.js';
-import { BLOCK_TYPES } from '../../src/data/balance.js';
+import { BLOCK_TYPES, SUMMON } from '../../src/data/balance.js';
 import { STAGES } from '../../src/data/stages.js';
 import { gridFrom, tickUntil } from './helpers.js';
 
@@ -217,15 +217,15 @@ describe('유물', () => {
 });
 
 describe('패배 조건', () => {
-  it('소인이 없고 파편이 15보다 적으면 패배', () => {
-    const state = make(withBlock('s'), { startUnits: [], startShards: 14 });
+  it('소인이 없고 파편이 소환 비용보다 적으면 패배', () => {
+    const state = make(withBlock('s'), { startUnits: [], startShards: SUMMON.cost - 1 });
     state.tick();
     expect(state.result).toBe('defeat');
     expect(state.drainEvents().at(-1).type).toBe('defeated');
   });
 
-  it('소인이 없어도 파편이 15면 계속할 수 있다', () => {
-    const state = make(withBlock('s'), { startUnits: [], startShards: 15 });
+  it('소인이 없어도 파편이 소환 비용만큼 있으면 계속할 수 있다', () => {
+    const state = make(withBlock('s'), { startUnits: [], startShards: SUMMON.cost });
     state.tick();
     expect(state.result).toBeNull();
     expect(state.applyCommand(summon())).toBe(true);

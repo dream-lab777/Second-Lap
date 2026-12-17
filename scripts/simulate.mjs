@@ -1,5 +1,6 @@
 // 난이도·숙련도 시뮬레이션. 화면 없이 core만 돌린다.
-// 사용법: node scripts/simulate.mjs [판 수=20]
+// 사용법: node scripts/simulate.mjs [판 수=20] [구역=all]
+//   구역: all(전부) | ab(3합체 A/B) | raid(보스 토벌전) | base(스테이지·숙련도·장비·합체 통계)
 // 결과는 PROJECT_CONTEXT.md의 "난이도 시뮬레이션"에 옮겨 적는다
 import { GameState } from '../src/core/GameState.js';
 import { MasteryTracker } from '../src/core/MasteryTracker.js';
@@ -10,6 +11,8 @@ import { cleanForge, buildEquipment } from '../src/core/forgeLogic.js';
 import { weaponRecipeId } from '../src/data/forge.js';
 
 const RUNS = Number(process.argv[2]) || 20;
+const PART = process.argv[3] ?? 'all';
+const runs = (part) => PART === 'all' || PART === part;
 const LIMIT_MS = 15 * 60 * 1000; // 15분 안에 못 끝내면 패배로 센다
 
 /** 깨어난 레이저 포탑이 있으면 그쪽으로 집결, 다 부수면 해제 (MVP 4.5A) */
@@ -19,6 +22,33 @@ function rallyOnTurret(s) {
   else if (!t && s.rally) s.applyCommand(clearRally());
 }
 const buyOrSummon = (s) => (s.units.length >= 20 && s.canBuyRelic() ? s.applyCommand(buyRelic()) : s.applyCommand(summon()));
+
+/** 깨어난 포탑이나 동력 수정이 있으면 그쪽으로 집결 (MVP 4.5C: 토벌전 동력 수정 포함) */
+function rallyOnThreat(s) {
+  const crystal = (s.crystals ?? [])[0];
+  if (crystal) {
+    if (s.rally?.x !== crystal.x || s.rally?.y !== crystal.y) s.applyCommand(rallyAt(crystal.x, crystal.y));
+    return;
+  }
+  rallyOnTurret(s);
+}
+
+/** 합체해도 경제 판단이 같도록, 소인 수 대신 일반 소인 기준 머릿수(등급마다 3배)로 유물 구매를 정한다 */
+const headcount = (s) => s.units.reduce((n, u) => n + 3 ** (u.rarity - 1), 0);
+const spend = (s) => (headcount(s) >= 20 && s.canBuyRelic() ? s.applyCommand(buyRelic()) : s.applyCommand(summon()));
+
+/** 3합체 A/B 비교용 (MVP 4.5C). 합체만 다르고 집결·소환·유물 규칙은 같다 */
+const AB = {
+  noMerge: { name: '합체 안 함', every: 1500, act: (s) => { rallyOnThreat(s); spend(s); } },
+  eagerMerge: {
+    name: '3합체 적극 사용', every: 1500,
+    act: (s) => {
+      rallyOnThreat(s);
+      if (s.canMerge()) s.applyCommand(mergeUnits());
+      spend(s);
+    },
+  },
+};
 
 /** 플레이 방식. every ms마다 불린다 */
 const STRATEGIES = {
@@ -44,7 +74,7 @@ const STRATEGIES = {
   },
 };
 
-function play(stageNumber, seed, strategy, mastery = {}, equipment = undefined, raid = null) {
+function play(stageNumber, seed, strategy, mastery = {}, equipment = undefined, raid = null, onEvent = null) {
   const state = new GameState({ stageNumber, seed, mastery, equipment, raid });
   let wait = 0;
   while (!state.isOver && state.elapsedMs < LIMIT_MS) {
@@ -59,7 +89,8 @@ function play(stageNumber, seed, strategy, mastery = {}, equipment = undefined, 
       wait = strategy.every;
     }
     state.tick();
-    state.drainEvents();
+    const events = state.drainEvents();
+    if (onEvent) events.forEach(onEvent);
   }
   return state;
 }
@@ -72,8 +103,34 @@ const sec = (ms) => `${Math.round(ms / 1000)}초`;
 
 console.log(`판 수: 조건마다 ${RUNS}판, 제한 ${LIMIT_MS / 60000}분\n`);
 
+// 0) 3합체 A/B (MVP 4.5C): 5·10·20스테이지, 숙련도 5, 장비 없음
+if (runs('ab')) {
+  console.log('## 3합체 A/B (숙련도 5, 장비 없음, 소환·유물 + 포탑 집결)');
+  console.log('스테이지 | 조건 | 승률 | 평균 클리어 시간 | 끝날 때 소인 수(평균) | 끝날 때 머릿수 | 판당 합체');
+  for (const stageNumber of [5, 10, 20]) {
+    for (const strategy of Object.values(AB)) {
+      let wins = 0;
+      let time = 0;
+      let left = 0;
+      let heads = 0;
+      let merges = 0;
+      for (let seed = 1; seed <= RUNS; seed++) {
+        const s = play(stageNumber, seed * 7919 + stageNumber, strategy, masteryAt(5), undefined, null, (e) => { if (e.type === 'unitsMerged') merges++; });
+        if (s.result === 'clear') {
+          wins++;
+          time += s.elapsedMs;
+        }
+        left += s.units.length;
+        heads += headcount(s);
+      }
+      console.log(`${stageNumber} | ${strategy.name} | ${pct(wins, RUNS)} | ${wins ? sec(time / wins) : '-'} | ${(left / RUNS).toFixed(1)} | ${(heads / RUNS).toFixed(1)} | ${(merges / RUNS).toFixed(1)}`);
+    }
+  }
+}
+
 // 1) 스테이지 1·5·10·20 승률 (5 = 31×31 대형, 10·20 = 35×35 초대형, 포탑 포함)
-console.log('## 스테이지별 승률 (숙련도 0 / 5 / 10)');
+if (runs('base')) {
+console.log('\n## 스테이지별 승률 (숙련도 0 / 5 / 10)');
 for (const stageNumber of [1, 5, 10, 20]) {
   for (const strategy of Object.values(STRATEGIES)) {
     const cells = [0, 5, 10].map((level) => {
@@ -187,10 +244,13 @@ for (const stageNumber of [1, 5, 10, 20]) {
   console.log(`스테이지 ${stageNumber} | 판당 합체 ${(merges / RUNS).toFixed(1)}회 | 포탑 ${(turrets / RUNS).toFixed(1)}기 중 파괴 ${(turretKills / RUNS).toFixed(1)} | 끝날 때 등급 분포 ${tiers.join('/')}`);
 }
 
+}
+
 // 5) 보스 토벌전 승률
+if (runs('raid')) {
 console.log('\n## 보스 토벌전 (숙련도 0 / 5 / 10)');
 for (const raid of Object.values(RAIDS)) {
-  for (const strategy of [STRATEGIES.rally, STRATEGIES.merging]) {
+  for (const strategy of [AB.noMerge, AB.eagerMerge]) {
     for (const [name, equipment] of [GEAR[0], GEAR[1]]) {
       const cells = [0, 5, 10].map((level) => {
         let wins = 0;
@@ -207,4 +267,5 @@ for (const raid of Object.values(RAIDS)) {
       console.log(`${raid.name} | ${strategy.name} | ${name} | ${cells.join(' | ')}`);
     }
   }
+}
 }

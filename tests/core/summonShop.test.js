@@ -9,12 +9,12 @@ import { gridFrom } from './helpers.js';
 const make = (options = {}) => new GameState({ grid: gridFrom(Array(9).fill('.........')), startUnits: [], ...options });
 
 describe('랜덤 소환', () => {
-  it('1명은 15, 5명은 75 파편이고 모자라면 거절한다', () => {
-    const state = make({ startShards: 14 });
+  it('1명은 SUMMON.cost, 5명은 그 5배이고 모자라면 거절한다', () => {
+    const state = make({ startShards: SUMMON.cost - 1 });
     expect(state.applyCommand(summon())).toBe(false);
-    state.shards = 89;
+    state.shards = SUMMON.cost * 6 - 1;
     expect(state.applyCommand(summon(5))).toBe(true);
-    expect([state.shards, state.units.length]).toEqual([14, 5]);
+    expect([state.shards, state.units.length]).toEqual([SUMMON.cost - 1, 5]);
     expect(state.applyCommand(summon(5))).toBe(false);
   });
 

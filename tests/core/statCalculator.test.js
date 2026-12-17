@@ -17,22 +17,32 @@ describe('스탯 합산', () => {
     }
   });
 
-  it.each([[1, 1, 1], [2, 1.35, 1], [3, 1.75, 2], [4, 2.4, 2]])('희귀도 %i단계: 체력과 피해 ×%d, 이펙트 %i등급', (rarity, mul, vfxTier) => {
+  it.each([[1, 1], [2, 1], [3, 2], [4, 2]])('희귀도 %i단계: 체력·피해·공격 속도 배율이 따로 붙고 이펙트 %i등급', (rarity, vfxTier) => {
+    const { hpMul, damageMul, atkSpeedMul } = RARITIES[rarity - 1];
+    // 검/방패는 특수 능력이 공격 간격을 바꾸지 않는다
     const stats = calcUnitStats({ weapon: sword, rarity });
-    expect(stats.maxHp).toBeCloseTo(sword.hp * mul);
-    expect(stats.blockDamage).toBeCloseTo(sword.blockDamage * mul);
-    expect(stats.monsterDamage).toBeCloseTo(sword.monsterDamage * mul);
-    expect(stats.attackIntervalSec).toBe(sword.attackIntervalSec);
+    expect(stats.maxHp).toBeCloseTo(sword.hp * hpMul);
+    expect(stats.blockDamage).toBeCloseTo(sword.blockDamage * damageMul);
+    expect(stats.monsterDamage).toBeCloseTo(sword.monsterDamage * damageMul);
+    expect(stats.attackIntervalSec).toBeCloseTo(sword.attackIntervalSec / atkSpeedMul);
     expect(stats.vfxTier).toBe(vfxTier);
   });
 
-  it('무기 + 유물 + 장비를 더한 뒤 숙련도와 희귀도 배율을 곱한다 (영웅 곡괭이는 [고속 연타] 블록 피해 ×1.5)', () => {
+  it('무기 + 유물 + 장비를 더한 뒤 숙련도와 희귀도 배율을 곱한다 (에픽 곡괭이는 [고속 연타] 블록 피해 ×1.5)', () => {
     const equipment = { hand: { weapon: 'pickaxe', mods: { blockDamageAdd: 1 } }, armor: null };
     const stats = calcUnitStats({ weapon: pickaxe, masteryLevel: 1, relics: ['diamondEdge'], equipment, rarity: 2 });
-    expect(stats.blockDamage).toBeCloseTo((pickaxe.blockDamage + 2 + 1) * 1.04 * 1.35);
+    expect(stats.blockDamage).toBeCloseTo((pickaxe.blockDamage + 2 + 1) * 1.04 * RARITIES[1].damageMul);
     const epic = calcUnitStats({ weapon: pickaxe, masteryLevel: 1, relics: ['diamondEdge'], equipment, rarity: 3 });
-    expect(epic.blockDamage).toBeCloseTo((pickaxe.blockDamage + 2 + 1) * 1.04 * 1.75 * 1.5);
-    expect(stats.attackIntervalSec).toBeCloseTo(pickaxe.attackIntervalSec * 0.98);
+    expect(epic.blockDamage).toBeCloseTo((pickaxe.blockDamage + 2 + 1) * 1.04 * RARITIES[2].damageMul * 1.5);
+    expect(stats.attackIntervalSec).toBeCloseTo((pickaxe.attackIntervalSec * 0.98) / RARITIES[1].atkSpeedMul);
+  });
+
+  it('3합체가 손해가 아니다: 한 단계 위 1명의 화력(피해×공격 속도)과 체력이 하위 3명 합계 이상', () => {
+    for (let r = 1; r < RARITIES.length; r++) {
+      const [low, high] = [RARITIES[r - 1], RARITIES[r]];
+      expect(high.damageMul * high.atkSpeedMul).toBeGreaterThanOrEqual(3 * low.damageMul * low.atkSpeedMul);
+      expect(high.hpMul).toBeGreaterThanOrEqual(3 * low.hpMul);
+    }
   });
 
   it('장비의 이펙트 등급과 속성은 해당 무기에만 적용되고, 등급은 높은 쪽을 쓴다', () => {
@@ -71,13 +81,13 @@ describe('유물 중첩', () => {
   });
 
   it('황금 혈통을 많이 모으면 일반 확률이 하한에 닿는다', () => {
-    expect(calcGlobalStats({ relics: times('goldenBlood', 25) }).rarityChances[0]).toBeCloseTo(STAT_LIMITS.minCommonChance);
+    expect(calcGlobalStats({ relics: times('goldenBlood', 40) }).rarityChances[0]).toBeCloseTo(STAT_LIMITS.minCommonChance);
   });
 
-  it('황금 혈통은 일반에서 빼서 영웅 +2%p, 전설 +0.5%p를 올린다. 합은 항상 1이다', () => {
+  it('황금 혈통은 일반에서 빼서 에픽 +1.5%p, 전설 +0.25%p를 올린다. 합은 항상 1이다', () => {
     expect(calcGlobalStats({}).rarityChances).toEqual(RARITIES.map((r) => r.chance));
     const [common, fine, rare, legend] = calcGlobalStats({ relics: times('goldenBlood', 2) }).rarityChances;
-    expect([common, fine, rare, legend].map((n) => +n.toFixed(4))).toEqual([0.67, 0.21, 0.1, 0.02]);
+    expect([common, fine, rare, legend].map((n) => +n.toFixed(4))).toEqual([0.745, 0.17, 0.075, 0.01]);
     for (const n of [0, 1, 10, 50]) {
       const chances = calcGlobalStats({ relics: times('goldenBlood', n) }).rarityChances;
       expect(chances.reduce((a, b) => a + b)).toBeCloseTo(1);

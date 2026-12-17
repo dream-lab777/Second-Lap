@@ -4,7 +4,7 @@
 // chasesMonsters: 멀리 있는 몬스터도 쫓아간다. 나머지는 공격이 닿는 몬스터만 상대한다
 // huntsTurrets: 노출된 레이저 포탑을 몬스터 다음으로 먼저 노린다
 //
-// abilities: 희귀도 3(영웅)·4(전설)에 붙는 특수 능력 (MVP 4.5A). 전설은 영웅 능력도 함께 가진다.
+// abilities: 희귀도 3(에픽)·4(전설)에 붙는 특수 능력 (MVP 4.5A). 전설은 에픽 능력도 함께 가진다.
 //   mods는 core/statCalculator.js가 스탯으로 바꾼다 (Mul은 곱, Add는 합, 객체는 나중 것이 우선)
 //   - extraShotsAdd / shotDamageMul: 한 번에 쏘는 투사체 추가 수와 한 발 피해 배율
 //   - blastRatioAdd: 착탄 주변 1칸 폭발 (유물 폭렬 구슬과 같은 규칙)

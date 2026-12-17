@@ -398,8 +398,8 @@ export class HudView {
 function oddsText() {
   const total = Object.values(WEAPONS).reduce((sum, w) => sum + w.summonWeight, 0);
   const weapons = Object.values(WEAPONS).map((w) => `${w.name} ${Math.round((w.summonWeight / total) * 100)}%`);
-  const rarities = RARITIES.map((r) => `${r.name} ${Math.round(r.chance * 100)}%`);
-  // 같은 병종·같은 등급 3명을 합치면 한 단계 위가 된다 (영웅·전설은 특수 능력)
+  const rarities = RARITIES.map((r) => `${r.name} ${+(r.chance * 100).toFixed(1)}%`);
+  // 같은 병종·같은 등급 3명을 합치면 한 단계 위가 된다 (에픽·전설은 특수 능력)
   return `${weapons.join(', ')}\n기본 희귀도: ${rarities.join(', ')}`;
 }
 

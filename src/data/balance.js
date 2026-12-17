@@ -14,15 +14,17 @@ export const PASSIVE_SHARDS_PER_SEC = 0.5; // 기본 보급: 블록을 부수지
 
 // 랜덤 소환. 무기별 비율은 weapons.js의 summonWeight
 // minCost: 할인 유물을 아무리 모아도 1명 비용은 이 아래로 내려가지 않는다
-export const SUMMON = { cost: 15, batch: 5, minCost: 8 };
+export const SUMMON = { cost: 26, batch: 5, minCost: 14 };
 
-// 희귀도 1~4단계 (MVP 4.5A 재조정). statMul은 체력과 모든 피해에 곱한다. 크기와 색은 view/theme.js
+// 희귀도 1~4단계 (MVP 4.5C 개편). chance는 직접 소환 확률, 크기와 색은 view/theme.js
+// hpMul 최대 체력, damageMul 블록·몬스터 피해, atkSpeedMul 공격 속도(공격 간격을 이 값으로 나눈다)
+// 3합체(하위 3명 → 1명)가 손해가 되지 않도록 한 단계 위는 하위 3명 합계 이상의 화력을 갖는다
 // 3단계 이상은 무기별 특수 능력이 붙는다 (weapons.js의 abilities)
 export const RARITIES = [
-  { level: 1, name: '일반', chance: 0.72, statMul: 1, vfxTier: 1 },
-  { level: 2, name: '고급', chance: 0.21, statMul: 1.35, vfxTier: 1 },
-  { level: 3, name: '영웅', chance: 0.06, statMul: 1.75, vfxTier: 2 },
-  { level: 4, name: '전설', chance: 0.01, statMul: 2.4, vfxTier: 2 },
+  { level: 1, name: '일반', chance: 0.78, hpMul: 1, damageMul: 1, atkSpeedMul: 1, vfxTier: 1 },
+  { level: 2, name: '고급', chance: 0.17, hpMul: 3.6, damageMul: 3.3, atkSpeedMul: 1.15, vfxTier: 1 },
+  { level: 3, name: '에픽', chance: 0.045, hpMul: 13.5, damageMul: 11.5, atkSpeedMul: 1.25, vfxTier: 2 },
+  { level: 4, name: '전설', chance: 0.005, hpMul: 50, damageMul: 40, atkSpeedMul: 1.35, vfxTier: 2 },
 ];
 
 // 3합체: 같은 병종·같은 등급 소인 count명 → 한 단계 위 1명
