@@ -138,6 +138,8 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 
 /* 3합체 (하단 위에 떠 있는 줄) */
 #merge-bar { position: absolute; left: 50%; bottom: calc(var(--hud-h, 96px) + 8px); translate: -50% 0; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 6px; border: 2px solid #6b4bb0; border-radius: 12px; background: rgb(28 20 44 / 0.9); }
+#merge-bar { pointer-events: none; } /* 줄 빈 곳은 맵 조작을 막지 않는다 */
+#merge-bar button { pointer-events: auto; }
 #merge-classes { display: contents; }
 #merge-bar button { min-height: 40px; padding: 4px 12px; border: 2px solid var(--weapon, #b06bff); border-radius: 9px; background: #241a38; font-size: 13px; }
 #merge-bar button b { color: var(--weapon, #e9d4ff); }
@@ -232,6 +234,10 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 }
 @media (max-width: 560px) {
   #hud { flex-direction: column; align-items: center; gap: 8px; }
+  /* 모바일 합체 줄: 한 줄로 낮게, 넘치면 옆으로 밀어서 본다 */
+  #merge-bar { left: 6px; right: 6px; translate: none; bottom: calc(var(--hud-h, 96px) + 4px); flex-wrap: nowrap; justify-content: flex-start; gap: 4px; padding: 4px; overflow-x: auto; scrollbar-width: none; pointer-events: auto; background: rgb(28 20 44 / 0.78); }
+  #merge-bar::-webkit-scrollbar { display: none; }
+  #merge-bar button { flex: none; min-height: 34px; padding: 2px 8px; font-size: 12px; }
   .stats dd { display: inline; font-size: 24px; }
   .stats > div { display: flex; align-items: baseline; gap: 8px; }
   .actions, #mastery-open { flex: none; width: 100%; }

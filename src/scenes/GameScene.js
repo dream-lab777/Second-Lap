@@ -7,7 +7,8 @@ import { unlockedRaids } from '../core/stageProgress.js';
 import { showsDamageNumbers } from '../core/saveStorage.js';
 import { getSave } from './sharedSave.js';
 import { MATERIALS } from '../data/materials.js';
-import { TILE, COLORS, RARITY_VIEW, THEME_VIEW, toCell } from '../view/theme.js';
+import { TILE, COLORS, RARITY_VIEW, THEME_VIEW, CAMERA_VIEW, toCell } from '../view/theme.js';
+import { CameraControl } from '../view/CameraControl.js';
 import { createTextures } from '../view/textures.js';
 import { LumpView } from '../view/LumpView.js';
 import { UnitView } from '../view/UnitView.js';
@@ -110,11 +111,17 @@ export class GameScene extends Phaser.Scene {
     this.hud.setMuted(this.sfx.muted);
     this.hud.setDamageNumbers(this.damageNumbers.enabled);
 
-    this.input.on('pointerdown', (pointer) => {
-      const accepted = pointer.rightButtonDown()
-        ? this.state.applyCommand(clearRally())
-        : this.state.applyCommand(rallyAt(toCell(pointer.worldX), toCell(pointer.worldY)));
-      if (accepted) this.hud.hideHint();
+    // 짧게 누르면 집결, 끌면 맵 이동, 두 손가락·휠은 확대 (view/CameraControl.js)
+    this.camera = new CameraControl(this, {
+      bounds: blockBounds(this.state.grid),
+      pad: VIEW_PAD,
+      onTap: (pointer) => {
+        const { x, y } = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+        if (this.state.applyCommand(rallyAt(toCell(x), toCell(y)))) this.hud.hideHint();
+      },
+      onRightTap: () => {
+        if (this.state.applyCommand(clearRally())) this.hud.hideHint();
+      },
     });
 
     const saveNow = () => this._saveMastery();
@@ -373,19 +380,12 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /**
-   * 화면 비율과 무관하게 덩어리 전체가 보이도록 맞춘다 (25·31·35 맵 모두).
-   * 처음 블록이 놓인 범위(+VIEW_PAD칸)를 기준으로 하므로 실루엣마다 꽉 차게 보인다
-   */
+  /** 덩어리 전체가 보이도록 맞춘다. 위쪽 단계 이름표 아래부터 쓴다 */
   _fitCamera() {
-    this.bounds ??= blockBounds(this.state.grid);
-    const { width, height } = this.scale.gameSize;
-    const cam = this.cameras.main;
-    const b = this.bounds;
-    const w = (b.maxX - b.minX + 1 + VIEW_PAD * 2) * TILE;
-    const h = (b.maxY - b.minY + 1 + VIEW_PAD * 2) * TILE;
-    cam.setZoom(Math.min(width / w, height / h));
-    cam.centerOn(((b.minX + b.maxX + 1) / 2) * TILE, ((b.minY + b.maxY + 1) / 2) * TILE);
+    const label = document.getElementById('stage-label');
+    const game = document.getElementById('game');
+    const top = label && game ? label.getBoundingClientRect().bottom - game.getBoundingClientRect().top + CAMERA_VIEW.topGapPx : 0;
+    this.camera.fit(Math.max(0, top));
   }
 }
 

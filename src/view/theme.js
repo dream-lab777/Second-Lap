@@ -159,3 +159,10 @@ export const SOUND = {
  * hitCooldownMs 모루 연타 간격, revealMs 마지막 두드림 뒤 결과까지, dragPx 이만큼 끌면 끌어 넣기, artScale 화로·모루 도트 배율
  */
 export const FORGE_VIEW = { hitCooldownMs: 150, revealMs: 420, tickMs: 50, sparks: 7, dragPx: 8, artScale: 5 };
+
+/**
+ * 전투 맵 카메라 조작 (view/CameraControl.js).
+ * dragPx 이만큼 움직이면 탭이 아니라 끌기, minZoomMul·maxZoomMul 화면 맞춤 배율 대비 축소·확대 한계,
+ * wheelStep 휠 한 칸의 확대 정도, bottomReservePx 맵을 맞출 때 아래쪽 합체 줄 자리로 비워 둘 높이
+ */
+export const CAMERA_VIEW = { dragPx: 10, minZoomMul: 0.8, maxZoomMul: 3.5, wheelStep: 0.0015, bottomReservePx: 60, topGapPx: 6 };

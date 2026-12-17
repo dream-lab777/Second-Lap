@@ -51,7 +51,7 @@ Second-Lap/
 │  ├─ scenes/LobbyScene.js   로비: 출격, 대장간 명령 적용·저장, 설정
 │  ├─ scenes/sharedSave.js   두 장면이 함께 쓰는 SaveStorage
 │  ├─ scenes/GameScene.js    입력, 화면 조립(장착 장비 반영), 이벤트를 연출·효과음으로 변환, 판 종료 시 저장, 로비로
-│  └─ view/                  VfxManager(합체·포탑 조준·광선·특수 능력), ImpactThrottle, LumpView(테마 색·수복·코어 위장·나침반), UnitView, MonsterView(보스 오라),
+│  └─ view/                  CameraControl(맵 끌기·확대), VfxManager(합체·포탑 조준·광선·특수 능력), ImpactThrottle, LumpView(테마 색·수복·코어 위장·나침반), UnitView, MonsterView(보스 오라),
 │                            ProjectileView, HealthBarView, EffectsView(지열 분출·수복 빛), RallyView,
 │                            HudView(스테이지·보스 바·유물 등급·합체 바·피해 숫자 토글·결과·로비로), LobbyView(로비 DOM 5탭·토벌전·저장 슬롯·파일),
 │                            DamageNumberView(피해 숫자 풀), LootView(재료 드롭 → HUD 비행),
@@ -89,6 +89,7 @@ Second-Lap/
   - 블록 16×16 도트 ×3 무늬(왼쪽·위 밝은 면, 오른쪽·아래 그늘), 균열 3단계
   - 소인 몸통 10×10(병종 색 모자, 바라보는 쪽 눈) + 도구 4종 → 화면에서 약 16×16 도트
   - 진드기 15×13, 딱정벌레 28×24, 골렘 32×32, 수호자 36×36 도트. 포탑, 힌트 무늬, 깃발, 이펙트도 도트
+- 전투 맵 조작(4.5B 보완): 한 손가락·마우스 끌기로 이동, 두 손가락·휠로 확대(맞춤 배율 0.8~3.5배), 짧게 누르면 집결. 맵 맞춤은 위 이름표와 아래 합체 줄 자리를 비운다. 모바일 합체 줄은 한 줄·옆으로 밀기 (`view/CameraControl.js`, `CAMERA_VIEW`)
 - 도트 한글 글꼴 갈무리11 (npm `galmuri`, SIL OFL 1.1, 보통·굵게 woff2만 묶음). 글꼴을 읽은 뒤 게임 시작(최대 2.5초 대기). 피해 숫자도 같은 글꼴
 - 도트 UI: 모든 둥근 모서리 제거, 버튼·카드·알림에 계단 모서리(clip-path)와 안쪽 그림자, 칸으로 끊기는 진행 막대
 - 체험형 대장간 (판정은 그대로, 결과 전에 닫으면 재료를 쓰지 않음)
@@ -127,6 +128,7 @@ Second-Lap/
 - data: `forge.js`(FORGE_RITUAL)
 - view·scene: `textures.js`(도트로 다시 씀), `theme.js`(PIXEL, FORGE_VIEW), `DamageNumberView.js`(글꼴), `SoundManager.js`(소리 6종), `LobbyView.js`(제작·강화 버튼이 화로·모루 창을 연다), `LobbyScene.js`(강화 결과 소리 띠링·퍽, onSfx), `main.js`(pixelArt, 글꼴 대기), `index.html`(화로·모루 창), `style.css`
 - 기타: `package.json`(`galmuri` 추가)
+- 보완(모바일 가림): 새 `src/view/CameraControl.js`, `GameScene.js`(탭·끌기 구분, 맵 맞춤), `theme.js`(CAMERA_VIEW), `main.js`(캔버스가 하단 HUD 뒤로 넘치던 크기 갱신 버그), `style.css`(모바일 합체 줄), `index.html`(안내 문구)
 - core 게임 규칙, 세이브 모양(v4), 시뮬레이션 수치는 바뀌지 않았다
 
 ## 4.5A단계에서 바뀐 파일

@@ -19,7 +19,10 @@ function start() {
 
   // 창 크기뿐 아니라 하단 UI 높이가 바뀌거나 휴대폰을 돌렸을 때도 캔버스를 영역에 맞춘다
   new ResizeObserver(() => {
-    if (game.isBooted) game.scale.refresh();
+    if (!game.isBooted) return;
+    // refresh()만으로는 부모 크기를 다시 재지 않아, 하단 HUD가 나타나도 캔버스가 화면 전체 높이로 남았다
+    game.scale.getParentBounds();
+    game.scale.refresh();
   }).observe(document.getElementById('game'));
 }
 
