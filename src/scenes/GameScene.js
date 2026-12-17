@@ -4,7 +4,7 @@ import { summon, rallyAt, clearRally, buyRelic, chooseRelic, resetMastery, merge
 import { cleanProgress, afterRun, afterRaid, chooseStage, addLoot } from '../core/metaProgress.js';
 import { cleanForge, buildEquipment } from '../core/forgeLogic.js';
 import { unlockedRaids } from '../core/stageProgress.js';
-import { showsDamageNumbers } from '../core/saveStorage.js';
+import { showsDamageNumbers, gameSpeedOf, nextGameSpeed } from '../core/saveStorage.js';
 import { getSave } from './sharedSave.js';
 import { MATERIALS } from '../data/materials.js';
 import { TILE, COLORS, RARITY_VIEW, THEME_VIEW, CAMERA_VIEW, toCell } from '../view/theme.js';
@@ -68,6 +68,7 @@ export class GameScene extends Phaser.Scene {
     this.sfx = new SoundManager({ muted: !!this.save.get('settings', {}).muted });
     this.damageNumbers = new DamageNumberView(this);
     this.damageNumbers.setEnabled(showsDamageNumbers(this.save.get('settings')));
+    this.speed = gameSpeedOf(this.save.get('settings')); // 배속: core 시간만 빨라진다 (연출 시간은 그대로)
     this.loot = new LootView(this);
     this.hud = new HudView({
       onSummon: (count) => this.state.applyCommand(summon(count)),
@@ -81,6 +82,11 @@ export class GameScene extends Phaser.Scene {
         this.damageNumbers.setEnabled(on);
         this.save.set('settings', { ...this.save.get('settings', {}), showDamageNumbers: on });
         return on;
+      },
+      onCycleSpeed: () => {
+        this.speed = nextGameSpeed(this.speed);
+        this.save.set('settings', { ...this.save.get('settings', {}), gameSpeed: this.speed });
+        return this.speed;
       },
       onLobby: () => this._toLobby(),
       onResetMastery: () => {
@@ -110,6 +116,7 @@ export class GameScene extends Phaser.Scene {
     this.hud.setStage(this.state.stage);
     this.hud.setMuted(this.sfx.muted);
     this.hud.setDamageNumbers(this.damageNumbers.enabled);
+    this.hud.setSpeed(this.speed);
 
     // 짧게 누르면 집결, 끌면 맵 이동, 두 손가락·휠은 확대 (view/CameraControl.js)
     this.camera = new CameraControl(this, {
@@ -142,7 +149,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(time, delta) {
-    if (!this.hud.isMasteryOpen) this.state.update(Math.min(delta, MAX_FRAME_MS));
+    if (!this.hud.isMasteryOpen) this.state.update(Math.min(delta, MAX_FRAME_MS) * this.speed);
     this._playEvents(this.state.drainEvents());
     this.lumpView.update(time, delta);
     this.vfx.update(delta);

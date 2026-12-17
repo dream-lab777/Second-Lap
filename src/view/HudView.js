@@ -23,7 +23,7 @@ export const relicText = ({ id, star }) => RELICS[id].desc(relicMods(id, star));
 export class HudView {
   constructor({
     onSummon, onBuyRelic, onChooseRelic, onNextStage, onRetry, onLobby, onResetMastery, onToggleMute, onExportSave, onImportSave,
-    onMerge, onToggleDamage,
+    onMerge, onToggleDamage, onCycleSpeed,
   }) {
     this.onChooseRelic = onChooseRelic;
     this.onResetMastery = onResetMastery;
@@ -61,6 +61,7 @@ export class HudView {
     };
     $('mute').onclick = () => this.setMuted(onToggleMute());
     $('dmg-toggle').onclick = () => this.setDamageNumbers(onToggleDamage());
+    $('speed').onclick = () => this.setSpeed(onCycleSpeed());
 
     // 3합체: 병종별 버튼과 일괄 합체. 합칠 수 있을 때만 보인다
     $('merge-all').onclick = () => onMerge(null);
@@ -108,6 +109,15 @@ export class HudView {
       : `${map ? `${map.sizeName} ` : ''}${theme.name} · ${theme.desc}${bosses.length ? ' · 보스 출현' : ''}`;
     $('stage-label').style.setProperty('--accent', cssColor(THEME_VIEW[theme.id].accent));
     document.body.style.setProperty('--ground', cssColor(THEME_VIEW[theme.id].ground));
+  }
+
+  /** 배속 버튼 글자와 색 (2배 초록, 3배 주황) */
+  setSpeed(speed) {
+    const button = $('speed');
+    button.textContent = `${speed}×`;
+    button.classList.toggle('fast', speed === 2);
+    button.classList.toggle('fastest', speed >= 3);
+    button.title = `지금 ${speed}배속 · 눌러서 바꾸기`;
   }
 
   setDamageNumbers(on) {

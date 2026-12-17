@@ -3,6 +3,9 @@ import { TURRETS } from './turrets.js';
 
 export const TICK_MS = 50; // core 고정 틱 간격
 
+// 배속: 전투 화면 버튼으로 1 → 2 → 3배 순환. 틱 간격은 그대로 두고 한 프레임에 더 많은 틱을 돌린다
+export const GAME_SPEEDS = [1, 2, 3];
+
 export const START_SHARDS = 0;
 export const START_UNITS = [{ weapon: 'pickaxe', count: 5, rarity: 1 }];
 export const UNIT_CAP = 150; // 동시에 존재할 수 있는 소인 수 (성능 상한)

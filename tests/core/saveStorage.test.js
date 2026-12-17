@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { SaveStorage } from '../../src/core/saveStorage.js';
+import { SaveStorage, gameSpeedOf, nextGameSpeed } from '../../src/core/saveStorage.js';
 import { MasteryTracker } from '../../src/core/MasteryTracker.js';
 
 const fakeBackend = (initial = null) => {
@@ -53,5 +53,30 @@ describe('숙련도 누적', () => {
     for (const bad of [null, 'x', { pickaxe: -5 }, { pickaxe: 'abc' }, { pickaxe: NaN }]) {
       expect(new MasteryTracker(bad).counts.pickaxe).toBe(0);
     }
+  });
+});
+
+describe('전투 배속 설정', () => {
+  it('저장된 배속을 읽고, 없거나 이상한 값이면 1배', () => {
+    expect(gameSpeedOf({ gameSpeed: 2 })).toBe(2);
+    expect(gameSpeedOf({ gameSpeed: 3 })).toBe(3);
+    for (const bad of [undefined, null, {}, { gameSpeed: 0 }, { gameSpeed: 10 }, { gameSpeed: '2' }]) {
+      expect(gameSpeedOf(bad)).toBe(1);
+    }
+  });
+
+  it('1 → 2 → 3 → 1로 돈다', () => {
+    expect(nextGameSpeed(1)).toBe(2);
+    expect(nextGameSpeed(2)).toBe(3);
+    expect(nextGameSpeed(3)).toBe(1);
+    expect(nextGameSpeed(7)).toBe(1);
+  });
+
+  it('배속 설정은 내보내기·불러오기를 거쳐도 남는다', () => {
+    const save = new SaveStorage(fakeBackend());
+    save.set('settings', { muted: false, gameSpeed: 3 });
+    const other = new SaveStorage(fakeBackend());
+    expect(other.importText(save.exportText()).ok).toBe(true);
+    expect(gameSpeedOf(other.get('settings'))).toBe(3);
   });
 });

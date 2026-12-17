@@ -124,7 +124,10 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 #dmg-toggle[aria-pressed="true"] { color: #ffd75e; border-color: #8a7330; }
 
 /* 이번 판 전리품 (오른쪽 위) */
-#loot-hud { position: absolute; top: 160px; right: 10px; z-index: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin: 0; padding: 0; list-style: none; pointer-events: none; }
+#speed { position: absolute; top: 160px; right: 10px; z-index: 1; width: 42px; height: 42px; border: 2px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 14px; font-weight: 800; color: var(--muted); }
+#speed.fast { color: #7dffb0; border-color: #2f8a5a; }
+#speed.fastest { color: #ff9b5e; border-color: #a8542a; }
+#loot-hud { position: absolute; top: 210px; right: 10px; z-index: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin: 0; padding: 0; list-style: none; pointer-events: none; }
 #loot-hud li { display: flex; align-items: center; gap: 5px; padding: 3px 8px 3px 4px; border-radius: 8px; background: rgb(23 41 42 / 0.85); font-size: 13px; font-variant-numeric: tabular-nums; }
 #loot-hud li b { font-size: 14px; }
 #loot-hud li.bump { animation: bump 0.35s ease; }
@@ -235,7 +238,7 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 @media (max-width: 560px) {
   #hud { flex-direction: column; align-items: center; gap: 8px; }
   /* 모바일 합체 줄: 한 줄로 낮게, 넘치면 옆으로 밀어서 본다 */
-  #merge-bar { left: 6px; right: 6px; translate: none; bottom: calc(var(--hud-h, 96px) + 4px); flex-wrap: nowrap; justify-content: flex-start; gap: 4px; padding: 4px; overflow-x: auto; scrollbar-width: none; pointer-events: auto; background: rgb(28 20 44 / 0.78); }
+  #merge-bar { width: max-content; max-width: calc(100% - 12px); bottom: calc(var(--hud-h, 96px) + 4px); flex-wrap: nowrap; justify-content: flex-start; gap: 4px; padding: 4px; overflow-x: auto; scrollbar-width: none; pointer-events: auto; background: rgb(28 20 44 / 0.78); }
   #merge-bar::-webkit-scrollbar { display: none; }
   #merge-bar button { flex: none; min-height: 34px; padding: 2px 8px; font-size: 12px; }
   .stats dd { display: inline; font-size: 24px; }

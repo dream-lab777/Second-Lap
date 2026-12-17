@@ -1,7 +1,7 @@
 import { migrateMasteryV1 } from './MasteryTracker.js';
 import { cleanProgress, cleanMaterials, cleanRaids, defaultRaids } from './metaProgress.js';
 import { defaultForge, cleanForge } from './forgeLogic.js';
-import { SAVE_SLOTS } from '../data/balance.js';
+import { SAVE_SLOTS, GAME_SPEEDS } from '../data/balance.js';
 
 const KEY = 'tiny-breakers-save';
 const SLOT_KEY = 'tiny-breakers-slot-'; // 수동 저장 슬롯 1~SAVE_SLOTS
@@ -24,6 +24,9 @@ const MAX_IMPORT_CHARS = 200_000;
  * 버전 4 (MVP 4.5A) 추가:
  * - settings.showDamageNumbers: 떠오르는 피해 숫자 표시 (기본 켬)
  * - raids: { cleared: { [토벌전 id]: 클리어 횟수 } }. 열림 여부는 progress.best로 정한다 (stageProgress.unlockedRaids)
+ *
+ * 버전을 올리지 않은 선택 항목:
+ * - settings.gameSpeed: 전투 배속 (GAME_SPEEDS 중 하나, 없거나 이상하면 1)
  */
 export const SAVE_VERSION = 4;
 
@@ -39,6 +42,12 @@ const MIGRATIONS = {
     raids: defaultRaids(),
   }),
 };
+
+/** 저장된 전투 배속 (GAME_SPEEDS에 없는 값이면 1배) */
+export const gameSpeedOf = (settings) => (GAME_SPEEDS.includes(settings?.gameSpeed) ? settings.gameSpeed : GAME_SPEEDS[0]);
+
+/** 지금 배속 다음 단계 (마지막이면 처음으로) */
+export const nextGameSpeed = (speed) => GAME_SPEEDS[(GAME_SPEEDS.indexOf(speed) + 1) % GAME_SPEEDS.length];
 
 /** 피해 숫자 표시 여부 (설정이 없으면 켬) */
 export const showsDamageNumbers = (settings) => settings?.showDamageNumbers !== false;
