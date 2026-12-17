@@ -29,6 +29,8 @@ export const BLOCK_COLORS = {
   eliteNest: { base: 0xd8434e, light: 0xff8a7d, dark: 0x7c1f35 },
   // 레이저 포탑: 깨어나면 금속 받침 위에 붉은 렌즈가 보인다
   turret: { base: 0x59627a, light: 0x8d98b0, dark: 0x2c3242 },
+  // 토벌전 동력 수정 (MVP 4.5C). 그림은 textures.js의 drawCrystal, 여기 색은 깨질 때 파편에 쓴다
+  powerCrystal: { base: 0x5fe8ff, light: 0xe8ffff, dark: 0x2a8fa8 },
 };
 
 /** 레이저 포탑 연출. aim 조준선, beam 광선, lens 렌즈 */
@@ -166,3 +168,13 @@ export const FORGE_VIEW = { hitCooldownMs: 150, revealMs: 420, tickMs: 50, spark
  * wheelStep 휠 한 칸의 확대 정도, bottomReservePx 맵을 맞출 때 아래쪽 합체 줄 자리로 비워 둘 높이
  */
 export const CAMERA_VIEW = { dragPx: 10, minZoomMul: 0.8, maxZoomMul: 3.5, wheelStep: 0.0015, bottomReservePx: 60, topGapPx: 6 };
+
+/**
+ * 보스 토벌전 동력 수정과 그로기 (view/RaidView.js, MVP 4.5C).
+ * crystal 수정 색, link 보스로 이어지는 에너지 선 색(도트 dotPx 간격 gapPx, 흐르는 속도 flowPxPerSec),
+ * shieldColor 수정이 살아 있는 동안 보스를 감싸는 막, groggyStars 그로기 별 수, shardChunks 페이즈 파편 뭉치 수(화면 표시만)
+ */
+export const RAID_VIEW = {
+  crystal: 0x5fe8ff, link: 0x7ff3ff, dotPx: 6, gapPx: 6, flowPxPerSec: 60,
+  shieldColor: 0x5fe8ff, groggyColor: 0xffd75e, groggyStars: 4, shardChunks: 10, riseMs: 420,
+};

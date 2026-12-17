@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BLOCK_TYPES } from '../data/balance.js';
-import { TILE, COLORS, TURRET_VIEW, CORE_HINT_VIEW, toWorld } from './theme.js';
+import { TILE, COLORS, TURRET_VIEW, CORE_HINT_VIEW, RAID_VIEW, toWorld } from './theme.js';
 import { BLOCK_VARIANTS, CRACK_STAGES } from './textures.js';
 
 const SHAKE_MS = 170;
@@ -49,6 +49,20 @@ export class LumpView {
     this.glow = scene.add.image(toWorld(core?.x ?? 0), toWorld(core?.y ?? 0), 'glow')
       .setTint(0xff7a4a).setBlendMode(Phaser.BlendModes.ADD).setDepth(5).setVisible(false);
     this.refreshExposure();
+  }
+
+  /** 판 도중 솟아난 블록 (토벌전 동력 수정): 땅에서 튀어 오르듯 커진다. 테마 색은 입히지 않는다 */
+  addBlock(block) {
+    const x = toWorld(block.x);
+    const y = toWorld(block.y);
+    const variant = (block.x * 7 + block.y * 13) % BLOCK_VARIANTS;
+    const image = this.scene.add.image(x, y, `block-${block.type}-${variant}`).setScale(0.2, 0).setDepth(0.5);
+    this.scene.tweens.add({ targets: image, scaleX: 1, scaleY: 1, duration: RAID_VIEW.riseMs, ease: 'Back.Out' });
+    const item = {
+      block, image, variant, disguised: false, keepColor: true, crack: null, hint: null, head: null, x, y,
+      shakeLeft: 0, dirX: 0, dirY: 0, bounceLeft: 0, bouncePx: 0,
+    };
+    this.items.set(block.index, item);
   }
 
   /** 코어가 처음 드러났다: 빛이 켜지고 노출된 코어 칸이 진짜 모습이 된다 */
@@ -147,7 +161,13 @@ export class LumpView {
   }
 
   /** 체력이 줄수록 검붉게. 묻혀 있는 블록은 어둡게 (드러난 코어는 항상 밝게) */
-  _tint({ block, image, disguised }) {
+  _tint({ block, image, disguised, keepColor }) {
+    if (keepColor) {
+      // 동력 수정: 제 색을 지키고 금이 갈수록 조금 어두워진다
+      const k = 0.55 + 0.45 * (block.hp / block.maxHp);
+      image.setTint(Phaser.Display.Color.GetColor(255 * k, 255 * k, 255 * k));
+      return;
+    }
     const exposed = (block.type === 'core' && !disguised) || this.grid.exposed.has(block.index);
     const base = Phaser.Display.Color.IntegerToColor(exposed ? 0xffffff : BURIED_TINT);
     const worn = Phaser.Display.Color.IntegerToColor(0x9a6a62);

@@ -1,5 +1,5 @@
 import { MATERIALS } from '../data/materials.js';
-import { MATERIAL_VIEW, toWorld, cssColor } from './theme.js';
+import { MATERIAL_VIEW, RAID_VIEW, toWorld, cssColor } from './theme.js';
 
 const $ = (id) => document.getElementById(id);
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -59,6 +59,44 @@ export class LootView {
         this._add(e.id, e.count);
       });
     }).catch(() => icon.remove());
+  }
+
+  /**
+   * 파편 뭉치 (토벌전 페이즈·그로기, MVP 4.5C): 보스 자리에서 사방으로 튀었다가 아래 파편 숫자로 빨려 들어간다.
+   * 파편은 core가 이미 더했으므로 화면 연출만 한다
+   */
+  shardBurst(x, y, amount) {
+    const target = $('shards');
+    if (calm || !target) return;
+    const from = this._screenOf(x, y);
+    const to = target.getBoundingClientRect();
+    const tx = to.left + to.width / 2;
+    const ty = to.top + to.height / 2;
+    const n = RAID_VIEW.shardChunks;
+    for (let i = 0; i < n; i++) {
+      const chunk = document.createElement('span');
+      chunk.className = 'shard-chunk';
+      if (i === 0) chunk.textContent = `+${amount}`;
+      chunk.style.left = `${from.x}px`;
+      chunk.style.top = `${from.y}px`;
+      this.layer.append(chunk);
+      const angle = (i / n) * Math.PI * 2 + Math.random() * 0.4;
+      const out = 40 + Math.random() * 40;
+      const ox = Math.cos(angle) * out;
+      const oy = Math.sin(angle) * out - 20;
+      chunk.animate([
+        { transform: 'translate(-50%, -50%) scale(0.3)', opacity: 0 },
+        { transform: `translate(calc(-50% + ${ox}px), calc(-50% + ${oy}px)) scale(1.1)`, opacity: 1, offset: 0.3 },
+        { transform: `translate(calc(-50% + ${ox}px), calc(-50% + ${oy + 8}px)) scale(1)`, opacity: 1, offset: 0.45 },
+        { transform: `translate(calc(-50% + ${tx - from.x}px), calc(-50% + ${ty - from.y}px)) scale(0.5)`, opacity: 0.8 },
+      ], { duration: 900 + i * 35, easing: 'ease-in', fill: 'forwards' }).finished.then(() => {
+        chunk.remove();
+        if (i !== n - 1) return;
+        target.classList.remove('bump');
+        void target.offsetWidth;
+        target.classList.add('bump');
+      }).catch(() => chunk.remove());
+    }
   }
 
   /** 판이 끝나 장면을 떠날 때 날아가던 아이콘을 지운다 */

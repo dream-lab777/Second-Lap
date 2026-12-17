@@ -16,7 +16,7 @@ import { MASTERY } from '../data/mastery.js';
 import { RELICS, RELIC_CHOICES, RELIC_SHOP } from '../data/relics.js';
 import { DROPS } from '../data/materials.js';
 import { TURRETS } from '../data/turrets.js';
-import { CORE_HINT } from '../data/stages.js';
+import { CORE_HINT, RAID_PHASES } from '../data/stages.js';
 import {
   TICK_MS, START_SHARDS, START_UNITS, UNIT_CAP, BLOCK_TYPES, RALLY_CLEAR_RADIUS, COMBAT, RARITIES, MERGE,
 } from '../data/balance.js';
@@ -96,6 +96,8 @@ export class GameState {
     this._crowd = new Map(); // 블록 index → 노리는 소인 수
     this._events = [];
     this._accumulatorMs = 0;
+    this.crystals = []; // 토벌전 동력 수정 블록 (MVP 4.5C). 하나라도 있으면 보스 피해 감소
+    this.raidPhase = 0; // 지나간 토벌전 페이즈 수 (RAID_PHASES.thresholds)
     for (const t of this.turrets) t.id = this._nextId++;
 
     for (const { weapon, count, rarity = 1 } of startUnits) {
@@ -228,6 +230,9 @@ export class GameState {
     unit.repathLeft -= dtSec;
     unit.counterLeft = Math.max(0, unit.counterLeft - dtSec);
 
+    // 토벌전 동력 수정: 집결 핑이 수정에 있거나 공격이 닿는 곳에 수정이 있으면 보스보다 먼저 친다
+    if (this.crystals.length && this._focusCrystal(unit, dtSec)) return;
+
     const foe = this._pickFoe(unit);
     if (foe) {
       this._release(unit);
@@ -241,6 +246,40 @@ export class GameState {
       unit.clearTarget();
     }
     this._dig(unit, dtSec);
+  }
+
+  /**
+   * 동력 수정 우선 공격. 공격이 닿는 수정이 있으면 그 자리에서 치고,
+   * 집결 핑이 수정 위에 있으면 몬스터를 두고 핑 쪽(수정)을 판다. 처리했으면 true
+   */
+  _focusCrystal(unit, dtSec) {
+    const reach = (unit.stats.range || COMBAT.meleeReach) + COMBAT.structureReach;
+    const near = this.crystals.find((c) => c.hp > 0 && unit.distanceTo(c) <= reach);
+    if (near) {
+      if (unit.foe) unit.foe = null;
+      if (unit.target !== near) {
+        this._release(unit);
+        unit.target = near;
+        this._crowd.set(near.index, (this._crowd.get(near.index) ?? 0) + 1);
+      }
+      unit.path = [];
+      unit.attacking = true;
+      if (unit.cooldown <= READY) this._attack(unit, near);
+      return true;
+    }
+    if (!this._rallyCrystal()) return false;
+    if (unit.foe) {
+      unit.foe = null;
+      unit.clearTarget();
+    }
+    this._dig(unit, dtSec);
+    return true;
+  }
+
+  /** 집결 핑이 올려진 동력 수정 (없으면 null) */
+  _rallyCrystal() {
+    if (!this.rally) return null;
+    return this.crystals.find((c) => Math.hypot(c.x - this.rally.x, c.y - this.rally.y) <= RALLY_CLEAR_RADIUS) ?? null;
   }
 
   /** 검/방패는 걸어서 가장 가까운 몬스터를, 나머지는 공격이 닿는 몬스터만 고른다 */
@@ -288,7 +327,7 @@ export class GameState {
     // 노리던 블록이 다른 소인에게 부서졌으면 새로 고른다
     if (unit.target && unit.target.hp <= 0) this._release(unit);
     // 포탑 사냥꾼(검/방패)은 깨어난 포탑이 생기면 하던 일을 놓고 그쪽으로 간다
-    if (unit.target && unit.weapon.huntsTurrets && !this._isActiveTurret(unit.target) && this._activeTurretBlocks().size) {
+    if (unit.target && unit.weapon.huntsTurrets && !this._isPriority(unit.target) && this._priorityBlocks().size) {
       this._release(unit);
     }
     if (!unit.target && !this._retarget(unit)) return;
@@ -301,7 +340,7 @@ export class GameState {
 
   _retarget(unit) {
     const crowdOf = (i) => this._crowd.get(i) ?? 0;
-    const turrets = this._activeTurretBlocks();
+    const turrets = this._priorityBlocks();
     const choice = (unit.weapon.huntsTurrets && turrets.size && chooseTarget(this.grid, unit.cell, null, crowdOf, (i) => turrets.has(i)))
       || chooseTarget(this.grid, unit.cell, this.rally, crowdOf, null, turrets);
     if (!choice) return false;
@@ -343,7 +382,7 @@ export class GameState {
       else this._damageOne(aim, unit);
     }
     this._strongHit = false;
-    if (stats.cleave && (aim instanceof Monster || this._isActiveTurret(aim))) this._cleave(unit, aim);
+    if (stats.cleave && (aim instanceof Monster || this._isPriority(aim))) this._cleave(unit, aim);
     const { chain } = stats;
     if (chain && !(aim instanceof Monster)) this._chain(unit, aim, chain.chance, chain.damage);
   }
@@ -461,6 +500,7 @@ export class GameState {
     if (block.type === 'relic') this._offersWaiting++;
     if (NESTS[block.type]) this._hatch(block);
     if (type.turret) this._turretDestroyed(block, attacker);
+    if (block.type === 'powerCrystal') this._crystalDestroyed(block);
     this._refreshTurrets();
     this._checkBosses();
     this._checkCoreRevealed();
@@ -494,9 +534,10 @@ export class GameState {
 
   _damageMonster(monster, amount, attacker) {
     if (!monster.alive || this.isOver) return;
-    const bossMul = monster.isBoss ? this.globals.bossDamageMul * (attacker.stats.bossDamageMul ?? 1) : 1;
+    const bossMul = monster.isBoss ? this.globals.bossDamageMul * (attacker.stats.bossDamageMul ?? 1) * this._raidGuardMul(monster) : 1;
     const dealt = Math.min(monster.hp, amount * bossMul);
     monster.hp = Math.max(0, monster.hp - dealt);
+    if (this.isRaid && monster.isBoss && monster.alive) this._checkRaidPhase(monster);
     this._events.push({ type: 'monsterHit', monster });
     this._damageNumber(monster, dealt, attacker, monster.isBoss, `m${monster.id}`);
     if (attacker.stats.slow) monster.slow(attacker.stats.slow);
@@ -516,6 +557,83 @@ export class GameState {
     const free = Math.floor(chance) + (this.rng() < chance % 1 ? 1 : 0);
     for (let i = 0; i < free; i++) this._spawn(this._rollWeapon(), this._rollRarity(), monster.cell.x, monster.cell.y);
     if (this.isRaid && monster.isBoss && this.bosses.length === 0) this._clear();
+  }
+
+  // ── 보스 토벌전 페이즈 (MVP 4.5C) ───────────────────────
+
+  /** 토벌전 보스가 받는 피해 배율: 동력 수정이 살아 있으면 감소, 그로기면 증가 */
+  _raidGuardMul(monster) {
+    if (!this.isRaid) return 1;
+    let mul = 1;
+    if (this.crystals.length) mul *= RAID_PHASES.shieldMul;
+    if (monster.groggyLeft > 0) mul *= RAID_PHASES.groggyDamageMul;
+    return mul;
+  }
+
+  /** 보스 체력이 75/50/25% 아래로 처음 내려가면 파편을 쏟고 동력 수정이 솟는다 (한 번에 여러 단계도 하나씩) */
+  _checkRaidPhase(boss) {
+    const { thresholds } = RAID_PHASES;
+    while (this.raidPhase < thresholds.length && boss.hp / boss.maxHp <= thresholds[this.raidPhase] + READY) {
+      this.raidPhase++;
+      const { phaseShards } = this.stage.raid.phase;
+      this.shards += phaseShards;
+      this._events.push({ type: 'bossPhase', monster: boss, phase: this.raidPhase, shards: phaseShards, x: boss.x, y: boss.y });
+      this._spawnCrystals(boss);
+    }
+  }
+
+  /** 보스에게서 crystalDistance만큼 떨어진, 주변 8칸이 비어 있고 소인·몬스터가 서 있지 않은 칸에 수정을 놓는다 */
+  _spawnCrystals(boss) {
+    const { crystals: count, crystalDistance: [near, far] } = RAID_PHASES;
+    const hp = this.stage.raid.phase.crystalHp * this.stage.blockHpMul;
+    const spots = [];
+    const g = this.grid;
+    const occupied = [...this.units, ...this.monsters].filter((m) => m.alive);
+    for (let y = 1; y < g.size - 1; y++) {
+      for (let x = 1; x < g.size - 1; x++) {
+        const d = Math.hypot(x - boss.x, y - boss.y);
+        if (d < near || d > far || !g.isOpen(x, y)) continue;
+        if (DIR8.some(([dx, dy]) => !g.isOpen(x + dx, y + dy))) continue;
+        if (occupied.some((m) => Math.hypot(m.x - x, m.y - y) < 0.8)) continue;
+        spots.push({ x, y, angle: Math.atan2(y - boss.y, x - boss.x) });
+      }
+    }
+    // 첫 자리는 무작위, 다음 자리부터는 이미 고른 자리와 가장 멀리 떨어진 곳 (보스를 사이에 두고 갈라지게)
+    const picked = [];
+    for (const spot of shuffle(spots, this.rng)) {
+      if (picked.length >= count) break;
+      if (picked.some((p) => Math.hypot(p.x - spot.x, p.y - spot.y) < 2)) continue;
+      if (picked.length === 0) picked.push(spot);
+      else {
+        const best = spots.filter((s) => picked.every((p) => Math.hypot(p.x - s.x, p.y - s.y) >= 2))
+          .sort((a, b) => minDist(b, picked) - minDist(a, picked))[0];
+        if (best) picked.push(best);
+      }
+    }
+    for (const { x, y } of picked) {
+      const block = g.placeBlock(x, y, 'powerCrystal', hp);
+      if (!block) continue;
+      this.crystals.push(block);
+      this._events.push({ type: 'crystalSpawned', block, bossId: boss.id });
+    }
+  }
+
+  /** 동력 수정이 부서졌다. 마지막 하나였으면 보스가 그로기에 빠진다 */
+  _crystalDestroyed(block) {
+    this.crystals = this.crystals.filter((c) => c !== block);
+    this._events.push({ type: 'crystalDestroyed', block, left: this.crystals.length });
+    // 그 수정에 올린 집결 핑은 내린다 (다시 보스를 치도록)
+    if (this.rally && Math.hypot(this.rally.x - block.x, this.rally.y - block.y) <= RALLY_CLEAR_RADIUS) this._clearRally();
+    if (this.crystals.length) return;
+    const { groggySec } = RAID_PHASES;
+    const { groggyShards } = this.stage.raid.phase;
+    for (const boss of this.bosses) {
+      boss.groggyLeft = groggySec;
+      boss.attacking = false;
+      boss.path = [];
+      this.shards += groggyShards;
+      this._events.push({ type: 'bossGroggy', monster: boss, sec: groggySec, shards: groggyShards, x: boss.x, y: boss.y });
+    }
   }
 
   /** [충격파 강화] 기절과 넉백. 보스는 밀리지 않는다. 기절이 끝난 뒤 잠깐은 다시 기절하지 않는다 */
@@ -665,6 +783,12 @@ export class GameState {
   _stepMonster(monster, dtSec) {
     if (!monster.alive || this.isOver) return;
     monster.stunGuard = Math.max(0, monster.stunGuard - dtSec);
+    if (monster.groggyLeft > 0) {
+      monster.groggyLeft = Math.max(0, monster.groggyLeft - dtSec);
+      monster.attacking = false;
+      if (monster.groggyLeft === 0) this._events.push({ type: 'bossRecovered', monster });
+      return;
+    }
     if (monster.stunLeft > 0) {
       monster.stunLeft = Math.max(0, monster.stunLeft - dtSec);
       monster.attacking = false;
@@ -731,6 +855,18 @@ export class GameState {
 
   _isActiveTurret(block) {
     return this.turrets.some((t) => t.block === block && t.active && t.alive);
+  }
+
+  /** 먼저 부술 구조물인지: 깨어난 포탑 또는 동력 수정 */
+  _isPriority(block) {
+    return this._isActiveTurret(block) || this.crystals.includes(block);
+  }
+
+  /** 깨어난 포탑과 동력 수정 블록 index (검/방패 우선 목표, 다른 소인은 점수 보너스) */
+  _priorityBlocks() {
+    const set = this._activeTurretBlocks();
+    for (const c of this.crystals) set.add(c.index);
+    return set;
   }
 
   /** 깨어 있는 포탑 블록 index (검/방패 우선 목표) */
@@ -1030,6 +1166,11 @@ export class GameState {
   _redirectAll() {
     for (const unit of this.units) this._release(unit);
   }
+}
+
+/** 점 p와 목록 중 가장 가까운 점까지의 거리 */
+function minDist(p, list) {
+  return Math.min(...list.map((q) => Math.hypot(q.x - p.x, q.y - p.y)));
 }
 
 /** 그 종류 블록들의 가운데 칸 (테스트용 격자처럼 coreCenter가 없을 때). 없으면 null */

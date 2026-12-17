@@ -7,7 +7,7 @@ import { unlockedRaids } from '../core/stageProgress.js';
 import { showsDamageNumbers, gameSpeedOf, nextGameSpeed } from '../core/saveStorage.js';
 import { getSave } from './sharedSave.js';
 import { MATERIALS } from '../data/materials.js';
-import { TILE, COLORS, RARITY_VIEW, THEME_VIEW, CAMERA_VIEW, toCell } from '../view/theme.js';
+import { TILE, COLORS, RARITY_VIEW, THEME_VIEW, CAMERA_VIEW, RAID_VIEW, toCell } from '../view/theme.js';
 import { CameraControl } from '../view/CameraControl.js';
 import { createTextures } from '../view/textures.js';
 import { LumpView } from '../view/LumpView.js';
@@ -22,6 +22,7 @@ import { HudView } from '../view/HudView.js';
 import { SoundManager } from '../view/SoundManager.js';
 import { DamageNumberView } from '../view/DamageNumberView.js';
 import { LootView } from '../view/LootView.js';
+import { RaidView } from '../view/RaidView.js';
 
 const MAX_FRAME_MS = 250; // 탭 전환 등으로 프레임이 크게 밀렸을 때 상한
 const HINT_MS = 15000;
@@ -70,6 +71,7 @@ export class GameScene extends Phaser.Scene {
     this.damageNumbers.setEnabled(showsDamageNumbers(this.save.get('settings')));
     this.speed = gameSpeedOf(this.save.get('settings')); // 배속: core 시간만 빨라진다 (연출 시간은 그대로)
     this.loot = new LootView(this);
+    this.raidView = new RaidView(this);
     this.hud = new HudView({
       onSummon: (count) => this.state.applyCommand(summon(count)),
       onBuyRelic: () => this.state.applyCommand(buyRelic()),
@@ -160,6 +162,7 @@ export class GameScene extends Phaser.Scene {
     this.projectileView.update(isOver ? [] : projectiles, tickAlpha, delta);
     this.healthBars.update(units, result === 'clear' ? [] : monsters, tickAlpha);
     this.rallyView.update(isOver ? null : rally, time);
+    if (this.state.isRaid) this.raidView.update(this.state, tickAlpha, time);
     this.hud.update(this.state);
   }
 
@@ -310,6 +313,31 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'monsterStunned':
           this.vfx.stunned(e.monster);
+          break;
+        // ── 보스 토벌전 (MVP 4.5C) ──
+        case 'bossPhase':
+          this.monsterView.hit(e.monster.id);
+          this.effects.shake(380, 0.01);
+          this.effects.shockwave(e.x, e.y, TILE * 5, 600, 0xffd75e);
+          this.loot.shardBurst(e.x, e.y, e.shards);
+          this.hud.toastRaid('#ffd75e', `페이즈 ${e.phase}! 파편 +${e.shards}`, '동력 수정이 솟았다! 집결 핑으로 부수면 보스가 그로기에 빠진다');
+          this.sfx.play('bossPhase');
+          break;
+        case 'crystalSpawned':
+          this.lumpView.addBlock(e.block);
+          this.effects.shockwave(e.block.x, e.block.y, TILE * 2.5, 420, RAID_VIEW.crystal);
+          this.sfx.play('crystalRise');
+          break;
+        case 'crystalDestroyed':
+          this.effects.shockwave(e.block.x, e.block.y, TILE * 3, 380, RAID_VIEW.crystal);
+          this.sfx.play('crystalBreak');
+          break;
+        case 'bossGroggy':
+          this.effects.shake(500, 0.012);
+          this.effects.shockwave(e.x, e.y, TILE * 6, 700, RAID_VIEW.groggyColor);
+          this.loot.shardBurst(e.x, e.y, e.shards);
+          this.hud.toastRaid('#ffd75e', `그로기! ${e.sec}초`, `받는 피해 증가 · 보너스 파편 +${e.shards}`);
+          this.sfx.play('groggy');
           break;
         case 'cleared':
           this._finishRun();

@@ -186,6 +186,27 @@ const RECIPES = {
     s.hiss(t, { ms: 220, freq: 420, slide: 120, gain: 0.32 });
     s.tone(t + 0.12, { freq: 196, slide: 98, ms: 300, type: 'sawtooth', gain: 0.06 });
   } },
+  // ── 보스 토벌전 (MVP 4.5C) ──
+  // 페이즈: 보스가 움찔하며 파편이 쏟아지는 낮은 울림과 반짝이
+  bossPhase: { ms: 700, make: (s, t) => {
+    s.tone(t, { freq: 90, slide: 55, ms: 420, gain: 0.35 });
+    s.notes(t + 0.12, [semi(12), semi(16), semi(19)], { stepMs: 60, ms: 160, gain: 0.08 });
+  } },
+  // 동력 수정이 솟는다: 위로 올라가는 유리 울림
+  crystalRise: { ms: 500, make: (s, t) => {
+    s.tone(t, { freq: 700, slide: 1600, ms: 380, type: 'triangle', gain: 0.1 });
+    s.hiss(t, { ms: 300, filter: 'highpass', freq: 2500, gain: 0.08 });
+  } },
+  // 동력 수정이 깨진다: 유리 파열
+  crystalBreak: { ms: 300, make: (s, t) => {
+    s.hiss(t, { ms: 260, filter: 'highpass', freq: 3200, slide: 1200, gain: 0.25 });
+    s.tone(t, { freq: 1900, slide: 900, ms: 200, type: 'triangle', gain: 0.08 });
+  } },
+  // 그로기: 휘청이는 하강음과 머리 위 별 반짝임
+  groggy: { ms: 1100, make: (s, t) => {
+    s.tone(t, { freq: 330, slide: 110, ms: 600, type: 'sawtooth', gain: 0.1 });
+    s.notes(t + 0.2, [semi(24), semi(28), semi(24), semi(28)], { stepMs: 110, ms: 120, type: 'triangle', gain: 0.07 });
+  } },
   enhanceFail: { ms: 400, make: (s, t) => {
     s.tone(t, { freq: 220, slide: 110, ms: 350, type: 'sawtooth', gain: 0.1 });
     s.hiss(t, { ms: 200, freq: 600, slide: 200, gain: 0.12 });

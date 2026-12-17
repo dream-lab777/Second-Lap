@@ -55,13 +55,14 @@ export const CORE_HINT = { radius: 4, everySec: 2.5 };
  * 보스 토벌전 (MVP 4.5A). unlockStage를 처음 클리어하면 열린다.
  * stage: 체력·피해 배율을 가져올 스테이지 번호. arena: 경기장 한 변(칸), ring: 바깥 작은 암석 고리
  * turrets: 보스 옆 호위 포탑 수, turretDistance: 보스에서 떨어진 칸 수
- * startShards: 경기장에 캘 덩어리가 거의 없어 처음에 한 번에 받는 파편 (토벌 판정이 이 값에 크게 좌우된다)
+ * startShards: 경기장에 캘 덩어리가 거의 없어 처음에 한 번에 받는 파편. 4.5C부터 페이즈 파편·그로기 보상(phase)이 중반 수급을 맡는다
  * drops: 클리어 확정 보상 (보스 처치 드롭 대신 이것만 준다)
  */
 export const RAIDS = {
   golem: {
     id: 'golem', name: '골렘 토벌전', boss: 'golem', unlockStage: 5, stage: 5, theme: 'rock',
     arena: 19, ring: { inner: 7.2, outer: 8.9, gaps: 4, gapWidth: 0.42 }, turrets: 2, turretDistance: 3.5, startShards: 200,
+    phase: { phaseShards: 130, groggyShards: 90, crystalHp: 90 },
     drops: [
       { id: 'golemCore', chance: 1 }, { id: 'golemCore', chance: 0.5 },
       { id: 'runeExtractor', chance: 1 }, { id: 'runeAbyss', chance: 1 },
@@ -69,12 +70,30 @@ export const RAIDS = {
   },
   guardian: {
     id: 'guardian', name: '수호자 토벌전', boss: 'guardian', unlockStage: 10, stage: 10, theme: 'rock',
-    arena: 19, ring: { inner: 7.2, outer: 8.9, gaps: 4, gapWidth: 0.42 }, turrets: 2, turretDistance: 3.5, startShards: 450,
+    arena: 19, ring: { inner: 7.2, outer: 8.9, gaps: 4, gapWidth: 0.42 }, turrets: 2, turretDistance: 3.5, startShards: 350,
+    phase: { phaseShards: 220, groggyShards: 150, crystalHp: 130 },
     drops: [
       { id: 'guardianHeart', chance: 1 }, { id: 'guardianHeart', chance: 0.5 },
       { id: 'runeExtractor', chance: 1 }, { id: 'runeAbyss', chance: 1 },
     ],
   },
+};
+
+/**
+ * 보스 토벌전 페이즈 (MVP 4.5C). 보스 체력이 thresholds 비율 아래로 처음 내려갈 때마다 한 번씩:
+ * - 페이즈 파편: 보스 자리에서 phaseShards만큼 파편이 튀어 나와 들어온다
+ * - 동력 수정 crystals기가 보스에게서 crystalDistance(칸) 떨어진 빈칸에 솟는다.
+ *   하나라도 살아 있으면 보스가 받는 피해 × shieldMul (−40%)
+ * - 그 수정을 모두 부수면 보스가 groggySec초 그로기(이동·공격 멈춤), 그동안 받는 피해 × groggyDamageMul, 보너스 파편 groggyShards
+ * 토벌전마다 다른 값(파편, 수정 체력)은 RAIDS의 phase에 둔다. crystalHp는 스테이지 블록 체력 배율을 곱해 쓴다
+ */
+export const RAID_PHASES = {
+  thresholds: [0.75, 0.5, 0.25],
+  crystals: 2,
+  crystalDistance: [2.5, 4.5],
+  shieldMul: 0.6,
+  groggySec: 3,
+  groggyDamageMul: 1.5,
 };
 
 export const DEFAULT_STAGE = 'lump';

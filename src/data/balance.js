@@ -54,6 +54,8 @@ export const BLOCK_TYPES = {
   eliteNest: { name: '정예 둥지', hp: 70, shards: 3, layer: 'mid', buried: true },
   // 레이저 포탑 (turrets.js). turret: 포탑 정의 id
   turret: { name: '레이저 포탑', hp: 70 * TURRETS.laser.hpMul, shards: TURRETS.laser.shards, layer: 'mid', buried: true, turret: 'laser' },
+  // 보스 토벌전 동력 수정 (MVP 4.5C). 판 도중에 빈칸에 솟아나는 구조물. 체력은 RAID_PHASES.crystalHp × 스테이지 블록 배율
+  powerCrystal: { name: '동력 수정', hp: 1, shards: 0, layer: 'crystal' },
 };
 
 // 영구 세이브 슬롯 수 (core/saveStorage.js)
@@ -74,4 +76,5 @@ export const COMBAT = {
   meleeReach: 0.95, // 근접 공격이 닿는 거리 (소인, 몬스터 공통)
   splashPad: 0.5, // 범위 피해가 몬스터에게 닿는 거리 = splash + splashPad
   repathSec: 0.25, // 움직이는 상대를 쫓을 때 경로를 다시 찾는 간격
+  structureReach: 0.4, // 동력 수정처럼 칸을 차지한 구조물은 공격이 닿는 거리에 이만큼 더한다 (칸 중심까지 재므로)
 };

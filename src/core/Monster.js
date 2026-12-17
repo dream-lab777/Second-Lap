@@ -14,6 +14,7 @@ export class Monster extends Mover {
     this.slowMul = 1;
     this.stunLeft = 0; // [충격파 강화] 기절 남은 시간
     this.stunGuard = 0; // 다시 기절하지 않는 남은 시간
+    this.groggyLeft = 0; // 토벌전 그로기 남은 시간 (동력 수정을 모두 부쉈을 때)
     this._field = null;
   }
 

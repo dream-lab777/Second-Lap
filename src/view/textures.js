@@ -25,8 +25,11 @@ export function createTextures(scene) {
   const T = TILE / P; // 블록 한 칸의 도트 수 (16)
 
   for (const [type, c] of Object.entries(BLOCK_COLORS)) {
+    if (type === 'powerCrystal') continue; // 아래에서 따로 그린다
     for (let v = 0; v < BLOCK_VARIANTS; v++) bake(`block-${type}-${v}`, T, T, (a) => drawBlock(a, c, v));
   }
+  // 토벌전 동력 수정 (MVP 4.5C): 돌 받침 위에 솟은 청록 수정 세 갈래. 무늬마다 기울기가 조금 다르다
+  for (let v = 0; v < BLOCK_VARIANTS; v++) bake(`block-powerCrystal-${v}`, T, T, (a) => drawCrystal(a, v));
 
   const cracks = [
     [[8, 1, 7, 5], [7, 5, 9, 8]],
@@ -198,6 +201,22 @@ export function createTextures(scene) {
     a.rect(1, 0, 3, 20, O).rect(2, 0, 1, 19, 0xfff4df);
     a.poly([[3, 1], [14.5, 5], [3, 9.5]], COLORS.rally).line(4, 2, 4, 8, shade(COLORS.rally, 1.25));
   });
+}
+
+/** 동력 수정: 어두운 받침 + 가운데 큰 결정과 양옆 작은 결정. 밝은 면(왼쪽)과 어두운 면(오른쪽)으로 나눈다 */
+function drawCrystal(a, variant) {
+  const C = 0x5fe8ff;
+  a.rect(2, 12, 12, 3, 0x2d3340).rect(3, 11, 10, 1, 0x3e4656);
+  const lean = [0, 1, -1][variant];
+  const shard = (cx, top, half, bottom) => {
+    a.poly([[cx + lean, top], [cx - half, bottom - 2], [cx, bottom], [cx + half, bottom - 2]], C);
+    a.poly([[cx + lean, top], [cx, bottom], [cx + half, bottom - 2]], shade(C, 0.7));
+    a.line(cx + lean, top + 1, cx - 1, bottom - 3, 0xe8ffff);
+  };
+  shard(4, 6, 2, 12);
+  shard(12, 5, 2, 12);
+  shard(8, 1, 3, 13);
+  a.outline(O);
 }
 
 /** 블록: 위가 밝고 아래가 어두운 돌덩이. 무늬 3가지로 같은 블록이 반복돼 보이지 않게 한다 */

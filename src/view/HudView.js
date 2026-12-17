@@ -3,6 +3,7 @@ import { RELICS, RELIC_STARS } from '../data/relics.js';
 import { MASTERY, MASTERY_PER_LEVEL } from '../data/mastery.js';
 import { MATERIALS } from '../data/materials.js';
 import { RARITIES, SUMMON } from '../data/balance.js';
+import { RAID_PHASES } from '../data/stages.js';
 import { relicMods, abilitiesOf } from '../core/statCalculator.js';
 import { RARITY_VIEW, WEAPON_COLORS, STAR_COLORS, THEME_VIEW, cssColor } from './theme.js';
 
@@ -155,7 +156,7 @@ export class HudView {
     this._showMerge(state);
     if (state.relicOffer !== this.shownOffer) this._showOffer(state);
     if (state.relics.length !== this.shownRelics) this._showRelics(state.relics);
-    this._showBosses(state.isOver ? [] : state.bosses);
+    this._showBosses(state.isOver ? [] : state.bosses, state.crystals.length);
   }
 
   // ── 3합체 ────────────────────────────────────────────
@@ -184,9 +185,15 @@ export class HudView {
     this._toast('#ffd75e', '코어 발견!', '빛나는 코어를 부수면 해체 완료');
   }
 
+  /** 토벌전 페이즈·그로기 알림 (MVP 4.5C) */
+  toastRaid(color, title, text) {
+    this._toast(color, title, text);
+  }
+
   // ── 보스 체력 바 ─────────────────────────────────────
 
-  _showBosses(bosses) {
+  /** @param crystals 살아 있는 동력 수정 수 (토벌전). 있으면 [보호막], 보스가 그로기면 [GROGGY] 표시 */
+  _showBosses(bosses, crystals = 0) {
     const key = bosses.map((b) => b.id).join();
     if (key !== this.shownBosses) {
       this.shownBosses = key;
@@ -194,7 +201,7 @@ export class HudView {
         const bar = document.createElement('div');
         bar.className = `boss-bar ${b.def.boss}`;
         bar.dataset.id = b.id;
-        bar.innerHTML = `<b>${b.def.name}</b><span class="hp"><i></i></span>`;
+        bar.innerHTML = `<b>${b.def.name} <em class="tag"></em></b><span class="hp"><i></i></span>`;
         return bar;
       }));
     }
@@ -202,6 +209,17 @@ export class HudView {
       const fill = $('boss-bars').querySelector(`[data-id="${b.id}"] i`);
       const width = `${Math.max(0, (b.hp / b.maxHp) * 100).toFixed(1)}%`;
       if (fill && fill.style.width !== width) fill.style.width = width;
+      const bar = $('boss-bars').querySelector(`[data-id="${b.id}"]`);
+      if (!bar) continue;
+      const mode = b.groggyLeft > 0 ? 'groggy' : crystals > 0 ? 'shield' : '';
+      const text = {
+        groggy: `GROGGY · 받는 피해 +${Math.round((RAID_PHASES.groggyDamageMul - 1) * 100)}%`,
+        shield: `동력 수정 ${crystals} · 받는 피해 -${Math.round((1 - RAID_PHASES.shieldMul) * 100)}%`,
+        '': '',
+      }[mode];
+      bar.dataset.state = mode;
+      const tag = bar.querySelector('.tag');
+      if (tag.textContent !== text) tag.textContent = text;
     }
   }
 

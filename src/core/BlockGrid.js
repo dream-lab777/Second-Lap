@@ -52,6 +52,20 @@ export class BlockGrid {
     this.remaining[type] = (this.remaining[type] ?? 0) + 1;
   }
 
+  /**
+   * 판 도중 열린 빈칸에 블록을 놓는다 (토벌전 동력 수정). 그 칸은 열린 칸에서 빠지고 블록은 바로 노출된다.
+   * 주변 8칸이 비어 있는 자리에만 놓으므로 길이 끊기지 않는다 (호출하는 쪽이 고른다)
+   */
+  placeBlock(x, y, type, hp) {
+    if (!this.isOpen(x, y) || this.blockAt(x, y)) return null;
+    this.setBlock(x, y, type, hp);
+    const i = this.index(x, y);
+    this.open[i] = 0;
+    this.exposed.add(i);
+    this.version++;
+    return this.blocks[i];
+  }
+
   /** 격자 테두리의 빈칸에서 시작해 열린 칸과 노출 블록을 전부 다시 계산 */
   refreshOpen() {
     this.open.fill(0);
