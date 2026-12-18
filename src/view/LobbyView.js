@@ -19,6 +19,15 @@ import {
   socketRune, extractRune, dismantleItem, equipItem, unequipItem,
 } from '../core/commands.js';
 import { WEAPON_COLORS, THEME_VIEW, cssColor } from './theme.js';
+import { ABYSS_CLASSES, CLASS_REQUIREMENT_NAMES } from '../data/abyssClasses.js';
+import { ABYSS_GEMS } from '../data/abyssSkills.js';
+import { ABYSS_UPGRADES, ABYSS_GEM_LEVEL } from '../data/abyssBalance.js';
+import { ABYSS_BOSSES } from '../data/abyssMonsters.js';
+import {
+  expRequired, actInfo, actStartDepth, canRebirth, rebirthEssence, classRequirementStatus, canChangeClass, upgradeCost, gemLevelCost,
+  allocateStat, buyUpgrade, levelGem, socketGem, unsocketGem, changeClass, rebirth,
+} from '../core/abyss/abyssProfile.js';
+import { boardHtml, statsHtml, gemKindClass } from './abyssBoardHtml.js';
 import { ForgeRitualView } from './ForgeRitualView.js';
 
 const $ = (id) => document.getElementById(id);
@@ -53,12 +62,16 @@ const socketText = (item) => (item.sockets ? item.sockets.map((r) => (r ? MATERI
 
 /**
  * 베이스캠프 로비 화면 (HTML). 상태를 읽어 그리고, 버튼은 콜백으로 명령만 보낸다.
- * 탭: 원정 출격 / 대장간 / 장비 장착 & 숙련도 / 도감 / 심연 탐사(준비 중)
+ * 탭: 원정 출격 / 대장간 / 장비 장착 & 숙련도 / 도감 / 심연 탐사(MVP 5A 거점)
  */
 export class LobbyView {
   constructor({
-    onSortie, onRaid, onForge, onSfx, onToggleMute, onExportSave, onImportSave, onSlot, onToggleDamage,
+    onSortie, onRaid, onForge, onSfx, onToggleMute, onExportSave, onImportSave, onSlot, onToggleDamage, onAbyss, onAbyssSortie,
   }) {
+    this.onAbyss = onAbyss; // 심연 거점 명령 → { ok, reason? }
+    this.onAbyssSortie = onAbyssSortie;
+    this.abyssAct = null; // 고른 출격 Act
+    this.abyssSocket = 0; // 젬을 넣을 소켓
     this.onSortie = onSortie;
     this.onRaid = onRaid;
     this.onSlot = onSlot; // (action: 'save'|'load'|'delete'|'info', slot) → 결과
@@ -358,9 +371,128 @@ export class LobbyView {
       <section class="card"><h2>부적·인챈트 <span>${charms.filter((r) => forge.codex[r.id]).length}/${charms.length}</span></h2><ul class="codex">${charms.map(cell).join('')}</ul></section>`;
   }
 
+  // ── 심연 탐사 거점 (MVP 5A) ─────────────────────────────
+
   _abyss() {
-    return `<section class="card abyss"><h2>심연 탐사 (준비 중)</h2>
-      <p>소인 한 명이 끝없는 지하로 내려가는 모드입니다. 5단계에서 열립니다.</p></section>`;
+    const a = this.model.abyss;
+    const cls = ABYSS_CLASSES[a.currentClass];
+    const need = expRequired(a.level);
+    const act = Math.min(a.checkpointAct, this.abyssAct ?? a.checkpointAct);
+    const acts = Array.from({ length: a.checkpointAct }, (_, i) => i + 1).map((n) => {
+      const info = actInfo(n);
+      return `<button type="button" data-action="abyss-act" data-act="${n}" class="${n === act ? 'on' : ''}"><b>Act ${n}</b><small>${info.name} · ${actStartDepth(n)}m~</small></button>`;
+    }).join('');
+    const chosen = actInfo(act);
+    return `<div class="abyss-hub">
+      <section class="card abyss-sum">
+        <h2>Lv ${a.level} ${cls.name}</h2>
+        <span class="bar exp" aria-label="경험치"><i style="width:${(a.exp / need) * 100}%"></i></span>
+        <p class="muted">EXP ${a.exp} / ${need} · 스탯 포인트 <b class="gold">${a.statPoints}</b></p>
+        <dl class="abyss-numbers">
+          <div><dt>심연의 정수</dt><dd class="gold">◆ ${a.essence}</dd></div>
+          <div><dt>이번 회차 최고 깊이</dt><dd>${a.bestDepth}m · Act ${a.bestAct} 클리어</dd></div>
+          <div><dt>환생</dt><dd>${a.rebirthCount}회</dd></div>
+          <div><dt>평생 최고 깊이</dt><dd>${a.classProgress.maxDepth}m</dd></div>
+        </dl>
+      </section>
+      <section class="card abyss-go">
+        <h2>출격</h2><div class="stage-grid">${acts}</div>
+        <p>Act ${act} ${chosen.name}: ${chosen.from}m에서 시작 · ${chosen.to}m 보스방 <b class="danger">${ABYSS_BOSSES[chosen.boss].name}</b></p>
+        <p class="muted small">PC: WASD 이동, 마우스 조준·누르기 채굴, Q/E 스킬, Space 대시, M 지도 · 모바일: 왼쪽 조이스틱, 오른쪽 버튼</p>
+        <p class="muted small">죽으면 쌓이는 재료·정수 10%와 현재 레벨 경험치 15%를 잃습니다 (젬과 레벨은 지킴). [귀환]하면 모두 가져갑니다</p>
+        <button type="button" class="primary big" data-action="abyss-sortie" data-act="${act}">심연으로 — Act ${act}</button>
+      </section>
+      <section class="card abyss-stats"><h2>스탯 배분</h2>${statsHtml(a)}</section>
+      ${this._abyssBoard(a)}
+      ${this._abyssClasses(a)}
+      ${this._abyssUpgrades(a)}
+      ${this._abyssRebirth(a)}
+    </div>`;
+  }
+
+  _abyssBoard(a) {
+    const sel = this.abyssSocket;
+    const inSocket = new Set(a.skillBoard.sockets.filter((u) => u != null));
+    const gems = [...a.gems].sort((x, y) => gemOrder(x.id) - gemOrder(y.id) || x.id.localeCompare(y.id));
+    const rows = gems.map((g) => {
+      const def = ABYSS_GEMS[g.id];
+      const placed = inSocket.has(g.uid);
+      const max = g.level >= ABYSS_GEM_LEVEL.max;
+      const cost = gemLevelCost(g.level);
+      return `<li class="gem ${gemKindClass(g.id)}${placed ? ' placed' : ''}">
+        <div><b>${def.name}</b> <small>Lv${g.level}${def.tags ? ` · [${def.tags.join('/')}]` : def.rare ? ' · 희귀' : ''}</small><p class="muted small">${def.desc}</p></div>
+        <button type="button" data-action="abyss-gem-put" data-uid="${g.uid}">${placed ? `${sel + 1}번으로 옮기기` : `${sel + 1}번에 넣기`}</button>
+        <button type="button" data-action="abyss-gem-level" data-uid="${g.uid}" ${max || a.essence < cost ? 'disabled' : ''}>${max ? '최대' : `레벨업 ◆${cost}`}</button>
+      </li>`;
+    }).join('');
+    return `<section class="card abyss-board"><h2>스킬 보드 (6소켓)</h2>
+      ${boardHtml(a, { selected: sel, interactive: true })}
+      <p class="muted small">소켓을 눌러 고른 뒤 아래 젬을 넣으세요 · 고른 소켓 ${sel + 1}번 <button type="button" data-action="abyss-unsocket" ${a.skillBoard.sockets[sel] == null ? 'disabled' : ''}>비우기</button></p>
+      <p class="muted small">숨은 룬워드: 특정 액티브와 보조 룬을 한 링크에 모으면 이름이 바뀌고 강해집니다 (3종)</p>
+      <h3>젬 가방 ${a.gems.length}개</h3><ul class="gem-bag">${rows}</ul>
+    </section>`;
+  }
+
+  /** 전직소: 직업 카드와 조건 진행도. 숨은 직업은 조건을 채우기 전까지 이름을 가린다 */
+  _abyssClasses(a) {
+    const cards = Object.values(ABYSS_CLASSES).filter((c) => c.tier > 0).map((c) => {
+      const status = classRequirementStatus(a, c.id);
+      const secret = c.hidden && !status.met && !a.unlockedClasses.includes(c.id);
+      const can = canChangeClass(a, c.id);
+      const current = a.currentClass === c.id;
+      const reqs = status.rows.map((r) => `<li class="${r.done ? 'have' : 'lack'}">${CLASS_REQUIREMENT_NAMES[r.key]} ${r.have}/${r.need}</li>`).join('');
+      return `<article class="class-card${current ? ' on' : ''}${secret ? ' secret' : ''}">
+        <h3>${secret ? '??? (숨은 직업)' : c.name}</h3>
+        <p class="small">${secret ? '조건을 채우면 드러납니다' : c.desc}</p>
+        <ul class="reqs">${reqs}</ul>
+        <button type="button" class="primary" data-action="abyss-class" data-id="${c.id}" ${can.ok ? '' : 'disabled'} title="${can.ok ? '' : can.reason}">${current ? '현재 직업' : can.ok ? '전직' : '잠김'}</button>
+      </article>`;
+    }).join('');
+    return `<section class="card abyss-classes"><h2>전직소</h2>
+      <p class="muted small">조건은 평생 기록으로 셉니다. 1차 직업은 하나만 고를 수 있고, 환생의 [전직 초기화]로 다시 고릅니다</p>
+      <div class="class-grid">${cards}</div></section>`;
+  }
+
+  _abyssUpgrades(a) {
+    const rows = Object.entries(ABYSS_UPGRADES).map(([key, u]) => {
+      const lv = a.upgrades[key];
+      const max = lv >= u.max;
+      const cost = upgradeCost(key, lv);
+      return `<li class="${u.locked ? 'locked' : ''}"><div><b>${u.name}</b> <small>${lv}/${u.max}</small><p class="muted small">${u.desc}</p></div>
+        <button type="button" data-action="abyss-upgrade" data-key="${key}" ${u.locked || max || a.essence < cost ? 'disabled' : ''}>${u.locked ? '잠김' : max ? '최대' : `◆${cost}`}</button></li>`;
+    }).join('');
+    return `<section class="card abyss-upgrades"><h2>정수 특성</h2><ul class="upgrade-list">${rows}</ul></section>`;
+  }
+
+  _abyssRebirth(a) {
+    const ok = canRebirth(a);
+    return `<section class="card abyss-rebirth"><h2>환생</h2>
+      <p>${ok ? `지금 환생하면 심연의 정수 <b class="gold">◆${rebirthEssence(a)}</b>를 받습니다` : '첫 Act 1 보스(동굴 군주)를 잡으면 열립니다'}</p>
+      <p class="muted small">정수 = 이번 회차 최고 깊이 + 깬 Act × 50 (정수 특성 보너스). 레벨·스탯·젬은 유지, 깊이·체크포인트는 처음부터</p>
+      <button type="button" class="primary" data-action="abyss-rebirth" ${ok ? '' : 'disabled'}>환생하기</button></section>`;
+  }
+
+  _abyssSend(command, success = null) {
+    const result = this.onAbyss(command);
+    if (!result.ok) this._notice(result.reason, 'error');
+    else if (success) this._notice(success, 'craft');
+    return result;
+  }
+
+  _askClass(classId) {
+    const c = ABYSS_CLASSES[classId];
+    this._confirm(`${c.name}(으)로 전직`, `${c.desc}. 1차 직업은 환생의 [전직 초기화] 전까지 바꿀 수 없습니다.`, [
+      ['ok', '전직하기', () => this._abyssSend(changeClass(classId), `${c.name}(으)로 전직했습니다`)],
+    ]);
+  }
+
+  _askRebirth() {
+    const a = this.model.abyss;
+    const gain = rebirthEssence(a);
+    this._confirm('환생', `심연의 정수 ◆${gain}를 받고 깊이·체크포인트가 처음으로 돌아갑니다. 레벨과 스탯은 그대로입니다. 직업은 어떻게 할까요?`, [
+      ['keep', '전직 유지', () => this._abyssSend(rebirth(true), `환생 완료: 정수 +${gain}`)],
+      ['reset', '전직 초기화 + 무료 스탯 리셋', () => this._abyssSend(rebirth(false), `환생 완료: 정수 +${gain}, 스탯 포인트를 돌려받았습니다`), 'danger-btn'],
+    ]);
   }
 
   // ── 입력 ─────────────────────────────────────────────
@@ -369,8 +501,7 @@ export class LobbyView {
     const el = e.target.closest('[data-action], [data-tab]');
     if (!el || el.disabled) return;
     if (el.dataset.tab) {
-      if (el.dataset.tab === 'abyss' && el.getAttribute('aria-disabled') === 'true') this.tab = 'abyss';
-      else this.tab = el.dataset.tab;
+      this.tab = el.dataset.tab;
       this.render(this.model);
       return;
     }
@@ -423,6 +554,28 @@ export class LobbyView {
         return this._exportSave();
       case 'save-import':
         return this._importSave();
+      case 'abyss-act':
+        this.abyssAct = Number(d.act);
+        return this.render(this.model);
+      case 'abyss-sortie':
+        return this.onAbyssSortie(Number(d.act));
+      case 'abyss-stat':
+        return this._abyssSend(allocateStat(d.stat, Number(d.amount)));
+      case 'abyss-socket-pick':
+        this.abyssSocket = Number(d.index);
+        return this.render(this.model);
+      case 'abyss-gem-put':
+        return this._abyssSend(socketGem(this.abyssSocket, Number(d.uid)), '젬을 넣었습니다');
+      case 'abyss-unsocket':
+        return this._abyssSend(unsocketGem(this.abyssSocket));
+      case 'abyss-gem-level':
+        return this._abyssSend(levelGem(Number(d.uid)), '젬 레벨이 올랐습니다');
+      case 'abyss-upgrade':
+        return this._abyssSend(buyUpgrade(d.key), '특성을 강화했습니다');
+      case 'abyss-class':
+        return this._askClass(d.id);
+      case 'abyss-rebirth':
+        return this._askRebirth();
       case 'confirm-cancel':
         $('lobby-confirm').hidden = true;
         return undefined;
@@ -657,3 +810,6 @@ function refundText(refund) {
 function fmt(v) {
   return Number.isInteger(v) ? String(v) : (+v.toFixed(2)).toString();
 }
+
+/** 젬 가방 정렬: 액티브, 일반 보조, 희귀 보조 */
+const gemOrder = (id) => ({ active: 0, support: 1, rare: 2 })[gemKindClass(id)];

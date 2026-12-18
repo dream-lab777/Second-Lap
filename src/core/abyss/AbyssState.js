@@ -144,6 +144,21 @@ export class AbyssState {
 
   // ── 틱 ────────────────────────────────────────────────
 
+  /** 실제 경과 시간(ms)을 받아 고정 틱 단위로 진행 */
+  update(deltaMs) {
+    if (this.outcome) return;
+    this._accumulatorMs = (this._accumulatorMs ?? 0) + deltaMs;
+    while (this._accumulatorMs >= TICK_MS && !this.outcome) {
+      this._accumulatorMs -= TICK_MS;
+      this.tick();
+    }
+  }
+
+  /** view 보간 비율 (0~1) */
+  get tickAlpha() {
+    return this.outcome ? 1 : (this._accumulatorMs ?? 0) / TICK_MS;
+  }
+
   tick() {
     if (this.outcome) return;
     this.timeMs += TICK_MS;

@@ -192,3 +192,42 @@ export const RAID_VIEW = {
   crystal: 0x5fe8ff, link: 0x7ff3ff, dotPx: 6, gapPx: 6, flowPxPerSec: 60,
   shieldColor: 0x5fe8ff, groggyColor: 0xffd75e, groggyStars: 4, shardChunks: 10, riseMs: 420,
 };
+
+/**
+ * 심연 탐사 화면 (MVP 5A).
+ * biomes: Act별 땅 색 (1 석회 동굴, 2 수정 심층, 3 화산 심연과 그 너머)
+ * fogExplored: 지나온 곳(안개 1)의 어둡기, zoomCells: 화면 짧은 변에 보이는 칸 수
+ */
+export const ABYSS_VIEW = {
+  biomes: {
+    1: { bg: 0x1d1a22, floor: 0x2a2530, rock: { base: 0x9a8f7e, light: 0xc4b8a2, dark: 0x6b6254 }, hard: { base: 0x6f6878, light: 0x8f88a0, dark: 0x45404f } },
+    2: { bg: 0x141a2a, floor: 0x1c2438, rock: { base: 0x5a6f9a, light: 0x87a0cc, dark: 0x3a4a6c }, hard: { base: 0x3f4d72, light: 0x5d6d96, dark: 0x262f4a } },
+    3: { bg: 0x1f1012, floor: 0x2c1416, rock: { base: 0x7a4a3e, light: 0xa36652, dark: 0x4f2c26 }, hard: { base: 0x4a2b2e, light: 0x6b3d40, dark: 0x2a1618 } },
+  },
+  gold: { base: 0xe0a93a, light: 0xffe08a, dark: 0x9a6a1c },
+  crystal: { base: 0x5fe8ff, light: 0xe8ffff, dark: 0x2a8fa8 },
+  gate: { base: 0x8a2be2, light: 0xd28cff, dark: 0x4a1680 },
+  wall: { base: 0x2b2730, light: 0x3d3844, dark: 0x16131a },
+  arena: 0x3a2030,
+  fogExplored: 0.62,
+  zoomCells: 13,
+  zoom: { min: 0.8, max: 2.6 },
+  cameraLerp: 0.14,
+  heroScale: 1.45,
+  monsterScale: 1.2,
+  bossScale: 2.2,
+  telegraph: 0xff3b1f,
+  elements: { neutral: 0xffe08a, fire: 0xff7a3d, earth: 0xd9a066, arcane: 0xb57bff, void: 0x9d6bff },
+  // 지도 창: 1칸 = cellPx 픽셀
+  minimap: {
+    cellPx: 5, unseen: '#0b0a0e', empty: '#3d3646', rock: '#6b6254', hard: '#45404f', gold: '#ffd23f', crystal: '#5fe8ff',
+    gate: '#d28cff', wall: '#16131a', arena: '#7a2840', hero: '#ffffff', explored: 0.55,
+  },
+  monsters: {
+    oreSlime: 0x8fd16b, sonicBat: 0x8a6bd1, caveMole: 0xa0704a, crystalSpider: 0x6be0ff,
+    frostSpirit: 0xc8f2ff, lavaImp: 0xff6a3d, fossilGolem: 0xb8a98a, abyssWraith: 0x9d6bff,
+  },
+  bosses: {
+    caveLord: { texture: 'golem', tint: 0xd6b48a }, crystalQueen: { texture: 'guardian', tint: 0x8fe8ff }, abyssColossus: { texture: 'golem', tint: 0xff8a6a },
+  },
+};

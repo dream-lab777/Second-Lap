@@ -1,0 +1,393 @@
+import { ABYSS_VIEW } from './theme.js';
+import { MATERIALS } from '../data/materials.js';
+import { ABYSS_GEMS } from '../data/abyssSkills.js';
+import { ABYSS_MAP } from '../data/abyssBalance.js';
+import { expRequired, actInfo } from '../core/abyss/abyssProfile.js';
+import { TILE_CODES as T, FOG } from '../core/abyss/AbyssMap.js';
+import { boardHtml, statsHtml, gemKindClass } from './abyssBoardHtml.js';
+
+const TOAST_MS = 2600;
+const STICK_RADIUS = 46; // 가상 조이스틱이 움직이는 반경(px)
+
+/**
+ * 심연 탐사 HUD (HTML, MVP 5A). 상태를 읽어 그리고 입력은 콜백으로만 보낸다
+ * - 왼쪽 위: 체력·경험치, 레벨·직업, 깊이·Act / 오른쪽 위: 전리품 / 위 가운데: [귀환] [스탯/스킬] [지도]
+ * - 아래: Q·E·대시 재사용 대기 / 터치 기기: 왼쪽 가상 조이스틱, 오른쪽 공격·대시 버튼
+ * - 창: 스탯/스킬, 전체 지도(끌어서 이동), 귀환 확인, 결과
+ */
+export class AbyssHudView {
+  constructor(callbacks) {
+    this.cb = callbacks;
+    this.root = document.getElementById('abyss-hud');
+    this.root.innerHTML = TEMPLATE;
+    this.root.hidden = false;
+    document.body.classList.add('in-abyss');
+    this.q = (sel) => this.root.querySelector(sel);
+    this.cache = {};
+    this.modal = null;
+    this.touch = window.matchMedia('(pointer: coarse)').matches;
+    this.root.classList.toggle('touch', this.touch);
+    this.root.onclick = (e) => this._click(e);
+    this._bindHold('[data-ab="attack"]', (held) => this.cb.onAttack(held));
+    this._bindStick();
+    this._bindMapDrag();
+    // 손가락으로 처음 만지면 터치 조작을 보여 준다
+    this.onFirstTouch = () => {
+      if (this.touch) return;
+      this.touch = true;
+      this.root.classList.add('touch');
+    };
+    window.addEventListener('touchstart', this.onFirstTouch, { passive: true });
+  }
+
+  destroy() {
+    window.removeEventListener('touchstart', this.onFirstTouch);
+    this.root.hidden = true;
+    this.root.innerHTML = '';
+    this.root.onclick = null;
+    document.body.classList.remove('in-abyss');
+  }
+
+  get isPaused() {
+    return this.modal !== null;
+  }
+
+  setMuted(muted) {
+    this.q('[data-ab="mute"]').textContent = muted ? '🔇' : '🔊';
+  }
+
+  // ── 입력 ─────────────────────────────────────────────
+
+  _click(e) {
+    const el = e.target.closest('[data-ab], [data-action]');
+    if (!el || el.disabled) return;
+    if (el.dataset.action === 'run-stat') {
+      this.cb.onAllocate(el.dataset.stat, Number(el.dataset.amount));
+      this._renderPanel();
+      return;
+    }
+    switch (el.dataset.ab) {
+      case 'q':
+      case 'e':
+        return this.cb.onSkill(el.dataset.ab);
+      case 'dash':
+        return this.cb.onDash();
+      case 'panel':
+        return this.toggleModal('panel');
+      case 'map':
+        return this.toggleModal('map');
+      case 'return':
+        return this.toggleModal('confirm');
+      case 'return-yes':
+        this.closeModal();
+        return this.cb.onReturn();
+      case 'close':
+        return this.closeModal();
+      case 'mute':
+        return this.setMuted(this.cb.onToggleMute());
+      case 'to-hub':
+        return this.cb.onToHub();
+      default:
+        return undefined;
+    }
+  }
+
+  /** 누르고 있는 동안 true (마우스·터치 모두) */
+  _bindHold(sel, fn) {
+    const el = this.q(sel);
+    const on = (e) => {
+      e.preventDefault();
+      el.classList.add('held');
+      fn(true);
+    };
+    const off = () => {
+      el.classList.remove('held');
+      fn(false);
+    };
+    el.addEventListener('pointerdown', on);
+    el.addEventListener('pointerup', off);
+    el.addEventListener('pointercancel', off);
+    el.addEventListener('pointerleave', off);
+  }
+
+  /** 왼쪽 아래 가상 조이스틱: 누른 곳에서 끄는 방향과 거리로 이동 */
+  _bindStick() {
+    const zone = this.q('.ab-stick-zone');
+    const base = this.q('.ab-stick');
+    const knob = this.q('.ab-stick i');
+    let id = null;
+    let ox = 0;
+    let oy = 0;
+    const move = (e) => {
+      if (e.pointerId !== id) return;
+      let dx = e.clientX - ox;
+      let dy = e.clientY - oy;
+      const len = Math.hypot(dx, dy);
+      if (len > STICK_RADIUS) {
+        dx = (dx / len) * STICK_RADIUS;
+        dy = (dy / len) * STICK_RADIUS;
+      }
+      knob.style.transform = `translate(${dx}px, ${dy}px)`;
+      const k = len < 8 ? 0 : 1 / STICK_RADIUS;
+      this.cb.onStick(dx * k, dy * k);
+    };
+    const end = (e) => {
+      if (e.pointerId !== id) return;
+      id = null;
+      knob.style.transform = '';
+      base.classList.remove('on');
+      this.cb.onStick(0, 0);
+    };
+    zone.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      id = e.pointerId;
+      zone.setPointerCapture(id);
+      const r = zone.getBoundingClientRect();
+      ox = e.clientX;
+      oy = e.clientY;
+      base.style.left = `${e.clientX - r.left}px`;
+      base.style.top = `${e.clientY - r.top}px`;
+      base.classList.add('on');
+    });
+    zone.addEventListener('pointermove', move);
+    zone.addEventListener('pointerup', end);
+    zone.addEventListener('pointercancel', end);
+  }
+
+  /** 지도 창: 끌어서 위아래로 움직인다 (휠·스크롤 막대도 된다) */
+  _bindMapDrag() {
+    const box = this.q('.ab-map-scroll');
+    let drag = null;
+    box.addEventListener('pointerdown', (e) => {
+      drag = { id: e.pointerId, y: e.clientY, x: e.clientX, top: box.scrollTop, left: box.scrollLeft };
+      box.setPointerCapture(e.pointerId);
+    });
+    box.addEventListener('pointermove', (e) => {
+      if (!drag || drag.id !== e.pointerId) return;
+      box.scrollTop = drag.top - (e.clientY - drag.y);
+      box.scrollLeft = drag.left - (e.clientX - drag.x);
+    });
+    const end = () => {
+      drag = null;
+    };
+    box.addEventListener('pointerup', end);
+    box.addEventListener('pointercancel', end);
+  }
+
+  // ── 창 ───────────────────────────────────────────────
+
+  toggleModal(name) {
+    if (this.modal === name) return this.closeModal();
+    this.closeModal();
+    this.modal = name;
+    this.q(`[data-modal="${name}"]`).hidden = false;
+    if (name === 'panel') this._renderPanel();
+    if (name === 'map') this._renderMap();
+    this.cb.onPause?.(true);
+    return undefined;
+  }
+
+  closeModal() {
+    if (!this.modal || this.modal === 'result') return;
+    this.q(`[data-modal="${this.modal}"]`).hidden = true;
+    this.modal = null;
+    this.cb.onPause?.(false);
+  }
+
+  _renderPanel() {
+    const state = this.state;
+    if (!state) return;
+    const p = state.profile;
+    const slots = state.skillSlots().slice(0, 2).map((s) => {
+      const sk = state.skills[s.key];
+      return sk ? `<li><b>${s.key.toUpperCase()}</b> ${sk.name} · 피해 ${Math.round(sk.damage)} · 대기 ${(sk.cooldownMs / 1000).toFixed(1)}초</li>` : `<li><b>${s.key.toUpperCase()}</b> <i>비어 있음</i></li>`;
+    }).join('');
+    this.q('.ab-panel-body').innerHTML = `<section><h3>스탯 (Lv ${p.level} ${state.classDef.name})</h3>${statsHtml(p, { action: 'run-stat' })}</section>
+      <section><h3>스킬 보드</h3>${boardHtml(p)}<ul class="skill-sum">${slots}</ul>
+      <p class="muted small">소켓 바꾸기·젬 레벨업은 거점(로비 심연 탭)에서 합니다</p></section>`;
+  }
+
+  /** 전체 지도: 탐사한 칸만 색으로, 영웅·광맥·보스방 표시 */
+  _renderMap() {
+    const state = this.state;
+    const map = state.map;
+    const V = ABYSS_VIEW.minimap;
+    const px = V.cellPx;
+    const rows = Math.max(map.generatedRows, Math.ceil(state.hero.y) + 30);
+    const canvas = this.q('.ab-map canvas');
+    canvas.width = map.width * px;
+    canvas.height = rows * px;
+    canvas.style.width = `${canvas.width * 2}px`; // 도트가 번지지 않게 정수 배로 키운다
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = V.unseen;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const colors = {
+      [T.empty]: V.empty, [T.rock]: V.rock, [T.hard]: V.hard, [T.goldVein]: V.gold, [T.crystalVein]: V.crystal,
+      [T.gate]: V.gate, [T.wall]: V.wall, [T.arena]: V.arena,
+    };
+    for (let y = 0; y < map.generatedRows; y++) {
+      for (let x = 0; x < map.width; x++) {
+        const f = map.fogAt(x, y);
+        if (f === FOG.UNSEEN) continue;
+        ctx.globalAlpha = f === FOG.VISIBLE ? 1 : 1 - V.explored * 0.5;
+        ctx.fillStyle = colors[map.get(x, y)];
+        ctx.fillRect(x * px, y * px, px, px);
+      }
+    }
+    ctx.globalAlpha = 1;
+    // 보스방 위치는 처음부터 안다 (50m마다)
+    ctx.font = `${px * 2}px Galmuri11, sans-serif`;
+    for (let g = ABYSS_MAP.bossEvery; g < rows; g += ABYSS_MAP.bossEvery) {
+      ctx.strokeStyle = map.openGates.has(g) ? '#7fe3b0' : '#ff5a5a';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(ABYSS_MAP.arenaMargin * px + 0.5, (g - ABYSS_MAP.arenaRows) * px + 0.5, (map.width - ABYSS_MAP.arenaMargin * 2) * px - 1, ABYSS_MAP.arenaRows * px);
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.fillText(`${g}m`, 2, g * px - 2);
+    }
+    ctx.fillStyle = V.hero;
+    ctx.beginPath();
+    ctx.arc((state.hero.x + 0.5) * px, (state.hero.y + 0.5) * px, px * 1.1, 0, Math.PI * 2);
+    ctx.fill();
+    const box = this.q('.ab-map-scroll');
+    requestAnimationFrame(() => {
+      box.scrollTop = (state.hero.y + 0.5) * px * 2 - box.clientHeight / 2;
+    });
+    this.q('.ab-map-info').textContent = `지금 ${state.depth}m · 이번 최고 ${state.profile.bestDepth}m · 끌어서 이동, M 또는 Esc로 닫기`;
+  }
+
+  /** 판이 끝났을 때 결과 창 */
+  showResult({ outcome, summary, settled, levelBefore }) {
+    this.closeModal();
+    this.modal = 'result';
+    const dead = outcome === 'dead';
+    const kept = settled.kept;
+    const lootRows = [
+      kept.essence ? `심연의 정수 ${kept.essence}` : null,
+      ...Object.entries(kept.materials).map(([id, n]) => `${MATERIALS[id]?.name ?? id} ×${n}`),
+      ...kept.gems.map((id) => `${ABYSS_GEMS[id].name} 젬`),
+    ].filter(Boolean);
+    const lost = dead ? [
+      summary.loot.essence - kept.essence ? `정수 -${summary.loot.essence - kept.essence}` : null,
+      ...Object.entries(summary.loot.materials).map(([id, n]) => (n - (kept.materials[id] ?? 0) ? `${MATERIALS[id]?.name ?? id} -${n - (kept.materials[id] ?? 0)}` : null)),
+      settled.expLost ? `경험치 -${settled.expLost}` : null,
+    ].filter(Boolean) : [];
+    const box = this.q('[data-modal="result"]');
+    box.querySelector('h2').textContent = dead ? '쓰러졌습니다' : '무사히 귀환했습니다';
+    box.querySelector('.ab-result-body').innerHTML = `
+      <dl><div><dt>최대 깊이</dt><dd>${summary.maxDepth}m</dd></div><div><dt>처치</dt><dd>${summary.kills}</dd></div>
+      <div><dt>부순 타일</dt><dd>${summary.blocks}</dd></div><div><dt>레벨</dt><dd>${levelBefore} → ${settled.profile.level}</dd></div></dl>
+      <h3>가져온 것</h3><p>${lootRows.length ? lootRows.join(', ') : '없음'}</p>
+      ${dead ? `<h3 class="danger">잃은 것</h3><p>${lost.length ? lost.join(', ') : '없음'} <span class="muted small">(쌓이는 재료·정수 10%, 경험치 15% · 젬과 레벨은 지킴)</span></p>` : ''}`;
+    box.hidden = false;
+    box.querySelector('button').focus();
+  }
+
+  toast(text, kind = '') {
+    const box = this.q('.ab-toasts');
+    const note = document.createElement('p');
+    note.className = `ab-toast ${kind}`;
+    note.textContent = text;
+    box.prepend(note);
+    while (box.children.length > 4) box.lastChild.remove();
+    setTimeout(() => note.remove(), TOAST_MS);
+  }
+
+  // ── 매 프레임 ───────────────────────────────────────
+
+  update(state) {
+    this.state = state;
+    const h = state.hero;
+    const p = state.profile;
+    const need = expRequired(p.level);
+    const act = actInfo(state.act);
+    this._set('.ab-bar.hp i', 'style.width', `${Math.max(0, (h.hp / h.maxHp) * 100)}%`);
+    this._set('.ab-bar.hp s', 'style.width', `${Math.min(100, (h.shield / h.maxHp) * 100)}%`);
+    this._set('.ab-bar.hp span', 'textContent', `${Math.max(0, Math.ceil(h.hp))} / ${h.maxHp}${h.shield ? ` (+${h.shield})` : ''}`);
+    this._set('.ab-bar.exp i', 'style.width', `${(p.exp / need) * 100}%`);
+    this._set('.ab-bar.exp span', 'textContent', `EXP ${p.exp} / ${need}`);
+    this._set('.ab-level', 'textContent', `Lv ${p.level} ${state.classDef.name}${p.statPoints ? ` · 포인트 ${p.statPoints}` : ''}`);
+    this._set('.ab-depth', 'textContent', `${state.depth}m / Act ${state.act} ${act.name}`);
+    this._set('[data-ab="panel"]', 'className', p.statPoints ? 'alert' : '');
+    // 전리품
+    const loot = state.loot;
+    const chips = [
+      loot.essence ? `<li class="essence">◆ 정수 <b>×${loot.essence}</b></li>` : '',
+      ...Object.entries(loot.materials).map(([id, n]) => `<li>${MATERIALS[id]?.name ?? id} <b>×${n}</b></li>`),
+      ...Object.entries(countBy(loot.gems)).map(([id, n]) => `<li class="gem ${gemKindClass(id)}">${ABYSS_GEMS[id].name} <b>×${n}</b></li>`),
+    ].join('');
+    this._set('.ab-loot', 'innerHTML', chips || '<li class="none">전리품 없음</li>');
+    // 스킬 칸
+    for (const s of state.skillSlots()) {
+      const el = this.q(`[data-ab="${s.key}"]`);
+      const ready = !s.cdMs;
+      this._set(`[data-ab="${s.key}"] span`, 'textContent', s.name ?? '비어 있음');
+      this._set(`[data-ab="${s.key}"] i`, 'style.height', `${s.maxMs ? (s.cdMs / s.maxMs) * 100 : 0}%`);
+      el.classList.toggle('ready', ready && !!s.name);
+      el.classList.toggle('runeword', !!s.runeword);
+    }
+    // 보스 막대
+    const boss = state.boss;
+    this._set('.ab-boss', 'hidden', !boss);
+    if (boss) {
+      this._set('.ab-boss b', 'textContent', `Act ${boss.act} 보스 · ${boss.def.name}`);
+      this._set('.ab-boss i', 'style.width', `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`);
+    }
+  }
+
+  /** 바뀐 값만 DOM에 쓴다 */
+  _set(sel, prop, value) {
+    const key = `${sel}|${prop}`;
+    if (this.cache[key] === value) return;
+    this.cache[key] = value;
+    const el = this.q(sel);
+    if (!el) return;
+    if (prop.startsWith('style.')) el.style[prop.slice(6)] = value;
+    else el[prop] = value;
+  }
+}
+
+const countBy = (list) => list.reduce((acc, id) => ({ ...acc, [id]: (acc[id] || 0) + 1 }), {});
+
+const TEMPLATE = `
+  <div class="ab-status">
+    <div class="ab-bar hp"><i></i><s></s><span></span></div>
+    <div class="ab-bar exp"><i></i><span></span></div>
+    <p class="ab-level"></p>
+    <p class="ab-depth"></p>
+  </div>
+  <ul class="ab-loot" aria-label="이번 탐사 전리품"></ul>
+  <nav class="ab-top">
+    <button type="button" data-ab="return" title="전리품을 모두 들고 거점으로">귀환</button>
+    <button type="button" data-ab="panel" title="스탯 배분과 스킬 보드 (Tab)">스탯/스킬</button>
+    <button type="button" data-ab="map" title="전체 지도 (M)">지도</button>
+    <button type="button" data-ab="mute" title="효과음 끄기/켜기">🔊</button>
+  </nav>
+  <div class="ab-boss" hidden><b></b><div class="ab-bar boss"><i></i></div></div>
+  <div class="ab-toasts" role="status" aria-live="polite"></div>
+  <div class="ab-skills">
+    <button type="button" data-ab="q"><b>Q</b><span></span><i></i></button>
+    <button type="button" data-ab="e"><b>E</b><span></span><i></i></button>
+    <button type="button" data-ab="dash"><b>Space</b><span></span><i></i></button>
+  </div>
+  <div class="ab-stick-zone" aria-hidden="true"><div class="ab-stick"><i></i></div></div>
+  <div class="ab-touch-buttons">
+    <button type="button" data-ab="attack" class="big">공격</button>
+  </div>
+  <p class="ab-help">WASD·방향키 이동 · 벽으로 밀거나 마우스를 누르면 채굴 · Q/E 스킬 · Space 대시 · M 지도</p>
+  <section class="ab-modal" data-modal="panel" role="dialog" aria-label="스탯과 스킬" hidden>
+    <h2>스탯 / 스킬</h2><div class="ab-panel-body"></div>
+    <div class="foot"><button type="button" data-ab="close">닫기</button></div>
+  </section>
+  <section class="ab-modal ab-map" data-modal="map" role="dialog" aria-label="전체 지도" hidden>
+    <h2>심연 지도</h2><p class="ab-map-info muted"></p>
+    <div class="ab-map-scroll"><canvas></canvas></div>
+    <div class="foot"><button type="button" data-ab="close">닫기</button></div>
+  </section>
+  <section class="ab-modal" data-modal="confirm" role="alertdialog" aria-label="귀환 확인" hidden>
+    <h2>거점으로 귀환할까요?</h2><p>이번 탐사의 전리품을 모두 가져갑니다</p>
+    <div class="foot"><button type="button" data-ab="close">계속 탐사</button><button type="button" class="primary" data-ab="return-yes">귀환</button></div>
+  </section>
+  <section class="ab-modal" data-modal="result" role="dialog" aria-label="탐사 결과" hidden>
+    <h2></h2><div class="ab-result-body"></div>
+    <div class="foot"><button type="button" class="primary" data-ab="to-hub">거점으로</button></div>
+  </section>`;

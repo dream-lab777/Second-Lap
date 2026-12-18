@@ -529,3 +529,136 @@ button:not(:disabled):active { box-shadow: inset var(--px) var(--px) 0 rgb(0 0 0
   .furnace.lit .fire.b { animation: none; }
   .anvil.strike .hammer, .anvil.strike, .ritual-bubble { animation-duration: 0.01s; }
 }
+
+/* ── 심연 탐사 (MVP 5A) ───────────────────────────────── */
+body.in-abyss #top, body.in-abyss #hud, body.in-abyss #loot-hud, body.in-abyss #merge-bar, body.in-abyss #loot-fly { display: none; }
+#abyss-hud {
+  --a-card: rgb(20 17 26 / 0.86);
+  --a-line: #3d3450;
+  --a-gold: #e2b65a;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  color: #efe6d2;
+  font-size: 13px;
+}
+#abyss-hud button { pointer-events: auto; padding: 7px 11px; border: 2px solid var(--a-line); border-radius: 0; background: #2a2436; color: #efe6d2; box-shadow: 0 3px 0 #0b0a0e; }
+#abyss-hud button:active { transform: translateY(2px); box-shadow: 0 1px 0 #0b0a0e; }
+#abyss-hud button.primary { border-color: var(--a-gold); background: #c99633; color: #2b1d08; font-weight: 800; }
+#abyss-hud button.alert { border-color: var(--a-gold); color: #ffe08a; animation: abPulse 1s steps(2) infinite; }
+@keyframes abPulse { 50% { background: #4a3a1a; } }
+#abyss-hud p, #abyss-hud h2, #abyss-hud h3 { margin: 0; }
+.ab-status { position: absolute; left: 10px; top: 10px; display: grid; gap: 4px; width: min(240px, 44vw); padding: 8px; border: 2px solid var(--a-line); background: var(--a-card); }
+.ab-bar { position: relative; height: 14px; overflow: hidden; border: 2px solid #0b0a0e; background: #2b2730; }
+.ab-bar i, .ab-bar s { position: absolute; inset: 0 auto 0 0; width: 0; }
+.ab-bar.hp i { background: #e2475a; box-shadow: inset 0 3px #ff8a8a; }
+.ab-bar.hp s { background: rgb(143 227 255 / 0.6); }
+.ab-bar.exp { height: 10px; }
+.ab-bar.exp i { background: #ffd23f; }
+.ab-bar span { position: relative; display: block; font-size: 10px; line-height: 10px; text-align: center; text-shadow: 1px 1px #000; }
+.ab-level { font-weight: 700; }
+.ab-depth { color: #8fe3ff; font-weight: 700; }
+.ab-loot { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; margin: 0; padding: 0; list-style: none; max-width: 40vw; }
+.ab-loot li { padding: 3px 8px; border: 2px solid var(--a-line); background: var(--a-card); white-space: nowrap; }
+.ab-loot li b { color: var(--a-gold); }
+.ab-loot li.essence { border-color: var(--a-gold); }
+.ab-loot li.gem.active { border-color: #ff7a3d; }
+.ab-loot li.gem.rare { border-color: #b57bff; }
+.ab-loot li.none { opacity: 0.5; }
+.ab-top { position: absolute; left: 50%; top: 10px; translate: -50% 0; display: flex; gap: 6px; }
+.ab-boss { position: absolute; left: 50%; top: 52px; translate: -50% 0; display: grid; gap: 3px; width: min(420px, 60vw); text-align: center; color: #ff8a7a; text-shadow: 1px 1px #000; }
+.ab-bar.boss i { background: #b8324a; box-shadow: inset 0 3px #ff6a7a; }
+.ab-toasts { position: absolute; left: 50%; top: 96px; translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 4px; width: min(520px, 90vw); }
+.ab-toast { padding: 5px 12px; border: 2px solid var(--a-line); background: var(--a-card); text-align: center; animation: abToast 2.6s steps(8) forwards; }
+.ab-toast.gold { border-color: var(--a-gold); color: #ffe08a; }
+.ab-toast.danger { border-color: #ff5a5a; color: #ff9a8a; font-size: 16px; }
+.ab-toast.big { font-size: 16px; color: #8fe3ff; }
+@keyframes abToast { 0% { transform: translateY(-6px); opacity: 0; } 10% { transform: none; opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
+.ab-skills { position: absolute; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); translate: -50% 0; display: flex; gap: 8px; }
+#abyss-hud .ab-skills button { position: relative; display: grid; justify-items: center; width: 76px; padding: 6px 4px; overflow: hidden; }
+.ab-skills b { font-size: 15px; color: var(--a-gold); }
+.ab-skills span { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.ab-skills i { position: absolute; inset: auto 0 0 0; height: 0; background: rgb(0 0 0 / 0.6); }
+#abyss-hud .ab-skills button.ready { border-color: var(--a-gold); }
+#abyss-hud .ab-skills button.runeword { border-color: #ff7a3d; box-shadow: 0 3px 0 #0b0a0e, 0 0 10px #ff7a3d; }
+.ab-help { position: absolute; left: 10px; bottom: calc(12px + env(safe-area-inset-bottom)); max-width: 26vw; color: #a39ab3; font-size: 11px; }
+.ab-stick-zone, .ab-touch-buttons { display: none; }
+#abyss-hud.touch .ab-help { display: none; }
+#abyss-hud.touch .ab-stick-zone { position: absolute; left: 0; bottom: 0; display: block; width: 45vw; height: 45vh; pointer-events: auto; touch-action: none; }
+.ab-stick { position: absolute; left: 80px; top: calc(100% - 110px); width: 104px; height: 104px; translate: -50% -50%; border: 3px solid rgb(239 230 210 / 0.35); border-radius: 50%; background: rgb(20 17 26 / 0.35); }
+.ab-stick.on { border-color: rgb(239 230 210 / 0.7); }
+.ab-stick i { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px; border-radius: 50%; background: rgb(239 230 210 / 0.6); }
+#abyss-hud.touch .ab-touch-buttons { position: absolute; right: 14px; bottom: calc(40px + env(safe-area-inset-bottom)); display: flex; gap: 10px; }
+#abyss-hud .ab-touch-buttons .big { width: 84px; height: 84px; border-radius: 50%; font-size: 16px; font-weight: 800; touch-action: none; }
+#abyss-hud .ab-touch-buttons .held { background: #4a3a1a; border-color: var(--a-gold); }
+#abyss-hud.touch .ab-skills { left: auto; right: 10px; translate: none; bottom: calc(168px + env(safe-area-inset-bottom)); }
+#abyss-hud.touch .ab-skills button { width: 62px; }
+.ab-modal { position: absolute; inset: 50% auto auto 50%; translate: -50% -50%; display: grid; gap: 10px; width: min(560px, 94vw); max-height: 88vh; overflow-y: auto; padding: 16px; border: 3px solid var(--a-line); background: #17141d; pointer-events: auto; box-shadow: 0 8px 0 #0b0a0e; }
+.ab-modal h2 { color: var(--a-gold); font-size: 20px; }
+.ab-modal h3 { color: #8fe3ff; font-size: 14px; margin: 6px 0 4px; }
+.ab-modal .foot { display: flex; justify-content: flex-end; gap: 8px; }
+.ab-modal dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0; }
+.ab-modal dt { color: #a39ab3; font-size: 11px; }
+.ab-modal dd { margin: 0; font-size: 16px; font-weight: 700; }
+.ab-modal .danger { color: #ff8a7a; }
+.ab-modal .muted, #abyss-hud .muted { color: #a39ab3; }
+.ab-modal .small { font-size: 11px; }
+.ab-map { width: min(420px, 94vw); }
+.ab-map-scroll { height: min(60vh, 520px); overflow: auto; border: 2px solid var(--a-line); background: #0b0a0e; cursor: grab; touch-action: none; }
+.ab-map canvas { display: block; margin: 0 auto; image-rendering: pixelated; }
+.skill-sum { margin: 6px 0 0; padding-left: 18px; }
+
+/* 스킬 보드·스탯 (로비와 HUD 공용) */
+.board { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.board .half { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border: 2px dashed #3d3450; }
+.board.mode-2 .half:first-child { border-color: #e2b65a; }
+.board.mode-2 .half:last-child { border-color: #5fe8ff; }
+.board.mode-1 .half { border-color: #e2b65a; }
+.socket { display: grid; align-content: center; min-height: 54px; padding: 4px; border: 2px solid #3d3450; background: #1f1b28; text-align: center; font-size: 12px; }
+#lobby .card .socket { padding: 4px; border-radius: 0; }
+.socket small { color: #a39ab3; font-size: 10px; }
+.socket.active b { color: #ff9a5a; }
+.socket.rare b { color: #c79bff; }
+.socket.link-q { box-shadow: inset 0 -3px #e2b65a; }
+.socket.link-e { box-shadow: inset 0 -3px #5fe8ff; }
+#lobby .card .socket.on, .socket.on { border-color: #fff4d8; background: #3a2f1e; }
+.runeword { color: #ff9a5a; font-weight: 700; }
+.stat-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.stat-list li { display: grid; grid-template-columns: 1fr 34px 1fr auto auto; align-items: center; gap: 6px; }
+.stat-list b { text-align: right; color: #e2b65a; }
+.stat-list em { color: #a39ab3; font-style: normal; font-size: 12px; }
+#lobby .stat-list button, #abyss-hud .stat-list button { padding: 3px 8px; font-size: 12px; }
+.abyss-hub { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.abyss-hub .abyss-board, .abyss-hub .abyss-classes { grid-column: 1 / -1; }
+.abyss-hub .bar.exp i { background: #ffd23f; }
+.abyss-hub .bar { height: 8px; }
+.abyss-numbers { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0; }
+.abyss-numbers dt { color: var(--l-muted); font-size: 12px; }
+.abyss-numbers dd { margin: 0; font-weight: 700; }
+#lobby .abyss-go .stage-grid button { --accent: #8fe3ff; }
+.gem-bag, .upgrade-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.gem-bag { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.gem-bag li, .upgrade-list li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid var(--l-line); background: var(--l-card2); }
+.upgrade-list li { grid-template-columns: 1fr auto; }
+.gem-bag li.active b { color: #ff9a5a; }
+.gem-bag li.rare b { color: #c79bff; }
+.gem-bag li.placed { border-color: var(--l-gold); }
+.upgrade-list li.locked { opacity: 0.55; }
+.class-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.class-card { display: grid; gap: 6px; align-content: start; padding: 10px; border: 1px solid var(--l-line); background: var(--l-card2); }
+.class-card.on { border-color: var(--l-gold); }
+.class-card.secret h3 { color: var(--l-muted); }
+.class-card .reqs { margin: 0; padding-left: 16px; font-size: 12px; }
+.reqs .have { color: #7fe3b0; }
+.reqs .lack { color: var(--l-muted); }
+@media (max-width: 720px) {
+  .abyss-hub { grid-template-columns: 1fr; }
+  .ab-modal dl { grid-template-columns: repeat(2, 1fr); }
+  .ab-top { left: auto; right: 10px; translate: none; flex-direction: column; align-items: stretch; }
+  .ab-loot { top: 176px; font-size: 11px; }
+  .ab-toasts { top: 120px; }
+  #abyss-hud .ab-top button { padding: 5px 8px; font-size: 12px; }
+  .ab-status { width: 52vw; }
+  .ab-boss { top: auto; bottom: calc(80px + env(safe-area-inset-bottom)); }
+}
