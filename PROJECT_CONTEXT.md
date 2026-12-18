@@ -2,22 +2,22 @@
 
 Gemini 리뷰와 다음 작업자(집 PC의 Claude) 인계용 요약. 매 단계가 끝날 때마다 갱신한다. 유닛·몬스터·유물·숙련도 수치 전체는 `docs/GDD.md`에 있다.
 
-- 기준일: 2026-12-17
-- 현재 단계: **MVP 4.5C단계 구현 완료 (원정 폴리싱: 희귀도 78/17/4.5/0.5와 합체 배율 개편 / 토벌전 페이즈 파편·동력 수정·그로기 / 도트 flipX·바운스·lunge·병종 실루엣·희귀도 배지). 다음은 플레이 테스트와 5단계 심연 탐사(GDD 14장 골격)**
+- 기준일: 2026-12-18
+- 현재 단계: **MVP 5A단계 구현 완료 (심연 탐사 코어: 영웅 직접 조작, 무한 지하 지도·3단계 안개·전체 지도, 6스탯·레벨, 6소켓 Q/E 스킬 보드와 숨은 룬워드 3종, 직업 4종+숨은 직업, Act 보스 3종·체크포인트, 죽음 페널티, 환생과 심연의 정수, 세이브 v5). 다음은 플레이 테스트와 5B 탐험 보상**
 - 작업 브랜치: `tiny-breakers` (이전 게임 "팩션 워즈"는 `archive/faction-wars`에 보관)
-- 테스트: 단위 테스트 232개, `npm test`와 `npm run build` 통과
+- 테스트: 단위 테스트 271개, `npm test`와 `npm run build` 통과
 
 ## 폴더 트리
 
 ```
 Second-Lap/
 ├─ CLAUDE.md, GEMINI.md, PROJECT_CONTEXT.md, DEVLOG.md, README.md
-├─ docs/GDD.md               기획서 (로비와 대장간 10장, 4.5A 맵·포탑·합체·토벌전 11장, 4.5B 도트·체험형 대장간 12장, 4.5C 원정 폴리싱 13장, 5단계 심연 탐사 골격 14장, 로드맵 15장)
+├─ docs/GDD.md               기획서 (로비와 대장간 10장, 4.5A 맵·포탑·합체·토벌전 11장, 4.5B 도트·체험형 대장간 12장, 4.5C 원정 폴리싱 13장, 5단계 심연 탐사 14장(5A 확정·5B·5C 골격), 로드맵 15장)
 ├─ docs/handoff.md           Claude와 Gemini 연락장
 ├─ scripts/simulate.mjs      난이도·숙련도 시뮬레이션 (node scripts/simulate.mjs [판 수] [ab|raid|base|all]). ab = 3합체 A/B, raid = 토벌전
 ├─ index.html, vite.config.js, package.json
 ├─ src/
-│  ├─ main.js                도트 글꼴을 읽은 뒤 Phaser 시작(pixelArt, 로비 → 전투), 화면 크기 대응
+│  ├─ main.js                도트 글꼴을 읽은 뒤 Phaser 시작(pixelArt, 로비 → 전투·심연), 화면 크기 대응
 │  ├─ style.css              UI 스타일, 도트 UI 테두리(계단 모서리·안쪽 그림자), 화로·모루 창
 │  ├─ data/
 │  │  ├─ balance.js          블록(층 구분 layer, 포탑 블록, 동력 수정), 기본 보급, 소환 비용·하한, 희귀도(확률·체력·피해·공격 속도 배율), 3합체, 저장 슬롯 수, 스탯 한계, 목표 선택, 전투 공통 수치
@@ -29,7 +29,12 @@ Second-Lap/
 │  │  ├─ turrets.js          레이저 포탑 (체력 배율, 사거리, 조준, 간격, 피해, 파괴 연쇄)
 │  │  ├─ materials.js        재료·룬 14종 + 룬 추출석, 드롭 표
 │  │  ├─ runes.js            룬 6종의 소켓 옵션
-│  │  └─ forge.js            무기 64종 매트릭스, 부적 10종, 소켓 확률, 강화·분해 규칙, 이펙트 Tier, 체험형 대장간(FORGE_RITUAL)
+│  │  ├─ forge.js            무기 64종 매트릭스, 부적 10종, 소켓 확률, 강화·분해 규칙, 이펙트 Tier, 체험형 대장간(FORGE_RITUAL)
+│  │  ├─ abyssBalance.js     심연: 지도(폭·청크·굴·광맥·보스방), 타일 6종, 깊이 강화, 시야, 레벨, 6스탯, 포획 상한, 영웅·대시, 죽음·환생, 정수 특성, 젬 레벨, 드롭
+│  │  ├─ abyssClasses.js     심연 직업 5종(견습 굴착꾼, 기사, 대마법사, 대지파괴자, 숨은 공허파괴자): 기본 공격, 스킬 보정, 전직 조건
+│  │  ├─ abyssSkills.js      액티브 젬 4종, 보조 룬 8종(희귀 4), 6소켓 규칙, 숨은 스킬 룬워드 3종
+│  │  ├─ abyssMonsters.js    심연 몬스터 8종(포획 기본 확률, 펫·유물 메타), 청크 배치, Act 보스 3종
+│  │  └─ abyssStages.js      Act 1~3 (이름, 깊이, 보스, 지역 재료), 끝없는 심연
 │  ├─ core/                  순수 로직 (Phaser 없음)
 │  │  ├─ GameState.js        한 판의 상태, 틱 진행, 전투, 유물, 보스, 기믹, 포탑, 코어 힌트, 특수 능력, 3합체, 토벌전(페이즈·동력 수정·보호막·그로기), 전리품, 승패, 이벤트 발행
 │  │  ├─ Turret.js           포탑 한 기의 상태 (블록에 붙은 조준·쿨타임)
@@ -47,8 +52,15 @@ Second-Lap/
 │  │  ├─ targeting.js        다음에 칠 블록 선택 (포탑 우선·포탑 사거리 회피)
 │  │  ├─ pathfinding.js      굴을 따라 걷는 길찾기
 │  │  ├─ commands.js         전투 명령(MERGE 포함) + 대장간 명령 (CRAFT, ENHANCE, SOCKET_RUNE, EXTRACT_RUNE, DISMANTLE, EQUIP, UNEQUIP)
-│  │  └─ rng.js              시드 고정 난수
-│  ├─ scenes/LobbyScene.js   로비: 출격, 대장간 명령 적용·저장, 설정
+│  │  ├─ rng.js              시드 고정 난수
+│  │  └─ abyss/              심연 탐사 순수 로직 (MVP 5A)
+│  │     ├─ AbyssMap.js      무한 청크 지도(시드 생성, 굴·광맥·보스방·관문), 타일 피해, 3단계 안개와 시야 갱신
+│  │     ├─ AbyssState.js    한 판: 50ms 틱, 이동·충돌·대시, 기본 공격·채굴, Q/E 스킬(부채꼴·투사체·원·회전, 폭발·연쇄·메아리), 몬스터 AI, 보스(예고 강타·소환), 경험치·레벨업, 드롭, 이벤트
+│  │     ├─ abyssSkillEngine.js  소켓 링크 규칙(1개 → Q 5칸, 2개 → 3+3, 3개째 막힘), 룬워드 판정, 스킬 최종 수치(보조 룬·젬 레벨·직업 보정)
+│  │     ├─ abyssProfile.js  세이브 abyss 기본값·정리, 경험치·레벨, 최종 스탯, 포획 공식, Act 정보, 거점 명령(스탯·특성·젬·소켓·전직·환생), 죽음 페널티와 정산
+│  │     └─ abyssCommands.js 탐사 중 명령 (MOVE, AIM, ATTACK, SKILL, DASH, RETURN, ALLOCATE)
+│  ├─ scenes/LobbyScene.js   로비: 출격, 대장간 명령 적용·저장, 심연 거점 명령, 설정
+│  ├─ scenes/AbyssScene.js   심연 탐사: 키보드·마우스·터치 입력을 명령으로, 따라가는 카메라, 이벤트 → 연출·효과음, 판 끝 정산·저장
 │  ├─ scenes/sharedSave.js   두 장면이 함께 쓰는 SaveStorage
 │  ├─ scenes/GameScene.js    입력, 화면 조립(장착 장비 반영), 이벤트를 연출·효과음으로 변환, 판 종료 시 저장, 로비로
 │  └─ view/                  CameraControl(맵 끌기·확대), VfxManager(합체·포탑 조준·광선·특수 능력), ImpactThrottle, LumpView(테마 색·수복·코어 위장·나침반), UnitView(flipX·바운스·lunge·희귀도 배지), MonsterView(flipX·바운스·보스 오라), RaidView(동력 수정 연결선·보호막·그로기 별),
@@ -56,8 +68,11 @@ Second-Lap/
 │                            HudView(스테이지·보스 바·유물 등급·합체 바·피해 숫자 토글·결과·로비로), LobbyView(로비 DOM 5탭·토벌전·저장 슬롯·파일),
 │                            DamageNumberView(피해 숫자 풀), LootView(재료 드롭 → HUD 비행, 파편 조각 → 파편 HUD),
 │                            ForgeRitualView(화로·모루 창, 끌어 넣기), forgeArt(화로·모루 도트), pixelArt(도트 그림 도구), fonts(갈무리 글꼴),
-│                            SoundManager(대장간 소리 6종 추가), SoundThrottle, textures(도트 텍스처, 병종 실루엣, 동력 수정), theme(PIXEL, FORGE_VIEW, RAID_VIEW, MOTION)
-└─ tests/core/               BlockGrid, GameState, combat, statCalculator, summonShop, saveStorage, stage3, forge, stage45a, forgeRitual, stage45c 단위 테스트 232개
+│                            SoundManager(대장간 소리 6종 추가), SoundThrottle, textures(도트 텍스처, 병종 실루엣, 동력 수정), theme(PIXEL, FORGE_VIEW, RAID_VIEW, MOTION, ABYSS_VIEW),
+│                            AbyssWorldView(심연 타일 풀·균열·안개·영웅·몬스터·탄·보스 예고), AbyssHudView(체력·경험치·깊이·전리품·Q/E/대시·조이스틱·스탯/스킬·지도·결과 창),
+│                            abyssTextures(심연 타일·몬스터 도트), abyssBoardHtml(스킬 보드·스탯 HTML, 로비와 HUD 공용)
+└─ tests/core/               BlockGrid, GameState, combat, statCalculator, summonShop, saveStorage, stage3, forge, stage45a, forgeRitual, stage45c 단위 테스트
+   └─ abyss/                 abyssSave(v4 → v5·슬롯·파일), skillBoard(링크·룬워드·수치), abyssProgress(포획·경험치·보스·죽음·환생·지도·안개·스킬). 모두 합쳐 271개
 ```
 
 ## 구현 완료 기능
@@ -84,7 +99,7 @@ Second-Lap/
 - 숙련도 창의 세이브 내보내기(복사)·불러오기(검증 후 적용)
 - Web Audio 합성 효과음 18종, 동시 재생 제한(최대 14)과 같은 소리 간격 제한, 오른쪽 위 음소거 버튼(저장됨)
 
-**4.5C단계 (이번)**
+**4.5C단계**
 - 희귀도 개편: 일반 78% / 고급 17% / 에픽 4.5% / 전설 0.5%. 체력·피해·공격 속도 배율을 따로 둔다 (아래 핵심 수치). '영웅' 등급 이름을 '에픽'으로
 - 3합체가 확실히 이득: 위 단계 1명이 아래 단계 3명보다 체력·초당 피해 약 1.2~1.3배. 대신 소환 1명 15 → 26 (할인 하한 8 → 14)
 - 황금 혈통 유물이 새 확률표를 따른다: 에픽 +1.5%p, 전설 +0.25%p
@@ -133,6 +148,23 @@ Second-Lap/
 - 대장간 효과음 2종(모루, 강화 실패), 대성공 연출
 - 드롭 보정: 클리어 테마 룬 40% → 60%, 유물 블록 테마 룬 15%, 룬 추출석(보스 처치 확정, 보스 없는 스테이지 클리어 15%)
 - 세이브 v3 (`forge` 추가), 불러오기 시 항목별 검증
+**5A단계 (이번): 심연 탐사 코어**
+- 로비 5번 탭 열림. 거점: 레벨·직업·정수·기록 요약, 체크포인트 Act 고르고 출격, 6스탯 배분(+1·+5), 6소켓 스킬 보드(소켓 고르고 젬 넣기·빼기, Q/E 링크 색, 룬워드 표시), 젬 가방과 정수 레벨업, 전직소(조건 진행도, 숨은 직업 가림), 정수 특성 6종(3종은 5B·5C 잠김), 환생([전직 유지] / [전직 초기화 + 무료 스탯 리셋])
+- 탐사: 영웅 직접 조작(WASD·방향키·마우스 조준·누르기 채굴·Q/E·Space 대시·M 지도·Tab 창 / 모바일 조이스틱·공격·Q·E·대시), 따라가는 카메라, 무한 청크 지도(굴·암석·단단한 암석·금맥·수정맥·보스방·관문), 3단계 안개, 전체 지도 창(끌어서 이동), 균열 표시
+- 6스탯·경험치(채굴·처치·보스·광맥)·자동 레벨업, 탐사 중 스탯 배분, 포획 공식 min(0.95, 기본 × (1 + 포획/100))
+- 스킬: 액티브 4종(부채꼴·투사체·원·회전), 보조 룬 8종(폭발·연쇄·메아리 포함), 숨은 룬워드 3종(유성 폭격·대지 붕괴·칼날 폭풍), 직업 보정(기사 보호막, 대마법사 투사체 +1·대기 -15%, 대지파괴자 타일 반경 +1, 공허파괴자 전체 강화)
+- 몬스터 8종(근접·원거리·땅파기·벽 통과·둔화), Act 보스 3종(예고 원 강타·소환), 보스 처치로 관문·다음 체크포인트·희귀 룬·원정 대장간 재료
+- 죽음: 쌓이는 전리품 10% 손실(젬 보호)과 경험치 15% 손실(레벨 유지). [귀환]은 모두 가져감. 결과 창
+- 연출: 원정 도트 병종(직업별 몸통·도구), flipX·걸음 바운스·타격 lunge·맞으면 반동, VfxManager·EffectsView·피해 숫자·효과음 재사용, 보스 체력 막대
+- 세이브 v5 (`abyss`), v4 세이브·슬롯·.json 그대로 옮겨짐
+
+## 5A단계에서 바뀐 파일
+
+- 새 파일: `src/data/abyssBalance.js`, `abyssClasses.js`, `abyssSkills.js`, `abyssMonsters.js`, `abyssStages.js`, `src/core/abyss/`(5개), `src/scenes/AbyssScene.js`, `src/view/AbyssWorldView.js`, `AbyssHudView.js`, `abyssTextures.js`, `abyssBoardHtml.js`, `tests/core/abyss/`(3개)
+- core: `saveStorage.js`(v5, `MIGRATIONS[4]`, 불러오기 시 `cleanAbyss`)
+- view·scene: `LobbyScene.js`(심연 거점 명령, 돌아올 때 심연 탭), `LobbyView.js`(심연 탭: 요약·출격·스탯·스킬 보드·젬 가방·전직소·정수 특성·환생), `theme.js`(ABYSS_VIEW), `main.js`(AbyssScene), `index.html`(심연 탭 열림, `#abyss-hud`), `style.css`
+- 테스트 수치 갱신: `forge.test.js`(SAVE_VERSION 5)
+- 원정 게임 규칙과 시뮬레이션 수치는 바뀌지 않았다
 
 ## 4.5C단계에서 바뀐 파일
 
@@ -180,9 +212,9 @@ Second-Lap/
 - 테스트: `GameState`, `combat`, `statCalculator`, `summonShop` 테스트를 새 유물·숙련도 모양에 맞게 고침
 - 문서: `docs/GDD.md`, `PROJECT_CONTEXT.md`, `DEVLOG.md`, `docs/handoff.md`, `CLAUDE.md`
 
-## 세이브 스키마 (버전 4)
+## 세이브 스키마 (버전 5)
 
-`localStorage`의 키 `tiny-breakers-save`에 `{ "version": 4, "data": { ... } }`로 저장한다. 저장 슬롯은 `tiny-breakers-slot-1`~`3`에 내보내기 문자열과 같은 모양(`savedAt` 포함)으로 둔다. 내보내기 문자열은 여기에 `"game": "tiny-breakers"`가 붙는다.
+`localStorage`의 키 `tiny-breakers-save`에 `{ "version": 5, "data": { ... } }`로 저장한다. 저장 슬롯은 `tiny-breakers-slot-1`~`3`에 내보내기 문자열과 같은 모양(`savedAt` 포함)으로 둔다. 내보내기 문자열은 여기에 `"game": "tiny-breakers"`가 붙는다.
 
 | 항목 | 모양 | 설명 |
 |---|---|---|
@@ -192,10 +224,14 @@ Second-Lap/
 | `settings` | `{ muted, showDamageNumbers }` | 효과음 끔, 피해 숫자 표시 |
 | `forge` | `{ items, equipped, codex, nextItemId }` | 대장간. 아래 참고 |
 | `raids` | `{ golem, guardian }` 정수 | 토벌전 클리어 횟수. 해금 여부는 `progress.best`로 판단 |
+| `abyss` | 아래 참고 | 심연 탐사 영구 기록 (MVP 5A) |
 
 - 버전 1 → 2 마이그레이션 (`saveStorage.js`의 `MIGRATIONS`): 숙련도만 변환. 무기마다 예전 기준의 레벨과 레벨 안 진행률을 새 기준에서 같은 위치로 옮긴다. 곡괭이는 기준이 같아 그대로.
 - 버전 2 → 3: `MIGRATIONS[2]`가 빈 `forge`를 더한다. 다른 항목은 그대로.
 - 버전 3 → 4: `MIGRATIONS[3]`이 `settings.showDamageNumbers: true`와 빈 `raids`를 더한다.
+- 버전 4 → 5: `MIGRATIONS[4]`가 기본 `abyss`를 더한다. 원정·대장간·설정·슬롯은 그대로 (v4 슬롯과 .json 백업도 불러올 때 옮겨진다).
+- `abyss`: `level`, `exp`, `statPoints`, `stats { atk, mining, moveSpeed, atkSpeed, hp, captureRate }`(배분한 포인트), `essence`, `rebirthCount`, `bestDepth`·`bestAct`(이번 환생 회차), `checkpointAct`(출격할 수 있는 마지막 Act), `upgrades { petSlots, visionLevel, expGainLevel, essenceGainLevel, chestNpcRateLevel, portalRateLevel }`, `currentClass`, `unlockedClasses`, `classProgress { kills, blocks, skillCasts, maxDepth, rebirths, actsCleared, bossKills }`(평생 기록, 전직 조건), `skillBoard { sockets: [젬 uid|null ×6] }`, `gems [{ uid, id, level }]`, `nextGemId`, `equipment { weapon, charm, enchant, inventory }`(5B 예약), `pets { captured, activeSlots }`·`expeditionSummonCharges`(5C 예약)
+- 심연 지형과 안개는 저장하지 않는다. 탐사 결과는 판이 끝날 때 한 번에 정산한다 (탐사 중 창을 닫으면 쓰러진 것으로 정산)
 - `forge.items`: `{ id, recipe, level, failBonus, spent, sockets? }` 배열. `recipe`는 `data/forge.js`의 `RECIPES` id(무기 `w_틀_지역_부산물`, 부적 `charmQuarry` 등), `level` 0~10, `failBonus` 누적 실패 보너스(0~1), `spent` 강화에 쓴 재료(분해 회수용), `sockets`는 무기만 `[runeId|null, ...]` (1~3칸, 순서 유지)
 - `forge.equipped`: `{ pickaxe: { weapon, charm }, sword: ..., mage: ..., hammer: ... }`, 값은 item id 또는 null
 - `forge.codex`: `{ [recipe id]: true }` 한 번이라도 만든 조합(분해해도 남음)
@@ -340,7 +376,40 @@ Second-Lap/
 
 스테이지 1~10, 10판씩: 암석 파편 4.62, 빙결 수정 3.67, 고대 톱니 2.52, 화산 흑요석 2.16, 진드기 턱뼈 2.39, 딱정벌레 등갑 1.00, 골렘의 핵 0.16, 수호자의 심장 0.06, 룬: 바람 0.34, 철 0.25, 돌 0.25, 송곳니 0.26, 불꽃 0.21, 심연 0.28, 룬 추출석 0.30
 
+## 심연 탐사 수치 (5A, 모두 `src/data/abyss*.js`)
+
+- 지도: 폭 29칸, 청크 25행(1행 = 1m), 출발 0~2행은 뚫려 있음. 청크마다 지렁이 굴 2~4개, 광맥 덩어리 2~4개(40m부터 수정맥). 단단한 암석 비율 8% + 0.35%/m (최대 45%). 50m마다 보스방(관문 위 9행, 좌우 벽 3칸, 윗줄 가운데 3칸 입구)
+- 타일: 암석 체력 20·경험치 3, 단단한 암석 45·7, 금맥 28·18(6배), 수정맥 36·24(8배). 타일 체력 ×(1 + 깊이×0.015)
+- 몬스터: 체력 ×(1 + 깊이×0.02), 피해 ×(1 + 깊이×0.012), 경험치 ×(1 + 깊이×0.015), 150m 너머 50m마다 ×1.35 추가. 청크당 4 + 0.04/m마리(최대 11)
+- 6스탯 (0포인트 값 / 포인트당): 공격력 10 / +1.5, 채굴력 8 / +1.2, 이동 속도 4.2칸/초 / +2%, 공격 간격 0.42초 ÷ (1 + 2%×p), 최대 체력 100 / +12, 포획 스탯 0 / +4%
+- 레벨: 요구 경험치 floor(20 × L^1.5), 레벨당 스탯 포인트 3. 레벨업하면 체력이 가득 찬다
+- 시야 5.5칸 + 시야 특성 0.5칸/단계. 대시 3칸 0.15초, 무적 0.26초, 대기 1.6초. 맞은 뒤 무적 0.35초
+- 직업 기본 공격 (공격 간격 배율·피해 배율): 견습 굴착꾼 근접 1.25칸 ×0.85·×1, 기사 넓은 베기 170° ×1.05·×1.15, 대마법사 마법탄 6.5칸 ×1.1·×0.95, 대지파괴자 3×3 ×1.45·×1.3, 공허파괴자 200° ×0.9·×1.35
+- 액티브 (공격력 배율 / 채굴력 배율 / 대기): 강타 채굴 2.2 / 2.6 / 3초, 화염구 1.8 / 1.4 / 2.5초(관통 1, 폭발 1.2칸), 대지 강타 1.9 / 2 / 5초(반경 2.2, 둔화 45% 2.2초), 회전 베기 0.9×3타 / 0.8 / 4초
+- 젬 레벨업 정수 20×레벨(최대 10), 액티브 피해 +12%/레벨, 보조 룬 효과 +10%/레벨
+- 보스 (깊이 강화 없음, Act 4부터 ×1.35씩): 동굴 군주 체력 1500·피해 18, 수정 여왕 3600·26, 심연의 거신 7800·36. 강타 예고 0.9초. 처치 정수 25/60/120, 경험치 400/1100/2600
+- 드롭: 광맥 보조 룬 7%, 액티브 젬 2.5%, 지역 재료 35%, 정수 30%. 100m부터 광맥 희귀 룬 1%. 몬스터 재료 12%, 정수 15%, 보조 룬 1.5%
+- 정수 특성 값 = 30 또는 25 × (단계 + 1). 환생 정수 = 최고 깊이 + 깬 Act × 50
+- 자동 플레이(곧장 파 내려가며 Q, 포인트는 공격·체력 반반, 10시드): 20m까지 15~25초, 44m까지 40~53초, 첫 판은 Lv 3~4로 동굴 군주 체력을 절반쯤 깎고 쓰러진다 (3판은 그 전에 쓰러짐). 몇 판 레벨을 올리고 광맥·젬을 모아야 Act 1을 깬다
+
 ## 기획에 없어 임시로 정한 것
+
+5A단계에서 정한 것:
+- 채굴 방식: 벽 쪽으로 밀고 있거나 공격(마우스·[공격] 버튼)을 누르고 있으면 그쪽 타일을 친다. 사거리 안에 보이는 몬스터가 있으면 몬스터를 먼저 친다
+- 레벨·경험치·전직 조건은 탐사 중 바로 쌓이지만 세이브에는 판이 끝날 때 한 번 정산한다. 탐사 중 창을 닫으면 쓰러진 것으로 정산(손실 회피 방지)
+- 보스방 입구는 윗줄 가운데 3칸, 방 벽과 관문은 부술 수 없다. 방에 들어서면 보스가 한 번만 나온다. 보스를 놓치고 귀환해도 다음 판에 다시 나온다
+- 체크포인트 Act N 출격은 (N-1)×50m 관문 바로 아래 2m에서 시작하고, 그 위 관문은 모두 열린 상태
+- 150m 너머는 Act 4, 5…로 세고 심연의 거신이 50m마다 ×1.35로 다시 나온다 (지형은 Act 3 색)
+- bestDepth·bestAct는 환생 회차 기록(환생 때 0), 평생 최고 깊이는 classProgress.maxDepth
+- 환생은 평생 첫 보스 처치 뒤 열린다 (bossKills ≥ 1). 환생 정수 보너스는 정수 획득 특성
+- 전직 규칙: 초보 → 조건 채운 직업, 1차 → 숨은 직업은 가능, 1차 ↔ 1차는 환생 [전직 초기화]로만
+- 보스 첫 처치 희귀 룬: 동굴 군주 다중 투사체, 수정 여왕 연쇄 튕김, 심연의 거신 광역 폭발. 이미 있으면 희귀 룬 무작위
+- 젬은 가방 개수 제한 없음. 같은 보조 룬을 한 링크에 둘 넣으면 효과가 곱해진다
+- 연쇄 튕김은 3.5칸 안 가장 가까운 적에게 80% 피해, 폭발은 70% 피해와 채굴 60%
+- 직업 보정 '*' 태그(공허파괴자)는 모든 스킬에 적용
+- 레벨업할 때 체력이 가득 찬다. 기사 보호막은 시전할 때 최대 체력 12%, 다시 쓰면 큰 값으로 갱신
+- 포획은 5C에서. 5A는 공식·스탯·몬스터 기본 확률만 둔다
+- 수치는 모두 임시값. 자동 플레이로 첫 판에 Act 1 보스를 못 잡도록만 맞췄다
 
 이전 단계 항목 (계속 유효):
 - 유물·둥지 블록의 체력과 파편은 중층 블록과 같다
@@ -448,6 +517,12 @@ Second-Lap/
 
 ## 남은 이슈
 
+- 5A 손맛은 자동 플레이와 헤드리스 화면으로만 확인했다. 직접 조작(이동 속도, 채굴 간격, 대시 거리, 조이스틱 크기)은 사람이 봐야 함
+- 몬스터 길찾기는 직선 추적이라 굴이 꺾이면 벽에 붙어 멈춘다 (두더지·골렘은 파고, 망령은 통과)
+- 심연 몬스터 도트와 보스 그림(원정 골렘·수호자에 색만 입힘)은 임시
+- 탐사 중 세이브는 판 끝에만 한다. 탭 강제 종료(브라우저가 pagehide를 못 보낸 경우)는 그 판 기록이 사라진다
+- 같은 장면에서 원정 VfxManager를 그대로 써서 효과 일부(망치 블록 튕김)는 빠졌다
+
 - 4.5C 배율로 20스테이지 장비 없음(숙련도 5)이 78~88%로 쉬워졌다. 장비 문턱을 남기려면 21스테이지 이상 배율·포탑 피해 조정 (Gemini 검토 요청)
 - 소환 값 26은 체감상 비싸게 느껴질 수 있다. 기본 보급(초당 0.5)만으로는 1명에 52초. 플레이 테스트로 확인
 - 전설 ×50/×40은 화면의 피해 숫자가 크게 뛴다. 숫자 표기 축약(1.2k 등) 필요할 수 있음
@@ -465,7 +540,8 @@ Second-Lap/
 
 ## 다음 할 일
 
-1. 플레이 테스트: 합체 이득 체감, 소환 값 26, 토벌전 동력 수정·그로기 손맛, flipX·바운스 가독성
-2. 5단계 심연 탐사 (로비 5번 탭, GDD 14장 골격을 상세 기획한 뒤 5A부터)
-3. 6단계 룬워드: 소켓 순서 조합 → 고유 효과와 이펙트 강화
-4. 속성과 상성 (`vfxElement` 훅만 있음)
+1. 플레이 테스트: 심연 5A 조작감·성장 속도·보스 난이도, 원정 합체 이득과 소환 값 26
+2. 5B 탐험 보상 (보물 상자, NPC 상인, 차원 포탈·히든 보스, 장비 칸 `abyss.equipment`)
+3. 5C 수집 (포획·펫, 펫 슬롯 특성, 원정 [심연 영웅 소환])
+4. 6단계 룬워드: 소켓 순서 조합 → 고유 효과와 이펙트 강화
+5. 속성과 상성 (`vfxElement` 훅만 있음)

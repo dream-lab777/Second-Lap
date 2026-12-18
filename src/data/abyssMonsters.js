@@ -72,21 +72,21 @@ export const ABYSS_SPAWN = { base: 4, perMeter: 0.04, max: 11, minDistanceFromSt
  */
 export const ABYSS_BOSSES = {
   caveLord: {
-    id: 'caveLord', name: '동굴 군주', act: 1, hp: 750, damage: 14, speed: 1.4, radius: 0.9, exp: 400, essence: 25,
+    id: 'caveLord', name: '동굴 군주', act: 1, hp: 1500, damage: 18, speed: 1.4, radius: 0.9, exp: 400, essence: 25,
     slam: { radius: 2.6, damageMul: 1.6, everyMs: 4200 },
     summon: { adds: ['oreSlime', 'sonicBat'], count: 2, everyMs: 9000 },
     rareRune: 'multiProjectile',
     materials: [{ id: 'rockShard', count: 6 }, { id: 'runeStone', count: 1 }, { id: 'runeExtractor', count: 1 }],
   },
   crystalQueen: {
-    id: 'crystalQueen', name: '수정 여왕', act: 2, hp: 2400, damage: 22, speed: 1.6, radius: 0.95, exp: 1100, essence: 60,
+    id: 'crystalQueen', name: '수정 여왕', act: 2, hp: 3600, damage: 26, speed: 1.6, radius: 0.95, exp: 1100, essence: 60,
     slam: { radius: 2.9, damageMul: 1.6, everyMs: 3800 },
     summon: { adds: ['crystalSpider', 'frostSpirit'], count: 2, everyMs: 8500 },
     rareRune: 'chainBounce',
     materials: [{ id: 'iceCrystal', count: 6 }, { id: 'runeWind', count: 1 }, { id: 'runeIron', count: 1 }],
   },
   abyssColossus: {
-    id: 'abyssColossus', name: '심연의 거신', act: 3, hp: 5200, damage: 32, speed: 1.2, radius: 1.1, exp: 2600, essence: 120,
+    id: 'abyssColossus', name: '심연의 거신', act: 3, hp: 7800, damage: 36, speed: 1.2, radius: 1.1, exp: 2600, essence: 120,
     slam: { radius: 3.2, damageMul: 1.7, everyMs: 3500 },
     summon: { adds: ['lavaImp', 'fossilGolem'], count: 2, everyMs: 8000 },
     rareRune: 'blastWave',

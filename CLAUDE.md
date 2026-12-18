@@ -18,7 +18,7 @@ node scripts/simulate.mjs 10   # 난이도·숙련도 시뮬레이션 (조건마
 
 ## 아키텍처 규칙
 1. **로직과 렌더링 분리.** `src/core/`는 순수 JS이며 Phaser와 DOM을 쓰지 않는다. `src/view/`는 상태를 읽어 그리기만 하고 상태를 바꾸지 않는다.
-2. **데이터 분리.** 수치와 콘텐츠는 `src/data/`(`weapons`, `monsters`, `mastery`, `relics`, `stages`, `materials`, `runes`, `forge`, `turrets`, `balance`)에만 둔다. 로직에 숫자를 박지 않는다. 색과 크기 같은 표현 수치는 `src/view/theme.js`.
+2. **데이터 분리.** 수치와 콘텐츠는 `src/data/`(`weapons`, `monsters`, `mastery`, `relics`, `stages`, `materials`, `runes`, `forge`, `turrets`, `balance`, 심연 `abyss*`)에만 둔다. 로직에 숫자를 박지 않는다. 색과 크기 같은 표현 수치는 `src/view/theme.js`.
 3. **입력은 명령으로.** 클릭과 버튼은 `core/commands.js`의 명령 객체로 바꿔 `GameState.applyCommand()`에 전달한다.
 4. **연출은 이벤트로.** core는 `strike`, `blockDestroyed`, `monsterHit`, `unitDied`, `masteryUnlocked` 같은 이벤트를 쌓고, `GameScene`이 꺼내 연출로 바꾼다. 새 연출이 필요하면 core에 이벤트를 추가한다. 무기 타격 연출은 `view/VfxManager.js`에만 두고, 등급과 속성은 이벤트의 `vfxTier`, `vfxElement`를 따른다.
 5. **고정 틱.** core는 50ms 틱으로 진행하고 view가 위치를 보간한다. 난수는 시드가 있는 `core/rng.js`만 쓴다 (`Math.random` 금지, 새 판의 시드 생성만 예외).

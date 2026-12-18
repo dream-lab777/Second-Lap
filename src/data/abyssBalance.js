@@ -26,10 +26,10 @@ export const ABYSS_MAP = {
  */
 export const ABYSS_TILES = {
   empty: { code: 0, solid: false },
-  rock: { code: 1, solid: true, hp: 10, exp: 3 },
-  hard: { code: 2, solid: true, hp: 26, exp: 7 },
-  goldVein: { code: 3, solid: true, hp: 16, exp: 18, vein: true }, // 암석의 6배
-  crystalVein: { code: 4, solid: true, hp: 20, exp: 24, vein: true }, // 암석의 8배
+  rock: { code: 1, solid: true, hp: 20, exp: 3 },
+  hard: { code: 2, solid: true, hp: 45, exp: 7 },
+  goldVein: { code: 3, solid: true, hp: 28, exp: 18, vein: true }, // 암석의 6배
+  crystalVein: { code: 4, solid: true, hp: 36, exp: 24, vein: true }, // 암석의 8배
   gate: { code: 5, solid: true, unbreakable: true },
   arena: { code: 6, solid: false }, // 보스방 바닥 (빈 칸과 같지만 그림과 지도가 다르다)
   wall: { code: 7, solid: true, unbreakable: true }, // 보스방 테두리
