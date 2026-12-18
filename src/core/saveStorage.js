@@ -1,6 +1,7 @@
 import { migrateMasteryV1 } from './MasteryTracker.js';
 import { cleanProgress, cleanMaterials, cleanRaids, defaultRaids } from './metaProgress.js';
 import { defaultForge, cleanForge } from './forgeLogic.js';
+import { defaultAbyss, cleanAbyss } from './abyss/abyssProfile.js';
 import { SAVE_SLOTS, GAME_SPEEDS } from '../data/balance.js';
 
 const KEY = 'tiny-breakers-save';
@@ -25,10 +26,16 @@ const MAX_IMPORT_CHARS = 200_000;
  * - settings.showDamageNumbers: 떠오르는 피해 숫자 표시 (기본 켬)
  * - raids: { cleared: { [토벌전 id]: 클리어 횟수 } }. 열림 여부는 progress.best로 정한다 (stageProgress.unlockedRaids)
  *
+ * 버전 5 (MVP 5A) 추가:
+ * - abyss: 심연 탐사 영구 기록 (core/abyss/abyssProfile.js의 defaultAbyss 참고)
+ *   레벨·경험치·스탯 포인트·6스탯, 심연의 정수·환생·최고 깊이·체크포인트, 정수 특성,
+ *   직업과 전직 진행도, 6소켓 보드와 젬 가방, 5B 장비·5C 펫 예약 칸.
+ *   지형과 안개는 저장하지 않는다 (들어갈 때 시드로 다시 만든다)
+ *
  * 버전을 올리지 않은 선택 항목:
  * - settings.gameSpeed: 전투 배속 (GAME_SPEEDS 중 하나, 없거나 이상하면 1)
  */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 const MIGRATIONS = {
   // 1 → 2: 숙련도 기준 변경 (검/방패 타격 수 → 피해량, 마법사 처치 합산, 망치 기준 하향)
@@ -41,6 +48,8 @@ const MIGRATIONS = {
     settings: { ...(isRecord(data.settings) ? data.settings : {}), showDamageNumbers: true },
     raids: defaultRaids(),
   }),
+  // 4 → 5: 심연 탐사 기록 추가. 원정·대장간·슬롯 항목은 그대로 둔다
+  4: (data) => ({ ...data, abyss: defaultAbyss() }),
 };
 
 /** 저장된 전투 배속 (GAME_SPEEDS에 없는 값이면 1배) */
@@ -202,10 +211,10 @@ function upgrade(saved) {
  * 스테이지·재료·대장간은 읽을 수 있는 값만 남긴다
  */
 function cleanImported(data) {
-  for (const key of ['mastery', 'settings', 'progress', 'materials', 'forge', 'raids']) {
+  for (const key of ['mastery', 'settings', 'progress', 'materials', 'forge', 'raids', 'abyss']) {
     if (data[key] !== undefined && !isRecord(data[key])) return null;
   }
-  const out = { ...data, forge: cleanForge(data.forge), raids: cleanRaids(data.raids) };
+  const out = { ...data, forge: cleanForge(data.forge), raids: cleanRaids(data.raids), abyss: cleanAbyss(data.abyss) };
   if (data.progress) out.progress = cleanProgress(data.progress);
   if (data.materials) out.materials = cleanMaterials(data.materials);
   return out;

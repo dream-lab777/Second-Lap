@@ -293,7 +293,7 @@ describe('세이브 버전 3 → 4', () => {
       },
     };
     const save = new SaveStorage(fakeBackend(JSON.stringify(v2)));
-    expect(SAVE_VERSION).toBe(4);
+    expect(SAVE_VERSION).toBe(5);
     expect(save.get('mastery')).toEqual({ pickaxe: 300 });
     expect(save.get('progress')).toEqual({ best: 7, current: 4 });
     expect(save.get('materials')).toEqual({ rockShard: 9, runeFang: 2 });

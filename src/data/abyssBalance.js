@@ -1,0 +1,132 @@
+// MVP 5A 심연 탐사 수치. 로직(core/abyss)은 숫자를 여기서만 읽는다
+
+/** 지도: 폭 고정, 아래로 청크 단위 무한 생성. 1행 = 1m */
+export const ABYSS_MAP = {
+  width: 29,
+  chunkRows: 25,
+  surfaceRows: 3, // 0~2행은 처음부터 뚫린 출발 지점
+  startX: 14,
+  // 굴(빈 길) 생성: 청크마다 지렁이 굴 개수와 길이
+  worms: { min: 2, max: 4, length: [18, 34], wideChance: 0.25 },
+  caveChance: 0.0, // 예비
+  // 깊이에 따른 단단한 암석 비율 (0m에서 base, 1m마다 perMeter, 최대 max)
+  hardRatio: { base: 0.08, perMeter: 0.0035, max: 0.45 },
+  // 특수 광맥 덩어리: 청크마다 개수와 덩어리 크기
+  veins: { perChunk: [2, 4], size: [2, 5], crystalFromDepth: 40 },
+  // 보스방: 50m마다. 방은 보스 깊이 바로 위 arenaRows행, 바닥 행이 관문
+  bossEvery: 50,
+  arenaRows: 9,
+  arenaMargin: 3, // 방 좌우 벽 두께
+};
+
+/**
+ * 타일 종류. code는 지도 배열에 들어가는 값 (세이브에 저장하지 않으므로 바꿔도 된다)
+ * hp: 부수는 데 필요한 채굴 피해, exp: 부쉈을 때 경험치, solid: 막힘
+ * unbreakable: 부술 수 없다 (관문은 보스 처치 때 열린다)
+ */
+export const ABYSS_TILES = {
+  empty: { code: 0, solid: false },
+  rock: { code: 1, solid: true, hp: 10, exp: 3 },
+  hard: { code: 2, solid: true, hp: 26, exp: 7 },
+  goldVein: { code: 3, solid: true, hp: 16, exp: 18, vein: true }, // 암석의 6배
+  crystalVein: { code: 4, solid: true, hp: 20, exp: 24, vein: true }, // 암석의 8배
+  gate: { code: 5, solid: true, unbreakable: true },
+  arena: { code: 6, solid: false }, // 보스방 바닥 (빈 칸과 같지만 그림과 지도가 다르다)
+  wall: { code: 7, solid: true, unbreakable: true }, // 보스방 테두리
+};
+
+/** 깊이 비례 강화: 타일 hp ×(1 + depth×tileHpPerMeter), 몬스터 hp·피해도 같은 방식 */
+export const ABYSS_SCALING = {
+  tileHpPerMeter: 0.015,
+  monsterHpPerMeter: 0.02,
+  monsterDamagePerMeter: 0.012,
+  monsterExpPerMeter: 0.015,
+  // 150m 너머 무한 구간: 50m마다 추가로 곱한다
+  beyondEvery: 50,
+  beyondMul: 1.35,
+  beyondFrom: 150,
+};
+
+/** 시야. 기본 반경 + 강화 단계당 */
+export const ABYSS_VISION = { base: 5.5, perLevel: 0.5 };
+
+/** 성장: 레벨업 요구 경험치 floor(base × L^power), 레벨당 스탯 포인트 */
+export const ABYSS_LEVEL = { base: 20, power: 1.5, pointsPerLevel: 3, maxLevel: 200 };
+
+/**
+ * 6스탯. base는 0포인트일 때 값, per는 포인트당.
+ * atkSpeed는 공격 간격(초) = base ÷ (1 + per × p), moveSpeed는 base × (1 + per × p)
+ * captureRate는 포획 스탯(%)이며 calculateCaptureChance의 captureStat으로 들어간다
+ */
+export const ABYSS_STATS = {
+  atk: { name: '공격력', base: 10, per: 1.5 },
+  mining: { name: '채굴력', base: 8, per: 1.2 },
+  moveSpeed: { name: '이동 속도', base: 4.2, per: 0.02 },
+  atkSpeed: { name: '공격 속도', base: 0.42, per: 0.02 },
+  hp: { name: '최대 체력', base: 100, per: 12 },
+  captureRate: { name: '포획 확률', base: 0, per: 4 },
+};
+export const ABYSS_STAT_IDS = Object.keys(ABYSS_STATS);
+
+/** 포획: 최종 확률 = min(cap, baseRate × (1 + captureStat/100)) */
+export const ABYSS_CAPTURE = { cap: 0.95 };
+
+/** 영웅 몸과 조작 */
+export const ABYSS_HERO = {
+  radius: 0.32,
+  dash: { distance: 3, durationMs: 150, invulnMs: 260, cooldownMs: 1600 },
+  hitInvulnMs: 350, // 맞은 직후 잠깐 무적 (연타 방지)
+  regenPerSec: 0, // 예비
+};
+
+/** 죽음: 이번 판 쌓이는 전리품 10% 손실(내림), 현재 레벨 요구 경험치의 15% 손실(레벨 다운 없음) */
+export const ABYSS_DEATH = { lootLoss: 0.1, expLoss: 0.15 };
+
+/**
+ * 환생: 첫 Act 1 보스를 잡은 뒤 열린다.
+ * 정수 = floor((최고 깊이 × perMeter + 깬 Act × perAct) × (1 + 정수 보너스))
+ */
+export const ABYSS_REBIRTH = { perMeter: 1, perAct: 50 };
+
+/**
+ * 심연의 정수로 사는 영구 특성. cost = costBase × (현재 단계 + 1)
+ * locked: 이후 단계(5B/5C)에서 열린다. 지금은 화면에 잠김으로만 보인다
+ */
+export const ABYSS_UPGRADES = {
+  visionLevel: { name: '시야', desc: '시야 반경 +0.5칸', max: 5, costBase: 30 },
+  expGainLevel: { name: '경험치 획득', desc: '경험치 +8%', max: 10, costBase: 25, per: 0.08 },
+  essenceGainLevel: { name: '정수 획득', desc: '환생 정수 +8%', max: 10, costBase: 25, per: 0.08 },
+  chestNpcRateLevel: { name: '상자·NPC 확률', desc: '5B에서 열림', max: 10, costBase: 30, locked: true },
+  portalRateLevel: { name: '포털 확률', desc: '5B에서 열림', max: 10, costBase: 30, locked: true },
+  petSlots: { name: '펫 슬롯', desc: '5C에서 열림', max: 3, costBase: 80, locked: true },
+};
+
+/** 젬·룬 레벨업: 비용 = costPerLevel × 현재 레벨, 최대 레벨 */
+export const ABYSS_GEM_LEVEL = {
+  costPerLevel: 20, max: 10,
+  activeDamagePerLevel: 0.12, // 액티브 피해 +12%/레벨
+  supportPowerPerLevel: 0.1, // 보조 룬 효과 +10%/레벨
+};
+
+/**
+ * 드롭. chance는 0~1
+ * - vein: 특수 광맥을 부술 때. supportGem은 일반 보조 룬, activeGem은 액티브 젬
+ * - monster: 일반 몬스터 처치 때 (material은 그 Act의 지역 재료)
+ * - rareFromDepth: 이 깊이부터 광맥에서 희귀 보조 룬이 rareVeinChance로 나온다
+ */
+export const ABYSS_DROPS = {
+  vein: { supportGem: 0.07, activeGem: 0.025, material: 0.35, essence: { chance: 0.3, amount: 1 } },
+  monster: { material: 0.12, essence: { chance: 0.15, amount: 1 }, supportGem: 0.015 },
+  rareFromDepth: 100,
+  rareVeinChance: 0.01,
+};
+
+/** 기본 공격과 몬스터 접촉 판정 */
+export const ABYSS_COMBAT = {
+  mineReach: 1.25, // 바라보는 쪽 타일을 캘 수 있는 거리
+  autoTargetBonus: 0.15,
+  monsterAggro: 7,
+  monsterMeleeReach: 0.85,
+  projectileHitRadius: 0.45,
+  bossTelegraphMs: 900,
+};
