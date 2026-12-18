@@ -96,8 +96,8 @@ export const ABYSS_UPGRADES = {
   visionLevel: { name: '시야', desc: '시야 반경 +0.5칸', max: 5, costBase: 30 },
   expGainLevel: { name: '경험치 획득', desc: '경험치 +8%', max: 10, costBase: 25, per: 0.08 },
   essenceGainLevel: { name: '정수 획득', desc: '환생 정수 +8%', max: 10, costBase: 25, per: 0.08 },
-  chestNpcRateLevel: { name: '상자·NPC 확률', desc: '5B에서 열림', max: 10, costBase: 30, locked: true },
-  portalRateLevel: { name: '포털 확률', desc: '5B에서 열림', max: 10, costBase: 30, locked: true },
+  chestNpcRateLevel: { name: '상자·상인 확률', desc: '보물 상자와 떠돌이 상인 등장 +12%', max: 10, costBase: 30, per: 0.12 },
+  portalRateLevel: { name: '포털 확률', desc: '차원 포탈 등장 +15% (환생 1회 이상)', max: 10, costBase: 30, per: 0.15 },
   petSlots: { name: '펫 슬롯', desc: '5C에서 열림', max: 3, costBase: 80, locked: true },
 };
 
@@ -129,4 +129,65 @@ export const ABYSS_COMBAT = {
   monsterMeleeReach: 0.85,
   projectileHitRadius: 0.45,
   bossTelegraphMs: 900,
+};
+
+// ── MVP 5B 탐험 보상 ────────────────────────────────────
+
+/** 상호작용 거리(칸). 상자는 접촉(touch 이내)하면 저절로 열린다 */
+export const ABYSS_INTERACT = { reach: 1.3, touch: 0.7 };
+
+/**
+ * 보물 상자 3등급. 청크마다 perChunk번 굴리고 하나마다 chance(× (1 + 상자·상인 특성))로 놓는다
+ * 등급 무게 = base + 깊이 × perMeter (깊을수록 황금·심연 비율 상승)
+ * equip: [최저, 최고] 장비 희귀도, equipChance: 장비가 나올 확률(1이면 확정, 아니면 젬)
+ * rareRune: 희귀 보조 룬 확률, essence: [최소, 최대] (깊이 비례 ×(1 + 깊이 × essencePerMeter))
+ * material: [최소, 최대] 그 Act의 지역 재료, special: 추가 원정 재료 확률과 후보
+ */
+export const ABYSS_CHESTS = {
+  perChunk: 3, chance: 0.4, essencePerMeter: 0.01,
+  tiers: {
+    normal: { name: '일반 상자', weight: { base: 1, perMeter: 0 }, equip: [1, 2], equipChance: 0.6, rareRune: 0, essence: [3, 6], material: [1, 2] },
+    golden: { name: '황금 상자', weight: { base: 0.12, perMeter: 0.004 }, equip: [2, 3], equipChance: 1, rareRune: 0.25, essence: [8, 14], material: [2, 3] },
+    abyss: {
+      name: '심연 상자', weight: { base: 0.02, perMeter: 0.0015 }, equip: [3, 4], equipChance: 1, rareRune: 0.6, essence: [20, 35], material: [2, 4],
+      special: { chance: 0.5, ids: ['runeExtractor', 'golemCore', 'guardianHeart'] },
+    },
+  },
+  // 희귀도 범위 안에서 낮은 쪽이 더 잘 나온다 (앞이 낮은 등급)
+  equipTierWeights: [3, 1],
+};
+
+/**
+ * 떠돌이 상인. 청크마다 chance(× (1 + 상자·상인 특성))로 3×3 작은 동굴을 파고 나타난다
+ * fromDepth부터, 한 판에 maxPerRun명, 바로 위 청크에 상인이 있으면 나오지 않는다
+ * stock: 만남마다 상품 수 [최소, 최대] = 장비 2~3 + 젬 1~2 + 소모품 1~2 (합 4~6)
+ * 값(정수) = 기본값 × (1 + 깊이 × pricePerMeter). 장비 값 = 분해 정수 × equipPriceMul
+ */
+export const ABYSS_MERCHANT = {
+  chance: 0.14, fromDepth: 12, maxPerRun: 2,
+  stock: { equip: [2, 3], gem: [1, 2], consumable: [1, 2] },
+  equipTierWeights: { 2: 5, 3: 3, 4: 1 },
+  pricePerMeter: 0.01, equipPriceMul: 4, activeGemPrice: 60, rareRunePrice: 90,
+};
+
+/**
+ * 차원 포탈: 환생 1회 이상이면 fromDepth 이후 청크에 chance(× (1 + 포털 특성))로 1기
+ * reenterCooldownMs: 돌아온 직후 다시 들어가지 않게 막는 시간
+ * arena: 폭 29 지도 가운데 size×size 폐쇄 석실 (후퇴 포탈은 위, 보스는 가운데)
+ */
+export const ABYSS_PORTAL = {
+  minRebirths: 1, fromDepth: 25, chance: 0.18, reenterCooldownMs: 1200,
+  arena: { size: 19, top: 2 },
+};
+
+/**
+ * 몬스터 벽 우회 길찾기: 막히면 반경 radius칸 안을 BFS(노드 maxNodes개까지)로 찾고 repathMs마다 다시 계산
+ * 땅을 파는(digs)·벽을 통과하는(phase) 몬스터는 쓰지 않는다
+ */
+export const ABYSS_PATHING = { radius: 9, maxNodes: 80, repathMs: 350 };
+
+/** 5B 장비 드롭: Act 보스는 장비 1개 확정, 광맥은 낮은 확률 */
+export const ABYSS_EQUIP_DROPS = {
+  actBoss: { tiers: [2, 3] },
+  vein: { chance: 0.02, tiers: [1, 2] },
 };

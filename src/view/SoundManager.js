@@ -211,4 +211,22 @@ const RECIPES = {
     s.tone(t, { freq: 220, slide: 110, ms: 350, type: 'sawtooth', gain: 0.1 });
     s.hiss(t, { ms: 200, freq: 600, slide: 200, gain: 0.12 });
   } },
+  // ── 심연 탐사 5B ──
+  // 상자 열기: 짧은 팡파르 (빠라밤)
+  chestOpen: { ms: 700, make: (s, t) => {
+    s.notes(t, [semi(7), semi(7), semi(12)], { stepMs: 90, ms: 160, type: 'square', gain: 0.07 });
+    s.tone(t + 0.27, { freq: semi(16), ms: 420, type: 'triangle', gain: 0.16 });
+    s.tone(t + 0.27, { freq: semi(19), ms: 420, gain: 0.08 });
+  } },
+  // 동전: 상점 결제·정수 획득 (짤랑)
+  coin: { ms: 180, make: (s, t) => {
+    s.tone(t, { freq: 1975, ms: 70, type: 'square', gain: 0.05 });
+    s.tone(t + 0.06, { freq: 2637, ms: 150, type: 'square', gain: 0.05 });
+  } },
+  // 차원 이동: 아래로 감기는 소용돌이 + 바람
+  warp: { ms: 900, make: (s, t) => {
+    s.tone(t, { freq: 1200, slide: 120, ms: 800, type: 'sine', gain: 0.14 });
+    s.tone(t + 0.05, { freq: 600, slide: 1800, ms: 600, type: 'triangle', gain: 0.06 });
+    s.hiss(t, { ms: 850, filter: 'bandpass', freq: 3000, slide: 300, q: 2, gain: 0.25 });
+  } },
 };

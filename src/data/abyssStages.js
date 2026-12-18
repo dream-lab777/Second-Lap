@@ -9,3 +9,6 @@ export const ABYSS_ACTS = [
 
 /** 마지막 Act 너머의 무한 구간 이름 */
 export const ABYSS_ENDLESS_NAME = '끝없는 심연';
+
+/** MVP 5B 차원 아레나 이름 (포탈 너머). 크기는 abyssBalance.js의 ABYSS_PORTAL.arena */
+export const ABYSS_DIMENSION_NAME = '차원 석실';

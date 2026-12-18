@@ -7,6 +7,8 @@ import { ABYSS_CLASSES, START_CLASS } from '../../data/abyssClasses.js';
 import { ABYSS_GEMS, START_GEMS, SKILL_BOARD } from '../../data/abyssSkills.js';
 import { ABYSS_ACTS, ABYSS_ENDLESS_NAME } from '../../data/abyssStages.js';
 import { canSocketGem } from './abyssSkillEngine.js';
+import { cleanAbyssEquipment, equipmentBonus, dismantleValue } from './abyssEquipment.js';
+import { ABYSS_EQUIP_SLOTS } from '../../data/abyssEquipment.js';
 
 const STAT_KEYS = ABYSS_STAT_IDS;
 const UPGRADE_KEYS = Object.keys(ABYSS_UPGRADES);
@@ -27,8 +29,9 @@ export function defaultAbyss() {
     classProgress: Object.fromEntries(PROGRESS_KEYS.map((k) => [k, 0])),
     skillBoard: { sockets },
     gems, nextGemId: gems.length + 1,
-    // 5B 예약: 장비
+    // 5B: 장비 3칸. 칸에는 inventory 장비의 uid가 들어간다
     equipment: { weapon: null, charm: null, enchant: null, inventory: [] },
+    nextEquipId: 1,
     // 5C 예약: 펫
     pets: { captured: {}, activeSlots: [null, null, null] },
     expeditionSummonCharges: 0,
@@ -70,8 +73,9 @@ export function cleanAbyss(saved) {
       return uid;
     }),
   };
-  out.equipment = isRecord(saved.equipment) ? { ...base.equipment, ...saved.equipment } : base.equipment;
-  if (!Array.isArray(out.equipment.inventory)) out.equipment.inventory = [];
+  out.equipment = cleanAbyssEquipment(saved.equipment);
+  // 5A 세이브에는 nextEquipId가 없다: 가방의 가장 큰 uid 다음으로 맞춘다
+  out.nextEquipId = Math.max(int(saved.nextEquipId, 1), ...out.equipment.inventory.map((it) => it.uid + 1), 1);
   out.pets = isRecord(saved.pets) ? {
     captured: isRecord(saved.pets.captured) ? saved.pets.captured : {},
     activeSlots: Array.isArray(saved.pets.activeSlots) ? saved.pets.activeSlots.slice(0, 3) : [null, null, null],
@@ -112,13 +116,17 @@ export function applyExpPenalty(profile) {
   return lost;
 }
 
-/** 죽음의 전리품 손실: 쌓이는 재료와 정수는 10%(내림)를 잃고, 한 개씩 나오는 젬은 지킨다 */
+/**
+ * 죽음의 전리품 손실: 쌓이는 재료와 정수는 10%(내림)를 잃고, 한 개씩 나오는 젬과 심연 장비(5B)는 지킨다
+ * 장비는 얻는 순간 영구 기록의 가방에 들어가므로 equipment는 표시용 목록이다
+ */
 export function applyLootPenalty(loot) {
   const lose = (n) => n - Math.floor(n * ABYSS_DEATH.lootLoss);
   return {
     materials: Object.fromEntries(Object.entries(loot.materials).map(([id, n]) => [id, lose(n)]).filter(([, n]) => n > 0)),
-    essence: lose(loot.essence),
+    essence: lose(Math.max(0, loot.essence)),
     gems: [...loot.gems],
+    equipment: [...(loot.equipment ?? [])],
   };
 }
 
@@ -128,22 +136,42 @@ export function calculateCaptureChance(baseRate, captureStat) {
   return Math.min(ABYSS_CAPTURE.cap, rate);
 }
 
-/** 스탯 포인트를 반영한 영웅 최종 수치 */
-export function heroStats(profile) {
-  const p = profile.stats;
+/**
+ * 스탯 포인트와 장착 장비(5B)를 반영한 영웅 최종 수치. 심연 영웅 스탯은 여기서만 계산한다
+ * @param buffs 탐사 중 소모품 효과 { visionAdd, miningMul } (없으면 생략)
+ */
+export function heroStats(profile, buffs = null) {
+  const gear = equipmentBonus(profile.equipment);
+  const p = Object.fromEntries(STAT_KEYS.map((k) => [k, (profile.stats[k] || 0) + gear.points[k]]));
   const cls = ABYSS_CLASSES[profile.currentClass] ?? ABYSS_CLASSES[START_CLASS];
   const S = ABYSS_STATS;
-  return {
+  const base = {
     atk: S.atk.base + S.atk.per * p.atk,
     mining: S.mining.base + S.mining.per * p.mining,
     moveSpeed: S.moveSpeed.base * (1 + S.moveSpeed.per * p.moveSpeed),
     attackIntervalMs: Math.round((1000 * S.atkSpeed.base * cls.basic.intervalMul) / (1 + S.atkSpeed.per * p.atkSpeed)),
     maxHp: Math.round(S.hp.base + S.hp.per * p.hp),
     captureStat: S.captureRate.base + S.captureRate.per * p.captureRate,
-    vision: ABYSS_VISION.base + ABYSS_VISION.perLevel * (profile.upgrades.visionLevel || 0),
-    expGainMul: expGainMul(profile),
+    vision: ABYSS_VISION.base + ABYSS_VISION.perLevel * (profile.upgrades.visionLevel || 0) + gear.visionAdd,
+    expGainMul: expGainMul(profile) * gear.expGainMul,
+    // 5B 장비 접사
+    skillDamageMul: gear.skillDamageMul,
+    bossDamageMul: gear.bossDamageMul,
+    essenceGainMul: gear.essenceGainMul,
+    damageReduction: gear.damageReduction,
+    gearPoints: gear.points,
   };
+  if (buffs) {
+    base.vision += buffs.visionAdd || 0;
+    base.mining *= buffs.miningMul || 1;
+  }
+  return base;
 }
+
+/** 상자·상인 등장 배율 (정수 특성) */
+export const chestNpcRateMul = (profile) => 1 + (profile.upgrades.chestNpcRateLevel || 0) * ABYSS_UPGRADES.chestNpcRateLevel.per;
+/** 차원 포탈 등장 배율 (정수 특성) */
+export const portalRateMul = (profile) => 1 + (profile.upgrades.portalRateLevel || 0) * ABYSS_UPGRADES.portalRateLevel.per;
 
 // ── Act·깊이 ───────────────────────────────────────────
 
@@ -170,6 +198,7 @@ export const actStartDepth = (act) => (act - 1) * ABYSS_MAP.bossEvery;
 export const AbyssHubCommandType = {
   ALLOCATE: 'ALLOCATE', BUY_UPGRADE: 'BUY_UPGRADE', LEVEL_GEM: 'LEVEL_GEM', SOCKET: 'SOCKET', UNSOCKET: 'UNSOCKET',
   CHANGE_CLASS: 'CHANGE_CLASS', REBIRTH: 'REBIRTH',
+  EQUIP_ABYSS_ITEM: 'EQUIP_ABYSS_ITEM', UNEQUIP_ABYSS_ITEM: 'UNEQUIP_ABYSS_ITEM', DISMANTLE_ABYSS_ITEM: 'DISMANTLE_ABYSS_ITEM',
 };
 export const allocateStat = (stat, amount = 1) => ({ type: AbyssHubCommandType.ALLOCATE, stat, amount });
 export const buyUpgrade = (key) => ({ type: AbyssHubCommandType.BUY_UPGRADE, key });
@@ -179,6 +208,11 @@ export const unsocketGem = (index) => ({ type: AbyssHubCommandType.UNSOCKET, ind
 export const changeClass = (classId) => ({ type: AbyssHubCommandType.CHANGE_CLASS, classId });
 /** keepClass: true면 [전직 유지], false면 [전직 초기화 + 무료 스탯 리셋] */
 export const rebirth = (keepClass) => ({ type: AbyssHubCommandType.REBIRTH, keepClass });
+/** 심연 장비: 가방의 uid를 그 칸에 장착 (있던 장비는 가방으로) */
+export const equipAbyssItem = (uid) => ({ type: AbyssHubCommandType.EQUIP_ABYSS_ITEM, uid });
+export const unequipAbyssItem = (slot) => ({ type: AbyssHubCommandType.UNEQUIP_ABYSS_ITEM, slot });
+/** 장착하지 않은 장비를 정수로 분해 */
+export const dismantleAbyssItem = (uid) => ({ type: AbyssHubCommandType.DISMANTLE_ABYSS_ITEM, uid });
 
 /**
  * 거점 명령을 적용한다. profile은 바꾸지 않고 새 기록을 돌려준다
@@ -257,6 +291,29 @@ export function applyAbyssHubCommand(profile, command) {
       }
       return { ok: true, profile: next, gained };
     }
+    case AbyssHubCommandType.EQUIP_ABYSS_ITEM: {
+      const item = next.equipment.inventory.find((it) => it.uid === command.uid);
+      if (!item) return fail('없는 장비입니다');
+      if (next.equipment[item.slot] === item.uid) return fail('이미 장착 중입니다');
+      next.equipment[item.slot] = item.uid;
+      return { ok: true, profile: next };
+    }
+    case AbyssHubCommandType.UNEQUIP_ABYSS_ITEM: {
+      if (!ABYSS_EQUIP_SLOTS[command.slot]) return fail('없는 장비 칸입니다');
+      if (next.equipment[command.slot] == null) return fail('비어 있는 칸입니다');
+      next.equipment[command.slot] = null;
+      return { ok: true, profile: next };
+    }
+    case AbyssHubCommandType.DISMANTLE_ABYSS_ITEM: {
+      const i = next.equipment.inventory.findIndex((it) => it.uid === command.uid);
+      if (i < 0) return fail('없는 장비입니다');
+      const item = next.equipment.inventory[i];
+      if (next.equipment[item.slot] === item.uid) return fail('장착 중인 장비는 분해할 수 없습니다');
+      const gained = dismantleValue(item);
+      next.equipment.inventory.splice(i, 1);
+      next.essence += gained;
+      return { ok: true, profile: next, gained };
+    }
     default:
       return fail('알 수 없는 명령');
   }
@@ -314,7 +371,7 @@ export function settleRun(profile, materials, run) {
   const dead = run.outcome === 'dead';
   const kept = dead ? applyLootPenalty(run.loot) : run.loot;
   const expLost = dead ? applyExpPenalty(next) : 0;
-  next.essence += kept.essence;
+  next.essence += Math.max(0, kept.essence);
   for (const id of kept.gems) addGem(next, id);
   const mats = { ...materials };
   for (const [id, n] of Object.entries(kept.materials)) mats[id] = (mats[id] || 0) + n;

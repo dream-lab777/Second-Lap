@@ -3,16 +3,22 @@ import { createRng, pickWeighted } from '../rng.js';
 import { TICK_MS } from '../../data/balance.js';
 import {
   ABYSS_MAP, ABYSS_HERO, ABYSS_COMBAT, ABYSS_SCALING, ABYSS_DROPS, ABYSS_TILES,
+  ABYSS_INTERACT, ABYSS_CHESTS, ABYSS_MERCHANT, ABYSS_PORTAL, ABYSS_PATHING, ABYSS_EQUIP_DROPS,
 } from '../../data/abyssBalance.js';
 import { ABYSS_CLASSES } from '../../data/abyssClasses.js';
-import { ABYSS_MONSTERS, ABYSS_SPAWN, ABYSS_BOSSES } from '../../data/abyssMonsters.js';
+import {
+  ABYSS_MONSTERS, ABYSS_SPAWN, ABYSS_BOSSES, ABYSS_HIDDEN_BOSSES, ABYSS_HIDDEN_BOSS_IDS, ABYSS_HIDDEN_BOSS_RULES, ABYSS_MIRROR_CRYSTAL,
+} from '../../data/abyssMonsters.js';
 import { ACTIVE_GEM_IDS, COMMON_SUPPORT_IDS, RARE_SUPPORT_IDS, SKILL_BOARD } from '../../data/abyssSkills.js';
+import { ABYSS_CONSUMABLES, ABYSS_EQUIP_SLOT_IDS } from '../../data/abyssEquipment.js';
 import { AbyssMap, TILE_CODES as T, tileDef, isGateRow, arenaOf, FOG } from './AbyssMap.js';
+import { DimensionArena } from './DimensionArena.js';
 import { buildSkills } from './abyssSkillEngine.js';
 import {
   heroStats, addExp, actOfDepth, actInfo, actStartDepth, recordDepth, recordActCleared, refreshUnlockedClasses,
-  applyAbyssHubCommand, allocateStat,
+  applyAbyssHubCommand, allocateStat, addGem, chestNpcRateMul, portalRateMul, AbyssHubCommandType,
 } from './abyssProfile.js';
+import { rollAbyssEquipment, addEquipment, dismantleValue, rollTier, equipmentName } from './abyssEquipment.js';
 import { AbyssCommandType } from './abyssCommands.js';
 
 const DT = TICK_MS / 1000;
@@ -40,7 +46,10 @@ export class AbyssState {
     this.profile = structuredClone(profile);
     this.seed = seed >>> 0;
     this.rng = createRng((this.seed ^ 0x5bd1e995) >>> 0);
-    this.map = new AbyssMap(this.seed);
+    const p = this.profile;
+    this.map = new AbyssMap(this.seed, {
+      chestRateMul: chestNpcRateMul(p), portalRateMul: portalRateMul(p), portals: p.rebirthCount >= ABYSS_PORTAL.minRebirths,
+    });
     this.startAct = Math.max(1, Math.min(startAct, this.profile.checkpointAct));
     const startDepth = actStartDepth(this.startAct);
     for (let g = ABYSS_MAP.bossEvery; g <= startDepth; g += ABYSS_MAP.bossEvery) this.map.openGate(g);
@@ -58,8 +67,18 @@ export class AbyssState {
     this.bossGates = new Set(); // 보스를 이미 부른 관문
     this.boss = null;
     this.outcome = null; // 'returned' | 'dead'
-    this.loot = { materials: {}, essence: 0, gems: [] };
-    this.runStats = { kills: 0, blocks: 0, maxDepth: Math.floor(sy), levels: 0 };
+    // equipment: 이번 판에 얻은 장비 uid (얻는 순간 영구 가방에 들어가 죽어도 지킨다)
+    this.loot = { materials: {}, essence: 0, gems: [], equipment: [] };
+    this.runStats = { kills: 0, blocks: 0, maxDepth: Math.floor(sy), levels: 0, chests: 0, hiddenBossKills: 0 };
+    // 5B: 지도 위 상자·상인·포탈, 상점, 소모품 효과, 정수 장부, 차원 아레나
+    this.objects = [];
+    this.shop = null; // 열린 상점 { id } — 열려 있는 동안 틱이 멈춘다
+    this.buffs = { visionAdd: 0, miningMul: 1 };
+    // 상점 결제 장부: 이번 판 정수(loot.essence)를 먼저 쓰고 모자라면 보유 정수(profile.essence)를 쓴다
+    this.ledger = { spentRunEssence: 0, spentProfileEssence: 0, purchases: [] };
+    this.dimension = null;
+    this.hazards = []; // 용암 균열 장판 { x, y, size, leftMs, tickMs, nextMs, damage }
+    this.portalCdMs = 0;
 
     this.input = { mx: 0, my: 0, ax: 0, ay: 1, attack: false, skills: [], dash: false };
     this._refreshStats();
@@ -76,7 +95,7 @@ export class AbyssState {
 
   /** 스탯·스킬을 프로필로 다시 계산한다 (스탯 배분·레벨업 뒤) */
   _refreshStats() {
-    this.stats = heroStats(this.profile);
+    this.stats = heroStats(this.profile, this.buffs);
     this.classDef = ABYSS_CLASSES[this.profile.currentClass];
     const built = buildSkills(this.profile.skillBoard.sockets, this.profile.gems, this.classDef, this.stats);
     this.skills = { q: built.q, e: built.e };
@@ -88,8 +107,15 @@ export class AbyssState {
     }
   }
 
+  /** 지금 깊이(m). 차원 아레나 안에서는 들어간 포탈의 깊이 */
   get depth() {
+    if (this.dimension) return this.dimension.depth;
     return Math.max(0, Math.floor(this.hero.y));
+  }
+
+  /** 상점에서 쓸 수 있는 정수 = 이번 판 정수 + 보유 정수 */
+  get availableEssence() {
+    return Math.max(0, this.loot.essence) + Math.max(0, this.profile.essence);
   }
 
   drainEvents() {
@@ -137,6 +163,30 @@ export class AbyssState {
         this._refreshStats();
         return { ok: true };
       }
+      case AbyssCommandType.EQUIP_ABYSS_ITEM:
+      case AbyssCommandType.UNEQUIP_ABYSS_ITEM:
+      case AbyssCommandType.DISMANTLE_ABYSS_ITEM: {
+        const r = applyAbyssHubCommand(this.profile, { ...cmd, type: AbyssHubCommandType[cmd.type] });
+        if (!r.ok) return r;
+        this.profile = r.profile;
+        this._refreshStats();
+        return { ok: true, gained: r.gained };
+      }
+      case AbyssCommandType.INTERACT:
+        return this._interact();
+      case AbyssCommandType.ENTER_PORTAL: {
+        const o = this.nearbyInteractable();
+        if (!o || o.kind !== 'portal') return { ok: false, reason: '가까운 차원 포탈이 없습니다' };
+        this._enterDimension(o);
+        return { ok: true, kind: 'portal' };
+      }
+      case AbyssCommandType.BUY:
+        return this._buy(cmd.index);
+      case AbyssCommandType.CLOSE_SHOP:
+        if (!this.shop) return { ok: false, reason: '열린 상점이 없습니다' };
+        this.shop = null;
+        this.events.push({ type: 'shopClose' });
+        return { ok: true };
       default:
         return { ok: false, reason: '알 수 없는 명령' };
     }
@@ -146,7 +196,7 @@ export class AbyssState {
 
   /** 실제 경과 시간(ms)을 받아 고정 틱 단위로 진행 */
   update(deltaMs) {
-    if (this.outcome) return;
+    if (this.outcome || this.shop) return; // 상점이 열려 있으면 탐사 틱을 멈춘다
     this._accumulatorMs = (this._accumulatorMs ?? 0) + deltaMs;
     while (this._accumulatorMs >= TICK_MS && !this.outcome) {
       this._accumulatorMs -= TICK_MS;
@@ -160,7 +210,7 @@ export class AbyssState {
   }
 
   tick() {
-    if (this.outcome) return;
+    if (this.outcome || this.shop) return;
     this.timeMs += TICK_MS;
     const h = this.hero;
     h.prevX = h.x;
@@ -178,6 +228,7 @@ export class AbyssState {
     h.invulnMs -= TICK_MS;
     h.skillCd.q -= TICK_MS;
     h.skillCd.e -= TICK_MS;
+    this.portalCdMs -= TICK_MS;
     if (h.slowMs > 0 && (h.slowMs -= TICK_MS) <= 0) h.slowMul = 1;
 
     this._moveHero();
@@ -187,6 +238,7 @@ export class AbyssState {
     this._updateMonsters();
     this._updateProjectiles();
     this._runPending();
+    this._updateHazards();
     if (h.hp <= 0 && !this.outcome) {
       this.outcome = 'dead';
       this.events.push({ type: 'heroDied', x: h.x, y: h.y });
@@ -232,6 +284,8 @@ export class AbyssState {
 
   _afterMove() {
     const h = this.hero;
+    this._touchChests();
+    if (this.dimension) return; // 차원 아레나: 깊이·Act·몬스터 배치는 본 지도에서만
     const depth = this.depth;
     if (depth > this.runStats.maxDepth) this.runStats.maxDepth = depth;
     recordDepth(this.profile, depth);
@@ -399,6 +453,8 @@ export class AbyssState {
     if (rng() < D.activeGem) this._dropGem(pick(ACTIVE_GEM_IDS, rng), x, y);
     if (rng() < D.material) this._dropMaterial(actInfo(actOfDepth(y)).material, 1, x, y);
     if (rng() < D.essence.chance) this._dropEssence(D.essence.amount, x, y);
+    const E = ABYSS_EQUIP_DROPS.vein;
+    if (rng() < E.chance) this._gainEquipment(rollTier(rng, E.tiers), y, x, y);
   }
 
   _dropGem(id, x, y) {
@@ -411,13 +467,20 @@ export class AbyssState {
     this.events.push({ type: 'loot', kind: 'material', id, count, x, y });
   }
 
+  /** 정수 드롭. 장비 접사 '정수 획득'은 소수 부분을 확률로 올림한다 */
   _dropEssence(amount, x, y) {
+    const raw = amount * (this.stats.essenceGainMul ?? 1);
+    amount = Math.floor(raw) + (this.rng() < raw - Math.floor(raw) ? 1 : 0);
+    if (amount <= 0) return;
     this.loot.essence += amount;
     this.events.push({ type: 'loot', kind: 'essence', count: amount, x, y });
   }
 
   _hitMonster(m, amount, fromX, fromY, opts = {}) {
     if (m.dead) return;
+    if (m.boss) amount *= this.stats.bossDamageMul ?? 1; // 장비 접사 '보스 피해'
+    // 반사 수정이 살아 있으면 수정 거울 군주가 받는 피해가 줄어든다
+    if (m.hidden && m.def.mirrors && this.monsters.some((o) => o.def.stationary && !o.dead)) amount *= m.def.mirrors.shieldMul;
     const dmg = Math.max(1, Math.round(amount));
     m.hp -= dmg;
     m.flashMs = 120;
@@ -427,7 +490,7 @@ export class AbyssState {
       m.slowMs = opts.slow.ms;
     }
     // 살짝 밀려난다 (보스는 안 밀린다)
-    if (!m.boss) {
+    if (!m.boss && !m.def.stationary) {
       const [kx, ky] = norm(m.x - fromX, m.y - fromY);
       this._moveCircle(m, kx * 0.12, ky * 0.12, m.def.phase);
     }
@@ -446,7 +509,7 @@ export class AbyssState {
     else {
       const D = ABYSS_DROPS.monster;
       const rng = this.rng;
-      if (rng() < D.material) this._dropMaterial(actInfo(actOfDepth(m.y)).material, 1, m.x, m.y);
+      if (rng() < D.material) this._dropMaterial(actInfo(actOfDepth(this.depth)).material, 1, m.x, m.y);
       if (rng() < D.essence.chance) this._dropEssence(D.essence.amount, m.x, m.y);
       if (rng() < D.supportGem) this._dropGem(pick(COMMON_SUPPORT_IDS, rng), m.x, m.y);
     }
@@ -454,6 +517,10 @@ export class AbyssState {
   }
 
   _bossDown(m) {
+    if (m.hidden) {
+      this._hiddenBossDown(m);
+      return;
+    }
     const def = m.def;
     const act = m.act;
     this.boss = null;
@@ -464,6 +531,7 @@ export class AbyssState {
     const owned = this.profile.gems.some((g) => g.id === def.rareRune) || this.loot.gems.includes(def.rareRune);
     this._dropGem(owned ? pick(RARE_SUPPORT_IDS, this.rng) : def.rareRune, m.x, m.y);
     for (const mat of def.materials) this._dropMaterial(mat.id, mat.count, m.x, m.y);
+    this._gainEquipment(rollTier(this.rng, ABYSS_EQUIP_DROPS.actBoss.tiers), m.gateY, m.x, m.y);
     this.events.push({ type: 'bossDown', id: def.id, name: def.name, act, x: m.x, y: m.y });
     this.events.push({ type: 'gateOpen', y: m.gateY });
   }
@@ -478,7 +546,8 @@ export class AbyssState {
   _hurtHero(amount, x, y, slow) {
     const h = this.hero;
     if (h.invulnMs > 0 || this.outcome) return false;
-    let dmg = Math.max(1, Math.round(amount));
+    // 장비 접사 '받는 피해 감소'
+    let dmg = Math.max(1, Math.round(amount * (1 - (this.stats.damageReduction ?? 0))));
     const absorbed = Math.min(h.shield, dmg);
     h.shield -= absorbed;
     dmg -= absorbed;
@@ -678,11 +747,13 @@ export class AbyssState {
 
   _spawnChunk(index) {
     const chunk = this.map.chunk(index);
+    this._addObjects(index);
     const rng = chunk.rng;
     const mid = (index + 0.5) * ABYSS_MAP.chunkRows;
     const count = Math.min(ABYSS_SPAWN.max, Math.floor(ABYSS_SPAWN.base + ABYSS_SPAWN.perMeter * mid));
     const cells = this.map.emptyCells(index).filter((p) => p.y >= ABYSS_MAP.surfaceRows + 2
       && arenaOf(p.y) === null && !isGateRow(p.y)
+      && !this.objects.some((o) => o.kind === 'merchant' && Math.abs(o.x - p.x) <= 2 && Math.abs(o.y - p.y) <= 2)
       && len(p.x - this.hero.x, p.y - this.hero.y) >= ABYSS_SPAWN.minDistanceFromStart);
     for (let n = 0; n < count && cells.length; n++) {
       const cell = cells.splice(Math.floor(rng() * cells.length), 1)[0];
@@ -742,7 +813,7 @@ export class AbyssState {
       if (!m.awake && dist <= ABYSS_COMBAT.monsterAggro && this.map.fogAt(Math.round(m.x), Math.round(m.y)) === FOG.VISIBLE) m.awake = true;
       if (!m.awake) continue;
       if (m.boss) this._bossActions(m, dist);
-      if (m.dead) continue;
+      if (m.dead || m.charging > 0) continue; // 돌진 예고 중에는 멈춰 선다
       const def = m.def;
       const [nx, ny] = norm(dx, dy);
       if (nx) m.facing = nx > 0 ? 1 : -1;
@@ -770,7 +841,14 @@ export class AbyssState {
         continue;
       }
       const step = def.speed * m.slowMul * DT;
-      const blocked = this._moveCircle(m, nx * step, ny * step, def.phase);
+      if (step <= 0) continue;
+      // 벽 우회: 땅을 파거나 벽을 통과하는 몬스터가 아니면, 영웅이 안 보일 때 BFS 경로의 다음 칸으로 간다
+      let [mx, my] = [nx, ny];
+      if (!def.digs && !def.phase && !m.boss) {
+        const wp = this._waypoint(m);
+        if (wp) [mx, my] = norm(wp.x - m.x, wp.y - m.y);
+      }
+      const blocked = this._moveCircle(m, mx * step, my * step, def.phase);
       // 땅을 파는 몬스터는 막히면 앞 타일을 판다 (관문·벽은 못 판다)
       if (def.digs && (blocked.x || blocked.y)) {
         m.digMs -= TICK_MS;
@@ -789,6 +867,10 @@ export class AbyssState {
   }
 
   _bossActions(m, dist) {
+    if (m.hidden) {
+      this._hiddenBossActions(m);
+      return;
+    }
     const def = m.def;
     m.slamMs -= TICK_MS;
     m.summonMs -= TICK_MS;
@@ -822,6 +904,500 @@ export class AbyssState {
     }
   }
 
+  // ── 5B 상자·상인·포탈 ────────────────────────────────
+
+  /** 청크의 상자·상인·포탈을 지도에서 받아 온다. 상인 상품은 청크마다 정해진 난수로 만든다 */
+  _addObjects(index) {
+    for (const src of this.map.objectsIn(index)) {
+      const o = { ...src, opened: false, used: false };
+      if (o.kind === 'merchant') o.stock = this._rollStock(index, o.y);
+      this.objects.push(o);
+    }
+  }
+
+  /** 떠돌이 상인 상품 4~6종: 장비 2~3 + 젬 1~2 + 소모품 1~2 */
+  _rollStock(index, depth) {
+    const M = ABYSS_MERCHANT;
+    const rng = createRng((this.seed ^ Math.imul(index + 29, 0x27d4eb2f)) >>> 0);
+    const n = ([lo, hi]) => lo + Math.floor(rng() * (hi - lo + 1));
+    const priceMul = 1 + depth * M.pricePerMeter;
+    const stock = [];
+    const slots = [...ABYSS_EQUIP_SLOT_IDS];
+    for (let i = 0, c = n(M.stock.equip); i < c; i++) {
+      const slot = slots.length ? slots.splice(Math.floor(rng() * slots.length), 1)[0] : null;
+      const tiers = Object.keys(M.equipTierWeights).map(Number);
+      const tier = tiers[pickWeighted(tiers.map((t) => M.equipTierWeights[t]), rng)];
+      const item = rollAbyssEquipment(rng, { depth, tier, slot });
+      stock.push({ kind: 'equip', item, price: Math.round(dismantleValue(item) * M.equipPriceMul), sold: false });
+    }
+    // 전체 4~6종: 장비가 3종이면 젬·소모품 몫을 줄여 최대 6종에 맞춘다
+    const maxTotal = M.stock.equip[1] + M.stock.gem[0] + M.stock.consumable[0] + 1;
+    for (let i = 0, c = Math.min(n(M.stock.gem), maxTotal - stock.length - M.stock.consumable[0]); i < c; i++) {
+      const rare = rng() < 0.5;
+      const id = rare ? pick(RARE_SUPPORT_IDS, rng) : pick(ACTIVE_GEM_IDS, rng);
+      stock.push({ kind: 'gem', id, price: Math.round((rare ? M.rareRunePrice : M.activeGemPrice) * priceMul), sold: false });
+    }
+    const consumables = Object.keys(ABYSS_CONSUMABLES);
+    for (let i = 0, c = Math.min(consumables.length, n(M.stock.consumable), maxTotal - stock.length); i < c; i++) {
+      const id = consumables.splice(Math.floor(rng() * consumables.length), 1)[0];
+      stock.push({ kind: 'consumable', id, price: Math.round(ABYSS_CONSUMABLES[id].price * priceMul), sold: false });
+    }
+    return stock;
+  }
+
+  /** 지금 쓸 수 있는 오브젝트 목록 (차원 아레나 안이면 아레나 것) */
+  get activeObjects() {
+    return this.dimension ? this.dimension.objects : this.objects;
+  }
+
+  _usable(o) {
+    switch (o.kind) {
+      case 'chest': return !o.opened;
+      case 'merchant': return true;
+      case 'portal': return !o.used && this.portalCdMs <= 0;
+      case 'retreat': return true;
+      case 'exit': return o.active;
+      default: return false;
+    }
+  }
+
+  /** [F]로 쓸 수 있는 가장 가까운 오브젝트 (1.3칸 이내). HUD 안내 버튼도 이것을 읽는다 */
+  nearbyInteractable() {
+    if (this.outcome) return null;
+    const h = this.hero;
+    let best = null;
+    let bestD = ABYSS_INTERACT.reach;
+    for (const o of this.activeObjects) {
+      if (!this._usable(o)) continue;
+      const d = len(o.x - h.x, o.y - h.y);
+      if (d <= bestD) {
+        best = o;
+        bestD = d;
+      }
+    }
+    return best;
+  }
+
+  _interact() {
+    if (this.shop) return { ok: false, reason: '상점이 열려 있습니다' };
+    const o = this.nearbyInteractable();
+    if (!o) return { ok: false, reason: '가까이에 쓸 수 있는 것이 없습니다' };
+    switch (o.kind) {
+      case 'chest':
+        this._openChest(o);
+        return { ok: true, kind: 'chest' };
+      case 'merchant':
+        this.shop = { id: o.id };
+        this.input.attack = false;
+        this.events.push({ type: 'shopOpen', id: o.id });
+        return { ok: true, kind: 'merchant' };
+      case 'portal':
+        // 자동으로 빨려 들지 않는다: 확인 창에서 enterPortal()을 보내야 들어간다
+        return { ok: true, kind: 'portal', needConfirm: true };
+      default:
+        this._leaveDimension();
+        return { ok: true, kind: o.kind };
+    }
+  }
+
+  /** 상자는 몸이 닿아도 열린다 */
+  _touchChests() {
+    const h = this.hero;
+    for (const o of this.activeObjects) {
+      if (o.kind === 'chest' && !o.opened && len(o.x - h.x, o.y - h.y) <= ABYSS_INTERACT.touch) this._openChest(o);
+    }
+  }
+
+  /** 상자를 연다. 한 번 연 상자는 다시 열리지 않는다 */
+  _openChest(o) {
+    if (o.opened) return false;
+    o.opened = true;
+    this.runStats.chests += 1;
+    const C = ABYSS_CHESTS.tiers[o.tier];
+    const rng = this.rng;
+    const depth = o.depth ?? o.y;
+    const { x, y } = o;
+    this.events.push({ type: 'chestOpened', id: o.id, tier: o.tier, name: C.name, x, y });
+    if (rng() < C.equipChance) this._gainEquipment(rollTier(rng, C.equip, ABYSS_CHESTS.equipTierWeights), depth, x, y);
+    else this._dropGem(rng() < 0.5 ? pick(COMMON_SUPPORT_IDS, rng) : pick(ACTIVE_GEM_IDS, rng), x, y);
+    if (C.rareRune && rng() < C.rareRune) this._dropGem(pick(RARE_SUPPORT_IDS, rng), x, y);
+    const [eLo, eHi] = C.essence;
+    this._dropEssence(Math.round((eLo + Math.floor(rng() * (eHi - eLo + 1))) * (1 + depth * ABYSS_CHESTS.essencePerMeter)), x, y);
+    const [mLo, mHi] = C.material;
+    this._dropMaterial(actInfo(actOfDepth(depth)).material, mLo + Math.floor(rng() * (mHi - mLo + 1)), x, y);
+    if (C.special && rng() < C.special.chance) this._dropMaterial(pick(C.special.ids, rng), 1, x, y);
+    return true;
+  }
+
+  /** 장비 하나를 굴려 바로 영구 가방에 넣는다 (가방이 가득이면 자동 분해) */
+  _gainEquipment(tier, depth, x, y, base = null) {
+    const item = rollAbyssEquipment(this.rng, { depth, tier, base });
+    const r = addEquipment(this.profile, item);
+    if (r.uid) {
+      this.loot.equipment.push(r.uid);
+      this.events.push({ type: 'loot', kind: 'equip', uid: r.uid, tier: item.tier, name: equipmentName(item), x, y });
+    } else {
+      this.events.push({ type: 'equipAutoDismantled', name: equipmentName(item), essence: r.dismantled, x, y });
+    }
+    return r.uid;
+  }
+
+  // ── 5B 떠돌이 상인 ───────────────────────────────────
+
+  /** 열린 상점의 상품 목록 */
+  get shopStock() {
+    if (!this.shop) return null;
+    return this.objects.find((o) => o.id === this.shop.id)?.stock ?? null;
+  }
+
+  /**
+   * 정수를 낸다: 이번 판 정수를 먼저, 모자라면 보유 정수. 둘 다 0 아래로 내려가지 않는다
+   * (이번 판 정수는 죽으면 10%를 잃는 쌓이는 전리품이라, 먼저 써 주는 쪽이 플레이어에게 유리하다)
+   */
+  _spend(price) {
+    if (!(price >= 0) || price > this.availableEssence) return false;
+    const fromRun = Math.min(Math.max(0, this.loot.essence), price);
+    const fromProfile = price - fromRun;
+    this.loot.essence -= fromRun;
+    this.profile.essence -= fromProfile;
+    this.ledger.spentRunEssence += fromRun;
+    this.ledger.spentProfileEssence += fromProfile;
+    return true;
+  }
+
+  _buy(index) {
+    const stock = this.shopStock;
+    if (!stock) return { ok: false, reason: '열린 상점이 없습니다' };
+    const entry = stock[index];
+    if (!entry) return { ok: false, reason: '없는 상품입니다' };
+    if (entry.sold) return { ok: false, reason: '이미 산 상품입니다' };
+    if (!this._spend(entry.price)) return { ok: false, reason: '심연의 정수가 부족합니다' };
+    entry.sold = true;
+    const h = this.hero;
+    this.ledger.purchases.push({ kind: entry.kind, price: entry.price, id: entry.id ?? entry.item?.base });
+    if (entry.kind === 'equip') {
+      // 산 장비는 이번 판 전리품이 아니라 바로 가방으로 (값을 이미 냈으므로)
+      const r = addEquipment(this.profile, entry.item);
+      if (r.uid) this.loot.equipment.push(r.uid);
+    } else if (entry.kind === 'gem') {
+      addGem(this.profile, entry.id);
+    } else {
+      const def = ABYSS_CONSUMABLES[entry.id];
+      if (def.heal) h.hp = Math.min(h.maxHp, h.hp + Math.round(h.maxHp * def.heal));
+      if (def.buff) {
+        this.buffs.visionAdd += def.buff.visionAdd || 0;
+        this.buffs.miningMul *= def.buff.miningMul || 1;
+        this._refreshStats();
+        this.map.updateVision(h.x, h.y, this.stats.vision);
+      }
+    }
+    this.events.push({ type: 'shopBuy', kind: entry.kind, price: entry.price, x: h.x, y: h.y });
+    return { ok: true, entry };
+  }
+
+  // ── 5B 차원 포탈과 히든 보스 ─────────────────────────
+
+  /** 포탈 둘레에서 걸어 다닐 수 있는 돌아올 칸 (없으면 포탈 칸) */
+  _returnSpot(o) {
+    const around = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+    for (const [dx, dy] of around) {
+      const x = o.x + dx;
+      const y = o.y + dy;
+      if (!this._hitsSolid(x, y, this.hero.radius)) return { x, y };
+    }
+    return { x: o.x, y: o.y };
+  }
+
+  /** 차원 포탈로 들어간다: 돌아올 자리와 포탈 사용을 먼저 기록하고 아레나로 바꾼다 */
+  _enterDimension(o) {
+    const h = this.hero;
+    o.used = true;
+    const back = this._returnSpot(o);
+    const arena = new DimensionArena();
+    const id = this._hiddenBossId(o.depth);
+    this.dimension = {
+      portalId: o.id, returnX: back.x, returnY: back.y, depth: o.depth, bossId: id, cleared: false,
+      mainMap: this.map, mainMonsters: this.monsters, mainBoss: this.boss,
+      objects: [
+        { id: 'retreat', kind: 'retreat', x: arena.cx, y: arena.top + 1 },
+        { id: 'exit', kind: 'exit', x: arena.cx, y: arena.bottom - 1, active: false },
+      ],
+    };
+    this.map = arena;
+    this.monsters = [];
+    this.projectiles = [];
+    this.pending = [];
+    this.hazards = [];
+    this.input.attack = false;
+    h.x = h.prevX = arena.cx;
+    h.y = h.prevY = arena.top + 3;
+    h.dashMs = 0;
+    this._spawnHiddenBoss(id, arena, o.depth);
+    this.events.push({ type: 'portalEnter', depth: o.depth, bossId: id, name: ABYSS_HIDDEN_BOSSES[id].name, x: h.x, y: h.y });
+  }
+
+  /** 아레나에서 본 지도로 돌아온다 (후퇴 포탈이든 처치 뒤 복귀 포탈이든) */
+  _leaveDimension() {
+    const d = this.dimension;
+    if (!d) return;
+    const h = this.hero;
+    this.map = d.mainMap;
+    this.monsters = d.mainMonsters;
+    this.boss = d.mainBoss;
+    this.projectiles = [];
+    this.pending = [];
+    this.hazards = [];
+    this.dimension = null;
+    h.x = h.prevX = d.returnX;
+    h.y = h.prevY = d.returnY;
+    h.dashMs = 0;
+    this.portalCdMs = ABYSS_PORTAL.reenterCooldownMs; // 돌아온 직후 다시 빨려 들지 않게
+    this.map.updateVision(h.x, h.y, this.stats.vision);
+    this.events.push({ type: 'portalExit', cleared: d.cleared, x: h.x, y: h.y });
+  }
+
+  /** 포탈 깊이와 환생 횟수로 히든 보스를 고른다 */
+  _hiddenBossId(depth) {
+    const n = ABYSS_HIDDEN_BOSS_IDS.length;
+    const i = (Math.floor(depth / ABYSS_MAP.bossEvery) + this.profile.rebirthCount - 1) % n;
+    return ABYSS_HIDDEN_BOSS_IDS[(i + n) % n];
+  }
+
+  _spawnHiddenBoss(id, arena, depth) {
+    const def = ABYSS_HIDDEN_BOSSES[id];
+    const rb = 1 + ABYSS_HIDDEN_BOSS_RULES.rebirthMul * Math.max(0, this.profile.rebirthCount - 1);
+    const hp = Math.round(def.hp * depthScale(ABYSS_SCALING.monsterHpPerMeter, depth) * rb);
+    this.boss = this._addMonster(def, arena.cx, arena.cy, {
+      boss: true, hidden: true, radius: def.radius, awake: true, hp, maxHp: hp,
+      damage: def.damage * depthScale(ABYSS_SCALING.monsterDamagePerMeter, depth) * rb,
+      exp: def.exp * depthScale(ABYSS_SCALING.monsterExpPerMeter, depth) * rb, essenceMul: rb,
+      timers: Object.fromEntries(['slam', 'volley', 'barrage', 'mirrors', 'charge', 'lava'].filter((k) => def[k]).map((k) => [k, def[k].everyMs * 0.6])),
+      barrageAngle: 0,
+    });
+    this.events.push({ type: 'bossSpawn', id, name: def.name, act: this.act, hidden: true, x: arena.cx, y: arena.cy });
+  }
+
+  _monsterShot(m, angle, o) {
+    this.projectiles.push({
+      uid: this.nextUid++, owner: 'monster', id: o.id ?? m.id, x: m.x, y: m.y, prevX: m.x, prevY: m.y,
+      vx: Math.cos(angle) * o.speed, vy: Math.sin(angle) * o.speed, left: o.range, damage: o.damage, radius: 0.25,
+      slow: null, element: o.element ?? 'void',
+    });
+  }
+
+  _hiddenBossActions(m) {
+    const def = m.def;
+    const h = this.hero;
+    const t = m.timers;
+    for (const k of Object.keys(t)) t[k] -= TICK_MS;
+    const aim = Math.atan2(h.y - m.y, h.x - m.x);
+    if (def.slam && t.slam <= 0) {
+      t.slam = def.slam.everyMs;
+      const { x, y } = h;
+      const radius = def.slam.radius;
+      const ms = ABYSS_COMBAT.bossTelegraphMs;
+      this.events.push({ type: 'bossTelegraph', x, y, radius, ms });
+      this.pending.push({
+        atMs: this.timeMs + ms,
+        run: () => {
+          if (m.dead) return;
+          this.events.push({ type: 'bossSlam', x, y, radius });
+          if (len(this.hero.x - x, this.hero.y - y) <= radius) this._hurtHero(m.damage * def.slam.damageMul, x, y);
+        },
+      });
+    }
+    if (def.volley && t.volley <= 0) {
+      t.volley = def.volley.everyMs;
+      const V = def.volley;
+      const step = (V.spreadDeg * Math.PI) / 180;
+      for (let i = 0; i < V.count; i++) this._monsterShot(m, aim + (i - (V.count - 1) / 2) * step, { speed: V.speed, range: V.range, damage: m.damage * V.damageMul, element: 'void' });
+      this.events.push({ type: 'bossVolley', id: def.id, x: m.x, y: m.y });
+    }
+    if (def.barrage && t.barrage <= 0) {
+      t.barrage = def.barrage.everyMs;
+      const B = def.barrage;
+      m.barrageAngle += (B.turnDeg * Math.PI) / 180;
+      for (let i = 0; i < B.count; i++) this._monsterShot(m, m.barrageAngle + (i / B.count) * Math.PI * 2, { speed: B.speed, range: B.range, damage: m.damage * B.damageMul, element: 'crystal' });
+      this.events.push({ type: 'bossVolley', id: def.id, x: m.x, y: m.y });
+    }
+    if (def.mirrors && t.mirrors <= 0) {
+      t.mirrors = def.mirrors.everyMs;
+      const alive = this.monsters.filter((o) => o.def.stationary).length;
+      for (let i = alive; i < def.mirrors.count; i++) {
+        const a = this.rng() * Math.PI * 2;
+        const x = Math.round(m.x + Math.cos(a) * def.mirrors.distance);
+        const y = Math.round(m.y + Math.sin(a) * def.mirrors.distance);
+        if (this.map.isSolid(x, y)) continue;
+        const mc = ABYSS_MIRROR_CRYSTAL;
+        const add = this._addMonster(mc, x, y, { awake: true, hp: def.mirrors.hp, maxHp: def.mirrors.hp, damage: m.damage * mc.damageMul, exp: mc.exp, attackCdMs: 1200 });
+        this.events.push({ type: 'summon', uid: add.uid, x, y, mirror: true });
+      }
+    }
+    if (def.charge && t.charge <= 0) {
+      t.charge = def.charge.everyMs;
+      const C = def.charge;
+      const [dx, dy] = norm(h.x - m.x, h.y - m.y);
+      const fromX = m.x;
+      const fromY = m.y;
+      const tx = fromX + dx * C.length;
+      const ty = fromY + dy * C.length;
+      this.events.push({ type: 'chargeTelegraph', x: fromX, y: fromY, tx, ty, width: C.width, ms: C.telegraphMs });
+      m.charging = C.telegraphMs;
+      this.pending.push({
+        atMs: this.timeMs + C.telegraphMs,
+        run: () => {
+          m.charging = 0;
+          if (m.dead) return;
+          const sx = m.x;
+          const sy = m.y;
+          this._moveCircle(m, dx * C.length, dy * C.length, false);
+          this.events.push({ type: 'bossCharge', x: sx, y: sy, tx: m.x, ty: m.y });
+          // 돌진한 선분에서 폭 절반 안에 있으면 맞는다
+          const segLen = len(m.x - sx, m.y - sy) || 1;
+          const u = Math.max(0, Math.min(1, ((this.hero.x - sx) * (m.x - sx) + (this.hero.y - sy) * (m.y - sy)) / (segLen * segLen)));
+          const px = sx + (m.x - sx) * u;
+          const py = sy + (m.y - sy) * u;
+          if (len(this.hero.x - px, this.hero.y - py) <= C.width / 2 + this.hero.radius) this._hurtHero(m.damage * C.damageMul, sx, sy);
+        },
+      });
+    }
+    if (def.lava && t.lava <= 0) {
+      t.lava = def.lava.everyMs;
+      const L = def.lava;
+      const x = Math.round(h.x);
+      const y = Math.round(h.y);
+      this.events.push({ type: 'lavaTelegraph', x, y, size: L.size, ms: L.telegraphMs });
+      this.pending.push({
+        atMs: this.timeMs + L.telegraphMs,
+        run: () => {
+          if (m.dead) return;
+          this.hazards.push({ x, y, size: L.size, leftMs: L.durationMs, tickMs: L.tickMs, nextMs: 0, damage: m.damage * L.damageMul });
+          this.events.push({ type: 'lavaZone', x, y, size: L.size, ms: L.durationMs });
+        },
+      });
+    }
+  }
+
+  /** 용암 장판: 안에 서 있으면 tickMs마다 피해 */
+  _updateHazards() {
+    if (!this.hazards.length) return;
+    const h = this.hero;
+    for (const z of this.hazards) {
+      z.leftMs -= TICK_MS;
+      z.nextMs -= TICK_MS;
+      const half = z.size / 2;
+      if (z.nextMs <= 0 && Math.abs(h.x - z.x) <= half && Math.abs(h.y - z.y) <= half) {
+        z.nextMs = z.tickMs;
+        this._hurtHero(z.damage, z.x, z.y);
+      }
+    }
+    this.hazards = this.hazards.filter((z) => z.leftMs > 0);
+  }
+
+  /** 히든 보스 처치: 정수·원정 보스 재료 확정, 아레나 가운데 심연 상자, 복귀 포탈 활성화 */
+  _hiddenBossDown(m) {
+    const d = this.dimension;
+    const R = ABYSS_HIDDEN_BOSS_RULES;
+    this.boss = null;
+    this.runStats.hiddenBossKills += 1;
+    this.hazards = [];
+    // 반사 수정 등 남은 소환물은 함께 사라진다
+    for (const o of this.monsters) o.dead = true;
+    this.monsters = [];
+    this._dropEssence(Math.round(m.def.essence * (m.essenceMul ?? 1)), m.x, m.y);
+    this._dropMaterial(pick(R.bossMaterial, this.rng), 1, m.x, m.y);
+    for (const mat of R.fixedMaterials) this._dropMaterial(mat.id, mat.count, m.x, m.y);
+    if (d) {
+      d.cleared = true;
+      const arena = this.map;
+      d.objects.push({ id: `dim-chest-${d.portalId}`, kind: 'chest', tier: 'abyss', x: arena.cx, y: arena.cy, depth: d.depth, opened: false });
+      const exit = d.objects.find((o) => o.kind === 'exit');
+      if (exit) exit.active = true;
+    }
+    this.events.push({ type: 'hiddenBossDown', id: m.def.id, name: m.def.name, x: m.x, y: m.y });
+  }
+
+  // ── 5B 몬스터 벽 우회 ───────────────────────────────
+
+  /** 몬스터에서 영웅까지 곧게 가도 벽에 걸리지 않는지 */
+  _clearLine(m) {
+    const h = this.hero;
+    const d = len(h.x - m.x, h.y - m.y);
+    const steps = Math.ceil(d / 0.3);
+    const r = m.radius * 0.9;
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      if (this._hitsSolid(m.x + (h.x - m.x) * t, m.y + (h.y - m.y) * t, r)) return false;
+    }
+    return true;
+  }
+
+  /**
+   * 영웅이 곧게 보이지 않으면 BFS 경로의 다음 칸 중심을 돌려준다 (곧게 가면 되면 null)
+   * repathMs마다 반경 radius칸 안을 maxNodes개까지만 찾는다. 영웅에 닿지 못하면 영웅에 가장 가까운 칸으로
+   */
+  _waypoint(m) {
+    if (this._clearLine(m)) {
+      m.path = null;
+      return null;
+    }
+    m.repathMs = (m.repathMs ?? 0) - TICK_MS;
+    if (!m.path || m.repathMs <= 0) {
+      m.repathMs = ABYSS_PATHING.repathMs;
+      m.path = this.findPath(m.x, m.y, this.hero.x, this.hero.y);
+    }
+    while (m.path && m.path.length && len(m.path[0].x - m.x, m.path[0].y - m.y) < 0.2) m.path.shift();
+    return m.path?.[0] ?? null;
+  }
+
+  /**
+   * 소규모 BFS 길찾기 (4방향, 반경·노드 상한). 칸 목록(시작 칸 제외)을 돌려준다
+   * @returns {{x, y}[]}
+   */
+  findPath(fromX, fromY, toX, toY) {
+    const { radius, maxNodes } = ABYSS_PATHING;
+    const sx = Math.round(fromX);
+    const sy = Math.round(fromY);
+    const tx = Math.round(toX);
+    const ty = Math.round(toY);
+    const key = (x, y) => y * 4096 + x;
+    const prev = new Map([[key(sx, sy), null]]);
+    const queue = [[sx, sy]];
+    let best = [sx, sy];
+    let bestD = Math.abs(tx - sx) + Math.abs(ty - sy);
+    let found = false;
+    search: for (let qi = 0; qi < queue.length; qi++) {
+      const [x, y] = queue[qi];
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx;
+        const ny = y + dy;
+        const k = key(nx, ny);
+        if (prev.has(k) || Math.abs(nx - sx) > radius || Math.abs(ny - sy) > radius) continue;
+        if (this.map.isSolid(nx, ny)) continue;
+        prev.set(k, [x, y]);
+        if (nx === tx && ny === ty) {
+          found = true;
+          break search;
+        }
+        queue.push([nx, ny]);
+        const dist = Math.abs(tx - nx) + Math.abs(ty - ny);
+        if (dist < bestD) {
+          bestD = dist;
+          best = [nx, ny];
+        }
+        if (prev.size >= maxNodes) break search; // 노드 상한: 지금까지 찾은 칸 중 영웅에 가장 가까운 칸으로
+      }
+    }
+    const end = found ? [tx, ty] : best;
+    const path = [];
+    let cur = end;
+    while (cur && !(cur[0] === sx && cur[1] === sy)) {
+      path.push({ x: cur[0], y: cur[1] });
+      cur = prev.get(key(cur[0], cur[1]));
+    }
+    return path.reverse();
+  }
+
   _runPending() {
     const due = this.pending.filter((p) => p.atMs <= this.timeMs);
     if (!due.length) return;
@@ -836,6 +1412,7 @@ export class AbyssState {
     return {
       outcome: this.outcome, loot: this.loot, maxDepth: this.runStats.maxDepth,
       kills: this.runStats.kills, blocks: this.runStats.blocks, levels: this.runStats.levels,
+      chests: this.runStats.chests, hiddenBossKills: this.runStats.hiddenBossKills, ledger: this.ledger,
     };
   }
 

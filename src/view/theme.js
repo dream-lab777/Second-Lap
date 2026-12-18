@@ -227,7 +227,31 @@ export const ABYSS_VIEW = {
     oreSlime: 0x8fd16b, sonicBat: 0x8a6bd1, caveMole: 0xa0704a, crystalSpider: 0x6be0ff,
     frostSpirit: 0xc8f2ff, lavaImp: 0xff6a3d, fossilGolem: 0xb8a98a, abyssWraith: 0x9d6bff,
   },
+  // 보스 도트 (5B: 원정 골렘·수호자에 색만 입히던 것을 Act 보스·히든 보스 전용 도트로 바꿈)
   bosses: {
-    caveLord: { texture: 'golem', tint: 0xd6b48a }, crystalQueen: { texture: 'guardian', tint: 0x8fe8ff }, abyssColossus: { texture: 'golem', tint: 0xff8a6a },
+    caveLord: { body: 0x8a7a62, light: 0xb8a684, dark: 0x5a4c3a, eye: 0xffb347, ore: 0xe0a93a },
+    crystalQueen: { body: 0x4a6fa8, light: 0x8fe8ff, dark: 0x2a3e66, eye: 0xff4fd8, ore: 0xe8ffff },
+    abyssColossus: { body: 0x5a2a2a, light: 0x8a4a3e, dark: 0x2f1414, eye: 0xff7a3d, ore: 0xffd23f },
+    voidDevourer: { body: 0x3a1f66, light: 0x9d6bff, dark: 0x1c0d38, eye: 0xff4fd8, ore: 0xe8d8ff },
+    crystalMirror: { body: 0x7ad8ff, light: 0xe8ffff, dark: 0x2a8fa8, eye: 0xffffff, ore: 0xb57bff },
+    abyssalSmith: { body: 0x4a3a36, light: 0x7a6a60, dark: 0x241a18, eye: 0xff7a3d, ore: 0xffb347 },
   },
+  bossTextureScale: 1.15, // 34~36도트 보스의 표시 배율 (radius 1 기준)
+  // 상자 3등급 (닫힘·열림 도트)
+  chests: {
+    normal: { wood: 0x8a5a32, light: 0xb07a46, band: 0x6b6b78, lock: 0xc7ccd8 },
+    golden: { wood: 0xc8902a, light: 0xffd23f, band: 0x9a6a1c, lock: 0xfff1c9 },
+    abyss: { wood: 0x3a1f66, light: 0x9d6bff, band: 0x1c0d38, lock: 0x5fe8ff },
+  },
+  chestGlow: { normal: 0xffe08a, golden: 0xffd23f, abyss: 0xb57bff },
+  merchant: { robe: 0x3f7a5a, robeLight: 0x5fa87a, hood: 0x2a4a3a, skin: 0xf2c79a, pack: 0x8a5a32, lamp: 0xffd23f },
+  // 포탈: 들어가는 차원 포탈(보라), 아레나 후퇴(파랑), 처치 뒤 복귀(금)
+  portals: { portal: 0xb57bff, retreat: 0x5fb8ff, exit: 0xffd23f, spinMs: 2400, pulseMs: 700, scale: 1.6 },
+  lava: 0xff5a1f,
+  charge: 0xff3b1f,
+  mirrorShield: 0x8fe8ff,
+  // 원거리 탄 색 (일반 몬스터 색이 없을 때): 히든 보스·반사 수정
+  shots: { voidDevourer: 0xb57bff, crystalMirror: 0x8fe8ff, mirrorCrystal: 0xe8ffff, abyssalSmith: 0xff7a3d },
+  // 지도 창 아이콘 색
+  minimapObjects: { chest: '#ffd23f', chestOpened: '#6b6254', merchant: '#7fe3b0', portal: '#d28cff', portalUsed: '#4a3a5a' },
 };

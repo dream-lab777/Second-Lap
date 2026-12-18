@@ -546,6 +546,7 @@ body.in-abyss #top, body.in-abyss #hud, body.in-abyss #loot-hud, body.in-abyss #
 #abyss-hud button { pointer-events: auto; padding: 7px 11px; border: 2px solid var(--a-line); border-radius: 0; background: #2a2436; color: #efe6d2; box-shadow: 0 3px 0 #0b0a0e; }
 #abyss-hud button:active { transform: translateY(2px); box-shadow: 0 1px 0 #0b0a0e; }
 #abyss-hud button.primary { border-color: var(--a-gold); background: #c99633; color: #2b1d08; font-weight: 800; }
+#abyss-hud button:disabled { opacity: 0.45; cursor: not-allowed; }
 #abyss-hud button.alert { border-color: var(--a-gold); color: #ffe08a; animation: abPulse 1s steps(2) infinite; }
 @keyframes abPulse { 50% { background: #4a3a1a; } }
 #abyss-hud p, #abyss-hud h2, #abyss-hud h3 { margin: 0; }
@@ -652,8 +653,42 @@ body.in-abyss #top, body.in-abyss #hud, body.in-abyss #loot-hud, body.in-abyss #
 .class-card .reqs { margin: 0; padding-left: 16px; font-size: 12px; }
 .reqs .have { color: #7fe3b0; }
 .reqs .lack { color: var(--l-muted); }
+/* 심연 장비·상인·[F] 버튼 (MVP 5B) */
+.abyss-hub .abyss-equip { grid-column: 1 / -1; }
+.tier-1 b, b.tier-1 { color: #efe6d2; }
+.tier-2 b, b.tier-2 { color: #7fe3a0; }
+.tier-3 b, b.tier-3 { color: #c79bff; }
+.tier-4 b, b.tier-4 { color: #ffd23f; }
+.equip-slots, .equip-bag, .shop-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.equip-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.equip-slot { display: grid; gap: 3px; align-content: start; padding: 8px; border: 2px solid #3d3450; background: #1f1b28; }
+.equip-slot.empty { border-style: dashed; }
+.equip-slot.tier-2 { border-color: #3f8a5a; }
+.equip-slot.tier-3 { border-color: #7a4ab8; }
+.equip-slot.tier-4 { border-color: #c99633; }
+.equip-slot .slot-name, .equip-item .slot-tag { color: #8fe3ff; font-size: 11px; }
+.equip-item .slot-tag { margin-right: 6px; }
+.equip-slot small, .equip-item small, .shop-item small { display: block; color: #a39ab3; font-size: 11px; }
+.equip-bag { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); max-height: 420px; overflow-y: auto; }
+#abyss-hud .equip-bag { grid-template-columns: 1fr; max-height: 260px; }
+.equip-item, .shop-item { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid #3d3450; background: #1f1b28; }
+.equip-item .equip-actions { display: grid; gap: 4px; }
+#lobby .equip-item button, #abyss-hud .equip-item button, #lobby .equip-slot button, #abyss-hud .equip-slot button { padding: 3px 8px; font-size: 12px; }
+.equip-item .delta .up { color: #7fe3b0; }
+.equip-item .delta .down { color: #ff8a7a; }
+.equip-item .delta span { margin-right: 6px; }
+.shop-item.sold { opacity: 0.45; }
+.shop-item .gem.active { color: #ff9a5a; }
+.shop-item .gem.rare { color: #c79bff; }
+.ab-loot li.equip { border-color: #b57bff; }
+.ab-interact { position: absolute; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom)); translate: -50% 0; display: flex; align-items: center; gap: 8px; }
+#abyss-hud .ab-interact { padding: 8px 16px; border-color: var(--a-gold); background: #3a2f1e; color: #ffe08a; font-size: 15px; font-weight: 800; animation: abPulse 1.2s steps(2) infinite; }
+.ab-interact b { padding: 1px 6px; border: 2px solid var(--a-gold); color: var(--a-gold); }
+#abyss-hud.touch .ab-interact { left: auto; right: 112px; bottom: calc(52px + env(safe-area-inset-bottom)); translate: none; padding: 14px 14px; }
+#abyss-hud.touch .ab-interact b { display: none; }
 @media (max-width: 720px) {
   .abyss-hub { grid-template-columns: 1fr; }
+  .equip-slots { grid-template-columns: 1fr; }
   .ab-modal dl { grid-template-columns: repeat(2, 1fr); }
   .ab-top { left: auto; right: 10px; translate: none; flex-direction: column; align-items: stretch; }
   .ab-loot { top: 176px; font-size: 11px; }

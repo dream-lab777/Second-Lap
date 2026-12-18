@@ -1,7 +1,7 @@
 // 심연 지도: 폭 고정, 아래로 청크 단위 무한 생성. 같은 시드면 같은 지형이 나온다.
 // 좌표는 칸 단위이며 y는 깊이(행 = 1m). 지형과 안개는 저장하지 않는다
 import { createRng, pickWeighted } from '../rng.js';
-import { ABYSS_MAP, ABYSS_TILES, ABYSS_SCALING } from '../../data/abyssBalance.js';
+import { ABYSS_MAP, ABYSS_TILES, ABYSS_SCALING, ABYSS_CHESTS, ABYSS_MERCHANT, ABYSS_PORTAL } from '../../data/abyssBalance.js';
 
 const T = Object.fromEntries(Object.entries(ABYSS_TILES).map(([name, def]) => [name, def.code]));
 const BY_CODE = Object.fromEntries(Object.entries(ABYSS_TILES).map(([name, def]) => [def.code, { ...def, name }]));
@@ -19,9 +19,23 @@ export const arenaOf = (y) => {
   return y >= gate - ABYSS_MAP.arenaRows && y < gate ? gate : null;
 };
 
+const nameOf = (code) => BY_CODE[code].name;
+
+/** 깊이에 따른 상자 등급 (깊을수록 황금·심연이 잘 나온다) */
+export function rollChestTier(rng, y) {
+  const entries = Object.entries(ABYSS_CHESTS.tiers);
+  const weights = entries.map(([, t]) => t.weight.base + t.weight.perMeter * y);
+  return entries[pickWeighted(weights, rng)][0];
+}
+
 export class AbyssMap {
-  /** @param seed 판 시드. 청크마다 seed와 청크 번호로 따로 난수를 만든다 */
-  constructor(seed) {
+  /**
+   * @param seed 판 시드. 청크마다 seed와 청크 번호로 따로 난수를 만든다
+   * @param opts 5B 배치 배율: chestRateMul(상자·상인), portalRateMul, portals(환생 1회 이상이면 true)
+   */
+  constructor(seed, opts = {}) {
+    this.opts = { chestRateMul: 1, portalRateMul: 1, portals: false, ...opts };
+    this.merchantChunks = new Set(); // 상인이 나온 청크 (한 판에 maxPerRun명, 이웃 청크 연속 금지)
     this.seed = seed >>> 0;
     this.width = ABYSS_MAP.width;
     this.chunkRows = ABYSS_MAP.chunkRows;
@@ -244,11 +258,94 @@ export class AbyssMap {
       if (isGateRow(y)) for (let x = 0; x < W; x++) tiles[idx(x, y)] = this.openGates.has(y) ? T.empty : T.gate;
     }
 
+    // 5) 5B 보물 상자·떠돌이 상인·차원 포탈. 지형과 다른 난수를 써서 5A 지형은 그대로다
+    const objects = this._placeObjects(index, tiles, top, idx, inChunk);
+
     const hp = new Float32Array(W * R);
     for (let i = 0; i < tiles.length; i++) hp[i] = this.maxHpOf(tiles[i], top + Math.floor(i / W));
     const fog = new Uint8Array(W * R);
     this.version++;
-    return { tiles, hp, fog, rng: createRng((this.seed ^ Math.imul(index + 7, 0x85ebca6b)) >>> 0) };
+    return { tiles, hp, fog, objects, rng: createRng((this.seed ^ Math.imul(index + 7, 0x85ebca6b)) >>> 0) };
+  }
+
+  /** 상자·상인·포탈을 놓을 수 있는 행인지 (출발 지점·보스방·관문 제외) */
+  _objectRow(y) {
+    return y >= ABYSS_MAP.surfaceRows + 2 && arenaOf(y) === null && !isGateRow(y) && arenaOf(y + 1) === null && arenaOf(y - 1) === null;
+  }
+
+  _placeObjects(index, tiles, top, idx, inChunk) {
+    const W = this.width;
+    const R = this.chunkRows;
+    const rng = createRng((this.seed ^ Math.imul(index + 13, 0xc2b2ae35)) >>> 0);
+    const objects = [];
+    const taken = (x, y) => objects.some((o) => Math.abs(o.x - x) <= 1 && Math.abs(o.y - y) <= 1);
+    const solidAt = (x, y) => !inChunk(x, y) || ABYSS_TILES[nameOf(tiles[idx(x, y)])].solid;
+    const carve = (cx, cy) => {
+      for (let y = cy - 1; y <= cy + 1; y++) {
+        for (let x = cx - 1; x <= cx + 1; x++) {
+          if (inChunk(x, y) && !BY_CODE[tiles[idx(x, y)]].unbreakable) tiles[idx(x, y)] = T.empty;
+        }
+      }
+    };
+    const free = [];
+    for (let y = top; y < top + R; y++) {
+      if (!this._objectRow(y)) continue;
+      for (let x = 1; x < W - 1; x++) if (tiles[idx(x, y)] === T.empty) free.push({ x, y });
+    }
+    // 보물 상자: 굴 끝(벽 3면 이상)이나 광맥 옆을 먼저 고른다
+    const C = ABYSS_CHESTS;
+    const nook = free.filter(({ x, y }) => {
+      const around = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      const walls = around.filter(([dx, dy]) => solidAt(x + dx, y + dy)).length;
+      const vein = around.some(([dx, dy]) => inChunk(x + dx, y + dy) && BY_CODE[tiles[idx(x + dx, y + dy)]].vein);
+      return walls >= 3 || vein;
+    });
+    for (let k = 0; k < C.perChunk; k++) {
+      if (rng() >= C.chance * this.opts.chestRateMul) continue;
+      const list = nook.length ? nook : free;
+      if (!list.length) break;
+      const cell = list.splice(Math.floor(rng() * list.length), 1)[0];
+      if (taken(cell.x, cell.y)) continue;
+      objects.push({ id: `chest-${index}-${k}`, kind: 'chest', tier: rollChestTier(rng, cell.y), x: cell.x, y: cell.y });
+    }
+    // 떠돌이 상인: 3×3 작은 동굴을 파고 가운데에 선다
+    const M = ABYSS_MERCHANT;
+    if (top + R > M.fromDepth && this.merchantChunks.size < M.maxPerRun && !this.merchantChunks.has(index - 1)
+      && rng() < M.chance * this.opts.chestRateMul) {
+      const spot = this._roomSpot(rng, top, Math.max(top, M.fromDepth), taken);
+      if (spot) {
+        carve(spot.x, spot.y);
+        this.merchantChunks.add(index);
+        objects.push({ id: `merchant-${index}`, kind: 'merchant', x: spot.x, y: spot.y });
+      }
+    }
+    // 차원 포탈: 환생 1회 이상, 청크당 최대 1기. 둘레 3×3을 비워 돌아올 자리를 만든다
+    const P = ABYSS_PORTAL;
+    if (this.opts.portals && top + R > P.fromDepth && rng() < P.chance * this.opts.portalRateMul) {
+      const spot = this._roomSpot(rng, top, Math.max(top, P.fromDepth), taken);
+      if (spot) {
+        carve(spot.x, spot.y);
+        objects.push({ id: `portal-${index}`, kind: 'portal', x: spot.x, y: spot.y, depth: spot.y });
+      }
+    }
+    return objects;
+  }
+
+  /** 3×3 방을 팔 가운데 칸 (보스방·관문과 겹치지 않게) */
+  _roomSpot(rng, top, from, taken) {
+    for (let tries = 0; tries < 12; tries++) {
+      const x = 2 + Math.floor(rng() * (this.width - 4));
+      const y = from + 1 + Math.floor(rng() * Math.max(1, top + this.chunkRows - 2 - from - 1));
+      if (y < top + 1 || y > top + this.chunkRows - 2) continue;
+      if (![y - 1, y, y + 1].every((r) => this._objectRow(r)) || taken(x, y)) continue;
+      return { x, y };
+    }
+    return null;
+  }
+
+  /** 청크의 상자·상인·포탈 (처음 만들 때 정해진 목록) */
+  objectsIn(index) {
+    return this.chunk(index).objects;
   }
 
   /** 청크의 빈 칸 목록 (몬스터 배치용) */

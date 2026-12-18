@@ -1,0 +1,143 @@
+// 심연 장비 3칸 (MVP 5B): 생성, 검증, 장착 효과 합계, 분해. 순수 함수만 둔다
+import {
+  ABYSS_EQUIPMENT, ABYSS_EQUIPMENT_IDS, ABYSS_EQUIP_SLOT_IDS, ABYSS_EQUIP_TIERS, ABYSS_EQUIP_RULES, ABYSS_AFFIXES,
+} from '../../data/abyssEquipment.js';
+import { ABYSS_STAT_IDS } from '../../data/abyssBalance.js';
+
+const pick = (list, rng) => list[Math.floor(rng() * list.length)];
+const round3 = (v) => Math.round(v * 1000) / 1000;
+const isRecord = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/**
+ * 장비 하나를 굴린다 (uid는 가방에 넣을 때 붙는다)
+ * @param rng core/rng.js 난수
+ * @param opts depth: 깊이(m), tier: 1~4, slot: 칸(없으면 무작위), base: 템플릿 id(없으면 그 칸에서 무작위)
+ * @returns {{ base, slot, tier, depth, stats: {}, affixes: {} }}
+ */
+export function rollAbyssEquipment(rng, { depth = 0, tier = 1, slot = null, base = null } = {}) {
+  const t = Math.min(4, Math.max(1, Math.floor(tier)));
+  const T = ABYSS_EQUIP_TIERS[t];
+  const d = Math.max(0, Math.floor(depth));
+  const pool = ABYSS_EQUIPMENT_IDS.filter((id) => !slot || ABYSS_EQUIPMENT[id].slot === slot);
+  const id = base && ABYSS_EQUIPMENT[base] ? base : pick(pool, rng);
+  const def = ABYSS_EQUIPMENT[id];
+  const depthMul = 1 + d * ABYSS_EQUIP_RULES.statPerMeter;
+  const stats = {};
+  for (const [stat, v] of Object.entries(def.stats)) stats[stat] = Math.max(1, Math.round(v * T.statMul * depthMul));
+  const affixes = {};
+  const choices = [...def.affixPool];
+  for (let i = 0; i < T.affixes && choices.length; i++) {
+    const key = choices.splice(Math.floor(rng() * choices.length), 1)[0];
+    const [lo, hi] = ABYSS_AFFIXES[key].range;
+    const v = (lo + rng() * (hi - lo)) * T.affixMul;
+    affixes[key] = round3(key.endsWith('Mul') ? 1 + v : v);
+  }
+  return { base: id, slot: def.slot, tier: t, depth: d, stats, affixes };
+}
+
+/** 장비 이름 (희귀도 포함) */
+export const equipmentName = (item) => `${ABYSS_EQUIP_TIERS[item.tier].name} ${ABYSS_EQUIPMENT[item.base].name}`;
+
+/** 분해하면 받는 정수 */
+export const dismantleValue = (item) => Math.floor(ABYSS_EQUIP_TIERS[item.tier].dismantle * (1 + item.depth * ABYSS_EQUIP_RULES.dismantlePerMeter));
+
+/** 저장된 장비 하나를 고친다. 읽을 수 없으면 null */
+export function cleanEquipmentItem(raw) {
+  if (!isRecord(raw) || !Number.isInteger(raw.uid) || raw.uid < 1) return null;
+  const def = ABYSS_EQUIPMENT[raw.base];
+  const tier = Number(raw.tier);
+  if (!def || !ABYSS_EQUIP_TIERS[tier]) return null;
+  const stats = {};
+  for (const id of ABYSS_STAT_IDS) {
+    const v = raw.stats?.[id];
+    if (Number.isFinite(v) && v > 0) stats[id] = Math.floor(v);
+  }
+  const affixes = {};
+  for (const key of Object.keys(ABYSS_AFFIXES)) {
+    const v = raw.affixes?.[key];
+    if (Number.isFinite(v) && v > 0) affixes[key] = round3(v);
+  }
+  return { uid: raw.uid, base: raw.base, slot: def.slot, tier, depth: Math.max(0, Math.floor(Number(raw.depth) || 0)), stats, affixes };
+}
+
+/**
+ * 세이브의 equipment를 검증한다: 모르는 장비·같은 uid 두 번·없는 uid 장착·칸이 맞지 않는 장착을 정리
+ * @returns {{ weapon, charm, enchant, inventory }}
+ */
+export function cleanAbyssEquipment(saved) {
+  const out = { weapon: null, charm: null, enchant: null, inventory: [] };
+  if (!isRecord(saved)) return out;
+  const seen = new Set();
+  for (const raw of Array.isArray(saved.inventory) ? saved.inventory : []) {
+    const item = cleanEquipmentItem(raw);
+    if (!item || seen.has(item.uid)) continue;
+    seen.add(item.uid);
+    out.inventory.push(item);
+  }
+  const used = new Set();
+  for (const slot of ABYSS_EQUIP_SLOT_IDS) {
+    const uid = saved[slot];
+    const item = out.inventory.find((it) => it.uid === uid);
+    if (!item || item.slot !== slot || used.has(uid)) continue;
+    used.add(uid);
+    out[slot] = uid;
+  }
+  return out;
+}
+
+/** 장착 중인 장비 목록 */
+export function equippedItems(equipment) {
+  return ABYSS_EQUIP_SLOT_IDS.map((slot) => equipment.inventory.find((it) => it.uid === equipment[slot])).filter(Boolean);
+}
+
+/** 장착 중이 아닌 장비 수 (가방 칸) */
+export const bagCount = (equipment) => {
+  const on = new Set(ABYSS_EQUIP_SLOT_IDS.map((s) => equipment[s]));
+  return equipment.inventory.filter((it) => !on.has(it.uid)).length;
+};
+
+/**
+ * 장착 장비의 합계. 스탯 포인트는 더하고, Mul 접사는 곱하고, Add·damageReduction은 더한다
+ * @returns {{ points: {stat: n}, skillDamageMul, bossDamageMul, visionAdd, expGainMul, essenceGainMul, damageReduction }}
+ */
+export function equipmentBonus(equipment) {
+  const points = Object.fromEntries(ABYSS_STAT_IDS.map((id) => [id, 0]));
+  const acc = { skillDamageMul: 1, bossDamageMul: 1, visionAdd: 0, expGainMul: 1, essenceGainMul: 1, damageReduction: 0 };
+  for (const item of equipment ? equippedItems(equipment) : []) {
+    for (const [stat, v] of Object.entries(item.stats)) points[stat] += v;
+    for (const [key, v] of Object.entries(item.affixes)) {
+      if (key.endsWith('Mul')) acc[key] *= v;
+      else acc[key] += v;
+    }
+  }
+  acc.damageReduction = Math.min(ABYSS_EQUIP_RULES.damageReductionCap, acc.damageReduction);
+  return { points, ...acc };
+}
+
+/**
+ * 장비를 가방에 넣는다 (profile을 바꾼다). 가방이 가득 차면 바로 정수로 분해한다
+ * @returns {{ uid: number|null, dismantled: number }}
+ */
+export function addEquipment(profile, item) {
+  if (bagCount(profile.equipment) >= ABYSS_EQUIP_RULES.bagMax) {
+    const gain = dismantleValue(item);
+    profile.essence += gain;
+    return { uid: null, dismantled: gain };
+  }
+  const uid = profile.nextEquipId++;
+  profile.equipment.inventory.push({ ...item, uid });
+  return { uid, dismantled: 0 };
+}
+
+/** 희귀도 범위 [lo, hi]에서 낮은 쪽이 잘 나오게 고른다 (weights는 앞이 낮은 등급) */
+export function rollTier(rng, [lo, hi], weights = [3, 1]) {
+  if (hi <= lo) return lo;
+  const span = hi - lo + 1;
+  const w = Array.from({ length: span }, (_, i) => weights[Math.min(i, weights.length - 1)]);
+  let r = rng() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < span; i++) {
+    r -= w[i];
+    if (r < 0) return lo + i;
+  }
+  return hi;
+}

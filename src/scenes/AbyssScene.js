@@ -1,7 +1,10 @@
 import Phaser from 'phaser';
 import { AbyssState } from '../core/abyss/AbyssState.js';
 import { cleanAbyss, settleRun, actInfo } from '../core/abyss/abyssProfile.js';
-import { moveHero, aimHero, holdAttack, castSkill, dash, returnToHub, allocateInRun } from '../core/abyss/abyssCommands.js';
+import {
+  moveHero, aimHero, holdAttack, castSkill, dash, returnToHub, allocateInRun,
+  interact, enterPortal, buyItem, closeShop, equipInRun, unequipInRun, dismantleInRun,
+} from '../core/abyss/abyssCommands.js';
 import { cleanMaterials } from '../core/metaProgress.js';
 import { TILE_CODES as T } from '../core/abyss/AbyssMap.js';
 import { getSave } from './sharedSave.js';
@@ -41,6 +44,8 @@ export class AbyssScene extends Phaser.Scene {
     this.paused = false;
     const profile = cleanAbyss(this.save.get('abyss'));
     this.levelBefore = profile.level;
+    // 정산 기준 재료: 판을 시작할 때의 원정 재료. 정산을 몇 번 해도 같은 결과가 나오게 (임시 정산 → 최종 정산 덮어쓰기)
+    this.baseMaterials = cleanMaterials(this.save.get('materials'));
     // 새 판의 지형 시드 (Math.random 예외)
     this.state = new AbyssState({ profile, seed: Math.floor(Math.random() * 2 ** 32), startAct: data?.act ?? 1 });
     this._setBackground();
@@ -79,6 +84,26 @@ export class AbyssScene extends Phaser.Scene {
         return muted;
       },
       onToHub: () => this.scene.start('LobbyScene', { tab: 'abyss' }),
+      onInteract: () => this._interact(),
+      onEnterPortal: () => {
+        const r = this.state.applyCommand(enterPortal());
+        if (!r.ok) this.hud.toast(r.reason);
+      },
+      onBuy: (index) => {
+        const r = this.state.applyCommand(buyItem(index));
+        if (!r.ok) this.hud.toast(r.reason, 'danger');
+      },
+      onCloseShop: () => this.state.applyCommand(closeShop()),
+      onEquipment: (action, d) => {
+        const cmd = action === 'run-equip' ? equipInRun(Number(d.uid)) : action === 'run-unequip' ? unequipInRun(d.slot) : dismantleInRun(Number(d.uid));
+        const r = this.state.applyCommand(cmd);
+        if (!r.ok) return this.hud.toast(r.reason, 'danger');
+        if (action === 'run-dismantle') {
+          this.sfx.play('coin');
+          this.hud.toast(`분해: 정수 +${r.gained}`);
+        } else this.sfx.play(action === 'run-equip' ? 'anvil' : 'click');
+        return undefined;
+      },
     });
     this.hud.setMuted(this.sfx.muted);
     this.hud.update(this.state);
@@ -89,10 +114,17 @@ export class AbyssScene extends Phaser.Scene {
     this._follow(1);
     this.scale.on('resize', this._fitCamera, this);
     // 탐사 중 창을 닫으면 쓰러진 것으로 정산한다 (귀환 없이 나가서 손실을 피할 수 없게)
+    // 모바일은 탭 전환·앱 전환 뒤 pagehide 없이 종료될 수 있다: 화면이 가려질 때마다 '쓰러짐' 임시 정산을 저장해 두고,
+    // 돌아와서 판이 끝나면 최종 정산이 같은 기준(baseMaterials)으로 덮어쓴다. 장비·산 물건이 사라지거나 두 번 들어가지 않는다
     this.onPageHide = () => this._settle('dead');
+    this.onVisibility = () => {
+      if (document.visibilityState === 'hidden') this._provisionalSave();
+    };
     window.addEventListener('pagehide', this.onPageHide);
+    document.addEventListener('visibilitychange', this.onVisibility);
     this.events.once('shutdown', () => {
       window.removeEventListener('pagehide', this.onPageHide);
+      document.removeEventListener('visibilitychange', this.onVisibility);
       this.scale.off('resize', this._fitCamera, this);
       this.hud.destroy();
       this.sfx.destroy();
@@ -115,6 +147,7 @@ export class AbyssScene extends Phaser.Scene {
     when('M', () => this.hud.toggleModal('map'));
     when('TAB', () => this.hud.toggleModal('panel'));
     when('ESC', () => this.hud.closeModal());
+    when('F', () => !this.paused && this._interact());
     this.input.on('pointermove', (p) => {
       if (!p.wasTouch) this.mouse = true;
     });
@@ -190,8 +223,22 @@ export class AbyssScene extends Phaser.Scene {
   }
 
   _setBackground() {
+    if (this.state.dimension) {
+      this.cameras.main.setBackgroundColor(ABYSS_VIEW.wall.dark);
+      return;
+    }
     const biome = actInfo(this.state.act).biome;
     this.cameras.main.setBackgroundColor(ABYSS_VIEW.biomes[biome].bg);
+  }
+
+  /** [F] 또는 안내 버튼: 상자 열기 / 상인 거래 / 포탈은 확인 창 / 아레나 포탈은 바로 이동 */
+  _interact() {
+    const near = this.state.nearbyInteractable();
+    const r = this.state.applyCommand(interact());
+    if (r.ok && r.needConfirm) {
+      this.state.applyCommand(holdAttack(false));
+      this.hud.askPortal(near?.depth ?? this.state.depth);
+    }
   }
 
   // ── core 이벤트 → 연출 ───────────────────────────────
@@ -313,6 +360,68 @@ export class AbyssScene extends Phaser.Scene {
           this.effects.pop('nest', e.x, e.y, 30);
           this.sfx.play('defeat');
           break;
+        // ── 5B ──
+        case 'chestOpened':
+          this.world.objectPop(e.id);
+          this.effects.shockwave(e.x, e.y, TILE * (e.tier === 'normal' ? 2 : 3.2), 360, ABYSS_VIEW.chestGlow[e.tier]);
+          this.effects.pop(e.tier === 'normal' ? 'relic' : 'powerCrystal', e.x, e.y, e.tier === 'normal' ? 12 : 24);
+          this.sfx.play('chestOpen');
+          this.hud.toast(`${e.name}를 열었습니다`, e.tier === 'normal' ? '' : 'gold');
+          break;
+        case 'equipAutoDismantled':
+          this.hud.toast(`가방이 가득 차 ${e.name}을(를) 분해했습니다 (정수 +${e.essence})`);
+          this.sfx.play('coin');
+          break;
+        case 'shopOpen':
+          this.hud.openShop();
+          this.sfx.play('coin');
+          break;
+        case 'shopBuy':
+          this.sfx.play('coin');
+          this.effects.shockwave(e.x, e.y, TILE * 1.2, 200, 0xffd23f);
+          break;
+        case 'shopClose':
+          break;
+        case 'portalEnter':
+          this.sfx.play('warp');
+          this.effects.shockwave(e.x, e.y, TILE * 5, 500, ABYSS_VIEW.portals.portal);
+          this.effects.shake(250, 0.006);
+          this.hud.toast(`차원 석실 · ${e.name}`, 'danger');
+          this._setBackground();
+          this._follow(1);
+          break;
+        case 'portalExit':
+          this.sfx.play('warp');
+          this.effects.shockwave(e.x, e.y, TILE * 3, 400, ABYSS_VIEW.portals.retreat);
+          this.hud.toast(e.cleared ? '차원 석실에서 돌아왔습니다' : '차원 석실에서 후퇴했습니다 (포탈은 닫혔습니다)');
+          this._setBackground();
+          this._follow(1);
+          break;
+        case 'chargeTelegraph':
+          this.world.chargeTelegraph(e);
+          this.sfx.play('ventWarn');
+          break;
+        case 'bossCharge':
+          this.effects.shockwave(e.tx, e.ty, TILE * 2, 260, ABYSS_VIEW.charge);
+          this.effects.shake(180, 0.008);
+          this.sfx.play('thud');
+          break;
+        case 'lavaTelegraph':
+          this.world.lavaTelegraph(e);
+          this.sfx.play('ventWarn');
+          break;
+        case 'lavaZone':
+          this.effects.shockwave(e.x, e.y, TILE * e.size, 300, ABYSS_VIEW.lava);
+          this.sfx.play('vent');
+          break;
+        case 'bossVolley':
+          this.sfx.play('hitMage');
+          break;
+        case 'hiddenBossDown':
+          this.hud.toast(`${e.name} 처치! 심연 상자와 복귀 포탈이 열렸습니다`, 'gold');
+          this.sfx.play('bossDown');
+          this.effects.shake(500, 0.012);
+          break;
         case 'runEnd':
           this.time.delayedCall(e.outcome === 'dead' ? RESULT_DELAY_MS : 200, () => this._settle(e.outcome, true));
           if (e.outcome === 'returned') this.sfx.play('clear');
@@ -353,21 +462,35 @@ export class AbyssScene extends Phaser.Scene {
       this.hud.toast(`${g.rare ? '희귀 ' : ''}젬 획득: ${g.name}`, g.rare ? 'gold' : '');
       this.sfx.play(g.rare ? 'rareSummon' : 'feed');
       this.effects.shockwave(e.x, e.y, TILE * 2, 300, ABYSS_VIEW.crystal.base);
+    } else if (e.kind === 'equip') {
+      this.hud.toast(`장비 획득: ${e.name}`, e.tier >= 3 ? 'gold' : '');
+      this.sfx.play(e.tier >= 3 ? 'rareSummon' : 'feed');
+      this.effects.shockwave(e.x, e.y, TILE * 2, 300, 0xffd23f);
     } else if (e.kind === 'material' && e.count > 1) {
       this.hud.toast(`${MATERIALS[e.id]?.name ?? e.id} ×${e.count}`);
     }
   }
 
-  /** 판이 끝나면 한 번만 정산해 저장한다 */
+  /**
+   * 판이 끝나면 한 번만 정산해 저장한다. 늘 판 시작 때의 재료(baseMaterials)에 더하므로
+   * 임시 정산을 먼저 저장했더라도 덮어쓰기만 하고 두 번 더해지지 않는다
+   */
   _settle(outcome, show = false) {
     if (this.settled) return;
     this.settled = true;
     if (!this.state.outcome) this.state.outcome = outcome;
     const summary = { ...this.state.summary(), outcome };
-    const materials = cleanMaterials(this.save.get('materials'));
-    const settled = settleRun(this.state.profile, materials, summary);
+    const settled = settleRun(this.state.profile, this.baseMaterials, summary);
     this.save.set('abyss', settled.profile);
     this.save.set('materials', settled.materials);
     if (show) this.hud.showResult({ outcome, summary, settled, levelBefore: this.levelBefore });
+  }
+
+  /** 화면이 가려질 때: 지금까지를 '쓰러짐'으로 임시 저장 (판은 계속된다) */
+  _provisionalSave() {
+    if (this.settled) return;
+    const settled = settleRun(this.state.profile, this.baseMaterials, { ...this.state.summary(), outcome: 'dead' });
+    this.save.set('abyss', settled.profile);
+    this.save.set('materials', settled.materials);
   }
 }

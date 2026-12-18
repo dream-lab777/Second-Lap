@@ -102,13 +102,15 @@ export function buildSkill(link, classDef, stats) {
     const { tags, shieldOnCast, ...mods } = p;
     applyMods(acc, mods);
   }
+  // 젬 레벨과 심연 장비 접사 '스킬 피해'(5B)
   const levelMul = 1 + ABYSS_GEM_LEVEL.activeDamagePerLevel * (link.active.level - 1);
+  const gearMul = stats.skillDamageMul ?? 1;
   const radiusMul = acc.radiusMul ?? 1;
   return {
     slot: link.slot, gemId: def.id, uid: link.active.uid, level: link.active.level,
     name: runeword ? runeword.name : def.name, runeword: runeword?.id ?? null,
     tags: def.tags, shape: def.shape, element: runeword?.element ?? def.element, sound: def.sound,
-    damage: stats.atk * def.damage * levelMul * (acc.damageMul ?? 1),
+    damage: stats.atk * def.damage * levelMul * (acc.damageMul ?? 1) * gearMul,
     blockDamage: stats.mining * def.blockDamage * levelMul * (acc.blockMul ?? 1) * (acc.damageMul ?? 1),
     cooldownMs: Math.round(def.cooldownMs * (acc.cooldownMul ?? 1)),
     range: (def.range ?? 0) * (def.shape === 'cone' ? radiusMul : 1),

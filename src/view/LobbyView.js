@@ -26,8 +26,9 @@ import { ABYSS_BOSSES } from '../data/abyssMonsters.js';
 import {
   expRequired, actInfo, actStartDepth, canRebirth, rebirthEssence, classRequirementStatus, canChangeClass, upgradeCost, gemLevelCost,
   allocateStat, buyUpgrade, levelGem, socketGem, unsocketGem, changeClass, rebirth,
+  equipAbyssItem, unequipAbyssItem, dismantleAbyssItem,
 } from '../core/abyss/abyssProfile.js';
-import { boardHtml, statsHtml, gemKindClass } from './abyssBoardHtml.js';
+import { boardHtml, statsHtml, gemKindClass, equipmentHtml } from './abyssBoardHtml.js';
 import { ForgeRitualView } from './ForgeRitualView.js';
 
 const $ = (id) => document.getElementById(id);
@@ -399,10 +400,12 @@ export class LobbyView {
         <h2>출격</h2><div class="stage-grid">${acts}</div>
         <p>Act ${act} ${chosen.name}: ${chosen.from}m에서 시작 · ${chosen.to}m 보스방 <b class="danger">${ABYSS_BOSSES[chosen.boss].name}</b></p>
         <p class="muted small">PC: WASD 이동, 마우스 조준·누르기 채굴, Q/E 스킬, Space 대시, M 지도 · 모바일: 왼쪽 조이스틱, 오른쪽 버튼</p>
-        <p class="muted small">죽으면 쌓이는 재료·정수 10%와 현재 레벨 경험치 15%를 잃습니다 (젬과 레벨은 지킴). [귀환]하면 모두 가져갑니다</p>
+        <p class="muted small">죽으면 쌓이는 재료·정수 10%와 현재 레벨 경험치 15%를 잃습니다 (젬·장비·레벨은 지킴). [귀환]하면 모두 가져갑니다</p>
+        <p class="muted small">[F] 상자 열기 · 상인과 거래 · 포탈 진입 (모바일은 화면의 안내 버튼)${a.rebirthCount < 1 ? ' · 차원 포탈은 환생 1회 뒤 25m부터' : ''}</p>
         <button type="button" class="primary big" data-action="abyss-sortie" data-act="${act}">심연으로 — Act ${act}</button>
       </section>
       <section class="card abyss-stats"><h2>스탯 배분</h2>${statsHtml(a)}</section>
+      <section class="card abyss-equip"><h2>심연 장비</h2>${equipmentHtml(a)}</section>
       ${this._abyssBoard(a)}
       ${this._abyssClasses(a)}
       ${this._abyssUpgrades(a)}
@@ -576,6 +579,15 @@ export class LobbyView {
         return this._askClass(d.id);
       case 'abyss-rebirth':
         return this._askRebirth();
+      case 'abyss-equip':
+        return this._abyssSend(equipAbyssItem(Number(d.uid)), '장착했습니다');
+      case 'abyss-unequip':
+        return this._abyssSend(unequipAbyssItem(d.slot));
+      case 'abyss-dismantle': {
+        const r = this._abyssSend(dismantleAbyssItem(Number(d.uid)));
+        if (r.ok) this._notice(`분해: 정수 +${r.gained}`, 'craft');
+        return r;
+      }
       case 'confirm-cancel':
         $('lobby-confirm').hidden = true;
         return undefined;

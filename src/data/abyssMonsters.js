@@ -93,3 +93,45 @@ export const ABYSS_BOSSES = {
     materials: [{ id: 'obsidian', count: 6 }, { id: 'runeFlame', count: 1 }, { id: 'runeAbyss', count: 1 }],
   },
 };
+
+/**
+ * MVP 5B 차원 포탈 너머 히든 보스 3종. 포탈 깊이와 환생 횟수로 하나가 고른다
+ * (순서 = (floor(깊이 / 50) + 환생 횟수 - 1) % 3)
+ * hp·damage는 0m·환생 1회 기준. 깊이는 ABYSS_SCALING(체력·피해), 환생 1회마다 rebirthMul만큼 더 강해진다
+ * - slam: 예고 원 강타 / volley: 공허탄 count발을 spreadDeg 간격으로 산개
+ * - barrage: 회전 수정 탄막 count발을 everyMs마다, 한 번에 turnDeg씩 돌린다 / mirrors: 부술 수 있는 반사 수정 소환
+ *   (수정이 살아 있으면 보스가 받는 피해 ×shieldMul, 수정은 영웅에게 탄을 되쏜다)
+ * - charge: 직선 돌진 예고(폭 width칸) 뒤 length칸 돌진 / lava: 영웅 둘레 3×3 용암 균열 예고 뒤 durationMs 장판
+ * rewards: 경험치·정수, 원정 대장간 보스 재료(bossMaterial 중 하나 + fixed), 아레나 중앙 심연 상자
+ */
+export const ABYSS_HIDDEN_BOSSES = {
+  voidDevourer: {
+    id: 'voidDevourer', name: '공허의 포식자', hp: 2600, damage: 22, speed: 1.5, radius: 1, exp: 900, essence: 70,
+    slam: { radius: 2.8, damageMul: 1.5, everyMs: 4000 },
+    volley: { count: 3, spreadDeg: 22, speed: 6, range: 11, damageMul: 0.8, everyMs: 2600 },
+  },
+  crystalMirror: {
+    id: 'crystalMirror', name: '수정 거울 군주', hp: 2300, damage: 20, speed: 1.1, radius: 0.95, exp: 900, essence: 70,
+    barrage: { count: 8, speed: 4.5, range: 10, damageMul: 0.7, everyMs: 2200, turnDeg: 17 },
+    mirrors: { count: 2, hp: 160, everyMs: 12000, shieldMul: 0.4, shotMs: 2400, distance: 4 },
+  },
+  abyssalSmith: {
+    id: 'abyssalSmith', name: '심연의 대장장이', hp: 3000, damage: 26, speed: 1.3, radius: 1.05, exp: 900, essence: 70,
+    charge: { length: 7, width: 1.6, telegraphMs: 800, damageMul: 1.6, everyMs: 4600 },
+    lava: { size: 3, telegraphMs: 900, durationMs: 3500, tickMs: 500, damageMul: 0.35, everyMs: 5200 },
+  },
+};
+export const ABYSS_HIDDEN_BOSS_IDS = Object.keys(ABYSS_HIDDEN_BOSSES);
+
+/** 히든 보스 공통: 환생 배율, 보상 재료 */
+export const ABYSS_HIDDEN_BOSS_RULES = {
+  rebirthMul: 0.25,
+  bossMaterial: ['golemCore', 'guardianHeart'],
+  fixedMaterials: [{ id: 'runeExtractor', count: 1 }, { id: 'runeAbyss', count: 1 }],
+};
+
+/** 수정 거울 군주가 부르는 반사 수정. 움직이지 않고 영웅에게 탄을 되쏜다 (피해는 보스 피해 × damageMul) */
+export const ABYSS_MIRROR_CRYSTAL = {
+  id: 'mirrorCrystal', name: '반사 수정', hp: 160, damage: 0, damageMul: 0.5, speed: 0, attack: 'ranged', range: 9, projSpeed: 5,
+  attackMs: 2400, exp: 20, baseCaptureRate: 0, stationary: true,
+};

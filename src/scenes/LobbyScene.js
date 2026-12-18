@@ -99,6 +99,7 @@ export class LobbyScene extends Phaser.Scene {
     const sound = {
       [AbyssHubCommandType.REBIRTH]: 'legendSummon', [AbyssHubCommandType.CHANGE_CLASS]: 'relic',
       [AbyssHubCommandType.LEVEL_GEM]: 'anvil', [AbyssHubCommandType.BUY_UPGRADE]: 'ding',
+      [AbyssHubCommandType.EQUIP_ABYSS_ITEM]: 'anvil', [AbyssHubCommandType.DISMANTLE_ABYSS_ITEM]: 'coin',
     }[command.type] ?? 'click';
     this.sfx.play(sound);
     this.view.render(this._model());
