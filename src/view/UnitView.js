@@ -1,4 +1,4 @@
-import { TILE, COLORS, RARITY_VIEW, MOTION, toWorld } from './theme.js';
+import { TILE, COLORS, RARITY_VIEW, MOTION, ABYSS_HERO_VIEW, toWorld } from './theme.js';
 
 const SWING_MS = { pickaxe: 190, sword: 200, mage: 260, hammer: 330 };
 const LUNGE_PX = { pickaxe: 7, sword: 9, mage: -4, hammer: 10 }; // 음수는 발사 반동
@@ -16,16 +16,22 @@ export class UnitView {
   }
 
   add(unit) {
-    const tool = this.scene.add.image(0, 0, `tool-${unit.weapon.id}`).setOrigin(0.05, 0.5).setDepth(3);
-    const body = this.scene.add.image(0, 0, `body-${unit.weapon.id}`).setDepth(4);
+    // 5C 심연 영웅: 직업 모습(heroBody), 1.35배, 금·청록 오라와 머리 위 작은 체력 막대
+    const look0 = unit.isAbyssHero ? unit.heroBody ?? unit.weapon.id : unit.weapon.id;
+    const tool = this.scene.add.image(0, 0, `tool-${look0}`).setOrigin(0.05, 0.5).setDepth(3);
+    const body = this.scene.add.image(0, 0, `body-${look0}`).setDepth(4);
     const look = RARITY_VIEW[unit.rarity - 1];
-    const scale = SCALE[unit.weapon.id] * look.scale;
-    const aura = look.mark ? this.scene.add.image(0, 0, look.mark).setTint(look.color).setDepth(2.5) : null;
+    const scale = unit.isAbyssHero ? SCALE[look0] * ABYSS_HERO_VIEW.scale : SCALE[unit.weapon.id] * look.scale;
+    const aura = unit.isAbyssHero
+      ? this.scene.add.image(0, 0, 'orb').setTint(ABYSS_HERO_VIEW.aura).setBlendMode('ADD').setDepth(2.5)
+      : look.mark ? this.scene.add.image(0, 0, look.mark).setTint(look.color).setDepth(2.5) : null;
+    const inner = unit.isAbyssHero ? this.scene.add.image(0, 0, 'orb').setTint(ABYSS_HERO_VIEW.auraInner).setBlendMode('ADD').setDepth(2.6) : null;
+    const bar = unit.isAbyssHero ? this.scene.add.graphics().setDepth(4.7) : null;
     // 멀리서도 희귀도가 보이도록 머리 위에 마름모 배지 (고급 1개, 에픽 2개, 전설 3개)
     const rank = unit.rarity > 1 ? this.scene.add.image(0, 0, `rank-${unit.rarity}`).setTint(look.color).setDepth(4.6) : null;
     const mid = this.scene.state.grid.size / 2;
     this.items.set(unit.id, {
-      body, tool, aura, rank, scale,
+      body, tool, aura, rank, scale, inner, bar, hero: !!unit.isAbyssHero, kind: look0,
       rankLift: MOTION.rankOffsetPx * look.scale,
       facing: unit.x <= mid ? 1 : -1, // 1 오른쪽, -1 왼쪽. 처음에는 덩어리 쪽을 본다
       swingLeft: 0,
@@ -73,6 +79,8 @@ export class UnitView {
     item.tool.destroy();
     item.aura?.destroy();
     item.rank?.destroy();
+    item.inner?.destroy();
+    item.bar?.destroy();
     this.items.delete(unitId);
   }
 
@@ -89,7 +97,7 @@ export class UnitView {
         item.rank?.setVisible(show);
       }
       if (item.flashLeft > 0 && (item.flashLeft -= deltaMs) <= 0) item.body.clearTint();
-      const kind = unit.weapon.id;
+      const kind = item.kind ?? unit.weapon.id;
       const x = toWorld(unit.prevX + (unit.x - unit.prevX) * alpha);
       const y = toWorld(unit.prevY + (unit.y - unit.prevY) * alpha);
 
@@ -131,6 +139,21 @@ export class UnitView {
       // 도구는 앞쪽 아래에 들고, 휘두를 때만 기운다 (왼쪽을 볼 때는 거울처럼 반대로)
       item.tool.setPosition(bx + dir * 2, by + 5).setFlipX(dir < 0).setOrigin(dir < 0 ? 0.95 : 0.05, 0.5);
       item.tool.setRotation(dir * swing).setScale(item.scale);
+      if (item.hero) this._heroExtras(item, unit, bx, by, y, time);
     }
+  }
+
+  /** 심연 영웅: 숨 쉬는 이중 오라와 머리 위 체력 막대 */
+  _heroExtras(item, unit, bx, by, y, time) {
+    const V = ABYSS_HERO_VIEW;
+    const breathe = Math.sin(time / 220 + item.phase);
+    item.aura.setPosition(bx, y + 2).setScale(item.scale * (1.5 + breathe * 0.12)).setAlpha(V.auraAlpha);
+    item.inner.setPosition(bx, by).setScale(item.scale * (0.9 - breathe * 0.08)).setAlpha(V.auraAlpha * 0.7);
+    const g = item.bar;
+    g.clear();
+    const w = TILE * 1.1;
+    const top = by - TILE * 0.95;
+    g.fillStyle(0x000000, 0.75).fillRect(bx - w / 2 - 1, top - 1, w + 2, 5);
+    g.fillStyle(V.bar, 1).fillRect(bx - w / 2, top, w * Math.max(0, unit.hp / unit.maxHp), 3);
   }
 }

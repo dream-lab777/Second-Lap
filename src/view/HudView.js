@@ -24,7 +24,7 @@ export const relicText = ({ id, star }) => RELICS[id].desc(relicMods(id, star));
 export class HudView {
   constructor({
     onSummon, onBuyRelic, onChooseRelic, onNextStage, onRetry, onLobby, onResetMastery, onToggleMute, onExportSave, onImportSave,
-    onMerge, onToggleDamage, onCycleSpeed,
+    onMerge, onToggleDamage, onCycleSpeed, onSummonHero,
   }) {
     this.onChooseRelic = onChooseRelic;
     this.onResetMastery = onResetMastery;
@@ -66,6 +66,9 @@ export class HudView {
 
     // 3합체: 병종별 버튼과 일괄 합체. 합칠 수 있을 때만 보인다
     $('merge-all').onclick = () => onMerge(null);
+    // 5C 심연 영웅 소환 · 원정 아티팩트 배지
+    $('summon-hero').onclick = () => onSummonHero?.();
+    this.shownCall = '';
     this.mergeButtons = Object.values(WEAPONS).map(({ id, name }) => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -154,9 +157,33 @@ export class HudView {
       if (fill.style.width !== width) fill.style.width = width;
     }
     this._showMerge(state);
+    this._showAbyssCall(state);
     if (state.relicOffer !== this.shownOffer) this._showOffer(state);
     if (state.relics.length !== this.shownRelics) this._showRelics(state.relics);
     this._showBosses(state.isOver ? [] : state.bosses, state.crystals.length);
+  }
+
+  // ── 5C 원정 아티팩트 배지 · 심연 영웅 소환 ─────────────
+
+  _showAbyssCall(state) {
+    const n = state.artifactList.length;
+    const show = !state.isOver && (n > 0 || !!state.abyssHeroDef);
+    const can = state.canSummonAbyssHero();
+    const key = `${show}|${n}|${state.summonCharges}|${can}|${state.abyssHeroUsed}`;
+    if (key === this.shownCall) return;
+    this.shownCall = key;
+    $('abyss-call').hidden = !show;
+    $('artifact-badge').textContent = n ? `◆ 원정 아티팩트 ${n}/8` : '';
+    $('artifact-badge').title = state.artifactList.map((a) => `${a.name} Lv.${a.level}: ${a.desc}`).join('\n');
+    const button = $('summon-hero');
+    button.hidden = !state.abyssHeroDef || (state.summonCharges <= 0 && !state.abyssHeroUsed);
+    button.disabled = !can;
+    button.querySelector('span').textContent = state.abyssHeroUsed ? '(이번 판 소환함)' : `(${state.summonCharges})`;
+  }
+
+  /** 심연 영웅 도착 알림 */
+  toastAbyssHero({ name, chargesLeft }) {
+    this._toast('#ffd23f', `심연 영웅 강림! (${name})`, `스테이지마다 1회 · 남은 소환권 ${chargesLeft}개`);
   }
 
   // ── 3합체 ────────────────────────────────────────────
@@ -383,6 +410,7 @@ export class HudView {
     const { raid } = state.stage;
     $('mastery-modal').hidden = true;
     $('merge-bar').hidden = true;
+    $('abyss-call').hidden = true;
     $('result').classList.toggle('defeat', !won);
     $('result-title').textContent = raid
       ? (won ? `${raid.name} 성공!` : '토벌 실패')

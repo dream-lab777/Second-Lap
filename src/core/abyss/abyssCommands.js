@@ -4,6 +4,8 @@ export const AbyssCommandType = {
   // 5B
   INTERACT: 'INTERACT', ENTER_PORTAL: 'ENTER_PORTAL', BUY: 'BUY', CLOSE_SHOP: 'CLOSE_SHOP',
   EQUIP_ABYSS_ITEM: 'EQUIP_ABYSS_ITEM', UNEQUIP_ABYSS_ITEM: 'UNEQUIP_ABYSS_ITEM', DISMANTLE_ABYSS_ITEM: 'DISMANTLE_ABYSS_ITEM',
+  // 5C
+  TOGGLE_LOCK_ABYSS_ITEM: 'TOGGLE_LOCK_ABYSS_ITEM', EQUIP_ABYSS_PET: 'EQUIP_ABYSS_PET', UNEQUIP_ABYSS_PET: 'UNEQUIP_ABYSS_PET',
 };
 
 /** 이동 방향 (WASD·방향키·가상 조이스틱). 길이가 1보다 크면 1로 줄인다 */
@@ -33,3 +35,11 @@ export const closeShop = () => ({ type: AbyssCommandType.CLOSE_SHOP });
 export const equipInRun = (uid) => ({ type: AbyssCommandType.EQUIP_ABYSS_ITEM, uid });
 export const unequipInRun = (slot) => ({ type: AbyssCommandType.UNEQUIP_ABYSS_ITEM, slot });
 export const dismantleInRun = (uid) => ({ type: AbyssCommandType.DISMANTLE_ABYSS_ITEM, uid });
+
+// ── 5C 펫과 장비 잠금 ─────────────────────────────────
+
+/** 탐사 중 장비 [잠금/해제] (거점 명령과 같은 규칙) */
+export const toggleLockInRun = (uid) => ({ type: AbyssCommandType.TOGGLE_LOCK_ABYSS_ITEM, uid });
+/** 탐사 중 동행 펫 바꾸기: slotIndex(0~2) 칸에 포획한 몬스터 id */
+export const equipPetInRun = (slotIndex, monsterId) => ({ type: AbyssCommandType.EQUIP_ABYSS_PET, slotIndex, monsterId });
+export const unequipPetInRun = (slotIndex) => ({ type: AbyssCommandType.UNEQUIP_ABYSS_PET, slotIndex });

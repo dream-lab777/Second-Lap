@@ -8,6 +8,7 @@ export class Projectile {
     this.id = id;
     this.weapon = shooter.weapon;
     this.rarity = shooter.rarity;
+    this.isAbyssHero = !!shooter.isAbyssHero; // 5C 심연 영웅의 마법탄 (숙련도를 쌓지 않는다)
     this.stats = damageMul === 1 ? shooter.stats : {
       ...shooter.stats,
       blockDamage: shooter.stats.blockDamage * damageMul,

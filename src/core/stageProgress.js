@@ -1,5 +1,5 @@
 import {
-  STAGES, DEFAULT_STAGE, THEMES, THEME_CYCLE, STAGE_SCALING, BOSS_WAVES, MAP_SIZES, SILHOUETTES, SILHOUETTE_CYCLE, RAIDS,
+  STAGES, DEFAULT_STAGE, THEMES, THEME_CYCLE, STAGE_SCALING, HARD_SCALING, BOSS_WAVES, MAP_SIZES, SILHOUETTES, SILHOUETTE_CYCLE, RAIDS,
 } from '../data/stages.js';
 
 /**
@@ -10,15 +10,36 @@ import {
 export function stageInfo(number) {
   const stage = Number.isInteger(number) && number > 0 ? number : 1;
   const step = stage - 1;
+  const scale = stageScaling(stage);
   return {
     number: stage,
     theme: THEMES[THEME_CYCLE[step % THEME_CYCLE.length]],
-    blockHpMul: 1 + STAGE_SCALING.blockHpPerStage * step,
-    monsterHpMul: 1 + STAGE_SCALING.monsterHpPerStage * step,
-    monsterDamageMul: 1 + STAGE_SCALING.monsterDamagePerStage * step,
+    ...scale,
     bosses: BOSS_WAVES.filter(({ every, offset }) => stage % every === offset).flatMap((wave) => wave.monsters),
     map: mapLayout(stage),
     raid: null,
+  };
+}
+
+/**
+ * 스테이지 체력·피해 배율. 1스테이지 = ×1, 한 스테이지마다 STAGE_SCALING만큼 더한다.
+ * HARD_SCALING.from을 넘으면 넘은 스테이지 수만큼 (1 + 값)을 거듭 곱한다 (MVP 5C 고난도)
+ * turretHpMul·turretDamageMul: 레이저 포탑 체력·광선 배율 (20스테이지까지는 블록 체력·몬스터 피해 배율과 같다)
+ */
+export function stageScaling(number) {
+  const stage = Number.isInteger(number) && number > 0 ? number : 1;
+  const step = stage - 1;
+  const S = STAGE_SCALING;
+  const H = HARD_SCALING;
+  const hard = Math.max(0, stage - H.from);
+  const blockLinear = 1 + S.blockHpPerStage * step;
+  const damageLinear = 1 + S.monsterDamagePerStage * step;
+  return {
+    blockHpMul: blockLinear * (1 + H.blockHpPerStage) ** hard,
+    monsterHpMul: (1 + S.monsterHpPerStage * step) * (1 + H.monsterHpPerStage) ** hard,
+    monsterDamageMul: damageLinear * (1 + H.monsterDamagePerStage) ** hard,
+    turretHpMul: blockLinear * (1 + H.turretPerStage) ** hard,
+    turretDamageMul: damageLinear * (1 + H.turretPerStage) ** hard,
   };
 }
 

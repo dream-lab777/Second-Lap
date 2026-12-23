@@ -64,7 +64,8 @@ describe('숙련도 지표 (3단계)', () => {
     // 검/방패 200회 = Lv.2(160)와 Lv.3(340) 사이 2/9 지점
     const { needs } = MASTERY.sword;
     expect(moved.sword).toBe(Math.round(needs[1] + (40 / 180) * (needs[2] - needs[1])));
-    expect(moved.hammer).toBe(18000);
+    // 망치 최고 기준을 넘긴 누적치는 비율로 옮긴다 (5C 기준 10,500 × 1.5)
+    expect(moved.hammer).toBe(MASTERY.hammer.needs.at(-1) * 1.5);
   });
 });
 

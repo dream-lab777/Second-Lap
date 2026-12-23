@@ -2,6 +2,7 @@
 export const CommandType = {
   SUMMON: 'SUMMON', RALLY: 'RALLY', CLEAR_RALLY: 'CLEAR_RALLY',
   BUY_RELIC: 'BUY_RELIC', CHOOSE_RELIC: 'CHOOSE_RELIC', RESET_MASTERY: 'RESET_MASTERY', MERGE: 'MERGE',
+  SUMMON_ABYSS_HERO: 'SUMMON_ABYSS_HERO',
 };
 
 /** 무기와 희귀도는 무작위 */
@@ -15,6 +16,8 @@ export const chooseRelic = (relicId) => ({ type: CommandType.CHOOSE_RELIC, relic
 export const resetMastery = () => ({ type: CommandType.RESET_MASTERY });
 /** 3합체. weaponId를 주면 그 병종만, null이면 모든 병종을 되는 만큼 (일괄 합체) */
 export const mergeUnits = (weaponId = null) => ({ type: CommandType.MERGE, weaponId });
+/** 5C [심연 영웅 소환]: 소환권 1개로 스테이지당 한 번 심연 영웅을 부른다 */
+export const summonAbyssHero = () => ({ type: CommandType.SUMMON_ABYSS_HERO });
 
 // 로비 대장간 입력. core/forgeLogic.js의 applyForgeCommand()에 전달한다
 export const ForgeCommandType = {

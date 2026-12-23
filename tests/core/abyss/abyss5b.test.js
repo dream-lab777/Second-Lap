@@ -105,13 +105,13 @@ describe('장착·해제·분해와 스탯 반영', () => {
     expect(applyAbyssHubCommand(r.profile, dismantleAbyssItem(a)).ok).toBe(false);
   });
 
-  it('가방이 가득 차면(장착 제외 40개) 새 장비를 바로 정수로 분해한다', () => {
+  it('가방이 가득 차면(장착 제외 40개) 새 장비가 가장 낮은 등급이면 바로 정수로 분해한다', () => {
     const p = defaultAbyss();
     for (let i = 0; i < ABYSS_EQUIP_RULES.bagMax; i++) addEquipment(p, item());
     expect(bagCount(p.equipment)).toBe(ABYSS_EQUIP_RULES.bagMax);
-    const extra = item({ tier: 3 });
+    const extra = item({ tier: 1 });
     const r = addEquipment(p, extra);
-    expect(r).toEqual({ uid: null, dismantled: dismantleValue(extra) });
+    expect(r).toMatchObject({ uid: null, dismantled: dismantleValue(extra), dismantledItem: extra });
     expect(p.essence).toBe(dismantleValue(extra));
     expect(p.equipment.inventory).toHaveLength(ABYSS_EQUIP_RULES.bagMax);
   });
@@ -124,7 +124,7 @@ describe('장착·해제·분해와 스탯 반영', () => {
       expect(r.ok).toBe(true);
       expect(r.profile.upgrades[key]).toBe(1);
     }
-    expect(applyAbyssHubCommand(p, buyUpgrade('petSlots')).ok).toBe(false); // 5C
+    expect(applyAbyssHubCommand(p, buyUpgrade('petSlots')).ok).toBe(true); // 5C에서 열림
   });
 });
 

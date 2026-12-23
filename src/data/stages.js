@@ -134,6 +134,20 @@ export const STAGE_SCALING = {
 };
 
 /**
+ * 고난도 구간 (MVP 5C). from 스테이지를 넘으면 위 직선 배율에 스테이지마다 (1 + 값)을 거듭 곱한다.
+ * 1~20스테이지는 바뀌지 않는다. 예: 25스테이지 블록 체력 = 직선 배율 × 1.14^5
+ * 포탑 체력·공격력은 블록·몬스터 대신 turretPerStage로 키운다
+ * (목표: 아티팩트 8종 + 심연 영웅 소환 + 대장간 보스 +8 장비로 25~30스테이지가 도전 목표가 되게)
+ */
+export const HARD_SCALING = {
+  from: 20,
+  blockHpPerStage: 0.14,
+  monsterHpPerStage: 0.16,
+  monsterDamagePerStage: 0.09,
+  turretPerStage: 0.12,
+};
+
+/**
  * 보스 등장 규칙. 코어와 맞닿은 블록이 처음 노출될 때 나온다.
  * every 스테이지마다, offset번째 스테이지에서 (5, 15, 25... / 10, 20, 30...)
  */

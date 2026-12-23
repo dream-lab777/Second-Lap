@@ -32,7 +32,7 @@ export function rollAbyssEquipment(rng, { depth = 0, tier = 1, slot = null, base
     const v = (lo + rng() * (hi - lo)) * T.affixMul;
     affixes[key] = round3(key.endsWith('Mul') ? 1 + v : v);
   }
-  return { base: id, slot: def.slot, tier: t, depth: d, stats, affixes };
+  return { base: id, slot: def.slot, tier: t, depth: d, stats, affixes, locked: false };
 }
 
 /** 장비 이름 (희귀도 포함) */
@@ -57,7 +57,10 @@ export function cleanEquipmentItem(raw) {
     const v = raw.affixes?.[key];
     if (Number.isFinite(v) && v > 0) affixes[key] = round3(v);
   }
-  return { uid: raw.uid, base: raw.base, slot: def.slot, tier, depth: Math.max(0, Math.floor(Number(raw.depth) || 0)), stats, affixes };
+  return {
+    uid: raw.uid, base: raw.base, slot: def.slot, tier, depth: Math.max(0, Math.floor(Number(raw.depth) || 0)), stats, affixes,
+    locked: raw.locked === true, // 5C [잠금]. 5B 세이브에는 없으므로 false
+  };
 }
 
 /**
@@ -114,19 +117,33 @@ export function equipmentBonus(equipment) {
   return { points, ...acc };
 }
 
+/** 자동 분해 순서: 희귀도가 낮은 것, 같으면 깊이가 얕은 것, 같으면 먼저 얻은 것(uid 작은 것)부터 */
+const autoDismantleOrder = (a, b) => a.tier - b.tier || a.depth - b.depth || (a.uid ?? Infinity) - (b.uid ?? Infinity);
+
 /**
- * 장비를 가방에 넣는다 (profile을 바꾼다). 가방이 가득 차면 바로 정수로 분해한다
- * @returns {{ uid: number|null, dismantled: number }}
+ * 장비를 가방에 넣는다 (profile을 바꾼다).
+ * 가방이 가득 차면(5C) 잠기지 않은 가방 장비와 새 장비 중 가장 낮은 등급·깊이 하나를 정수로 분해한다.
+ * 장착 중인 장비와 잠긴 장비는 분해하지 않는다. 새 장비가 가장 낮으면 새 장비를 분해한다
+ * @returns {{ uid: number|null, dismantled: number, dismantledItem: object|null }}
+ *   uid: 새 장비가 가방에 들어간 uid (분해됐으면 null), dismantled: 받은 정수, dismantledItem: 분해된 장비
  */
 export function addEquipment(profile, item) {
-  if (bagCount(profile.equipment) >= ABYSS_EQUIP_RULES.bagMax) {
-    const gain = dismantleValue(item);
+  const eq = profile.equipment;
+  if (bagCount(eq) >= ABYSS_EQUIP_RULES.bagMax) {
+    const on = new Set(ABYSS_EQUIP_SLOT_IDS.map((s) => eq[s]));
+    const victims = eq.inventory.filter((it) => !on.has(it.uid) && !it.locked);
+    const victim = [...victims, item].sort(autoDismantleOrder)[0];
+    const gain = dismantleValue(victim);
     profile.essence += gain;
-    return { uid: null, dismantled: gain };
+    if (victim === item) return { uid: null, dismantled: gain, dismantledItem: item };
+    eq.inventory = eq.inventory.filter((it) => it !== victim);
+    const uid = profile.nextEquipId++;
+    eq.inventory.push({ ...item, uid, locked: !!item.locked });
+    return { uid, dismantled: gain, dismantledItem: victim };
   }
   const uid = profile.nextEquipId++;
-  profile.equipment.inventory.push({ ...item, uid });
-  return { uid, dismantled: 0 };
+  eq.inventory.push({ ...item, uid, locked: !!item.locked });
+  return { uid, dismantled: 0, dismantledItem: null };
 }
 
 /** 희귀도 범위 [lo, hi]에서 낮은 쪽이 잘 나오게 고른다 (weights는 앞이 낮은 등급) */

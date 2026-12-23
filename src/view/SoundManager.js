@@ -229,4 +229,22 @@ const RECIPES = {
     s.tone(t + 0.05, { freq: 600, slide: 1800, ms: 600, type: 'triangle', gain: 0.06 });
     s.hiss(t, { ms: 850, filter: 'bandpass', freq: 3000, slide: 300, q: 2, gain: 0.25 });
   } },
+  // 5C 포획 성공: 통통 튀는 올림 아르페지오 + 반짝임
+  capture: { ms: 800, make: (s, t) => {
+    s.notes(t, [semi(0), semi(7), semi(12), semi(16)], { stepMs: 70, ms: 180, type: 'square', gain: 0.06 });
+    s.tone(t + 0.3, { freq: semi(24), ms: 450, type: 'triangle', gain: 0.12 });
+    s.tone(t + 0.36, { freq: semi(28), ms: 380, type: 'sine', gain: 0.07 });
+  } },
+  // 5C 초음파 박쥐 펄스: 높은 핑이 퍼진다
+  pulse: { ms: 500, make: (s, t) => {
+    s.tone(t, { freq: 2600, slide: 1800, ms: 120, type: 'sine', gain: 0.05 });
+    s.tone(t + 0.14, { freq: 2600, slide: 1800, ms: 260, type: 'sine', gain: 0.025 });
+  } },
+  // 5C 심연 영웅 도착: 소용돌이 + 묵직한 착지 + 금빛 화음
+  heroArrive: { ms: 1400, make: (s, t) => {
+    s.tone(t, { freq: 180, slide: 900, ms: 500, type: 'sawtooth', gain: 0.05 });
+    s.hiss(t, { ms: 550, filter: 'bandpass', freq: 600, slide: 3200, q: 1.5, gain: 0.2 });
+    s.tone(t + 0.5, { freq: 70, slide: 40, ms: 350, type: 'sine', gain: 0.35 });
+    s.notes(t + 0.55, [semi(-5), semi(0), semi(4), semi(7), semi(12)], { stepMs: 60, ms: 600, type: 'triangle', gain: 0.12 });
+  } },
 };

@@ -3,11 +3,13 @@ import { walkDistances } from './pathfinding.js';
 
 /** 둥지에서 나온 몬스터 또는 보스 한 마리. 체력과 피해는 스테이지 배율을 곱해 정한다 */
 export class Monster extends Mover {
-  constructor({ id, def, x, y, rng, hpMul = 1, damageMul = 1 }) {
+  /** speedMul: 5C [수정 그물] 같은 판 전체 이동 배율 */
+  constructor({ id, def, x, y, rng, hpMul = 1, damageMul = 1, speedMul = 1 }) {
     super({ id, x, y, hp: def.hp * hpMul });
     this.def = def; // monsters.js의 정의 객체
     this.damage = def.damage * damageMul;
     this.isBoss = !!def.boss;
+    this.speedMul = speedMul;
     this.prey = null; // 쫓는 소인
     this.cooldown = rng() * def.attackIntervalSec;
     this.slowLeft = 0;
@@ -19,7 +21,7 @@ export class Monster extends Mover {
   }
 
   get speed() {
-    return this.def.speed * (this.slowLeft > 0 ? this.slowMul : 1);
+    return this.def.speed * this.speedMul * (this.slowLeft > 0 ? this.slowMul : 1);
   }
 
   slow({ mul, sec }) {

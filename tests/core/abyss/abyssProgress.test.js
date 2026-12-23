@@ -229,12 +229,12 @@ describe('환생', () => {
     expect(applyAbyssHubCommand(hidden, changeClass('voidbreaker')).ok).toBe(true);
   });
 
-  it('정수 특성 구매와 잠긴 특성', () => {
+  it('정수 특성 구매 (5C부터 동행 펫 슬롯도 열림)', () => {
     const p = { ...defaultAbyss(), essence: 100 };
     const r = applyAbyssHubCommand(p, buyUpgrade('visionLevel'));
     expect(r.profile).toMatchObject({ essence: 70 });
     expect(heroStats(r.profile).vision).toBe(6);
-    expect(applyAbyssHubCommand(p, buyUpgrade('petSlots')).ok).toBe(false);
+    expect(applyAbyssHubCommand(p, buyUpgrade('petSlots')).ok).toBe(true); // 5C에서 열림
   });
 });
 

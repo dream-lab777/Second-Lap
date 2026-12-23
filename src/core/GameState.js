@@ -16,6 +16,7 @@ import { MASTERY } from '../data/mastery.js';
 import { RELICS, RELIC_CHOICES, RELIC_SHOP } from '../data/relics.js';
 import { DROPS } from '../data/materials.js';
 import { TURRETS } from '../data/turrets.js';
+import { RUNES } from '../data/runes.js';
 import { CORE_HINT, RAID_PHASES } from '../data/stages.js';
 import {
   TICK_MS, START_SHARDS, START_UNITS, UNIT_CAP, BLOCK_TYPES, RALLY_CLEAR_RADIUS, COMBAT, RARITIES, MERGE,
@@ -29,6 +30,14 @@ const DIR8 = [...DIR4, [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
 /** 타격 이벤트에 싣는 연출 정보. attacker는 소인 또는 투사체 */
 const vfxOf = ({ weapon, stats }) => ({ weaponId: weapon.id, vfxTier: stats.vfxTier, vfxElement: stats.vfxElement });
+
+/** 심연 아티팩트 판 규칙 보정의 기본값 (아티팩트가 없을 때) */
+const NO_ARTIFACT_FIELD = Object.freeze({
+  coreHintRadiusAdd: 0, buriedHintRadius: 0, monsterSpeedMul: 1, runeChanceAdd: 0, chillRelief: 0, ventDamageMul: 1,
+});
+
+/** 룬 드롭인지 (data/runes.js의 룬, 테마 룬) */
+const isRuneDrop = (id) => id === 'theme.rune' || !!RUNES[id];
 
 /** 몬스터의 몸집까지 더한, 공격이 닿는 거리 */
 const reachTo = (reach, monster) => reach + (monster.def.bodyRadius ?? 0);
@@ -44,10 +53,12 @@ export class GameState {
    * grid를 주면 스테이지 생성을 건너뛴다 (테스트용). mastery는 이전 판까지의 숙련도 누적 점수
    * stage를 생략하면 스테이지 번호에 맞는 맵(크기·실루엣·포탑 수)을 쓴다 (stageProgress.mapLayout)
    * raid: 보스 토벌전 id (data/stages.js의 RAIDS). 주면 스테이지 대신 토벌전 경기장으로 시작한다
+   * artifacts: 5C 심연 아티팩트 (core/abyss/abyssPets.js artifactBonus(captured)의 결과). 없으면 없음
+   * abyssHero: 5C 원정에 부를 심연 영웅 요약 (core/abyssHero.js buildAbyssHero). summonCharges: 보유 소환권 수
    */
   constructor({
     stage, stageNumber = 1, grid, seed = 1, startUnits = START_UNITS, startShards,
-    equipment = EMPTY_EQUIPMENT, mastery = {}, raid = null,
+    equipment = EMPTY_EQUIPMENT, mastery = {}, raid = null, artifacts = null, abyssHero = null, summonCharges = 0,
   }) {
     this.rng = createRng(seed);
     this.stage = (raid && raidInfo(raid)) || stageInfo(stageNumber);
@@ -63,9 +74,18 @@ export class GameState {
     this.relics = []; // 얻은 유물 { id, star }. 같은 유물을 여러 번 얻으면 그만큼 들어 있다
     this.relicsBought = 0;
     this.equipment = equipment;
+    // 5C 심연 아티팩트: sources는 유물·장비처럼 스탯에 합치고, field는 판 규칙(탐지·기믹·드롭)에 쓴다
+    this.artifacts = artifacts?.sources ?? [];
+    this.artifactList = artifacts?.list ?? [];
+    this.artifactField = { ...NO_ARTIFACT_FIELD, ...(artifacts?.field ?? {}) };
     this.globals = calcGlobalStats(this);
     const { gimmick } = this.stage.theme;
-    this.fieldMods = gimmick?.type === 'chill' ? [{ appliesTo: gimmick.appliesTo, mods: gimmick.mods }] : [];
+    this.fieldMods = gimmick?.type === 'chill' ? [{ appliesTo: gimmick.appliesTo, mods: relieve(gimmick.mods, this.artifactField.chillRelief) }] : [];
+    // 5C 원정 [심연 영웅 소환]: 스테이지당 1회
+    this.abyssHeroDef = abyssHero;
+    this.summonCharges = Number.isInteger(summonCharges) && summonCharges > 0 ? summonCharges : 0;
+    this.abyssHeroUsed = false;
+    this.abyssHero = null; // 소환된 영웅 소인
     this.rally = null; // { x, y }
     this.relicOffer = null; // 고르기를 기다리는 유물 [{ id, star }]. 있는 동안 시간이 멈춘다
     this.offerIsFree = false;
@@ -79,9 +99,17 @@ export class GameState {
     this._gimmickSec = 0;
     this._coreRing = coreRing(this.grid);
     this._bossesDue = this.stage.bosses.length > 0 && !raidDef;
-    this.turrets = this.grid.blocks.filter((b) => b && BLOCK_TYPES[b.type].turret).map((block) => new Turret({
-      id: 0, block, def: TURRETS[BLOCK_TYPES[block.type].turret], damageMul: this.stage.monsterDamageMul,
-    }));
+    // 포탑 체력은 블록 체력 배율로 만들어졌다. 21스테이지부터는 포탑 배율로 바꿔 끼운다 (MVP 5C)
+    const turretHpFix = (this.stage.turretHpMul ?? this.stage.blockHpMul) / this.stage.blockHpMul;
+    this.turrets = this.grid.blocks.filter((b) => b && BLOCK_TYPES[b.type].turret).map((block) => {
+      if (turretHpFix !== 1) {
+        block.maxHp *= turretHpFix;
+        block.hp = block.maxHp;
+      }
+      return new Turret({
+        id: 0, block, def: TURRETS[BLOCK_TYPES[block.type].turret], damageMul: this.stage.turretDamageMul ?? this.stage.monsterDamageMul,
+      });
+    });
     this.coreCenter = this.grid.coreCenter ?? centerOf(this.grid, 'core');
     this.coreRevealed = false; // 코어 블록이 하나라도 노출됐는지
     this._hintSec = 0;
@@ -97,6 +125,9 @@ export class GameState {
     this._events = [];
     this._accumulatorMs = 0;
     this.crystals = []; // 토벌전 동력 수정 블록 (MVP 4.5C). 하나라도 있으면 보스 피해 감소
+    // 5C 초음파 탐지: 아직 묻혀 있는 유물·포탑 블록 (부서진 블록 근처면 한 번 미리 알린다)
+    this._buried = this.artifactField.buriedHintRadius > 0
+      ? this.grid.blocks.filter((b) => b && (b.type === 'relic' || BLOCK_TYPES[b.type].turret)) : [];
     this.raidPhase = 0; // 지나간 토벌전 페이즈 수 (RAID_PHASES.thresholds)
     for (const t of this.turrets) t.id = this._nextId++;
 
@@ -164,6 +195,7 @@ export class GameState {
       case CommandType.RALLY: return this._setRally(cmd);
       case CommandType.CLEAR_RALLY: return this._clearRally();
       case CommandType.MERGE: return this._merge(cmd.weaponId ?? null);
+      case CommandType.SUMMON_ABYSS_HERO: return this._summonAbyssHero();
       default: return false;
     }
   }
@@ -225,6 +257,7 @@ export class GameState {
 
   _stepUnit(unit, dtSec) {
     if (!unit.alive || this.isOver) return;
+    if (unit.abyssSkills) this._stepAbyssHeroSkills(unit, dtSec);
     // 틱보다 잘게 줄어든 공격 간격도 반영되도록 남은 시간을 다음 공격으로 넘긴다
     unit.cooldown = Math.max(-dtSec, unit.cooldown - dtSec);
     unit.repathLeft -= dtSec;
@@ -446,6 +479,7 @@ export class GameState {
   _damageArea(center, radius, ratio, attacker, skip = null) {
     const { blockDamage, monsterDamage } = attacker.stats;
     const reach = radius + COMBAT.splashPad;
+    ratio *= attacker.stats.areaDamageMul ?? 1; // 5C [불씨 세례] 광역·폭발 피해
     // 이번 타격으로 둥지에서 막 나온 몬스터는 맞지 않도록 먼저 고른다
     const caught = this.monsters.filter((m) => m !== skip
       && Math.abs(m.x - center.x) <= reachTo(reach, m) && Math.abs(m.y - center.y) <= reachTo(reach, m));
@@ -489,10 +523,11 @@ export class GameState {
     this.blocksDestroyed++;
     this._gainShards(type.shards);
     if (this.rng() < attacker.stats.bonusShardChance) this.shards += 1;
-    this._train(attacker.weapon.id, 'blocks');
+    this._trainBy(attacker, 'blocks');
     if (layer === 'mid') this._rollDrops(DROPS.midBlock, block);
     if (block.type === 'relic') this._rollDrops(DROPS.relicBlock, block);
     this._noteCoreDig(block);
+    if (this._buried.length) this._buriedHint(block);
     const { breakChainChance, blockDamage, shatter } = attacker.stats;
     if (breakChainChance > 0) this._chain(attacker, block, breakChainChance, blockDamage);
     if (shatter && !this._shattering) this._shatter(attacker, block, shatter);
@@ -542,14 +577,14 @@ export class GameState {
     this._damageNumber(monster, dealt, attacker, monster.isBoss, `m${monster.id}`);
     if (attacker.stats.slow) monster.slow(attacker.stats.slow);
     if (attacker.stats.stun) this._stun(monster, attacker);
-    this._train(attacker.weapon.id, 'monsterDamage', dealt);
+    this._trainBy(attacker, 'monsterDamage', dealt);
     if (monster.alive) return;
 
     this.monstersKilled++;
     if (monster.isBoss) this.bossesKilled++;
     this._events.push({ type: 'monsterDied', monster });
     this._gainShards(monster.def.shards);
-    this._train(attacker.weapon.id, 'kills');
+    this._trainBy(attacker, 'kills');
     // 토벌전 보스는 처치 드롭 대신 클리어 보상(RAIDS.drops)을 준다
     if (!(this.isRaid && monster.isBoss)) this._rollDrops(DROPS.monsters[monster.def.id] ?? [], monster);
     if (attacker instanceof Unit) attacker.heal(attacker.stats.healOnKill);
@@ -730,7 +765,9 @@ export class GameState {
 
   /** 드롭 목록을 굴려 이번 판 전리품에 더한다. at은 떨어진 위치(블록·몬스터) 또는 null */
   _rollDrops(table, at) {
-    for (const { id, chance, count = 1 } of table) {
+    for (const { id, chance: base, count = 1 } of table) {
+      // 5C [수정 그물] 룬 드롭 확률 +%p
+      const chance = isRuneDrop(id) && base < 1 ? Math.min(1, base + this.artifactField.runeChanceAdd) : base;
       if (chance < 1 && this.rng() >= chance) continue;
       const realId = id === 'theme.material' ? this.stage.theme.material : id === 'theme.rune' ? this.stage.theme.rune : id;
       this.loot[realId] = (this.loot[realId] ?? 0) + count;
@@ -760,6 +797,7 @@ export class GameState {
         rng: this.rng,
         hpMul: this.stage.monsterHpMul,
         damageMul: this.stage.monsterDamageMul,
+        speedMul: this.artifactField.monsterSpeedMul,
       });
       this.monsters.push(m);
       spawned.push(m);
@@ -889,7 +927,7 @@ export class GameState {
         return;
       }
       this._events.push({ type: 'turretFired', turret, x: target.x, y: target.y });
-      this._damageUnit(target, turret.damage, turret);
+      this._damageUnit(target, turret.damage * (target.stats.turretDamageTakenMul ?? 1), turret);
       return;
     }
     turret.cooldown = Math.max(0, turret.cooldown - dtSec);
@@ -925,10 +963,26 @@ export class GameState {
 
   // ── 코어 탐지 신호 ────────────────────────────────────
 
+  /** 코어 탐지 반경 (5C [초음파 탐지]로 넓어진다) */
+  get coreHintRadius() {
+    return CORE_HINT.radius + this.artifactField.coreHintRadiusAdd;
+  }
+
+  /** 5C [초음파 탐지]: 부순 블록 근처에 묻힌 유물·포탑이 있으면 한 번 미리 알린다 */
+  _buriedHint(block) {
+    const R = this.artifactField.buriedHintRadius;
+    const found = this._buried.filter((b) => b.hp > 0 && Math.hypot(b.x - block.x, b.y - block.y) <= R);
+    if (!found.length) return;
+    this._buried = this._buried.filter((b) => b.hp > 0 && !found.includes(b));
+    for (const b of found) {
+      this._events.push({ type: 'buriedHint', x: b.x, y: b.y, kind: b.type === 'relic' ? 'relic' : 'turret' });
+    }
+  }
+
   /** 코어 근처(CORE_HINT.radius칸 안)에서 블록이 부서지면 기억해 둔다 */
   _noteCoreDig(block) {
     if (this.coreRevealed || !this.coreCenter) return;
-    if (Math.hypot(block.x - this.coreCenter.x, block.y - this.coreCenter.y) <= CORE_HINT.radius) this._hintFrom = { x: block.x, y: block.y };
+    if (Math.hypot(block.x - this.coreCenter.x, block.y - this.coreCenter.y) <= this.coreHintRadius) this._hintFrom = { x: block.x, y: block.y };
   }
 
   /** everySec마다: 코어 근처를 부쉈거나 파고 있는 소인이 있으면 코어 쪽을 가리키는 신호 */
@@ -941,7 +995,7 @@ export class GameState {
     let from = this._hintFrom;
     if (!from) {
       const digger = this.units.find((u) => u.alive && u.attacking && u.target
-        && Math.hypot(u.target.x - c.x, u.target.y - c.y) <= CORE_HINT.radius);
+        && Math.hypot(u.target.x - c.x, u.target.y - c.y) <= this.coreHintRadius);
       if (digger) from = { x: digger.target.x, y: digger.target.y };
     }
     this._hintFrom = null;
@@ -993,13 +1047,19 @@ export class GameState {
       if (vent.leftSec > READY) continue;
       this._events.push({ type: 'ventErupted', x: vent.x, y: vent.y, radius });
       for (const u of this.units) {
-        if (u.alive && u.distanceTo(vent) <= radius) this._damageUnit(u, damage * this.stage.monsterDamageMul, null);
+        if (u.alive && u.distanceTo(vent) <= radius) this._damageUnit(u, damage * this.stage.monsterDamageMul * this.artifactField.ventDamageMul, null);
       }
     }
     this.vents = this.vents.filter((v) => v.leftSec > READY);
   }
 
   // ── 성장 ─────────────────────────────────────────────
+
+  /** 공격한 소인(또는 그 마법탄)의 무기 숙련도. 심연 영웅은 숙련도를 쌓지 않는다 */
+  _trainBy(attacker, kind, amount = 1) {
+    if (attacker.isAbyssHero) return;
+    this._train(attacker.weapon.id, kind, amount);
+  }
 
   _train(weaponId, kind, amount = 1) {
     const before = this.mastery.level(weaponId);
@@ -1048,12 +1108,101 @@ export class GameState {
   _statsFor(weapon, rarity) {
     return calcUnitStats({
       weapon, rarity, masteryLevel: this.mastery.level(weapon.id), relics: this.relics, equipment: this.equipment,
-      fieldMods: this.fieldMods,
+      fieldMods: this.fieldMods, artifacts: this.artifacts,
     });
   }
 
   _refreshStats() {
-    for (const u of this.units) if (u.alive) u.setStats(this._statsFor(u.weapon, u.rarity));
+    for (const u of this.units) {
+      if (!u.alive) continue;
+      u.setStats(u.isAbyssHero ? this._abyssHeroStats() : this._statsFor(u.weapon, u.rarity));
+    }
+  }
+
+  // ── 심연 영웅 소환 (MVP 5C) ───────────────────────────
+
+  /** 소환할 수 있는지: 영웅 정보가 있고, 소환권이 있고, 이 판에 아직 부르지 않았다 */
+  canSummonAbyssHero() {
+    return !!this.abyssHeroDef && this.summonCharges > 0 && !this.abyssHeroUsed && !this.isOver && !this.isPaused;
+  }
+
+  /** 심연 영웅 스탯: 틀 병종 전설 소인(숙련도·유물·장비·아티팩트 포함) × 체급 power */
+  _abyssHeroStats() {
+    const def = this.abyssHeroDef;
+    const weapon = WEAPONS[def.template];
+    const base = this._statsFor(weapon, RARITIES.length);
+    const k = def.power;
+    return {
+      ...base,
+      maxHp: base.maxHp * k, blockDamage: base.blockDamage * k, monsterDamage: base.monsterDamage * k, shield: base.shield * k,
+      vfxTier: Math.max(base.vfxTier, 4),
+    };
+  }
+
+  /**
+   * 소환권 1개를 쓰고(영구 차감은 씬이 세이브에 반영) 심연 영웅을 부른다.
+   * 집결 핑이 있으면 핑에서 가장 가까운 빈칸, 없으면 덩어리 바깥 원 위에서 내려온다. 소인 상한과 무관
+   */
+  _summonAbyssHero() {
+    if (!this.canSummonAbyssHero()) return false;
+    const def = this.abyssHeroDef;
+    this.summonCharges -= 1;
+    this.abyssHeroUsed = true;
+    const spot = this._heroSpot();
+    const weapon = WEAPONS[def.template];
+    const unit = new Unit({ id: this._nextId++, weapon, rarity: RARITIES.length, stats: this._abyssHeroStats(), x: spot.x, y: spot.y, rng: this.rng });
+    unit.isAbyssHero = true;
+    unit.heroClass = def.classId;
+    unit.heroBody = def.body;
+    unit.shield = unit.stats.shield;
+    unit.abyssSkills = def.skills.map((sk) => ({ ...sk, leftSec: sk.cooldownSec * 0.5 }));
+    this.units.push(unit);
+    this.abyssHero = unit;
+    this._events.push({ type: 'unitSpawned', unit });
+    this._events.push({ type: 'abyssHeroSummoned', unit, x: spot.x, y: spot.y, name: def.className, chargesLeft: this.summonCharges });
+    return true;
+  }
+
+  /** 소환 자리: 집결 핑 근처 빈칸(가까운 순) → 없으면 바깥 원 위 */
+  _heroSpot() {
+    const mid = (this.grid.size - 1) / 2;
+    if (this.rally) {
+      const { x: rx, y: ry } = this.rally;
+      let best = null;
+      let bestD = Infinity;
+      for (let y = 0; y < this.grid.size; y++) {
+        for (let x = 0; x < this.grid.size; x++) {
+          if (!this.grid.isOpen(x, y)) continue;
+          const d = Math.hypot(x - rx, y - ry);
+          if (d < bestD) {
+            bestD = d;
+            best = { x, y };
+          }
+        }
+      }
+      if (best) return best;
+    }
+    const angle = this.rng() * Math.PI * 2;
+    return { x: mid + Math.cos(angle) * mid, y: mid + Math.sin(angle) * mid };
+  }
+
+  /** 6소켓 Q/E: 재사용 대기마다 지금 노리는 몬스터(없으면 블록) 둘레에 광역 타격 */
+  _stepAbyssHeroSkills(unit, dtSec) {
+    const aim = (unit.foe?.alive && unit.foe) || (unit.target?.hp > 0 && unit.target) || null;
+    for (const sk of unit.abyssSkills) {
+      sk.leftSec -= dtSec;
+      if (sk.leftSec > 0 || !aim) continue;
+      const reach = (unit.stats.range || COMBAT.meleeReach) + sk.radius + 1;
+      if (unit.distanceTo(aim) > reach + (aim.def?.bodyRadius ?? 0)) continue;
+      sk.leftSec = sk.cooldownSec;
+      this._events.push({
+        type: 'abyssHeroSkill', unitId: unit.id, slot: sk.slot, name: sk.name, gemId: sk.gemId, element: sk.element,
+        x: aim.x, y: aim.y, fromX: unit.x, fromY: unit.y, radius: sk.radius,
+      });
+      this._strongHit = true;
+      this._damageArea(aim, sk.radius, sk.ratio, unit);
+      this._strongHit = false;
+    }
   }
 
   // ── 소환과 집결 ──────────────────────────────────────
@@ -1099,7 +1248,7 @@ export class GameState {
     for (const id of Object.keys(WEAPONS)) {
       let n = 0;
       for (let r = 1; r < RARITIES.length; r++) {
-        n += Math.floor(this.units.filter((u) => u.alive && u.weapon.id === id && u.rarity === r).length / MERGE.count);
+        n += Math.floor(this.units.filter((u) => u.alive && !u.isAbyssHero && u.weapon.id === id && u.rarity === r).length / MERGE.count);
       }
       out[id] = n;
     }
@@ -1122,7 +1271,7 @@ export class GameState {
     for (const id of ids) {
       for (let rarity = 1; rarity < RARITIES.length; rarity++) {
         for (;;) {
-          const group = this.units.filter((u) => u.alive && u.weapon.id === id && u.rarity === rarity);
+          const group = this.units.filter((u) => u.alive && !u.isAbyssHero && u.weapon.id === id && u.rarity === rarity);
           if (group.length < MERGE.count) break;
           // 가장 오래된 소인과 그에게 가장 가까운 소인들을 묶는다
           const [anchor, ...rest] = group.sort((a, b) => a.id - b.id);
@@ -1166,6 +1315,12 @@ export class GameState {
   _redirectAll() {
     for (const unit of this.units) this._release(unit);
   }
+}
+
+/** [한기] 같은 페널티 보정을 relief 비율만큼 덜어 낸다 (1에서 벗어난 몫을 줄인다) */
+function relieve(mods, relief) {
+  if (!(relief > 0)) return mods;
+  return Object.fromEntries(Object.entries(mods).map(([k, v]) => [k, typeof v === 'number' && k.endsWith('Mul') ? 1 + (v - 1) * (1 - relief) : v]));
 }
 
 /** 점 p와 목록 중 가장 가까운 점까지의 거리 */

@@ -1,13 +1,16 @@
 import Phaser from 'phaser';
 import { GameState } from '../core/GameState.js';
-import { summon, rallyAt, clearRally, buyRelic, chooseRelic, resetMastery, mergeUnits } from '../core/commands.js';
+import { summon, rallyAt, clearRally, buyRelic, chooseRelic, resetMastery, mergeUnits, summonAbyssHero } from '../core/commands.js';
+import { cleanAbyss } from '../core/abyss/abyssProfile.js';
+import { artifactBonus } from '../core/abyss/abyssPets.js';
+import { buildAbyssHero } from '../core/abyssHero.js';
 import { cleanProgress, afterRun, afterRaid, chooseStage, addLoot } from '../core/metaProgress.js';
 import { cleanForge, buildEquipment } from '../core/forgeLogic.js';
 import { unlockedRaids } from '../core/stageProgress.js';
 import { showsDamageNumbers, gameSpeedOf, nextGameSpeed } from '../core/saveStorage.js';
 import { getSave } from './sharedSave.js';
 import { MATERIALS } from '../data/materials.js';
-import { TILE, COLORS, RARITY_VIEW, THEME_VIEW, CAMERA_VIEW, RAID_VIEW, toCell } from '../view/theme.js';
+import { TILE, COLORS, RARITY_VIEW, THEME_VIEW, CAMERA_VIEW, RAID_VIEW, ABYSS_HERO_VIEW, toCell } from '../view/theme.js';
 import { CameraControl } from '../view/CameraControl.js';
 import { createTextures } from '../view/textures.js';
 import { LumpView } from '../view/LumpView.js';
@@ -49,9 +52,14 @@ export class GameScene extends Phaser.Scene {
     const stageNumber = chooseStage(progress, data?.stage ?? progress.current).current;
     if (!raid) this.save.set('progress', { ...progress, current: stageNumber });
 
+    // 5C: 심연에서 포획한 펫의 원정 아티팩트와 심연 영웅 소환 (세이브 전체가 아니라 계산한 결과만 넘긴다)
+    const abyss = cleanAbyss(this.save.get('abyss'));
     this.state = new GameState({
       stageNumber, raid, seed: Math.floor(Math.random() * 2 ** 32), mastery: this.save.get('mastery', {}),
       equipment: buildEquipment(cleanForge(this.save.get('forge'))), // 로비에서 장착한 대장간 장비
+      artifacts: artifactBonus(abyss.pets.captured),
+      abyssHero: buildAbyssHero(abyss),
+      summonCharges: abyss.expeditionSummonCharges,
     });
     const look = THEME_VIEW[this.state.stage.theme.id];
     this.cameras.main.setBackgroundColor(look.ground);
@@ -79,6 +87,7 @@ export class GameScene extends Phaser.Scene {
       onNextStage: () => this._startStage(this.state.stage.number + 1),
       onRetry: () => (this.state.isRaid ? this.scene.restart({ raid: this.state.stage.raid.id }) : this._startStage(this.state.stage.number)),
       onMerge: (weaponId) => this.state.applyCommand(mergeUnits(weaponId)),
+      onSummonHero: () => this._summonHero(),
       onToggleDamage: () => {
         const on = !this.damageNumbers.enabled;
         this.damageNumbers.setEnabled(on);
@@ -177,6 +186,27 @@ export class GameScene extends Phaser.Scene {
     this.scene.restart({ stage: stageNumber });
   }
 
+  /** 5C [심연 영웅 소환]: 성공하면 소환권 1개를 세이브에서 바로 뺀다 (판 결과와 무관하게 영구 소모) */
+  _summonHero() {
+    if (!this.state.applyCommand(summonAbyssHero())) return;
+    const abyss = cleanAbyss(this.save.get('abyss'));
+    abyss.expeditionSummonCharges = Math.max(0, abyss.expeditionSummonCharges - 1);
+    this.save.set('abyss', abyss);
+  }
+
+  /** 심연 영웅 도착: 청록 소용돌이가 모였다가 금빛 착지 충격파 */
+  _heroArrives(e) {
+    const V = ABYSS_HERO_VIEW;
+    this.sfx.play('heroArrive');
+    this.effects.shockwave(e.x, e.y, TILE * 4, 500, V.warpColor);
+    this.time.delayedCall(420, () => {
+      this.effects.shockwave(e.x, e.y, TILE * 2.6, 380, V.aura);
+      this.effects.pop('powerCrystal', e.x, e.y, 24);
+      this.effects.shake(220, 0.007);
+    });
+    this.hud.toastAbyssHero(e);
+  }
+
   /** core에서 일어난 일을 연출로 바꾼다 */
   _playEvents(events) {
     let exposureChanged = false;
@@ -221,6 +251,19 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'projectileLanded':
           this.vfx.magicImpact(e);
+          break;
+        // ── 5C ──
+        case 'abyssHeroSummoned':
+          this._heroArrives(e);
+          break;
+        case 'abyssHeroSkill':
+          this.unitView.strike(e.unitId);
+          this.vfx.strike({ weaponId: 'hammer', x: e.x, y: e.y, fromX: e.fromX, fromY: e.fromY, vfxTier: 4, splash: e.radius });
+          this.effects.shockwave(e.x, e.y, TILE * (e.radius * 2 + 1), 320, ABYSS_HERO_VIEW.skillColor);
+          this.sfx.play('hitHammer');
+          break;
+        case 'buriedHint':
+          this.effects.shockwave(e.x, e.y, TILE * 1.6, 600, e.kind === 'relic' ? 0xffd23f : COLORS.danger);
           break;
         case 'masteryUnlocked':
           this.hud.toastMastery(e);
@@ -356,6 +399,7 @@ export class GameScene extends Phaser.Scene {
 
   /** 희귀 이상은 등장할 때 반짝이고, 전설은 알림도 띄운다 */
   _welcome(unit) {
+    if (unit.isAbyssHero) return; // 심연 영웅은 abyssHeroSummoned에서 따로 연출한다
     if (unit.rarity < 3) {
       this.sfx.play('summon');
       return;

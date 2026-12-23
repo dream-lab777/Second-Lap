@@ -49,59 +49,8 @@ export function createAbyssTextures(scene) {
     a.rect(0, 0, T, 1, shade(ABYSS_VIEW.arena, 1.3)).rect(0, 0, 1, T, shade(ABYSS_VIEW.arena, 1.3));
   });
 
-  // 몬스터: 오른쪽을 바라보는 모습 (14×14 도트)
-  const M = ABYSS_VIEW.monsters;
-  bake('abyss-oreSlime', 14, 14, (a) => {
-    a.ellipse(7, 9, 6, 4.5, M.oreSlime).shadeEdge(M.oreSlime, shade(M.oreSlime, 0.7));
-    a.rect(4, 7, 2, 2, ABYSS_VIEW.gold.base).rect(8, 10, 2, 1, ABYSS_VIEW.gold.light);
-    a.set(10, 7, WHITE).set(11, 7, O);
-    a.outline(O);
-  });
-  bake('abyss-sonicBat', 16, 12, (a) => {
-    const c = M.sonicBat;
-    a.poly([[1, 3], [7, 6], [3, 10]], shade(c, 0.8)).poly([[15, 3], [9, 6], [13, 10]], shade(c, 0.8));
-    a.disc(8, 6.5, 3, c).set(9, 5, WHITE).set(7, 5, WHITE);
-    a.outline(O);
-  });
-  bake('abyss-caveMole', 14, 12, (a) => {
-    const c = M.caveMole;
-    a.ellipse(6.5, 7, 6, 4.5, c).shadeEdge(c, shade(c, 0.7));
-    a.disc(12, 7, 1.6, 0xf5a3a3).set(10, 5, O).rect(1, 10, 3, 1, 0xe8d8c0).rect(8, 10, 3, 1, 0xe8d8c0);
-    a.outline(O);
-  });
-  bake('abyss-crystalSpider', 16, 12, (a) => {
-    const c = M.crystalSpider;
-    for (const x of [4, 7, 10]) a.line(x, 6, x - 3, 1, O).line(x, 6, x - 3, 11, O);
-    a.ellipse(7, 6, 4.5, 3.5, c).disc(12, 6, 2.2, shade(c, 0.8)).set(13, 5, WHITE);
-    a.poly([[5, 3], [7, 0], [8, 3]], ABYSS_VIEW.crystal.light);
-    a.outline(O);
-  });
-  bake('abyss-frostSpirit', 12, 14, (a) => {
-    const c = M.frostSpirit;
-    a.disc(6, 6, 4.5, c, 0.85).poly([[2, 8], [6, 13], [10, 8]], c, 0.6);
-    a.set(5, 5, 0x2a6a9a).set(8, 5, 0x2a6a9a);
-    a.outline(O);
-  });
-  bake('abyss-lavaImp', 12, 14, (a) => {
-    const c = M.lavaImp;
-    a.ellipse(6, 8, 4, 5, c).shadeEdge(c, shade(c, 0.65));
-    a.poly([[3, 4], [2, 0], [5, 3]], shade(c, 0.6)).poly([[9, 4], [10, 0], [7, 3]], shade(c, 0.6));
-    a.set(8, 7, 0xffe08a).rect(4, 11, 4, 1, 0xffd23f);
-    a.outline(O);
-  });
-  bake('abyss-fossilGolem', 16, 16, (a) => {
-    const c = M.fossilGolem;
-    a.rect(3, 3, 10, 11, c).shadeEdge(c, shade(c, 0.7));
-    a.line(5, 6, 10, 6, 0xf2ead6).line(5, 9, 10, 9, 0xf2ead6).line(7, 5, 7, 11, 0xf2ead6);
-    a.rect(12, 5, 3, 3, shade(c, 0.85)).set(11, 4, 0xff8a3d);
-    a.outline(O);
-  });
-  bake('abyss-abyssWraith', 14, 16, (a) => {
-    const c = M.abyssWraith;
-    a.disc(7, 6, 5, c, 0.8).poly([[2, 7], [4, 15], [7, 11], [10, 15], [12, 7]], c, 0.55);
-    a.rect(5, 5, 1, 2, WHITE).rect(9, 5, 1, 2, WHITE);
-    a.outline(O);
-  });
+  // 몬스터 8종: 오른쪽을 바라보는 16×16 도트 (5C). 펫과 도감 아이콘도 같은 그림을 쓴다
+  createMonsterArt(bake);
   // 원거리 탄
   bake('abyss-shot', 6, 6, (a) => a.disc(3, 3, 2.8, WHITE).disc(3, 3, 1.4, WHITE));
   createAbyss5bArt(bake);
@@ -222,6 +171,107 @@ function createAbyss5bArt(bake) {
       a.line(12 + Math.cos(ang) * 3, 12 + Math.sin(ang) * 3, 12 + Math.cos(ang + 0.9) * 9, 12 + Math.sin(ang + 0.9) * 9, WHITE, 0.9);
     }
     a.disc(12, 12, 2.2, WHITE);
+  });
+}
+
+/**
+ * 5C 일반 몬스터 8종 16×16 도트. 몸통 → 음영 → 무늬 → 눈 → 외곽선 순으로 그린다
+ * (오른쪽을 본다. 화면에서 flipX로 뒤집고, 걸음마다 바운스)
+ */
+export function createMonsterArt(bake) {
+  const M = ABYSS_VIEW.monsters;
+  const G = ABYSS_VIEW.gold;
+  const eye = (a, x, y) => a.set(x, y, WHITE).set(x + 1, y, O).set(x, y + 1, O);
+  // 광석 슬라임: 물방울 몸, 등에 박힌 금광석, 반짝이는 하이라이트
+  bake('abyss-oreSlime', 16, 16, (a) => {
+    const c = M.oreSlime;
+    a.ellipse(8, 10.5, 7, 5, c).poly([[5, 7], [8, 2], [11, 7]], c);
+    a.shadeEdge(c, shade(c, 0.65));
+    a.ellipse(7, 13, 5, 1.6, shade(c, 0.8));
+    a.rect(4, 7, 2, 2, G.base).set(4, 7, G.light).rect(8, 4, 2, 2, G.base).set(8, 4, G.light).rect(6, 11, 2, 1, G.dark);
+    a.set(6, 5, shade(c, 1.5)).set(5, 6, shade(c, 1.5));
+    eye(a, 11, 8);
+    a.set(13, 11, O).set(12, 11, O);
+    a.outline(O);
+  });
+  // 초음파 박쥐: 뾰족 귀, 펼친 막 날개(뼈대 선), 송곳니
+  bake('abyss-sonicBat', 16, 16, (a) => {
+    const c = M.sonicBat;
+    const d = shade(c, 0.7);
+    a.poly([[0, 5], [6, 7], [5, 12], [3, 10], [1, 11]], d).poly([[16, 5], [10, 7], [11, 12], [13, 10], [15, 11]], d);
+    a.line(1, 5, 5, 11, shade(c, 0.5)).line(15, 5, 11, 11, shade(c, 0.5));
+    a.ellipse(8, 9, 3.4, 4, c).shadeEdge(c, d);
+    a.poly([[5, 6], [5, 2], [7, 5]], c).poly([[11, 6], [11, 2], [9, 5]], c).set(5, 4, 0xf5a3c8).set(11, 4, 0xf5a3c8);
+    a.set(7, 8, 0xff4f6a).set(10, 8, 0xff4f6a);
+    a.set(8, 11, WHITE).set(10, 11, WHITE);
+    a.outline(O);
+  });
+  // 동굴 두더지: 둥근 몸, 분홍 코, 큰 삽 발톱, 작은 눈
+  bake('abyss-caveMole', 16, 16, (a) => {
+    const c = M.caveMole;
+    a.ellipse(7, 9.5, 6.5, 5, c).shadeEdge(c, shade(c, 0.65));
+    a.ellipse(6, 11, 4, 2.4, shade(c, 1.25));
+    a.disc(14, 9, 1.8, 0xf5a3a3).set(14, 8, 0xffd0d0);
+    a.set(11, 7, O).set(12, 7, O);
+    a.rect(9, 13, 4, 2, 0xe8d8c0).set(9, 15, 0xc8b8a0).set(11, 15, 0xc8b8a0).rect(2, 13, 3, 2, 0xe8d8c0);
+    a.line(3, 5, 5, 4, shade(c, 1.3)).line(7, 4, 9, 4, shade(c, 1.3));
+    a.outline(O);
+  });
+  // 수정 거미: 다리 8개, 등에 솟은 수정 결정, 붉은 눈 여럿
+  bake('abyss-crystalSpider', 16, 16, (a) => {
+    const c = M.crystalSpider;
+    const d = shade(c, 0.55);
+    for (const [x, k] of [[4, -1], [6, 0], [8, 1], [10, 2]]) a.line(x, 9, x - 3 + k, 4, d).line(x - 3 + k, 4, x - 4 + k, 6, d).line(x, 10, x - 3 + k, 15, d);
+    a.ellipse(7, 9.5, 4.5, 3.4, shade(c, 0.85)).shadeEdge(shade(c, 0.85), d);
+    a.disc(12.5, 9.5, 2.6, c).shadeEdge(c, d);
+    a.poly([[5, 7], [6, 1], [8, 7]], ABYSS_VIEW.crystal.light).poly([[8, 7], [10, 3], [10, 7]], ABYSS_VIEW.crystal.base);
+    a.set(13, 8, 0xff3b5a).set(14, 9, 0xff3b5a).set(12, 8, 0xff8a9a);
+    a.line(15, 10, 15, 11, WHITE);
+    a.outline(O);
+  });
+  // 서리 정령: 흔들리는 반투명 불꽃 몸, 얼음 왕관, 눈송이 반짝임
+  bake('abyss-frostSpirit', 16, 16, (a) => {
+    const c = M.frostSpirit;
+    a.disc(8, 7.5, 5, c, 0.9).poly([[3, 9], [5, 15], [7, 11], [9, 15], [11, 11], [13, 9]], c, 0.65);
+    a.disc(8, 7, 3, WHITE, 0.55);
+    a.poly([[4, 4], [5, 0], [7, 3], [8, 0], [9, 3], [11, 0], [12, 4]], 0x8fe8ff).set(8, 1, WHITE);
+    a.rect(6, 6, 1, 2, 0x2a6a9a).rect(10, 6, 1, 2, 0x2a6a9a).set(8, 9, 0x2a6a9a);
+    a.set(1, 7, WHITE).set(14, 12, WHITE).set(15, 5, 0x8fe8ff);
+    a.outline(O);
+  });
+  // 용암 임프: 뿔, 박쥐 날개, 갈라진 용암 무늬 배, 갈고리 꼬리
+  bake('abyss-lavaImp', 16, 16, (a) => {
+    const c = M.lavaImp;
+    const d = shade(c, 0.6);
+    a.poly([[1, 5], [5, 7], [4, 11]], d).poly([[15, 5], [11, 7], [12, 11]], d);
+    a.ellipse(8, 9.5, 4, 5, c).shadeEdge(c, d);
+    a.poly([[5, 6], [3, 1], [7, 5]], shade(c, 0.45)).poly([[11, 6], [13, 1], [9, 5]], shade(c, 0.45));
+    a.line(7, 10, 8, 13, 0xffd23f).line(9, 9, 8, 11, 0xffe08a);
+    a.set(9, 7, 0xffe08a).set(11, 7, 0xffe08a).set(10, 9, O);
+    a.line(4, 13, 1, 14, d).set(1, 13, d);
+    a.outline(O);
+  });
+  // 화석 골렘: 바위 몸에 박힌 갈비뼈 화석, 이끼, 빛나는 눈, 넓은 어깨
+  bake('abyss-fossilGolem', 16, 16, (a) => {
+    const c = M.fossilGolem;
+    a.rect(3, 4, 10, 10, c).set(3, 4, null).set(12, 4, null).shadeEdge(c, shade(c, 0.65));
+    a.rect(1, 5, 3, 6, shade(c, 0.85)).rect(12, 5, 4, 6, shade(c, 0.85)).rect(12, 10, 4, 2, shade(c, 0.7));
+    a.line(5, 7, 10, 7, 0xf2ead6).line(5, 9, 10, 9, 0xf2ead6).line(5, 11, 9, 11, 0xf2ead6).line(7, 6, 7, 12, 0xd8ccb0);
+    a.rect(4, 4, 3, 1, 0x6fa85a).set(10, 13, 0x6fa85a);
+    a.rect(9, 2, 4, 3, shade(c, 1.1)).set(11, 3, 0xff8a3d).set(12, 3, 0xffd23f);
+    a.rect(4, 14, 3, 2, shade(c, 0.6)).rect(9, 14, 3, 2, shade(c, 0.6));
+    a.outline(O);
+  });
+  // 심연 망령: 두건 쓴 유령, 너덜한 옷자락, 빈 눈의 보랏빛, 떠도는 영혼 불꽃
+  bake('abyss-abyssWraith', 16, 16, (a) => {
+    const c = M.abyssWraith;
+    const d = shade(c, 0.55);
+    a.disc(8, 6, 5, d, 0.95).poly([[3, 7], [3, 15], [6, 12], [8, 15], [10, 12], [13, 15], [13, 7]], c, 0.7);
+    a.ellipse(9, 7, 3, 2.6, 0x140a24);
+    a.rect(8, 6, 1, 2, 0xff4fd8).rect(10, 6, 1, 2, 0xff4fd8).set(8, 6, WHITE);
+    a.line(4, 4, 6, 2, shade(c, 1.4));
+    a.disc(14, 3, 1.2, 0xe8d8ff, 0.8).set(1, 11, 0xe8d8ff);
+    a.outline(O);
   });
 }
 

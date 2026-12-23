@@ -4,6 +4,7 @@ import { cleanAbyss, settleRun, actInfo } from '../core/abyss/abyssProfile.js';
 import {
   moveHero, aimHero, holdAttack, castSkill, dash, returnToHub, allocateInRun,
   interact, enterPortal, buyItem, closeShop, equipInRun, unequipInRun, dismantleInRun,
+  toggleLockInRun, equipPetInRun, unequipPetInRun,
 } from '../core/abyss/abyssCommands.js';
 import { cleanMaterials } from '../core/metaProgress.js';
 import { TILE_CODES as T } from '../core/abyss/AbyssMap.js';
@@ -95,13 +96,24 @@ export class AbyssScene extends Phaser.Scene {
       },
       onCloseShop: () => this.state.applyCommand(closeShop()),
       onEquipment: (action, d) => {
-        const cmd = action === 'run-equip' ? equipInRun(Number(d.uid)) : action === 'run-unequip' ? unequipInRun(d.slot) : dismantleInRun(Number(d.uid));
+        const cmd = {
+          'run-equip': () => equipInRun(Number(d.uid)),
+          'run-unequip': () => unequipInRun(d.slot),
+          'run-dismantle': () => dismantleInRun(Number(d.uid)),
+          'run-lock': () => toggleLockInRun(Number(d.uid)),
+          'run-pet-equip': () => equipPetInRun(Number(d.slot), d.id),
+          'run-pet-unequip': () => unequipPetInRun(Number(d.slot)),
+        }[action]();
         const r = this.state.applyCommand(cmd);
         if (!r.ok) return this.hud.toast(r.reason, 'danger');
         if (action === 'run-dismantle') {
           this.sfx.play('coin');
           this.hud.toast(`분해: 정수 +${r.gained}`);
-        } else this.sfx.play(action === 'run-equip' ? 'anvil' : 'click');
+        } else if (action === 'run-lock') {
+          this.sfx.play('click');
+          this.hud.toast(r.locked ? '장비를 잠갔습니다 (분해·자동 분해 제외)' : '잠금을 풀었습니다');
+        } else if (action === 'run-pet-equip') this.sfx.play('capture');
+        else this.sfx.play(action === 'run-equip' ? 'anvil' : 'click');
         return undefined;
       },
     });
@@ -268,6 +280,7 @@ export class AbyssScene extends Phaser.Scene {
         case 'monsterHit':
           this.world.monsterHit(e.uid);
           this.damageNumbers.add({ key: `m${e.uid}`, x: e.x, y: e.y, amount: e.amount, strong: e.boss, heavy: false });
+          if (e.pet) break; // 펫 타격은 petAttack에서 가볍게 연출한다
           if (this.state.classDef.basic.kind === 'melee' && !e.element) {
             this.vfx.strike({ weaponId: body === 'pickaxe' ? 'pickaxe' : 'sword', x: e.x, y: e.y, fromX: e.fromX, fromY: e.fromY, onMonster: true, vfxTier: 1 });
           }
@@ -369,8 +382,44 @@ export class AbyssScene extends Phaser.Scene {
           this.hud.toast(`${e.name}를 열었습니다`, e.tier === 'normal' ? '' : 'gold');
           break;
         case 'equipAutoDismantled':
-          this.hud.toast(`가방이 가득 차 ${e.name}을(를) 분해했습니다 (정수 +${e.essence})`);
+          this.hud.toast(`가방 초과: [${e.name}] 자동 분해 (+${e.essence} 정수)`);
           this.sfx.play('coin');
+          break;
+        // ── 5C 포획·동행 펫·소환권 ──
+        case 'petCaptured':
+          this._captured(e);
+          break;
+        case 'petAttack':
+          this.world.petAttack(e);
+          if (!e.ranged) this.vfx.strike({ weaponId: 'sword', x: e.tx, y: e.ty, fromX: e.x, fromY: e.y, onMonster: true, vfxTier: 1 });
+          break;
+        case 'petMine':
+          this.effects.chip({ type: 'rock', x: e.tx, y: e.ty }, e.x, e.y);
+          this.world.tileChanged();
+          break;
+        case 'petWarp':
+          this.effects.shockwave(e.x, e.y, TILE * 1.4, 220, ABYSS_VIEW.pets.aura);
+          break;
+        case 'petHit':
+          this.world.petHit(e.uid);
+          break;
+        case 'petDown':
+          this.hud.toast(`${e.name}이(가) 쓰러졌습니다 (${Math.round(e.reviveMs / 1000)}초 뒤 부활)`);
+          this.effects.pop('rock', e.x, e.y, 10);
+          break;
+        case 'petRevive':
+          this.effects.shockwave(e.x, e.y, TILE * 1.6, 300, ABYSS_VIEW.pets.aura);
+          break;
+        case 'petPulse':
+          this.world.pulse(e);
+          this.sfx.play('pulse');
+          break;
+        case 'summonCharge':
+          if (e.added) {
+            this.hud.toast(`원정 [심연 영웅 소환]권 +1 (보유 ${e.total})`, 'gold');
+            this.sfx.play('relic');
+            this.effects.shockwave(e.x, e.y, TILE * 2.4, 400, ABYSS_VIEW.captureBanner);
+          }
           break;
         case 'shopOpen':
           this.hud.openShop();
@@ -454,6 +503,17 @@ export class AbyssScene extends Phaser.Scene {
       default:
         break;
     }
+  }
+
+  /** 포획 성공: 첫 포획은 큰 배너, 레벨 업은 금색 알림 */
+  _captured(e) {
+    this.sfx.play('capture');
+    this.effects.shockwave(e.x, e.y, TILE * (e.first ? 3.5 : 2), 450, ABYSS_VIEW.captureBanner);
+    this.effects.pop('powerCrystal', e.x, e.y, e.first ? 22 : 10);
+    if (e.first) this.hud.toast(`✦ 첫 포획! ${e.name} · 동행 펫과 원정 아티팩트가 열렸습니다`, 'big');
+    else if (e.levelUp) this.hud.toast(`${e.name} 포획 · 펫 Lv.${e.level}!`, 'gold');
+    else if (e.essence) this.hud.toast(`${e.name} 포획 (최대 레벨: 정수 +${e.essence})`);
+    else this.hud.toast(`${e.name} 포획 (${e.count}마리)`);
   }
 
   _lootToast(e) {

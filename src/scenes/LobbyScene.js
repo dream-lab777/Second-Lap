@@ -100,6 +100,7 @@ export class LobbyScene extends Phaser.Scene {
       [AbyssHubCommandType.REBIRTH]: 'legendSummon', [AbyssHubCommandType.CHANGE_CLASS]: 'relic',
       [AbyssHubCommandType.LEVEL_GEM]: 'anvil', [AbyssHubCommandType.BUY_UPGRADE]: 'ding',
       [AbyssHubCommandType.EQUIP_ABYSS_ITEM]: 'anvil', [AbyssHubCommandType.DISMANTLE_ABYSS_ITEM]: 'coin',
+      [AbyssHubCommandType.EQUIP_ABYSS_PET]: 'capture',
     }[command.type] ?? 'click';
     this.sfx.play(sound);
     this.view.render(this._model());

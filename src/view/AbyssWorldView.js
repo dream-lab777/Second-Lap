@@ -42,6 +42,32 @@ export class AbyssWorldView {
     };
     this.monsters = new Map();
     this.shots = new Map();
+    this.pets = new Map(); // 5C 동행 펫 uid → 그림
+    this.pulseGfx = scene.add.graphics().setDepth(7.6); // 박쥐 펄스 고리와 드러난 위치
+    this.pulseRings = [];
+  }
+
+  // ── 5C 동행 펫 연출 ──────────────────────────────────
+
+  petAttack(e) {
+    const item = this.pets.get(e.uid);
+    if (!item) return;
+    item.lungeLeft = 1;
+    const len = Math.hypot(e.tx - e.x, e.ty - e.y) || 1;
+    item.aimX = (e.tx - e.x) / len;
+    item.aimY = (e.ty - e.y) / len;
+  }
+
+  petHit(uid) {
+    const item = this.pets.get(uid);
+    if (!item) return;
+    item.flashLeft = FLASH_MS;
+    item.sprite.setTintFill(0xff5a5a);
+  }
+
+  /** 펄스 고리 하나를 퍼뜨린다 */
+  pulse(e) {
+    this.pulseRings.push({ x: e.x, y: e.y, radius: e.radius, leftMs: 700, ms: 700 });
   }
 
   /** 직업이 바뀌면(탐사 중에는 바뀌지 않지만 안전하게) 영웅 그림을 바꾼다 */
@@ -140,7 +166,9 @@ export class AbyssWorldView {
     const alpha = this.state.tickAlpha;
     this._drawHero(time, deltaMs, alpha);
     this._drawMonsters(time, deltaMs, alpha);
+    this._drawPets(time, deltaMs, alpha);
     this._drawShots(alpha);
+    this._drawPulse(time, deltaMs);
     this._drawObjects(time, deltaMs);
     this._drawHazards(time);
     this._drawTelegraphs(deltaMs);
@@ -338,10 +366,12 @@ export class AbyssWorldView {
       let img = this.shots.get(p.uid);
       if (!img) {
         const hero = p.owner === 'hero';
-        const color = hero ? (ABYSS_VIEW.elements[p.element] ?? 0xffffff) : (ABYSS_VIEW.monsters[p.id] ?? ABYSS_VIEW.shots[p.id] ?? COLORS.danger);
-        img = this.scene.add.image(0, 0, hero ? 'orb' : 'abyss-shot').setDepth(6).setTint(color)
-          .setScale(hero ? (p.gemId === 'meteorBarrage' ? 2.6 : p.gemId === 'basic' ? 1.2 : 1.8) : 1.6)
-          .setBlendMode(hero ? 'ADD' : 'NORMAL');
+        const pet = p.owner === 'pet';
+        const color = pet ? ABYSS_VIEW.monsters[p.petId] ?? ABYSS_VIEW.pets.aura
+          : hero ? (ABYSS_VIEW.elements[p.element] ?? 0xffffff) : (ABYSS_VIEW.monsters[p.id] ?? ABYSS_VIEW.shots[p.id] ?? COLORS.danger);
+        img = this.scene.add.image(0, 0, hero || pet ? 'orb' : 'abyss-shot').setDepth(6).setTint(color)
+          .setScale(pet ? ABYSS_VIEW.pets.shotScale : hero ? (p.gemId === 'meteorBarrage' ? 2.6 : p.gemId === 'basic' ? 1.2 : 1.8) : 1.6)
+          .setBlendMode(hero || pet ? 'ADD' : 'NORMAL');
         this.shots.set(p.uid, img);
       }
       img.setPosition(toWorld(p.prevX + (p.x - p.prevX) * alpha), toWorld(p.prevY + (p.y - p.prevY) * alpha));
@@ -351,6 +381,72 @@ export class AbyssWorldView {
       if (seen.has(uid)) continue;
       img.destroy();
       this.shots.delete(uid);
+    }
+  }
+
+  /** 5C 동행 펫: 몬스터 도트를 작게, 발밑에 아군 오라. 골렘은 머리 위 체력 막대와 쓰러짐 표시 */
+  _drawPets(time, deltaMs, alpha) {
+    const V = ABYSS_VIEW.pets;
+    const seen = new Set();
+    for (const p of this.state.pets) {
+      seen.add(p.uid);
+      let item = this.pets.get(p.uid);
+      if (!item) {
+        const aura = this.scene.add.image(0, 0, 'orb').setDepth(3.9).setTint(V.aura).setBlendMode('ADD');
+        const sprite = this.scene.add.image(0, 0, `abyss-${p.id}`).setDepth(4.6);
+        item = { sprite, aura, flashLeft: 0, lungeLeft: 0, aimX: 1, aimY: 0, phase: p.uid * 0.9 };
+        this.pets.set(p.uid, item);
+      }
+      const x = toWorld(p.prevX + (p.x - p.prevX) * alpha);
+      const y = toWorld(p.prevY + (p.y - p.prevY) * alpha);
+      const visible = this.map.fogAt(Math.round(p.x), Math.round(p.y)) !== FOG.UNSEEN;
+      item.sprite.setVisible(visible);
+      item.aura.setVisible(visible);
+      if (!visible) continue;
+      if (item.flashLeft > 0 && (item.flashLeft -= deltaMs) <= 0) item.sprite.clearTint();
+      item.lungeLeft = Math.max(0, item.lungeLeft - deltaMs / 220);
+      const moving = p.x !== p.prevX || p.y !== p.prevY;
+      const step = moving ? Math.abs(Math.sin(time / MOTION.monster.stepMs + item.phase)) : 1;
+      const hover = p.def.phase || p.id === 'sonicBat' || p.id === 'frostSpirit' ? Math.sin(time / 240 + item.phase) * 2.5 : 0;
+      const lunge = item.lungeLeft > 0 ? Math.sin(item.lungeLeft * Math.PI) * 5 : 0;
+      const squash = moving ? (1 - step) * MOTION.monster.squash : 0;
+      const down = p.downMs > 0;
+      item.sprite.setPosition(x + item.aimX * lunge, y + item.aimY * lunge - (moving ? step * MOTION.monster.bouncePx : 0) + hover)
+        .setFlipX(p.facing < 0).setScale(V.scale * (1 + squash), V.scale * (1 - squash))
+        .setAlpha(down ? V.downAlpha : p.def.phase ? 0.85 : 1);
+      item.aura.setPosition(x, y + 4).setScale(V.auraScale + Math.sin(time / 300 + item.phase) * 0.12).setAlpha(down ? 0.08 : V.auraAlpha);
+      if (p.maxHp > 0 && (p.hp < p.maxHp || down)) {
+        const w = TILE * 0.8;
+        this.bars.fillStyle(0x000000, 0.7).fillRect(x - w / 2 - 1, y - TILE * 0.7 - 1, w + 2, 5);
+        this.bars.fillStyle(V.bar, 1).fillRect(x - w / 2, y - TILE * 0.7, w * Math.max(0, p.hp / p.maxHp), 3);
+      }
+    }
+    for (const [uid, item] of this.pets) {
+      if (seen.has(uid)) continue;
+      item.sprite.destroy();
+      item.aura.destroy();
+      this.pets.delete(uid);
+    }
+  }
+
+  /** 박쥐 펄스: 퍼지는 고리 + 드러난 상자·광맥·상인·포탈 표시 (안개 위에 그린다) */
+  _drawPulse(time, deltaMs) {
+    const g = this.pulseGfx;
+    g.clear();
+    const P = ABYSS_VIEW.pulse;
+    this.pulseRings = this.pulseRings.filter((r) => (r.leftMs -= deltaMs) > 0);
+    for (const r of this.pulseRings) {
+      const t = 1 - r.leftMs / r.ms;
+      g.lineStyle(3, P.ring, 0.7 * (1 - t)).strokeCircle(toWorld(r.x), toWorld(r.y), r.radius * TILE * t);
+    }
+    for (const mk of this.state.pulseMarks) {
+      const a = Math.min(1, mk.leftMs / 600);
+      const color = P.marks[mk.kind] ?? P.ring;
+      const cx = toWorld(mk.x);
+      const cy = toWorld(mk.y);
+      const r = TILE * (0.45 + Math.sin(time / 160) * 0.06);
+      g.lineStyle(2, color, 0.9 * a).strokeCircle(cx, cy, r);
+      g.fillStyle(color, 0.35 * a).fillCircle(cx, cy, r * 0.45);
     }
   }
 

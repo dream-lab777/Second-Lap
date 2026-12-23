@@ -20,6 +20,10 @@ import {
 } from './abyssProfile.js';
 import { rollAbyssEquipment, addEquipment, dismantleValue, rollTier, equipmentName } from './abyssEquipment.js';
 import { AbyssCommandType } from './abyssCommands.js';
+import { calculateCaptureChance } from './abyssProfile.js';
+import { recordCapture, addSummonCharge } from './abyssPets.js';
+import { buildPets, stepPets, tauntTarget, hurtPet, warpToHero } from './AbyssPet.js';
+import { ABYSS_SUMMON_CHARGES, ABYSS_PET_AI } from '../../data/abyssPets.js';
 
 const DT = TICK_MS / 1000;
 const len = (x, y) => Math.hypot(x, y);
@@ -70,6 +74,12 @@ export class AbyssState {
     // equipment: 이번 판에 얻은 장비 uid (얻는 순간 영구 가방에 들어가 죽어도 지킨다)
     this.loot = { materials: {}, essence: 0, gems: [], equipment: [] };
     this.runStats = { kills: 0, blocks: 0, maxDepth: Math.floor(sy), levels: 0, chests: 0, hiddenBossKills: 0 };
+    // 5C: 이번 판에 잡은 펫 [{ id, first, level, levelUp }]과 얻은 소환권 수 (둘 다 바로 영구 기록에 들어가 죽어도 지킨다)
+    this.captures = [];
+    this.summonChargesGained = 0;
+    this.pets = [];
+    this.pulseMs = 0;
+    this.pulseMarks = []; // 초음파 펄스로 드러난 위치 { kind, x, y, leftMs }
     // 5B: 지도 위 상자·상인·포탈, 상점, 소모품 효과, 정수 장부, 차원 아레나
     this.objects = [];
     this.shop = null; // 열린 상점 { id } — 열려 있는 동안 틱이 멈춘다
@@ -89,6 +99,7 @@ export class AbyssState {
       slowMs: 0, slowMul: 1, skillCd: { q: 0, e: 0 }, moving: false,
     };
     this.act = actOfDepth(sy);
+    this.pets = buildPets(this);
     this._spawnNear();
     this.map.updateVision(this.hero.x, this.hero.y, this.stats.vision);
   }
@@ -98,12 +109,16 @@ export class AbyssState {
     this.stats = heroStats(this.profile, this.buffs);
     this.classDef = ABYSS_CLASSES[this.profile.currentClass];
     const built = buildSkills(this.profile.skillBoard.sockets, this.profile.gems, this.classDef, this.stats);
-    this.skills = { q: built.q, e: built.e };
+    // 5C 서리 정령 동행: Q/E 재사용 대기 감소
+    const cdMul = this.stats.skillCooldownMul ?? 1;
+    const withCd = (sk) => (sk && cdMul !== 1 ? { ...sk, cooldownMs: Math.round(sk.cooldownMs * cdMul) } : sk);
+    this.skills = { q: withCd(built.q), e: withCd(built.e) };
     this.links = built.links;
     if (this.hero) {
       const ratio = this.hero.hp / this.hero.maxHp;
       this.hero.maxHp = this.stats.maxHp;
       this.hero.hp = Math.max(1, Math.round(this.stats.maxHp * ratio));
+      this.pets = buildPets(this); // 동행 칸이 바뀌었을 수도 있다
     }
   }
 
@@ -165,12 +180,18 @@ export class AbyssState {
       }
       case AbyssCommandType.EQUIP_ABYSS_ITEM:
       case AbyssCommandType.UNEQUIP_ABYSS_ITEM:
-      case AbyssCommandType.DISMANTLE_ABYSS_ITEM: {
+      case AbyssCommandType.DISMANTLE_ABYSS_ITEM:
+      case AbyssCommandType.TOGGLE_LOCK_ABYSS_ITEM:
+      case AbyssCommandType.EQUIP_ABYSS_PET:
+      case AbyssCommandType.UNEQUIP_ABYSS_PET: {
         const r = applyAbyssHubCommand(this.profile, { ...cmd, type: AbyssHubCommandType[cmd.type] });
         if (!r.ok) return r;
         this.profile = r.profile;
         this._refreshStats();
-        return { ok: true, gained: r.gained };
+        if (cmd.type === AbyssCommandType.EQUIP_ABYSS_PET || cmd.type === AbyssCommandType.UNEQUIP_ABYSS_PET) {
+          this.map.updateVision(this.hero.x, this.hero.y, this.stats.vision);
+        }
+        return { ok: true, gained: r.gained, locked: r.locked };
       }
       case AbyssCommandType.INTERACT:
         return this._interact();
@@ -235,6 +256,8 @@ export class AbyssState {
     this._afterMove();
     this._castQueued();
     this._basicAttack();
+    stepPets(this);
+    this._stepPulse();
     this._updateMonsters();
     this._updateProjectiles();
     this._runPending();
@@ -448,13 +471,24 @@ export class AbyssState {
   _veinDrops(x, y) {
     const D = ABYSS_DROPS.vein;
     const rng = this.rng;
-    if (y >= ABYSS_DROPS.rareFromDepth && rng() < ABYSS_DROPS.rareVeinChance) this._dropGem(pick(RARE_SUPPORT_IDS, rng), x, y);
+    const rare = this.stats.rareDropMul ?? 1; // 5C 심연 망령 동행
+    const loot = this.stats.lootMul ?? 1; // 5C 광석 슬라임 자석 회수
+    if (y >= ABYSS_DROPS.rareFromDepth && rng() < ABYSS_DROPS.rareVeinChance * rare) this._dropGem(pick(RARE_SUPPORT_IDS, rng), x, y);
     else if (rng() < D.supportGem) this._dropGem(pick(COMMON_SUPPORT_IDS, rng), x, y);
     if (rng() < D.activeGem) this._dropGem(pick(ACTIVE_GEM_IDS, rng), x, y);
-    if (rng() < D.material) this._dropMaterial(actInfo(actOfDepth(y)).material, 1, x, y);
-    if (rng() < D.essence.chance) this._dropEssence(D.essence.amount, x, y);
+    if (rng() < D.material * loot) this._dropMaterial(actInfo(actOfDepth(y)).material, 1, x, y);
+    if (rng() < D.essence.chance * loot) this._dropEssence(D.essence.amount, x, y);
     const E = ABYSS_EQUIP_DROPS.vein;
     if (rng() < E.chance) this._gainEquipment(rollTier(rng, E.tiers), y, x, y);
+    // 5C 원정 [심연 영웅 소환]권: 특수 암석 2.5% (망령 동행 3.0%)
+    if (rng() < ABYSS_SUMMON_CHARGES.veinChance * rare) this._gainSummonCharge(x, y, 'vein');
+  }
+
+  /** 5C 소환권 1개를 바로 영구 기록에 더한다 (상한 99, 죽어도 잃지 않는다) */
+  _gainSummonCharge(x, y, from) {
+    const added = addSummonCharge(this.profile, 1);
+    if (added) this.summonChargesGained += added;
+    this.events.push({ type: 'summonCharge', added, total: this.profile.expeditionSummonCharges, from, x, y });
   }
 
   _dropGem(id, x, y) {
@@ -494,7 +528,7 @@ export class AbyssState {
       const [kx, ky] = norm(m.x - fromX, m.y - fromY);
       this._moveCircle(m, kx * 0.12, ky * 0.12, m.def.phase);
     }
-    this.events.push({ type: 'monsterHit', uid: m.uid, x: m.x, y: m.y, amount: dmg, fromX, fromY, element: opts.element, boss: !!m.boss });
+    this.events.push({ type: 'monsterHit', uid: m.uid, x: m.x, y: m.y, amount: dmg, fromX, fromY, element: opts.element, boss: !!m.boss, pet: !!opts.pet });
     if (m.hp <= 0) this._killMonster(m);
   }
 
@@ -509,11 +543,29 @@ export class AbyssState {
     else {
       const D = ABYSS_DROPS.monster;
       const rng = this.rng;
-      if (rng() < D.material) this._dropMaterial(actInfo(actOfDepth(this.depth)).material, 1, m.x, m.y);
-      if (rng() < D.essence.chance) this._dropEssence(D.essence.amount, m.x, m.y);
-      if (rng() < D.supportGem) this._dropGem(pick(COMMON_SUPPORT_IDS, rng), m.x, m.y);
+      const loot = this.stats.lootMul ?? 1;
+      if (rng() < D.material * loot) this._dropMaterial(actInfo(actOfDepth(this.depth)).material, 1, m.x, m.y);
+      if (rng() < D.essence.chance * loot) this._dropEssence(D.essence.amount, m.x, m.y);
+      if (rng() < D.supportGem * (this.stats.gemDropMul ?? 1)) this._dropGem(pick(COMMON_SUPPORT_IDS, rng), m.x, m.y);
+      this._tryCapture(m);
     }
     this._checkUnlocks();
+  }
+
+  /**
+   * 5C 포획 판정: 일반 몬스터 8종을 쓰러뜨리면 min(0.95, 기본 확률 × (1 + 포획 스탯/100))로 잡힌다 (펫이 잡아도 같다).
+   * 포획 기록은 바로 영구 기록(profile.pets)에 들어간다
+   */
+  _tryCapture(m) {
+    const def = m.def;
+    if (m.boss || def.stationary || !(def.baseCaptureRate > 0) || !ABYSS_MONSTERS[def.id]) return null;
+    if (this.rng() >= calculateCaptureChance(def.baseCaptureRate, this.stats.captureStat)) return null;
+    const r = recordCapture(this.profile, def.id);
+    this.captures.push({ id: def.id, first: r.first, level: r.level, levelUp: r.levelUp });
+    this.events.push({ type: 'petCaptured', ...r, name: def.name, x: m.x, y: m.y });
+    if (r.essence) this.events.push({ type: 'loot', kind: 'essence', count: r.essence, x: m.x, y: m.y, permanent: true });
+    if (r.levelUp) this._refreshStats(); // 동행 중인 펫이면 레벨이 올라 더 세진다
+    return r;
   }
 
   _bossDown(m) {
@@ -547,7 +599,8 @@ export class AbyssState {
     const h = this.hero;
     if (h.invulnMs > 0 || this.outcome) return false;
     // 장비 접사 '받는 피해 감소'
-    let dmg = Math.max(1, Math.round(amount * (1 - (this.stats.damageReduction ?? 0))));
+    // 5C 화석 골렘 동행 '받는 피해 -15%'
+    let dmg = Math.max(1, Math.round(amount * (1 - (this.stats.damageReduction ?? 0)) * (this.stats.damageTakenMul ?? 1)));
     const absorbed = Math.min(h.shield, dmg);
     h.shield -= absorbed;
     dmg -= absorbed;
@@ -689,7 +742,9 @@ export class AbyssState {
         p.x += (p.vx * DT) / steps;
         p.y += (p.vy * DT) / steps;
         p.left -= (len(p.vx, p.vy) * DT) / steps;
-        alive = p.owner === 'hero' ? this._stepHeroProjectile(p) : this._stepMonsterProjectile(p);
+        if (p.owner === 'hero') alive = this._stepHeroProjectile(p);
+        else if (p.owner === 'pet') alive = this._stepPetProjectile(p);
+        else alive = this._stepMonsterProjectile(p);
         if (alive && p.left <= 0) {
           if (p.owner === 'hero' && p.explodeRadius > 0) this._explode(p.x, p.y, p.explodeRadius, p.damage, p.blockDamage, p.element);
           alive = false;
@@ -718,6 +773,38 @@ export class AbyssState {
         continue;
       }
       if (p.explodeRadius > 0) this._explode(p.x, p.y, p.explodeRadius, p.damage, p.blockDamage, p.element, m);
+      return false;
+    }
+    return true;
+  }
+
+  /** 5C 펫 탄. 심연 망령 탄은 벽을 통과하고 노린 적을 따라간다. 용암 임프 탄은 맞으면 주변 1칸 폭발 */
+  _spawnPetProjectile(pet, angle, damage) {
+    const def = pet.def;
+    this.projectiles.push({
+      uid: this.nextUid++, owner: 'pet', petId: pet.id, x: pet.x, y: pet.y, prevX: pet.x, prevY: pet.y,
+      vx: Math.cos(angle) * def.projSpeed, vy: Math.sin(angle) * def.projSpeed, left: def.range + 1.5,
+      damage, radius: ABYSS_PET_AI.shotRadius, phase: !!def.phase, splash: def.splash ?? 0, slow: def.onHit ?? null,
+      element: def.element ?? pet.id, homing: def.phase ? pet.target : null, speed: def.projSpeed,
+    });
+  }
+
+  _stepPetProjectile(p) {
+    if (p.homing && !p.homing.dead) {
+      const [nx, ny] = norm(p.homing.x - p.x, p.homing.y - p.y);
+      p.vx = nx * p.speed;
+      p.vy = ny * p.speed;
+    }
+    if (!p.phase && this.map.isSolid(Math.round(p.x), Math.round(p.y))) return false;
+    for (const m of this.monsters) {
+      if (m.dead || len(m.x - p.x, m.y - p.y) > m.radius + p.radius) continue;
+      this._hitMonster(m, p.damage, p.x, p.y, { element: p.element, slow: p.slow, pet: true });
+      if (p.splash > 0) {
+        this.events.push({ type: 'explosion', x: p.x, y: p.y, radius: p.splash, element: p.element, small: true });
+        for (const o of [...this.monsters]) {
+          if (o !== m && !o.dead && len(o.x - p.x, o.y - p.y) <= p.splash + o.radius) this._hitMonster(o, p.damage * 0.6, p.x, p.y, { element: p.element, pet: true });
+        }
+      }
       return false;
     }
     return true;
@@ -830,6 +917,24 @@ export class AbyssState {
         }
         // 너무 가까우면 살짝 물러난다
         if (dist < def.range * 0.5) this._moveCircle(m, -nx * def.speed * m.slowMul * DT * 0.6, -ny * def.speed * m.slowMul * DT * 0.6, def.phase);
+        continue;
+      }
+      // 5C 화석 골렘 동행: 골렘이 훨씬 가까우면 근접 몬스터가 골렘을 친다 (어그로 분산)
+      const tank = !m.boss && def.attack === 'melee' ? tauntTarget(this, m) : null;
+      if (tank) {
+        const tdx = tank.x - m.x;
+        const tdy = tank.y - m.y;
+        const [tx, ty] = norm(tdx, tdy);
+        if (tx) m.facing = tx > 0 ? 1 : -1;
+        if (len(tdx, tdy) <= ABYSS_COMBAT.monsterMeleeReach + m.radius + tank.radius - 0.36) {
+          if (m.attackCdMs <= 0) {
+            m.attackCdMs = def.attackMs;
+            this.events.push({ type: 'monsterAttack', uid: m.uid, x: m.x, y: m.y, tx: tank.x, ty: tank.y, pet: tank.uid });
+            hurtPet(this, tank, m.damage);
+          }
+        } else {
+          this._moveCircle(m, tx * def.speed * m.slowMul * DT, ty * def.speed * m.slowMul * DT, def.phase);
+        }
         continue;
       }
       if (dist <= reach) {
@@ -1036,10 +1141,15 @@ export class AbyssState {
     if (r.uid) {
       this.loot.equipment.push(r.uid);
       this.events.push({ type: 'loot', kind: 'equip', uid: r.uid, tier: item.tier, name: equipmentName(item), x, y });
-    } else {
-      this.events.push({ type: 'equipAutoDismantled', name: equipmentName(item), essence: r.dismantled, x, y });
     }
+    this._noteAutoDismantle(r, x, y);
     return r.uid;
+  }
+
+  /** 가방 초과로 장비 하나가 정수로 분해됐으면 알린다 (5C: 새 장비 또는 가방의 가장 낮은 장비) */
+  _noteAutoDismantle(r, x, y) {
+    if (!r.dismantledItem) return;
+    this.events.push({ type: 'equipAutoDismantled', name: equipmentName(r.dismantledItem), tier: r.dismantledItem.tier, essence: r.dismantled, x, y });
   }
 
   // ── 5B 떠돌이 상인 ───────────────────────────────────
@@ -1079,6 +1189,7 @@ export class AbyssState {
       // 산 장비는 이번 판 전리품이 아니라 바로 가방으로 (값을 이미 냈으므로)
       const r = addEquipment(this.profile, entry.item);
       if (r.uid) this.loot.equipment.push(r.uid);
+      this._noteAutoDismantle(r, h.x, h.y);
     } else if (entry.kind === 'gem') {
       addGem(this.profile, entry.id);
     } else {
@@ -1132,6 +1243,7 @@ export class AbyssState {
     h.x = h.prevX = arena.cx;
     h.y = h.prevY = arena.top + 3;
     h.dashMs = 0;
+    for (const pet of this.pets) warpToHero(this, pet);
     this._spawnHiddenBoss(id, arena, o.depth);
     this.events.push({ type: 'portalEnter', depth: o.depth, bossId: id, name: ABYSS_HIDDEN_BOSSES[id].name, x: h.x, y: h.y });
   }
@@ -1152,6 +1264,7 @@ export class AbyssState {
     h.y = h.prevY = d.returnY;
     h.dashMs = 0;
     this.portalCdMs = ABYSS_PORTAL.reenterCooldownMs; // 돌아온 직후 다시 빨려 들지 않게
+    for (const pet of this.pets) warpToHero(this, pet);
     this.map.updateVision(h.x, h.y, this.stats.vision);
     this.events.push({ type: 'portalExit', cleared: d.cleared, x: h.x, y: h.y });
   }
@@ -1307,6 +1420,8 @@ export class AbyssState {
     this._dropEssence(Math.round(m.def.essence * (m.essenceMul ?? 1)), m.x, m.y);
     this._dropMaterial(pick(R.bossMaterial, this.rng), 1, m.x, m.y);
     for (const mat of R.fixedMaterials) this._dropMaterial(mat.id, mat.count, m.x, m.y);
+    // 5C 소환권 30% (망령 동행 시 ×1.2)
+    if (this.rng() < ABYSS_SUMMON_CHARGES.hiddenBossChance * (this.stats.rareDropMul ?? 1)) this._gainSummonCharge(m.x, m.y, 'hiddenBoss');
     if (d) {
       d.cleared = true;
       const arena = this.map;
@@ -1398,6 +1513,36 @@ export class AbyssState {
     return path.reverse();
   }
 
+  // ── 5C 초음파 박쥐 펄스 ─────────────────────────────
+
+  /** 박쥐가 동행하면 everyMs마다 반경 안의 상자·광맥·상인·포탈 위치를 잠시 드러낸다 (안개 너머도) */
+  _stepPulse() {
+    for (const mark of this.pulseMarks) mark.leftMs -= TICK_MS;
+    this.pulseMarks = this.pulseMarks.filter((mk) => mk.leftMs > 0);
+    const P = this.stats.pulse;
+    if (!P) return;
+    this.pulseMs -= TICK_MS;
+    if (this.pulseMs > 0) return;
+    this.pulseMs = P.everyMs;
+    const h = this.hero;
+    const marks = [];
+    for (const o of this.activeObjects) {
+      if (!this._usable(o) || len(o.x - h.x, o.y - h.y) > P.radius) continue;
+      marks.push({ kind: o.kind === 'chest' ? 'chest' : o.kind, x: o.x, y: o.y, leftMs: P.showMs });
+    }
+    if (!this.dimension) {
+      const r = Math.ceil(P.radius);
+      for (let y = Math.max(0, Math.round(h.y) - r); y <= Math.round(h.y) + r; y++) {
+        for (let x = Math.round(h.x) - r; x <= Math.round(h.x) + r; x++) {
+          if (!this.map.inside(x, y) || len(x - h.x, y - h.y) > P.radius) continue;
+          if (tileDef(this.map.get(x, y))?.vein) marks.push({ kind: 'vein', x, y, leftMs: P.showMs });
+        }
+      }
+    }
+    this.pulseMarks = marks;
+    this.events.push({ type: 'petPulse', x: h.x, y: h.y, radius: P.radius, count: marks.length });
+  }
+
   _runPending() {
     const due = this.pending.filter((p) => p.atMs <= this.timeMs);
     if (!due.length) return;
@@ -1413,6 +1558,7 @@ export class AbyssState {
       outcome: this.outcome, loot: this.loot, maxDepth: this.runStats.maxDepth,
       kills: this.runStats.kills, blocks: this.runStats.blocks, levels: this.runStats.levels,
       chests: this.runStats.chests, hiddenBossKills: this.runStats.hiddenBossKills, ledger: this.ledger,
+      captures: this.captures, summonChargesGained: this.summonChargesGained,
     };
   }
 

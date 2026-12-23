@@ -121,7 +121,7 @@ describe('영구 숙련도 보상', () => {
   it('누적 기준은 10단계이고 무기마다 최고 기준만 다르다', () => {
     expect(MASTERY.pickaxe.needs).toEqual([150, 400, 850, 1600, 2800, 4500, 7000, 10500, 15000, 21000]);
     expect(Object.fromEntries(Object.entries(MASTERY).map(([id, m]) => [id, m.needs.at(-1)])))
-      .toEqual({ pickaxe: 21000, hammer: 12000, mage: 5500, sword: 55000 });
+      .toEqual({ pickaxe: 21000, hammer: 10500, mage: 5500, sword: 55000 });
     for (const { needs } of Object.values(MASTERY)) {
       expect(needs).toHaveLength(10);
       needs.forEach((n, i) => i > 0 && expect(n).toBeGreaterThan(needs[i - 1]));

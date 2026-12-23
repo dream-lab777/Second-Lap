@@ -254,4 +254,14 @@ export const ABYSS_VIEW = {
   shots: { voidDevourer: 0xb57bff, crystalMirror: 0x8fe8ff, mirrorCrystal: 0xe8ffff, abyssalSmith: 0xff7a3d },
   // 지도 창 아이콘 색
   minimapObjects: { chest: '#ffd23f', chestOpened: '#6b6254', merchant: '#7fe3b0', portal: '#d28cff', portalUsed: '#4a3a5a' },
+  // 5C 동행 펫: 몬스터 도트를 작게 쓰고 아군 오라(청록)를 깐다. downAlpha: 골렘이 쓰러져 부활을 기다릴 때
+  pets: { scale: 0.85, aura: 0x5fffd0, auraAlpha: 0.32, auraScale: 1.25, downAlpha: 0.35, shotScale: 1.3, bar: 0x5fffd0 },
+  // 5C 초음파 박쥐 펄스: 퍼지는 고리와 드러난 위치 표시 색
+  pulse: { ring: 0xb9a6ff, marks: { chest: 0xffd23f, vein: 0x5fe8ff, merchant: 0x7fe3b0, portal: 0xd28cff, exit: 0xffd23f, retreat: 0x5fb8ff } },
+  captureBanner: 0x5fffd0,
+};
+
+/** 5C 원정 [심연 영웅 소환]: 1.35배 도트, 금·청록 오라, 작은 체력 막대 */
+export const ABYSS_HERO_VIEW = {
+  scale: 1.35, aura: 0xffd23f, auraInner: 0x5fffd0, auraAlpha: 0.4, bar: 0xffd23f, warpColor: 0x5fffd0, skillColor: 0xffd23f,
 };

@@ -46,7 +46,8 @@ export const MASTERY = {
   hammer: {
     gains: { blocks: 1 },
     unit: '파괴 블록',
-    needs: needsUpTo(12000),
+    // 5C: 12,000 → 10,500 (중간 레벨도 같은 곡선으로 함께 내려간다). 저장은 누적 점수라 레벨은 새 기준으로 다시 계산된다
+    needs: needsUpTo(10500),
     milestones: {
       2: { text: '3×3 피해 +2', mods: { blockDamageAdd: 2, monsterDamageAdd: 2 } },
       5: { text: '맞은 몬스터 0.8초 동안 40% 둔화', mods: { slow: { mul: 0.6, sec: 0.8 } } },

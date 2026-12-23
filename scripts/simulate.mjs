@@ -1,10 +1,16 @@
 // 난이도·숙련도 시뮬레이션. 화면 없이 core만 돌린다.
 // 사용법: node scripts/simulate.mjs [판 수=20] [구역=all]
 //   구역: all(전부) | ab(3합체 A/B) | raid(보스 토벌전) | base(스테이지·숙련도·장비·합체 통계)
+//         | c5(5C 고난도: 아티팩트·심연 영웅) | mastery(숙련도 성장 속도만)
 // 결과는 PROJECT_CONTEXT.md의 "난이도 시뮬레이션"에 옮겨 적는다
 import { GameState } from '../src/core/GameState.js';
 import { MasteryTracker } from '../src/core/MasteryTracker.js';
-import { summon, buyRelic, chooseRelic, mergeUnits, rallyAt, clearRally } from '../src/core/commands.js';
+import { summon, buyRelic, chooseRelic, mergeUnits, rallyAt, clearRally, summonAbyssHero } from '../src/core/commands.js';
+import { artifactBonus, PET_IDS } from '../src/core/abyss/abyssPets.js';
+import { buildAbyssHero } from '../src/core/abyssHero.js';
+import { defaultAbyss, cleanAbyss } from '../src/core/abyss/abyssProfile.js';
+import { rollAbyssEquipment } from '../src/core/abyss/abyssEquipment.js';
+import { createRng } from '../src/core/rng.js';
 import { RAIDS } from '../src/data/stages.js';
 import { MASTERY } from '../src/data/mastery.js';
 import { cleanForge, buildEquipment } from '../src/core/forgeLogic.js';
@@ -74,8 +80,8 @@ const STRATEGIES = {
   },
 };
 
-function play(stageNumber, seed, strategy, mastery = {}, equipment = undefined, raid = null, onEvent = null) {
-  const state = new GameState({ stageNumber, seed, mastery, equipment, raid });
+function play(stageNumber, seed, strategy, mastery = {}, equipment = undefined, raid = null, onEvent = null, extra = {}) {
+  const state = new GameState({ stageNumber, seed, mastery, equipment, raid, ...extra });
   let wait = 0;
   while (!state.isOver && state.elapsedMs < LIMIT_MS) {
     if (state.relicOffer) {
@@ -177,6 +183,9 @@ for (const stageNumber of [1, 5, 10, 20]) {
   }
 }
 
+}
+
+if (runs('base') || runs('mastery')) {
 // 2) 숙련도 성장 속도: 1~10스테이지를 고르게 돌며 판당 평균 점수
 console.log('\n## 숙련도 성장 속도 (숙련도 0, 소환·유물 + 포탑 집결, 스테이지 1~10 평균)');
 const totals = Object.fromEntries(Object.keys(MASTERY).map((id) => [id, 0]));
@@ -197,7 +206,9 @@ for (const [id, m] of Object.entries(MASTERY)) {
 }
 console.log('\n## 판당 평균 재료 (위와 같은 판)');
 console.log(Object.entries(loot).map(([id, n]) => `${id} ${(n / games).toFixed(2)}`).join(', '));
+}
 
+if (runs('base')) {
 // 3) 대장간 장비 시나리오: 병종마다 무기(+부적)를 끼우고 10·20스테이지 승률 비교
 console.log('\n## 대장간 장비 시나리오 (소환·유물 + 포탑 집결, 숙련도 0 / 5)');
 for (const stageNumber of [10, 20]) {
@@ -270,4 +281,56 @@ for (const raid of Object.values(RAIDS)) {
     }
   }
 }
+}
+
+// 6) MVP 5C 고난도 (21스테이지+ 배율): 무장비 / 보스+8 / 보스+8 + 아티팩트 8종 + 심연 영웅 1회 소환
+if (runs('c5')) {
+  // 심연을 꾸준히 한 중반 영웅: Lv.40 기사, 스탯 117포인트, 에픽 장비 3칸, 액티브 젬 2개 (영웅 전투력 약 4)
+  const heroProfile = (() => {
+    const p = defaultAbyss();
+    Object.assign(p, { level: 40, currentClass: 'knight', unlockedClasses: ['novice', 'knight'] });
+    Object.assign(p.stats, { atk: 45, mining: 20, hp: 30, atkSpeed: 15, moveSpeed: 5, captureRate: 2 });
+    const rng = createRng(5);
+    p.equipment.inventory = ['weapon', 'charm', 'enchant'].map((slot, i) => ({ ...rollAbyssEquipment(rng, { depth: 100, tier: 3, slot }), uid: i + 1 }));
+    p.equipment.weapon = 1;
+    p.equipment.charm = 2;
+    p.equipment.enchant = 3;
+    p.gems.push({ uid: 9, id: 'spinSlash', level: 5 });
+    p.skillBoard.sockets = [p.gems[0].uid, null, null, 9, null, null];
+    return cleanAbyss(p);
+  })();
+  const hero = buildAbyssHero(heroProfile);
+  const allPets = (count) => artifactBonus(Object.fromEntries(PET_IDS.map((id) => [id, { count }])));
+  const boss8 = GEAR[3][1];
+  // 영웅은 시작 10초 뒤 한 번 부른다 (그 뒤는 소환·유물 + 포탑 집결과 같다)
+  const withHero = {
+    name: '소환·유물 + 포탑 집결 + 10초에 심연 영웅', every: 1500,
+    act: (s) => {
+      if (s.elapsedMs >= 10000 && s.canSummonAbyssHero()) s.applyCommand(summonAbyssHero());
+      STRATEGIES.rally.act(s);
+    },
+  };
+  const C5 = [
+    ['무장비', undefined, {}, STRATEGIES.rally],
+    ['보스 +8 풀세트', boss8, {}, STRATEGIES.rally],
+    ['보스 +8 + 아티팩트 8종 Lv.1', boss8, { artifacts: allPets(1) }, STRATEGIES.rally],
+    ['보스 +8 + 아티팩트 8종 Lv.1 + 심연 영웅', boss8, { artifacts: allPets(1), abyssHero: hero, summonCharges: 1 }, withHero],
+    ['보스 +8 + 아티팩트 8종 Lv.5 + 심연 영웅', boss8, { artifacts: allPets(15), abyssHero: hero, summonCharges: 1 }, withHero],
+  ];
+  console.log(`\n## 5C 고난도 (숙련도 10, 소환·유물 + 포탑 집결) · 심연 영웅 체급 ×${hero.power} (전투력 ${hero.heroPower})`);
+  console.log('스테이지 | 조건 | 승률 | 평균 클리어 시간');
+  for (const stageNumber of [20, 25, 30]) {
+    for (const [name, equipment, extra, strategy] of C5) {
+      let wins = 0;
+      let time = 0;
+      for (let seed = 1; seed <= RUNS; seed++) {
+        const s = play(stageNumber, seed * 7919 + stageNumber, strategy, masteryAt(10), equipment, null, null, extra);
+        if (s.result === 'clear') {
+          wins++;
+          time += s.elapsedMs;
+        }
+      }
+      console.log(`${stageNumber} | ${name} | ${pct(wins, RUNS)} | ${wins ? sec(time / wins) : '-'}`);
+    }
+  }
 }

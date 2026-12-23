@@ -267,7 +267,7 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 }
 
 /* ── 베이스캠프 로비 (MVP 4단계) ── 다크 판타지 톤 */
-body.in-lobby #top, body.in-lobby #hud, body.in-lobby #loot-hud, body.in-lobby #merge-bar, body.in-lobby #loot-fly { display: none; }
+body.in-lobby #top, body.in-lobby #hud, body.in-lobby #loot-hud, body.in-lobby #merge-bar, body.in-lobby #loot-fly, body.in-lobby #abyss-call { display: none; }
 #lobby {
   --l-bg: #14121a;
   --l-card: #1f1b28;
@@ -531,7 +531,7 @@ button:not(:disabled):active { box-shadow: inset var(--px) var(--px) 0 rgb(0 0 0
 }
 
 /* ── 심연 탐사 (MVP 5A) ───────────────────────────────── */
-body.in-abyss #top, body.in-abyss #hud, body.in-abyss #loot-hud, body.in-abyss #merge-bar, body.in-abyss #loot-fly { display: none; }
+body.in-abyss #top, body.in-abyss #hud, body.in-abyss #loot-hud, body.in-abyss #merge-bar, body.in-abyss #loot-fly, body.in-abyss #abyss-call { display: none; }
 #abyss-hud {
   --a-card: rgb(20 17 26 / 0.86);
   --a-line: #3d3450;
@@ -697,3 +697,36 @@ body.in-abyss #top, body.in-abyss #hud, body.in-abyss #loot-hud, body.in-abyss #
   .ab-status { width: 52vw; }
   .ab-boss { top: auto; bottom: calc(80px + env(safe-area-inset-bottom)); }
 }
+
+/* ── MVP 5C 펫 & 아티팩트 · 장비 잠금 · 원정 심연 영웅 소환 ── */
+#abyss-call { position: absolute; right: 10px; bottom: calc(var(--hud-h, 96px) + 56px); z-index: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; pointer-events: none; }
+#artifact-badge { padding: 2px 8px; border: 1px solid #5fffd0; border-radius: 8px; background: rgb(14 36 34 / 0.85); color: #b8fff0; font-size: 11px; }
+#artifact-badge:empty { display: none; }
+#summon-hero { pointer-events: auto; min-height: 44px; padding: 4px 12px; border: 2px solid #ffd23f; border-radius: 10px; background: linear-gradient(#3a2d12, #1a3a36); color: #ffe08a; font-size: 13px; box-shadow: 0 0 12px rgb(255 210 63 / 0.35); }
+#summon-hero span { color: #5fffd0; font-weight: 800; }
+#summon-hero:disabled { border-color: var(--line); background: #1c3130; color: var(--muted); box-shadow: none; cursor: default; }
+#summon-hero:not(:disabled):hover { filter: brightness(1.2); }
+@media (max-width: 640px) { #abyss-call { bottom: calc(var(--hud-h, 96px) + 52px); right: 6px; } #summon-hero { min-height: 40px; font-size: 12px; } }
+
+.abyss-hub .abyss-pets { grid-column: 1 / -1; }
+.pet-top { margin: 0 0 6px; }
+.pet-slots, .pet-codex { display: grid; gap: 6px; margin: 6px 0; padding: 0; list-style: none; }
+.pet-slots { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.pet-codex { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.pet-slot, .pet-card { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid #3d3450; background: #1f1b28; }
+.pet-slot.empty, .pet-slot.locked { grid-template-columns: 1fr; color: #8a829a; }
+.pet-slot.on, .pet-card.on { border-color: #5fffd0; box-shadow: inset 0 0 0 1px rgb(95 255 208 / 0.25); }
+.pet-slot .slot-name { color: #8fe3ff; font-size: 11px; }
+.pet-slot small, .pet-card small { display: block; color: #a39ab3; font-size: 11px; }
+.pet-card.unknown { grid-template-columns: auto 1fr; opacity: 0.75; }
+.pet-icon { width: 40px; height: 40px; image-rendering: pixelated; filter: drop-shadow(0 0 4px rgb(95 255 208 / 0.5)); }
+span.pet-icon.unknown { display: grid; place-items: center; border: 2px dashed #4a4258; color: #6f6880; font-weight: 800; filter: none; }
+.pet-card .tag { display: inline-block; padding: 0 4px; border-radius: 4px; background: #24423c; color: #5fffd0; font-size: 10px; }
+.pet-card .tag.gold { background: #3a2d12; color: #ffd23f; }
+#lobby .pet-card button, #abyss-hud .pet-card button, #lobby .pet-slot button, #abyss-hud .pet-slot button { padding: 3px 8px; font-size: 12px; }
+.equip-actions .lock.on { border-color: #ffd23f; color: #ffd23f; }
+.artifact-badge { margin: 8px 0; padding: 6px 8px; border: 1px solid #5fffd0; background: rgb(14 36 34 / 0.6); }
+.artifact-badge h3 { margin: 0 0 4px; }
+.artifact-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.artifact-chips li { display: flex; align-items: center; gap: 4px; padding: 2px 6px; border: 1px solid #2d5a52; font-size: 12px; }
+.artifact-chips .pet-icon { width: 24px; height: 24px; }

@@ -11,6 +11,19 @@
 
 ---
 
+## 2026-12-23 MVP 5C단계 완료 (수집과 원정 연결)
+- 작성 / 받는 쪽: Claude(클라우드 세션) / Claude(집 PC), Gemini
+- 내용:
+  - GDD 14장 5C를 확정 사양으로 고침: 포획·펫 레벨, 동행 펫 3칸과 8종 유틸, 원정 아티팩트 8종, 원정 [심연 영웅 소환]. 10장·11장·4장에 보정(21스테이지+ 복리 배율, 피해 숫자 k/M, 망치 10,500)
+  - 세이브는 v5 그대로. `abyss.pets`·`expeditionSummonCharges`·장비 `locked`는 PROJECT_CONTEXT "세이브 스키마"
+  - 5B 검토 요청 3(펫 포획 연결)은 이것으로 진행함. 포획 데이터는 `abyssMonsters.baseCaptureRate`, 펫·아티팩트 수치는 새 `src/data/abyssPets.js`로 옮겼다
+  - core 순수성: 원정 GameState는 세이브를 모른다. GameScene이 `artifactBonus(captured)`·`buildAbyssHero(abyss)`·소환권 수만 넘긴다
+  - 지시서에 없어 정한 것은 PROJECT_CONTEXT "5C단계에서 정한 것" (자석 회수 = 드롭 확률, 골렘만 맞음, 영웅 체급 식, 소환권은 누르는 순간 차감 등)
+  - 검토 요청 1: 30스테이지가 보스 +8만으로 3/10, 아티팩트가 있으면 10/10. 아티팩트 의존도가 의도에 맞는지 (PROJECT_CONTEXT "5C 고난도 시뮬레이션")
+  - 검토 요청 2: 심연 영웅 체급(전설 ×1.5~3.0)과 스킬 피해 상한 6이 너무 센지. 30스테이지 클리어 시간 226 → 85초
+  - 검토 요청 3: 펫 포획 확률(4~16%)과 소환권 빈도(광맥 2.5%)의 성장 속도
+- 상태: 요청
+
 ## 2026-12-18 MVP 5B단계 완료 (심연 탐험 보상)
 - 작성 / 받는 쪽: Claude(클라우드 세션) / Claude(집 PC), Gemini
 - 내용:

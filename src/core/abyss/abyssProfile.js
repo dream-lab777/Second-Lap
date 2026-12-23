@@ -9,6 +9,8 @@ import { ABYSS_ACTS, ABYSS_ENDLESS_NAME } from '../../data/abyssStages.js';
 import { canSocketGem } from './abyssSkillEngine.js';
 import { cleanAbyssEquipment, equipmentBonus, dismantleValue } from './abyssEquipment.js';
 import { ABYSS_EQUIP_SLOTS } from '../../data/abyssEquipment.js';
+import { ABYSS_PET_RULES, ABYSS_SUMMON_CHARGES } from '../../data/abyssPets.js';
+import { cleanPets, canEquipPet, petSlotCount, petUtilBonus } from './abyssPets.js';
 
 const STAT_KEYS = ABYSS_STAT_IDS;
 const UPGRADE_KEYS = Object.keys(ABYSS_UPGRADES);
@@ -32,8 +34,9 @@ export function defaultAbyss() {
     // 5B: 장비 3칸. 칸에는 inventory 장비의 uid가 들어간다
     equipment: { weapon: null, charm: null, enchant: null, inventory: [] },
     nextEquipId: 1,
-    // 5C 예약: 펫
+    // 5C 펫: captured { 몬스터 id: { count, level } }, activeSlots 동행 3칸 (열린 칸 수는 정수 특성 petSlots)
     pets: { captured: {}, activeSlots: [null, null, null] },
+    // 5C 원정 [심연 영웅 소환]권 (상한 99, 죽어도 잃지 않는다)
     expeditionSummonCharges: 0,
   };
 }
@@ -76,11 +79,9 @@ export function cleanAbyss(saved) {
   out.equipment = cleanAbyssEquipment(saved.equipment);
   // 5A 세이브에는 nextEquipId가 없다: 가방의 가장 큰 uid 다음으로 맞춘다
   out.nextEquipId = Math.max(int(saved.nextEquipId, 1), ...out.equipment.inventory.map((it) => it.uid + 1), 1);
-  out.pets = isRecord(saved.pets) ? {
-    captured: isRecord(saved.pets.captured) ? saved.pets.captured : {},
-    activeSlots: Array.isArray(saved.pets.activeSlots) ? saved.pets.activeSlots.slice(0, 3) : [null, null, null],
-  } : base.pets;
-  out.expeditionSummonCharges = int(saved.expeditionSummonCharges);
+  // 5C: 모르는 종·같은 종 두 칸·잠긴 칸을 정리하고 레벨은 포획 수로 다시 계산한다
+  out.pets = cleanPets(saved.pets, petSlotCount(out));
+  out.expeditionSummonCharges = int(saved.expeditionSummonCharges, 0, ABYSS_SUMMON_CHARGES.max);
   return out;
 }
 
@@ -137,22 +138,23 @@ export function calculateCaptureChance(baseRate, captureStat) {
 }
 
 /**
- * 스탯 포인트와 장착 장비(5B)를 반영한 영웅 최종 수치. 심연 영웅 스탯은 여기서만 계산한다
+ * 스탯 포인트·장착 장비(5B)·동행 펫 유틸(5C)을 반영한 영웅 최종 수치. 심연 영웅 스탯은 여기서만 계산한다
  * @param buffs 탐사 중 소모품 효과 { visionAdd, miningMul } (없으면 생략)
  */
 export function heroStats(profile, buffs = null) {
   const gear = equipmentBonus(profile.equipment);
+  const pet = petUtilBonus(profile);
   const p = Object.fromEntries(STAT_KEYS.map((k) => [k, (profile.stats[k] || 0) + gear.points[k]]));
   const cls = ABYSS_CLASSES[profile.currentClass] ?? ABYSS_CLASSES[START_CLASS];
   const S = ABYSS_STATS;
   const base = {
-    atk: S.atk.base + S.atk.per * p.atk,
-    mining: S.mining.base + S.mining.per * p.mining,
+    atk: (S.atk.base + S.atk.per * p.atk) * pet.atkMul,
+    mining: (S.mining.base + S.mining.per * p.mining) * pet.miningMul,
     moveSpeed: S.moveSpeed.base * (1 + S.moveSpeed.per * p.moveSpeed),
     attackIntervalMs: Math.round((1000 * S.atkSpeed.base * cls.basic.intervalMul) / (1 + S.atkSpeed.per * p.atkSpeed)),
     maxHp: Math.round(S.hp.base + S.hp.per * p.hp),
     captureStat: S.captureRate.base + S.captureRate.per * p.captureRate,
-    vision: ABYSS_VISION.base + ABYSS_VISION.perLevel * (profile.upgrades.visionLevel || 0) + gear.visionAdd,
+    vision: ABYSS_VISION.base + ABYSS_VISION.perLevel * (profile.upgrades.visionLevel || 0) + gear.visionAdd + pet.visionAdd,
     expGainMul: expGainMul(profile) * gear.expGainMul,
     // 5B 장비 접사
     skillDamageMul: gear.skillDamageMul,
@@ -160,6 +162,13 @@ export function heroStats(profile, buffs = null) {
     essenceGainMul: gear.essenceGainMul,
     damageReduction: gear.damageReduction,
     gearPoints: gear.points,
+    // 5C 동행 펫 유틸
+    damageTakenMul: pet.damageTakenMul,
+    skillCooldownMul: pet.skillCooldownMul,
+    lootMul: pet.lootMul,
+    gemDropMul: pet.gemDropMul,
+    rareDropMul: pet.rareDropMul,
+    pulse: pet.pulse,
   };
   if (buffs) {
     base.vision += buffs.visionAdd || 0;
@@ -199,6 +208,8 @@ export const AbyssHubCommandType = {
   ALLOCATE: 'ALLOCATE', BUY_UPGRADE: 'BUY_UPGRADE', LEVEL_GEM: 'LEVEL_GEM', SOCKET: 'SOCKET', UNSOCKET: 'UNSOCKET',
   CHANGE_CLASS: 'CHANGE_CLASS', REBIRTH: 'REBIRTH',
   EQUIP_ABYSS_ITEM: 'EQUIP_ABYSS_ITEM', UNEQUIP_ABYSS_ITEM: 'UNEQUIP_ABYSS_ITEM', DISMANTLE_ABYSS_ITEM: 'DISMANTLE_ABYSS_ITEM',
+  // 5C
+  TOGGLE_LOCK_ABYSS_ITEM: 'TOGGLE_LOCK_ABYSS_ITEM', EQUIP_ABYSS_PET: 'EQUIP_ABYSS_PET', UNEQUIP_ABYSS_PET: 'UNEQUIP_ABYSS_PET',
 };
 export const allocateStat = (stat, amount = 1) => ({ type: AbyssHubCommandType.ALLOCATE, stat, amount });
 export const buyUpgrade = (key) => ({ type: AbyssHubCommandType.BUY_UPGRADE, key });
@@ -213,6 +224,11 @@ export const equipAbyssItem = (uid) => ({ type: AbyssHubCommandType.EQUIP_ABYSS_
 export const unequipAbyssItem = (slot) => ({ type: AbyssHubCommandType.UNEQUIP_ABYSS_ITEM, slot });
 /** 장착하지 않은 장비를 정수로 분해 */
 export const dismantleAbyssItem = (uid) => ({ type: AbyssHubCommandType.DISMANTLE_ABYSS_ITEM, uid });
+/** 5C [잠금/해제]: 잠긴 장비는 손으로도, 가방 초과 자동 분해로도 분해되지 않는다 */
+export const toggleLockAbyssItem = (uid) => ({ type: AbyssHubCommandType.TOGGLE_LOCK_ABYSS_ITEM, uid });
+/** 5C 동행 펫: 포획한 몬스터를 slotIndex(0~2) 칸에 데려간다. 같은 종은 두 칸에 둘 수 없다 */
+export const equipAbyssPet = (slotIndex, monsterId) => ({ type: AbyssHubCommandType.EQUIP_ABYSS_PET, slotIndex, monsterId });
+export const unequipAbyssPet = (slotIndex) => ({ type: AbyssHubCommandType.UNEQUIP_ABYSS_PET, slotIndex });
 
 /**
  * 거점 명령을 적용한다. profile은 바꾸지 않고 새 기록을 돌려준다
@@ -309,10 +325,30 @@ export function applyAbyssHubCommand(profile, command) {
       if (i < 0) return fail('없는 장비입니다');
       const item = next.equipment.inventory[i];
       if (next.equipment[item.slot] === item.uid) return fail('장착 중인 장비는 분해할 수 없습니다');
+      if (item.locked) return fail('잠긴 장비는 분해할 수 없습니다 ([잠금] 해제 뒤 분해)');
       const gained = dismantleValue(item);
       next.equipment.inventory.splice(i, 1);
       next.essence += gained;
       return { ok: true, profile: next, gained };
+    }
+    case AbyssHubCommandType.TOGGLE_LOCK_ABYSS_ITEM: {
+      const item = next.equipment.inventory.find((it) => it.uid === command.uid);
+      if (!item) return fail('없는 장비입니다');
+      item.locked = !item.locked;
+      return { ok: true, profile: next, locked: item.locked };
+    }
+    case AbyssHubCommandType.EQUIP_ABYSS_PET: {
+      const check = canEquipPet(next, command.slotIndex, command.monsterId);
+      if (!check.ok) return check;
+      next.pets.activeSlots[command.slotIndex] = command.monsterId;
+      return { ok: true, profile: next };
+    }
+    case AbyssHubCommandType.UNEQUIP_ABYSS_PET: {
+      const i = command.slotIndex;
+      if (!Number.isInteger(i) || i < 0 || i >= ABYSS_PET_RULES.maxSlots) return fail('없는 펫 칸입니다');
+      if (next.pets.activeSlots[i] == null) return fail('비어 있는 칸입니다');
+      next.pets.activeSlots[i] = null;
+      return { ok: true, profile: next };
     }
     default:
       return fail('알 수 없는 명령');

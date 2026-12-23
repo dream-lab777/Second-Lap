@@ -1,4 +1,5 @@
 import { DAMAGE_TEXT, TILE, PIXEL, toWorld } from './theme.js';
+import { formatDamage } from './numberFormat.js';
 
 /**
  * 떠오르는 피해 숫자. core의 'damage' 이벤트를 받아 그린다.
@@ -61,10 +62,9 @@ export class DamageNumberView {
   }
 
   _draw(item) {
-    const n = item.amount >= 10 ? Math.round(item.amount) : Math.round(item.amount * 10) / 10;
     // 화면에서 같은 크기로 보이도록 카메라 배율로 나눈다 (큰 맵은 많이 축소된다)
     const size = Math.round(item.style.size / this.scene.cameras.main.zoom);
-    item.text.setText(String(n)).setFontSize(size).setColor(item.style.color)
+    item.text.setText(formatDamage(item.amount)).setFontSize(size).setColor(item.style.color)
       .setPosition(item.x, item.y).setAlpha(1).setVisible(true);
   }
 

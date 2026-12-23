@@ -4,7 +4,8 @@ import { ABYSS_GEMS } from '../data/abyssSkills.js';
 import { ABYSS_MAP } from '../data/abyssBalance.js';
 import { expRequired, actInfo } from '../core/abyss/abyssProfile.js';
 import { TILE_CODES as T, FOG } from '../core/abyss/AbyssMap.js';
-import { boardHtml, statsHtml, gemKindClass, equipmentHtml, equipmentStatsText } from './abyssBoardHtml.js';
+import { boardHtml, statsHtml, gemKindClass, equipmentHtml, equipmentStatsText, petsHtml } from './abyssBoardHtml.js';
+import { petIcons } from './petArt.js';
 import { ABYSS_CONSUMABLES } from '../data/abyssEquipment.js';
 import { equipmentName } from '../core/abyss/abyssEquipment.js';
 
@@ -70,7 +71,7 @@ export class AbyssHudView {
       this._renderPanel();
       return;
     }
-    if (['run-equip', 'run-unequip', 'run-dismantle'].includes(el.dataset.action)) {
+    if (['run-equip', 'run-unequip', 'run-dismantle', 'run-lock', 'run-pet-equip', 'run-pet-unequip'].includes(el.dataset.action)) {
       this.cb.onEquipment(el.dataset.action, el.dataset);
       this._renderPanel();
       return;
@@ -266,6 +267,7 @@ export class AbyssHudView {
       return sk ? `<li><b>${s.key.toUpperCase()}</b> ${sk.name} · 피해 ${Math.round(sk.damage)} · 대기 ${(sk.cooldownMs / 1000).toFixed(1)}초</li>` : `<li><b>${s.key.toUpperCase()}</b> <i>비어 있음</i></li>`;
     }).join('');
     this.q('.ab-panel-body').innerHTML = `<section><h3>스탯 (Lv ${p.level} ${state.classDef.name})</h3>${statsHtml(p, { action: 'run-stat' })}</section>
+      <section class="abyss-pets"><h3>펫 & 아티팩트</h3>${petsHtml(p, { action: 'run', icons: petIcons() })}</section>
       <section class="abyss-equip"><h3>심연 장비</h3>${equipmentHtml(p, { action: 'run' })}</section>
       <section><h3>스킬 보드</h3>${boardHtml(p)}<ul class="skill-sum">${slots}</ul>
       <p class="muted small">소켓 바꾸기·젬 레벨업은 거점(로비 심연 탭)에서 합니다</p></section>`;

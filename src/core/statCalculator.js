@@ -47,13 +47,17 @@ export function relicMods(id, star) {
   return scaleMods(RELICS[id].mods, k);
 }
 
-/** 유물(중복 포함)과 장비에서 해당 무기용(weaponId) 또는 판 전체용(undefined) 보정치만 고른다 */
-function collectMods(relics, equipment, weaponId) {
+/**
+ * 유물(중복 포함)·장비·심연 아티팩트(5C)에서 해당 무기용(weaponId) 또는 판 전체용(undefined) 보정치만 고른다
+ * @param artifacts [{ weapon?, mods }] core/abyss/abyssPets.js artifactBonus().sources
+ */
+function collectMods(relics, equipment, weaponId, artifacts = []) {
   const fromRelics = relics.map(toRelic)
     .filter(({ id }) => RELICS[id]?.weapon === weaponId)
     .map(({ id, star }) => relicMods(id, star));
   const fromEquipment = Object.values(equipment).filter((source) => source && source.weapon === weaponId).map((source) => source.mods);
-  return [...fromRelics, ...fromEquipment];
+  const fromArtifacts = artifacts.filter((source) => source && source.weapon === weaponId).map((source) => source.mods);
+  return [...fromRelics, ...fromEquipment, ...fromArtifacts];
 }
 
 /** 스테이지 기믹 같은 판 전체 보정. appliesTo: 'melee'면 사거리 0인 무기만 */
@@ -63,6 +67,7 @@ function fieldModsFor(fieldMods, weapon) {
 
 /** 영구 숙련도: 레벨마다의 기본 보상과 도달한 마일스톤 */
 function masteryMods(weaponId, level) {
+  if (!MASTERY[weaponId]) return [];
   const unlocked = Object.entries(MASTERY[weaponId].milestones).filter(([need]) => level >= Number(need));
   return [
     { damageMul: 1 + MASTERY_PER_LEVEL.damagePct * level, attackIntervalMul: MASTERY_PER_LEVEL.attackIntervalMul ** level },
@@ -89,12 +94,12 @@ export function abilitiesOf(weapon, rarity) {
  * @param fieldMods [{ appliesTo?, mods }] 스테이지 기믹처럼 판 전체에 걸리는 보정
  */
 export function calcUnitStats({
-  weapon, rarity = 1, masteryLevel = 0, relics = [], equipment = EMPTY_EQUIPMENT, fieldMods = [],
+  weapon, rarity = 1, masteryLevel = 0, relics = [], equipment = EMPTY_EQUIPMENT, fieldMods = [], artifacts = [],
 }) {
   const m = mergeMods([
     ...masteryMods(weapon.id, masteryLevel),
-    ...collectMods(relics, equipment, weapon.id),
-    ...collectMods(relics, equipment, undefined),
+    ...collectMods(relics, equipment, weapon.id, artifacts),
+    ...collectMods(relics, equipment, undefined, artifacts),
     ...fieldModsFor(fieldMods, weapon),
     ...abilityMods(weapon, rarity),
   ]);
@@ -131,6 +136,9 @@ export function calcUnitStats({
     shield: maxHp * (m.shieldPctAdd ?? 0),
     aura: m.aura ?? null,
     counter: m.counter ?? null,
+    // ── 심연 아티팩트 (MVP 5C) ──
+    areaDamageMul: m.areaDamageMul ?? 1, // 광역(splash)·폭발(blast) 피해
+    turretDamageTakenMul: m.turretDamageTakenMul ?? 1, // 레이저 포탑에게 받는 피해
     vfxTier: Math.min(VFX.maxTier, Math.max(rank.vfxTier, m.vfxTier ?? 0)),
     vfxElement: m.vfxElement ?? VFX.defaultElement,
   };
@@ -154,9 +162,9 @@ function blastOf(m) {
   return { radius: m.blast?.radius ?? 1, ratio: (m.blast?.ratio ?? 0) + ratioAdd };
 }
 
-/** 특정 유닛이 아니라 판 전체에 적용되는 스탯 */
-export function calcGlobalStats({ relics = [], equipment = EMPTY_EQUIPMENT }) {
-  const m = mergeMods(collectMods(relics, equipment, undefined));
+/** 특정 유닛이 아니라 판 전체에 적용되는 스탯 (artifacts: 5C 심연 아티팩트) */
+export function calcGlobalStats({ relics = [], equipment = EMPTY_EQUIPMENT, artifacts = [] }) {
+  const m = mergeMods(collectMods(relics, equipment, undefined, artifacts));
   const summonCost = Math.max(SUMMON.minCost, Math.round(SUMMON.cost * (1 - (m.summonDiscountAdd ?? 0))));
   return {
     rarityChances: rarityChances(m.rareChanceAdd ?? 0, m.legendChanceAdd ?? 0),

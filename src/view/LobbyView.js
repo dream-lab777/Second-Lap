@@ -26,9 +26,11 @@ import { ABYSS_BOSSES } from '../data/abyssMonsters.js';
 import {
   expRequired, actInfo, actStartDepth, canRebirth, rebirthEssence, classRequirementStatus, canChangeClass, upgradeCost, gemLevelCost,
   allocateStat, buyUpgrade, levelGem, socketGem, unsocketGem, changeClass, rebirth,
-  equipAbyssItem, unequipAbyssItem, dismantleAbyssItem,
+  equipAbyssItem, unequipAbyssItem, dismantleAbyssItem, toggleLockAbyssItem, equipAbyssPet, unequipAbyssPet,
 } from '../core/abyss/abyssProfile.js';
-import { boardHtml, statsHtml, gemKindClass, equipmentHtml } from './abyssBoardHtml.js';
+import { boardHtml, statsHtml, gemKindClass, equipmentHtml, petsHtml } from './abyssBoardHtml.js';
+import { petIcons } from './petArt.js';
+import { artifactBonus } from '../core/abyss/abyssPets.js';
 import { ForgeRitualView } from './ForgeRitualView.js';
 
 const $ = (id) => document.getElementById(id);
@@ -159,6 +161,17 @@ export class LobbyView {
 
   // ── 1) 원정 출격 ─────────────────────────────────────
 
+  /** 5C 원정 아티팩트 요약 배지와 심연 영웅 소환권 */
+  _artifactBadge() {
+    const a = this.model.abyss;
+    const art = artifactBonus(a.pets.captured);
+    const icons = petIcons();
+    const chips = art.list.map((x) => `<li title="${x.name} Lv.${x.level}: ${x.desc}"><img class="pet-icon" src="${icons[x.id]}" alt="" /><b>${x.name}</b> <small>Lv.${x.level}</small></li>`).join('');
+    return `<div class="artifact-badge"><h3>원정 아티팩트 ${art.list.length}/8 <small class="gold">· 심연 영웅 소환권 ${a.expeditionSummonCharges}개</small></h3>
+      ${chips ? `<ul class="artifact-chips">${chips}</ul>` : '<p class="muted small">심연 탐사에서 몬스터를 포획하면 원정에 영구 아티팩트가 붙습니다</p>'}
+      ${a.expeditionSummonCharges > 0 ? '<p class="muted small">전투 중 [심연 영웅 소환] 버튼으로 스테이지마다 한 번, 심연 영웅을 부를 수 있습니다 (소환권 1개 소모)</p>' : ''}</div>`;
+  }
+
   _sortie() {
     const { progress, forge } = this.model;
     const chosen = Math.min(progress.best, this.selectedStage ?? progress.current);
@@ -192,6 +205,7 @@ export class LobbyView {
         <p class="muted">${info.map.sizeName} 맵 ${info.map.gridSize}×${info.map.gridSize} · ${SILHOUETTES[info.map.silhouette].name} · 레이저 포탑 ${info.map.turrets.join('~')}기 · 코어 위치 숨김</p>
         <h3>주요 드롭</h3><ul class="drops">${drops.map((d) => `<li>${d}</li>`).join('')}</ul>
         <h3>장착 장비</h3><ul class="gear-sum">${gear}</ul>
+        ${this._artifactBadge()}
         <button type="button" class="primary big" data-action="sortie" data-stage="${chosen}">출격 시작 — 스테이지 ${chosen}</button>
       </section>
       ${this._raids()}
@@ -405,6 +419,7 @@ export class LobbyView {
         <button type="button" class="primary big" data-action="abyss-sortie" data-act="${act}">심연으로 — Act ${act}</button>
       </section>
       <section class="card abyss-stats"><h2>스탯 배분</h2>${statsHtml(a)}</section>
+      <section class="card abyss-pets"><h2>펫 & 아티팩트</h2>${petsHtml(a, { icons: petIcons() })}</section>
       <section class="card abyss-equip"><h2>심연 장비</h2>${equipmentHtml(a)}</section>
       ${this._abyssBoard(a)}
       ${this._abyssClasses(a)}
@@ -583,6 +598,15 @@ export class LobbyView {
         return this._abyssSend(equipAbyssItem(Number(d.uid)), '장착했습니다');
       case 'abyss-unequip':
         return this._abyssSend(unequipAbyssItem(d.slot));
+      case 'abyss-lock': {
+        const r = this._abyssSend(toggleLockAbyssItem(Number(d.uid)));
+        if (r.ok) this._notice(r.locked ? '장비를 잠갔습니다 (분해·자동 분해 제외)' : '잠금을 풀었습니다');
+        return r;
+      }
+      case 'abyss-pet-equip':
+        return this._abyssSend(equipAbyssPet(Number(d.slot), d.id), '동행 펫을 정했습니다');
+      case 'abyss-pet-unequip':
+        return this._abyssSend(unequipAbyssPet(Number(d.slot)));
       case 'abyss-dismantle': {
         const r = this._abyssSend(dismantleAbyssItem(Number(d.uid)));
         if (r.ok) this._notice(`분해: 정수 +${r.gained}`, 'craft');

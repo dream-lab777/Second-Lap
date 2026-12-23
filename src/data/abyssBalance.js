@@ -90,7 +90,7 @@ export const ABYSS_REBIRTH = { perMeter: 1, perAct: 50 };
 
 /**
  * 심연의 정수로 사는 영구 특성. cost = costBase × (현재 단계 + 1)
- * locked: 이후 단계(5B/5C)에서 열린다. 지금은 화면에 잠김으로만 보인다
+ * locked: 이후 단계에서 열린다. 화면에 잠김으로만 보인다 (5C부터 모두 열림)
  */
 export const ABYSS_UPGRADES = {
   visionLevel: { name: '시야', desc: '시야 반경 +0.5칸', max: 5, costBase: 30 },
@@ -98,7 +98,8 @@ export const ABYSS_UPGRADES = {
   essenceGainLevel: { name: '정수 획득', desc: '환생 정수 +8%', max: 10, costBase: 25, per: 0.08 },
   chestNpcRateLevel: { name: '상자·상인 확률', desc: '보물 상자와 떠돌이 상인 등장 +12%', max: 10, costBase: 30, per: 0.12 },
   portalRateLevel: { name: '포털 확률', desc: '차원 포탈 등장 +15% (환생 1회 이상)', max: 10, costBase: 30, per: 0.15 },
-  petSlots: { name: '펫 슬롯', desc: '5C에서 열림', max: 3, costBase: 80, locked: true },
+  // 5C: 동행 펫 칸 기본 1 → 1단계 2칸 → 2단계 3칸
+  petSlots: { name: '동행 펫 슬롯', desc: '동행 펫 칸 +1 (기본 1칸, 최대 3칸)', max: 2, costBase: 80 },
 };
 
 /** 젬·룬 레벨업: 비용 = costPerLevel × 현재 레벨, 최대 레벨 */
