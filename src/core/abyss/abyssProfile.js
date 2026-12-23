@@ -6,7 +6,7 @@ import {
 import { ABYSS_CLASSES, START_CLASS } from '../../data/abyssClasses.js';
 import { ABYSS_GEMS, START_GEMS, SKILL_BOARD } from '../../data/abyssSkills.js';
 import { ABYSS_ACTS, ABYSS_ENDLESS_NAME } from '../../data/abyssStages.js';
-import { canSocketGem } from './abyssSkillEngine.js';
+import { canSocketGem, swapSockets } from './abyssSkillEngine.js';
 import { cleanAbyssEquipment, equipmentBonus, dismantleValue } from './abyssEquipment.js';
 import { ABYSS_EQUIP_SLOTS } from '../../data/abyssEquipment.js';
 import { ABYSS_PET_RULES, ABYSS_SUMMON_CHARGES } from '../../data/abyssPets.js';
@@ -210,12 +210,16 @@ export const AbyssHubCommandType = {
   EQUIP_ABYSS_ITEM: 'EQUIP_ABYSS_ITEM', UNEQUIP_ABYSS_ITEM: 'UNEQUIP_ABYSS_ITEM', DISMANTLE_ABYSS_ITEM: 'DISMANTLE_ABYSS_ITEM',
   // 5C
   TOGGLE_LOCK_ABYSS_ITEM: 'TOGGLE_LOCK_ABYSS_ITEM', EQUIP_ABYSS_PET: 'EQUIP_ABYSS_PET', UNEQUIP_ABYSS_PET: 'UNEQUIP_ABYSS_PET',
+  // 5B 핫픽스
+  SWAP_ABYSS_SOCKETS: 'SWAP_ABYSS_SOCKETS',
 };
 export const allocateStat = (stat, amount = 1) => ({ type: AbyssHubCommandType.ALLOCATE, stat, amount });
 export const buyUpgrade = (key) => ({ type: AbyssHubCommandType.BUY_UPGRADE, key });
 export const levelGem = (uid) => ({ type: AbyssHubCommandType.LEVEL_GEM, uid });
 export const socketGem = (index, uid) => ({ type: AbyssHubCommandType.SOCKET, index, uid });
 export const unsocketGem = (index) => ({ type: AbyssHubCommandType.UNSOCKET, index });
+/** 5B 핫픽스: 소켓 a와 b의 젬 자리를 맞바꾼다 (빈 소켓이면 옮기기) */
+export const swapAbyssSockets = (a, b) => ({ type: AbyssHubCommandType.SWAP_ABYSS_SOCKETS, a, b });
 export const changeClass = (classId) => ({ type: AbyssHubCommandType.CHANGE_CLASS, classId });
 /** keepClass: true면 [전직 유지], false면 [전직 초기화 + 무료 스탯 리셋] */
 export const rebirth = (keepClass) => ({ type: AbyssHubCommandType.REBIRTH, keepClass });
@@ -281,6 +285,12 @@ export function applyAbyssHubCommand(profile, command) {
     case AbyssHubCommandType.UNSOCKET: {
       if (!Number.isInteger(command.index) || command.index < 0 || command.index >= SKILL_BOARD.sockets) return fail('없는 소켓입니다');
       next.skillBoard.sockets[command.index] = null;
+      return { ok: true, profile: next };
+    }
+    case AbyssHubCommandType.SWAP_ABYSS_SOCKETS: {
+      const r = swapSockets(next.skillBoard.sockets, next.gems, command.a, command.b);
+      if (!r.ok) return r;
+      next.skillBoard.sockets = r.sockets;
       return { ok: true, profile: next };
     }
     case AbyssHubCommandType.CHANGE_CLASS: {

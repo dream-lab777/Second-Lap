@@ -95,6 +95,9 @@ export class AbyssScene extends Phaser.Scene {
         if (!r.ok) this.hud.toast(r.reason, 'danger');
       },
       onCloseShop: () => this.state.applyCommand(closeShop()),
+      // 5B 핫픽스: Tab 창 6소켓 보드 (소켓·교체·해제·젬 레벨업)
+      onBoard: (command) => this.state.applyCommand(command),
+      onSfx: (name) => this.sfx.play(name),
       onEquipment: (action, d) => {
         const cmd = {
           'run-equip': () => equipInRun(Number(d.uid)),

@@ -45,6 +45,7 @@ export class AbyssWorldView {
     this.pets = new Map(); // 5C 동행 펫 uid → 그림
     this.pulseGfx = scene.add.graphics().setDepth(7.6); // 박쥐 펄스 고리와 드러난 위치
     this.pulseRings = [];
+    this.bracketGfx = scene.add.graphics().setDepth(6.5); // 5B 핫픽스: 채굴 대상 조준 브래킷
   }
 
   // ── 5C 동행 펫 연출 ──────────────────────────────────
@@ -169,6 +170,7 @@ export class AbyssWorldView {
     this._drawPets(time, deltaMs, alpha);
     this._drawShots(alpha);
     this._drawPulse(time, deltaMs);
+    this._drawMineBracket(time);
     this._drawObjects(time, deltaMs);
     this._drawHazards(time);
     this._drawTelegraphs(deltaMs);
@@ -430,6 +432,30 @@ export class AbyssWorldView {
   }
 
   /** 박쥐 펄스: 퍼지는 고리 + 드러난 상자·광맥·상인·포탈 표시 (안개 위에 그린다) */
+  /** 지금 캐는 암반 위 도트풍 4모서리 브래킷 (황금 바깥 + 청록 안쪽, 살짝 맥동) */
+  _drawMineBracket(time) {
+    const g = this.bracketGfx;
+    g.clear();
+    const t = this.state.miningTarget;
+    if (!t) return;
+    const B = ABYSS_VIEW.mineBracket;
+    const pulse = Math.round((Math.sin((time / B.pulseMs) * Math.PI) * 0.5 + 0.5) * B.pulsePx);
+    const half = TILE / 2 + pulse;
+    const cx = toWorld(t.tx);
+    const cy = toWorld(t.ty);
+    const corner = (color, h, arm, w) => {
+      g.fillStyle(color, B.alpha);
+      for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        const x = sx < 0 ? cx - h : cx + h - w;
+        const y = sy < 0 ? cy - h : cy + h - w;
+        g.fillRect(sx < 0 ? x : cx + h - arm, y, arm, w); // 가로 팔
+        g.fillRect(x, sy < 0 ? y : cy + h - arm, w, arm); // 세로 팔
+      }
+    };
+    corner(B.color, half, B.arm + 1, B.thick);
+    corner(B.inner, half - B.thick, B.arm - 1, 1);
+  }
+
   _drawPulse(time, deltaMs) {
     const g = this.pulseGfx;
     g.clear();

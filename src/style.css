@@ -611,20 +611,6 @@ body.in-abyss #top, body.in-abyss #hud, body.in-abyss #loot-hud, body.in-abyss #
 .skill-sum { margin: 6px 0 0; padding-left: 18px; }
 
 /* 스킬 보드·스탯 (로비와 HUD 공용) */
-.board { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.board .half { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border: 2px dashed #3d3450; }
-.board.mode-2 .half:first-child { border-color: #e2b65a; }
-.board.mode-2 .half:last-child { border-color: #5fe8ff; }
-.board.mode-1 .half { border-color: #e2b65a; }
-.socket { display: grid; align-content: center; min-height: 54px; padding: 4px; border: 2px solid #3d3450; background: #1f1b28; text-align: center; font-size: 12px; }
-#lobby .card .socket { padding: 4px; border-radius: 0; }
-.socket small { color: #a39ab3; font-size: 10px; }
-.socket.active b { color: #ff9a5a; }
-.socket.rare b { color: #c79bff; }
-.socket.link-q { box-shadow: inset 0 -3px #e2b65a; }
-.socket.link-e { box-shadow: inset 0 -3px #5fe8ff; }
-#lobby .card .socket.on, .socket.on { border-color: #fff4d8; background: #3a2f1e; }
-.runeword { color: #ff9a5a; font-weight: 700; }
 .stat-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .stat-list li { display: grid; grid-template-columns: 1fr 34px 1fr auto auto; align-items: center; gap: 6px; }
 .stat-list b { text-align: right; color: #e2b65a; }
@@ -730,3 +716,79 @@ span.pet-icon.unknown { display: grid; place-items: center; border: 2px dashed #
 .artifact-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .artifact-chips li { display: flex; align-items: center; gap: 4px; padding: 2px 6px; border: 1px solid #2d5a52; font-size: 12px; }
 .artifact-chips .pet-icon { width: 24px; height: 24px; }
+
+/* ── 5B 핫픽스: 끌어 놓는 6소켓 스킬 보드 (로비 심연 탭 · 탐사 Tab 창 공용, view/SkillBoardUI.js) ── */
+.sb { --sq: 66px; --q1: #5fe8ff; --q2: #e2b65a; --e1: #b07cff; --e2: #ff9a4a; --off: #3a3546;
+  display: grid; gap: 10px; container-type: inline-size; user-select: none; -webkit-user-select: none; }
+.sb-badges { display: flex; flex-wrap: wrap; gap: 6px; min-height: 26px; }
+.sb-badge { padding: 4px 8px; border: 2px solid var(--off); background: #15121c; color: #a39ab3; font-size: 12px; box-shadow: inset -2px -2px 0 rgb(0 0 0 / 0.35); }
+.sb-badge.q { border-color: var(--q1); color: #dffcff; box-shadow: 0 0 8px rgb(95 232 255 / 0.35), inset -2px -2px 0 rgb(0 0 0 / 0.35); }
+.sb-badge.e { border-color: var(--e1); color: #f0e2ff; box-shadow: 0 0 8px rgb(176 124 255 / 0.4), inset -2px -2px 0 rgb(0 0 0 / 0.35); }
+.sb-badge.rw { border-color: #ffd23f; color: #fff1b8; background: #2a2012; font-weight: 700; }
+.sb-badge.rw small { display: block; font-weight: 400; color: #e9d9a8; }
+.sb-badge.awaken { animation: sb-awaken 1.4s ease-out; }
+
+.sb-board { display: flex; align-items: center; justify-content: center; }
+.sb-row { display: flex; align-items: center; }
+.sb-socket { position: relative; display: grid; place-items: center; width: var(--sq); height: var(--sq); flex: none;
+  border: 3px solid #4a4260; background: #120f18; box-shadow: inset 3px 3px 0 #000, inset -2px -2px 0 #2a2436;
+  cursor: pointer; touch-action: none; transition: border-color 0.12s, transform 0.12s; }
+.sb-socket .sb-num { position: absolute; top: 1px; left: 3px; font-style: normal; font-size: 10px; color: #6f6684; }
+.sb-socket .sb-empty { color: #4a4260; font-size: 22px; }
+.sb-socket.link-q { border-color: var(--q2); }
+.sb-socket.link-e { border-color: var(--e1); }
+.sb-socket.ready { border-style: dashed; }
+.sb-socket.ready:hover, .sb-socket.drop { border-color: #fff4d8; border-style: solid; background: #2a2236; box-shadow: 0 0 12px #fff4d8, inset 3px 3px 0 #000; transform: scale(1.05); }
+.sb-socket.shake { animation: sb-shake var(--shake, 0.42s) linear; border-color: var(--danger, #ff7a6b); }
+.sb-socket.lifted .sb-gem { opacity: 0.3; }
+
+/* 링크선: 끊김(회색) · Q(청록→황금) · E(보라→주황) · 룬워드 발동 링크는 계속 빛나고 각성 순간 번쩍 */
+.sb-link { width: 14px; height: 6px; flex: none; background: var(--off); box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.4); }
+.sb-link.q { background: linear-gradient(90deg, var(--q1), var(--q2)); box-shadow: 0 0 6px var(--q1); animation: sb-flow 1.6s linear infinite; background-size: 200% 100%; }
+.sb-link.e { background: linear-gradient(90deg, var(--e1), var(--e2)); box-shadow: 0 0 6px var(--e1); animation: sb-flow 1.6s linear infinite; background-size: 200% 100%; }
+.sb-link.rw { box-shadow: 0 0 10px #ffd23f, 0 0 2px #fff; }
+.sb-link.awaken { animation: sb-flash 1.2s ease-out; }
+.sb-link.bridge { width: 20px; }
+
+.sb-gem { display: grid; justify-items: center; gap: 1px; width: 100%; padding: 2px; text-align: center; line-height: 1.1; }
+.sb-gem b { font-size: 11px; color: #efe6d2; word-break: keep-all; }
+.sb-gem small { font-size: 10px; color: #a39ab3; }
+.sb-gem-icon { width: 18px; height: 18px; image-rendering: pixelated; }
+/* 액티브 스킬석: 황금 테두리 마름모 · 보조 룬: 청록 원 · 희귀 보조 룬: 보라 원 + 별 */
+.sb-gem.active .sb-gem-icon { transform: rotate(45deg) scale(0.78); background: #ff9a5a; border: 2px solid #ffd23f; box-shadow: inset -3px -3px 0 #b3482b; }
+.sb-gem.support .sb-gem-icon { clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); background: #3fbfae; border: 2px solid #9ff5e6; box-shadow: inset -3px -3px 0 #1d6f66; }
+.sb-gem.rare .sb-gem-icon { clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); background: #9b6bff; border: 2px solid #e2c8ff; box-shadow: inset -3px -3px 0 #4e2c9a; filter: drop-shadow(0 0 3px #c79bff); }
+.sb-gem.active b { color: #ffb37a; }
+.sb-gem.rare b { color: #d7b8ff; }
+
+.sb-help { margin: 0; }
+.sb-detail { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border: 2px solid #3d3450; background: #17131f; }
+.sb-detail.active { border-color: #e2b65a; }
+.sb-detail.support { border-color: #3fbfae; }
+.sb-detail.rare { border-color: #9b6bff; }
+.sb-detail p { margin: 2px 0 0; }
+.sb-detail-btns { display: flex; gap: 6px; }
+.sb-bag-title { margin: 0; font-size: 13px; }
+.sb-bag { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; padding: 6px; min-height: 60px; border: 2px dashed #3d3450; background: #100d15; }
+.sb.from-socket .sb-bag { border-color: #6f6684; }
+.sb-bag.drop { border-color: #ff9a4a; background: #22140f; }
+.sb-tile { position: relative; display: grid; place-items: center; min-height: 58px; border: 2px solid #3d3450; background: #1d1826; cursor: grab; touch-action: none; }
+.sb-tile:hover { border-color: #6f6684; }
+.sb-tile.on { border-color: #fff4d8; box-shadow: 0 0 10px #fff4d8; background: #2a2236; }
+.sb-tile.placed { opacity: 0.72; }
+.sb-tile .sb-at { position: absolute; top: 1px; right: 3px; font-style: normal; font-size: 10px; color: #ffd23f; }
+.sb-ghost { position: fixed; left: -32px; top: -32px; z-index: 1000; width: 64px; padding: 4px; border: 2px solid #fff4d8; background: #2a2236; pointer-events: none; opacity: 0.92; box-shadow: 0 0 14px #fff4d8; }
+.sb.dragging .sb-tile, .sb.dragging .sb-socket { cursor: grabbing; }
+
+/* 좁은 화면(휴대폰·Tab 창): 3+3 두 줄, 가운데 다리 링크는 세로로 */
+@container (max-width: 520px) {
+  .sb { --sq: 58px; }
+  .sb-board { flex-direction: column; }
+  .sb-link.bridge { width: 6px; height: 14px; }
+}
+
+@keyframes sb-flow { from { background-position: 0 0; } to { background-position: 200% 0; } }
+@keyframes sb-flash { 0%, 30% { filter: brightness(3); box-shadow: 0 0 22px #fff, 0 0 30px #ffd23f; } 100% { filter: none; } }
+@keyframes sb-awaken { 0% { transform: scale(1.25); box-shadow: 0 0 24px #ffd23f; } 100% { transform: none; } }
+@keyframes sb-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-5px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+@media (prefers-reduced-motion: reduce) { .sb-link.q, .sb-link.e { animation: none; } }

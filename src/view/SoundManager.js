@@ -240,6 +240,26 @@ const RECIPES = {
     s.tone(t, { freq: 2600, slide: 1800, ms: 120, type: 'sine', gain: 0.05 });
     s.tone(t + 0.14, { freq: 2600, slide: 1800, ms: 260, type: 'sine', gain: 0.025 });
   } },
+  // 5B 핫픽스 스킬 보드: 젬이 소켓에 딸깍 끼워짐
+  gemSocket: { ms: 260, make: (s, t) => {
+    s.tone(t, { freq: 1500, slide: 900, ms: 50, type: 'square', gain: 0.07 });
+    s.tone(t + 0.04, { freq: semi(19), ms: 180, type: 'triangle', gain: 0.1 });
+  } },
+  // 젬이 빠짐: 낮게 떨어지는 소리
+  gemUnsocket: { ms: 220, make: (s, t) => {
+    s.tone(t, { freq: 900, slide: 300, ms: 160, type: 'triangle', gain: 0.09 });
+  } },
+  // 거부(액티브 3개째 등): 짧은 두 번 버저
+  gemDeny: { ms: 260, make: (s, t) => {
+    s.tone(t, { freq: 160, ms: 80, type: 'square', gain: 0.07 });
+    s.tone(t + 0.11, { freq: 140, ms: 100, type: 'square', gain: 0.07 });
+  } },
+  // 룬워드 각성: 번쩍이는 상승 화음 + 반짝임
+  runeword: { ms: 1100, make: (s, t) => {
+    s.hiss(t, { ms: 300, filter: 'highpass', freq: 5000, gain: 0.08 });
+    s.notes(t, [semi(0), semi(4), semi(7), semi(11), semi(14), semi(19)], { stepMs: 55, ms: 420, type: 'triangle', gain: 0.1 });
+    s.tone(t + 0.35, { freq: semi(24), ms: 650, type: 'sine', gain: 0.1 });
+  } },
   // 5C 심연 영웅 도착: 소용돌이 + 묵직한 착지 + 금빛 화음
   heroArrive: { ms: 1400, make: (s, t) => {
     s.tone(t, { freq: 180, slide: 900, ms: 500, type: 'sawtooth', gain: 0.05 });

@@ -20,15 +20,15 @@ import {
 } from '../core/commands.js';
 import { WEAPON_COLORS, THEME_VIEW, cssColor } from './theme.js';
 import { ABYSS_CLASSES, CLASS_REQUIREMENT_NAMES } from '../data/abyssClasses.js';
-import { ABYSS_GEMS } from '../data/abyssSkills.js';
-import { ABYSS_UPGRADES, ABYSS_GEM_LEVEL } from '../data/abyssBalance.js';
+import { ABYSS_UPGRADES } from '../data/abyssBalance.js';
 import { ABYSS_BOSSES } from '../data/abyssMonsters.js';
 import {
-  expRequired, actInfo, actStartDepth, canRebirth, rebirthEssence, classRequirementStatus, canChangeClass, upgradeCost, gemLevelCost,
-  allocateStat, buyUpgrade, levelGem, socketGem, unsocketGem, changeClass, rebirth,
+  expRequired, actInfo, actStartDepth, canRebirth, rebirthEssence, classRequirementStatus, canChangeClass, upgradeCost,
+  allocateStat, buyUpgrade, levelGem, socketGem, unsocketGem, swapAbyssSockets, changeClass, rebirth,
   equipAbyssItem, unequipAbyssItem, dismantleAbyssItem, toggleLockAbyssItem, equipAbyssPet, unequipAbyssPet,
 } from '../core/abyss/abyssProfile.js';
-import { boardHtml, statsHtml, gemKindClass, equipmentHtml, petsHtml } from './abyssBoardHtml.js';
+import { statsHtml, equipmentHtml, petsHtml } from './abyssBoardHtml.js';
+import { SkillBoardUI } from './SkillBoardUI.js';
 import { petIcons } from './petArt.js';
 import { artifactBonus } from '../core/abyss/abyssPets.js';
 import { ForgeRitualView } from './ForgeRitualView.js';
@@ -74,7 +74,13 @@ export class LobbyView {
     this.onAbyss = onAbyss; // 심연 거점 명령 → { ok, reason? }
     this.onAbyssSortie = onAbyssSortie;
     this.abyssAct = null; // 고른 출격 Act
-    this.abyssSocket = 0; // 젬을 넣을 소켓
+    // 5B 핫픽스: 끌어 놓는 6소켓 보드 (선택 상태를 다시 그려도 유지한다)
+    this.skillBoard = new SkillBoardUI({
+      send: (command) => this.onAbyss(command),
+      commands: { socket: socketGem, unsocket: unsocketGem, swap: swapAbyssSockets, level: levelGem },
+      notify: (text, kind) => this._notice(text, kind),
+      sound: (name) => onSfx?.(name),
+    });
     this.onSortie = onSortie;
     this.onRaid = onRaid;
     this.onSlot = onSlot; // (action: 'save'|'load'|'delete'|'info', slot) → 결과
@@ -144,6 +150,7 @@ export class LobbyView {
     const panel = this.root.querySelector(`[data-panel="${this.tab}"]`);
     const draw = { sortie: () => this._sortie(), forge: () => this._forge(), gear: () => this._gear(), codex: () => this._codex(), abyss: () => this._abyss() };
     panel.innerHTML = draw[this.tab]();
+    if (this.tab === 'abyss') this.skillBoard.mount(panel.querySelector('.sb-host'), model.abyss);
     if (event) this._announce(event);
   }
 
@@ -428,26 +435,10 @@ export class LobbyView {
     </div>`;
   }
 
-  _abyssBoard(a) {
-    const sel = this.abyssSocket;
-    const inSocket = new Set(a.skillBoard.sockets.filter((u) => u != null));
-    const gems = [...a.gems].sort((x, y) => gemOrder(x.id) - gemOrder(y.id) || x.id.localeCompare(y.id));
-    const rows = gems.map((g) => {
-      const def = ABYSS_GEMS[g.id];
-      const placed = inSocket.has(g.uid);
-      const max = g.level >= ABYSS_GEM_LEVEL.max;
-      const cost = gemLevelCost(g.level);
-      return `<li class="gem ${gemKindClass(g.id)}${placed ? ' placed' : ''}">
-        <div><b>${def.name}</b> <small>Lv${g.level}${def.tags ? ` · [${def.tags.join('/')}]` : def.rare ? ' · 희귀' : ''}</small><p class="muted small">${def.desc}</p></div>
-        <button type="button" data-action="abyss-gem-put" data-uid="${g.uid}">${placed ? `${sel + 1}번으로 옮기기` : `${sel + 1}번에 넣기`}</button>
-        <button type="button" data-action="abyss-gem-level" data-uid="${g.uid}" ${max || a.essence < cost ? 'disabled' : ''}>${max ? '최대' : `레벨업 ◆${cost}`}</button>
-      </li>`;
-    }).join('');
+  _abyssBoard() {
     return `<section class="card abyss-board"><h2>스킬 보드 (6소켓)</h2>
-      ${boardHtml(a, { selected: sel, interactive: true })}
-      <p class="muted small">소켓을 눌러 고른 뒤 아래 젬을 넣으세요 · 고른 소켓 ${sel + 1}번 <button type="button" data-action="abyss-unsocket" ${a.skillBoard.sockets[sel] == null ? 'disabled' : ''}>비우기</button></p>
+      <div class="sb-host"></div>
       <p class="muted small">숨은 룬워드: 특정 액티브와 보조 룬을 한 링크에 모으면 이름이 바뀌고 강해집니다 (3종)</p>
-      <h3>젬 가방 ${a.gems.length}개</h3><ul class="gem-bag">${rows}</ul>
     </section>`;
   }
 
@@ -579,15 +570,6 @@ export class LobbyView {
         return this.onAbyssSortie(Number(d.act));
       case 'abyss-stat':
         return this._abyssSend(allocateStat(d.stat, Number(d.amount)));
-      case 'abyss-socket-pick':
-        this.abyssSocket = Number(d.index);
-        return this.render(this.model);
-      case 'abyss-gem-put':
-        return this._abyssSend(socketGem(this.abyssSocket, Number(d.uid)), '젬을 넣었습니다');
-      case 'abyss-unsocket':
-        return this._abyssSend(unsocketGem(this.abyssSocket));
-      case 'abyss-gem-level':
-        return this._abyssSend(levelGem(Number(d.uid)), '젬 레벨이 올랐습니다');
       case 'abyss-upgrade':
         return this._abyssSend(buyUpgrade(d.key), '특성을 강화했습니다');
       case 'abyss-class':
@@ -848,4 +830,3 @@ function fmt(v) {
 }
 
 /** 젬 가방 정렬: 액티브, 일반 보조, 희귀 보조 */
-const gemOrder = (id) => ({ active: 0, support: 1, rare: 2 })[gemKindClass(id)];

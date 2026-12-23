@@ -34,6 +34,23 @@ export function canSocketGem(sockets, gems, index, gem) {
 }
 
 /**
+ * 5B 핫픽스: 두 소켓의 젬을 맞바꿀 수 있는지. 바꾼 뒤 액티브 두 개가 같은 쪽 3칸에 모이면 안 된다
+ * @returns {{ ok: true, sockets } | { ok: false, reason }}
+ */
+export function swapSockets(sockets, gems, a, b) {
+  const bad = (i) => !Number.isInteger(i) || i < 0 || i >= SKILL_BOARD.sockets;
+  if (bad(a) || bad(b)) return { ok: false, reason: '없는 소켓입니다' };
+  if (a === b) return { ok: false, reason: '같은 소켓입니다' };
+  const next = [...sockets];
+  [next[a], next[b]] = [next[b], next[a]];
+  const actives = socketed(next, gems).filter((s) => isActive(s.gem));
+  if (actives.length === 2 && halfOf(actives[0].index) === halfOf(actives[1].index)) {
+    return { ok: false, reason: '두 액티브는 서로 다른 쪽 3칸(1~3 / 4~6)에 있어야 합니다' };
+  }
+  return { ok: true, sockets: next };
+}
+
+/**
  * 소켓 배치를 Q/E 링크로 푼다
  * @returns {{ q: Link|null, e: Link|null, mode: 0|1|2 }}
  *   Link = { slot, active: gem, activeIndex, supports: gem[], indices: number[] }

@@ -3,7 +3,7 @@ import { createRng, pickWeighted } from '../rng.js';
 import { TICK_MS } from '../../data/balance.js';
 import {
   ABYSS_MAP, ABYSS_HERO, ABYSS_COMBAT, ABYSS_SCALING, ABYSS_DROPS, ABYSS_TILES,
-  ABYSS_INTERACT, ABYSS_CHESTS, ABYSS_MERCHANT, ABYSS_PORTAL, ABYSS_PATHING, ABYSS_EQUIP_DROPS,
+  ABYSS_INTERACT, ABYSS_CHESTS, ABYSS_MERCHANT, ABYSS_PORTAL, ABYSS_PATHING, ABYSS_EQUIP_DROPS, ABYSS_CONTROL,
 } from '../../data/abyssBalance.js';
 import { ABYSS_CLASSES } from '../../data/abyssClasses.js';
 import {
@@ -91,6 +91,9 @@ export class AbyssState {
     this.portalCdMs = 0;
 
     this.input = { mx: 0, my: 0, ax: 0, ay: 1, attack: false, skills: [], dash: false };
+    /** 5B 핫픽스: 지금 스냅된 채굴 대상 칸 { tx, ty } | null (뷰가 조준 브래킷으로 그린다) */
+    this.miningTarget = null;
+    this._mineLockAngle = null;
     this._refreshStats();
     this.hero = {
       x: sx, y: sy, prevX: sx, prevY: sy, radius: ABYSS_HERO.radius,
@@ -183,7 +186,11 @@ export class AbyssState {
       case AbyssCommandType.DISMANTLE_ABYSS_ITEM:
       case AbyssCommandType.TOGGLE_LOCK_ABYSS_ITEM:
       case AbyssCommandType.EQUIP_ABYSS_PET:
-      case AbyssCommandType.UNEQUIP_ABYSS_PET: {
+      case AbyssCommandType.UNEQUIP_ABYSS_PET:
+      case AbyssCommandType.SOCKET:
+      case AbyssCommandType.UNSOCKET:
+      case AbyssCommandType.SWAP_ABYSS_SOCKETS:
+      case AbyssCommandType.LEVEL_GEM: {
         const r = applyAbyssHubCommand(this.profile, { ...cmd, type: AbyssHubCommandType[cmd.type] });
         if (!r.ok) return r;
         this.profile = r.profile;
@@ -254,6 +261,7 @@ export class AbyssState {
 
     this._moveHero();
     this._afterMove();
+    this._updateMiningTarget();
     this._castQueued();
     this._basicAttack();
     stepPets(this);
@@ -295,14 +303,59 @@ export class AbyssState {
       vy = h.dashVy;
     } else {
       const speed = this.stats.moveSpeed * h.slowMul;
-      vx = inp.mx * speed;
-      vy = inp.my * speed;
+      [vx, vy] = this._steer(inp.mx, inp.my);
+      vx *= speed;
+      vy *= speed;
+      this._laneAssist(vx, vy, speed);
     }
     h.moving = vx !== 0 || vy !== 0;
     const blocked = this._moveCircle(h, vx * DT, vy * DT, false);
     h.blocked = blocked;
     if (inp.mx) h.facing = inp.mx > 0 ? 1 : -1;
     else if (inp.ax) h.facing = inp.ax > 0 ? 1 : -1;
+  }
+
+  /**
+   * 벽 슬라이딩 억제: 주축 정면이 막혔고 부축 입력이 작으면(손떨림·살짝 대각선)
+   * 부축 성분을 버려 옆 벽을 타고 미끄러지지 않게 한다. 입력이 없으면 그대로 0(관성 없음)
+   */
+  _steer(mx, my) {
+    if (!mx || !my) return [mx, my];
+    const h = this.hero;
+    const majorX = Math.abs(mx) >= Math.abs(my);
+    const major = majorX ? mx : my;
+    const minor = majorX ? my : mx;
+    if (Math.abs(minor) / Math.abs(major) >= ABYSS_CONTROL.slideMinRatio) return [mx, my];
+    const probe = ABYSS_CONTROL.slideProbe * Math.sign(major);
+    const ahead = majorX ? this._hitsSolid(h.x + probe, h.y, h.radius) : this._hitsSolid(h.x, h.y + probe, h.radius);
+    if (!ahead) return [mx, my];
+    const k = Math.hypot(mx, my);
+    return majorX ? [Math.sign(mx) * k, 0] : [0, Math.sign(my) * k];
+  }
+
+  /**
+   * 1칸 굴 중심 보정: 한 축으로 가는 중이면 수직 좌표를 칸 중심(정수)으로 부드럽게 당긴다.
+   * 가는 쪽 앞 칸 중심이 비어 있고 그 칸의 옆이 막혀 있을 때(좁은 굴·모서리)만 쓴다
+   */
+  _laneAssist(vx, vy, speed) {
+    if (!vx === !vy) return; // 정지 또는 대각선(꺾는 중)은 보정하지 않는다
+    const h = this.hero;
+    const alongX = vx !== 0;
+    const perp = alongX ? h.y : h.x;
+    const center = Math.round(perp);
+    const off = center - perp;
+    if (Math.abs(off) < 1e-3 || Math.abs(off) > ABYSS_CONTROL.laneAssistMax) return;
+    const dir = Math.sign(alongX ? vx : vy);
+    const ax = alongX ? Math.round(h.x) + dir : center;
+    const ay = alongX ? center : Math.round(h.y) + dir;
+    if (this.map.isSolid(ax, ay)) return;
+    const narrow = alongX
+      ? this.map.isSolid(ax, ay - 1) || this.map.isSolid(ax, ay + 1)
+      : this.map.isSolid(ax - 1, ay) || this.map.isSolid(ax + 1, ay);
+    if (!narrow) return;
+    const step = Math.sign(off) * Math.min(Math.abs(off), speed * ABYSS_CONTROL.laneAssistMul * DT);
+    if (alongX) this._moveCircle(h, 0, step, false);
+    else this._moveCircle(h, step, 0, false);
   }
 
   _afterMove() {
@@ -357,25 +410,51 @@ export class AbyssState {
 
   // ── 기본 공격과 채굴 ──────────────────────────────────
 
-  /** 지금 캘 타일: 벽에 밀고 있는 쪽, 아니면 공격을 누르고 있을 때 조준한 쪽 */
-  _mineTarget() {
+  /** 채굴 의도 방향: 공격을 누르고 있으면 조준(마우스 커서) 쪽, 아니면 벽에 밀고 있는 이동 쪽 */
+  _mineIntent() {
     const h = this.hero;
     const inp = this.input;
-    let dir = null;
-    if (inp.attack) dir = [inp.ax, inp.ay];
-    else if ((inp.mx || inp.my) && (h.blocked?.x || h.blocked?.y)) dir = norm(inp.mx, inp.my);
-    if (!dir) return null;
-    const reach = ABYSS_COMBAT.mineReach;
-    for (const k of [0.6, 0.9, reach]) {
-      const tx = Math.round(h.x + dir[0] * k);
-      const ty = Math.round(h.y + dir[1] * k);
-      if (this.map.isSolid(tx, ty)) return this.map.isBreakable(tx, ty) ? { x: tx, y: ty } : null;
+    if (inp.attack) return { dir: [inp.ax, inp.ay], aimed: true };
+    if ((inp.mx || inp.my) && (h.blocked?.x || h.blocked?.y)) return { dir: norm(inp.mx, inp.my), aimed: false };
+    return null;
+  }
+
+  /** 의도 방향에서 가장 분명한 1칸 앞 암반: 주축 바로 옆 칸, 조준이면 조준선 위 칸도 본다 */
+  _snapMineTile(dir, aimed) {
+    const h = this.hero;
+    const cx = Math.round(h.x);
+    const cy = Math.round(h.y);
+    const majorX = Math.abs(dir[0]) >= Math.abs(dir[1]);
+    const tx = cx + (majorX ? Math.sign(dir[0]) : 0);
+    const ty = cy + (majorX ? 0 : Math.sign(dir[1]));
+    if (this.map.isSolid(tx, ty)) return this.map.isBreakable(tx, ty) ? { tx, ty } : null;
+    if (!aimed) return null;
+    for (const k of [0.6, 0.9, ABYSS_COMBAT.mineReach]) {
+      const x = Math.round(h.x + dir[0] * k);
+      const y = Math.round(h.y + dir[1] * k);
+      if (this.map.isSolid(x, y)) return this.map.isBreakable(x, y) ? { tx: x, ty: y } : null;
     }
-    // 대각선으로 밀 때는 더 많이 밀고 있는 축의 타일
-    const ax = Math.abs(dir[0]) >= Math.abs(dir[1]);
-    const tx = Math.round(h.x + (ax ? Math.sign(dir[0]) : 0));
-    const ty = Math.round(h.y + (ax ? 0 : Math.sign(dir[1])));
-    return this.map.isBreakable(tx, ty) ? { x: tx, y: ty } : null;
+    return null;
+  }
+
+  /**
+   * 채굴 대상 스냅과 유지(Sticky Mining). 한번 캐기 시작한 암반은 방향을 60° 넘게 돌리거나
+   * 부서지거나 멀어지기 전까지 그대로 둔다. 뷰는 this.miningTarget을 읽어 조준 브래킷을 그린다
+   */
+  _updateMiningTarget() {
+    const intent = this._mineIntent();
+    if (!intent || this.hero.dashMs > 0) {
+      this.miningTarget = null;
+      this._mineLockAngle = null;
+      return;
+    }
+    const angle = Math.atan2(intent.dir[1], intent.dir[0]);
+    const cur = this.miningTarget;
+    if (cur && this.map.isBreakable(cur.tx, cur.ty)
+      && len(cur.tx - this.hero.x, cur.ty - this.hero.y) <= ABYSS_CONTROL.mineKeepReach
+      && angleDiff(angle, this._mineLockAngle) <= (ABYSS_CONTROL.mineTurnDeg * Math.PI) / 180) return;
+    this.miningTarget = this._snapMineTile(intent.dir, intent.aimed);
+    this._mineLockAngle = this.miningTarget ? angle : null;
   }
 
   _nearestMonster(x, y, range, visibleOnly = true) {
@@ -396,7 +475,8 @@ export class AbyssState {
     if (h.attackCdMs > 0 || h.dashMs > 0) return;
     const basic = this.classDef.basic;
     const target = this._nearestMonster(h.x, h.y, basic.reach + ABYSS_COMBAT.autoTargetBonus);
-    const tile = target ? null : this._mineTarget();
+    const mt = target ? null : this.miningTarget;
+    const tile = mt ? { x: mt.tx, y: mt.ty } : null;
     if (!target && !tile) return;
     h.attackCdMs = this.stats.attackIntervalMs;
     const tx = target ? target.x : tile.x;

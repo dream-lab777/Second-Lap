@@ -102,7 +102,9 @@ export class LobbyScene extends Phaser.Scene {
       [AbyssHubCommandType.EQUIP_ABYSS_ITEM]: 'anvil', [AbyssHubCommandType.DISMANTLE_ABYSS_ITEM]: 'coin',
       [AbyssHubCommandType.EQUIP_ABYSS_PET]: 'capture',
     }[command.type] ?? 'click';
-    this.sfx.play(sound);
+    // 6소켓 보드 명령은 보드(SkillBoardUI)가 직접 소리를 낸다
+    const boardOwned = [AbyssHubCommandType.SOCKET, AbyssHubCommandType.UNSOCKET, AbyssHubCommandType.SWAP_ABYSS_SOCKETS, AbyssHubCommandType.LEVEL_GEM];
+    if (!boardOwned.includes(command.type)) this.sfx.play(sound);
     this.view.render(this._model());
     return result;
   }

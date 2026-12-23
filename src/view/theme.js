@@ -257,6 +257,10 @@ export const ABYSS_VIEW = {
   // 5C 동행 펫: 몬스터 도트를 작게 쓰고 아군 오라(청록)를 깐다. downAlpha: 골렘이 쓰러져 부활을 기다릴 때
   pets: { scale: 0.85, aura: 0x5fffd0, auraAlpha: 0.32, auraScale: 1.25, downAlpha: 0.35, shotScale: 1.3, bar: 0x5fffd0 },
   // 5C 초음파 박쥐 펄스: 퍼지는 고리와 드러난 위치 표시 색
+  // 5B 핫픽스: 채굴 대상 4모서리 조준 브래킷 (맥동), 가상 조이스틱 데드존(반경 비율)
+  mineBracket: { color: 0xffd23f, inner: 0x5fffe0, arm: 7, thick: 3, pulseMs: 520, pulsePx: 1.5, alpha: 0.95 },
+  stickDeadzone: 0.18,
+  board: { dragPx: 6, shakeMs: 420 }, // 6소켓 보드: 이만큼 끌면 드래그, 거부 흔들기 길이
   pulse: { ring: 0xb9a6ff, marks: { chest: 0xffd23f, vein: 0x5fe8ff, merchant: 0x7fe3b0, portal: 0xd28cff, exit: 0xffd23f, retreat: 0x5fb8ff } },
   captureBanner: 0x5fffd0,
 };

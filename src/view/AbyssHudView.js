@@ -4,7 +4,9 @@ import { ABYSS_GEMS } from '../data/abyssSkills.js';
 import { ABYSS_MAP } from '../data/abyssBalance.js';
 import { expRequired, actInfo } from '../core/abyss/abyssProfile.js';
 import { TILE_CODES as T, FOG } from '../core/abyss/AbyssMap.js';
-import { boardHtml, statsHtml, gemKindClass, equipmentHtml, equipmentStatsText, petsHtml } from './abyssBoardHtml.js';
+import { statsHtml, gemKindClass, equipmentHtml, equipmentStatsText, petsHtml } from './abyssBoardHtml.js';
+import { SkillBoardUI } from './SkillBoardUI.js';
+import { socketInRun, unsocketInRun, swapSocketsInRun, levelGemInRun } from '../core/abyss/abyssCommands.js';
 import { petIcons } from './petArt.js';
 import { ABYSS_CONSUMABLES } from '../data/abyssEquipment.js';
 import { equipmentName } from '../core/abyss/abyssEquipment.js';
@@ -23,6 +25,17 @@ const INTERACT_LABEL = { chest: '상자 열기', merchant: '상인과 거래', p
 export class AbyssHudView {
   constructor(callbacks) {
     this.cb = callbacks;
+    // 5B 핫픽스: 탐사 중에도 로비와 같은 끌어 놓는 6소켓 보드
+    this.skillBoard = new SkillBoardUI({
+      send: (command) => {
+        const r = this.cb.onBoard(command);
+        if (r.ok) this._renderPanel();
+        return r;
+      },
+      commands: { socket: socketInRun, unsocket: unsocketInRun, swap: swapSocketsInRun, level: levelGemInRun },
+      notify: (text, kind) => this.toast(text, { error: 'danger', craft: 'gold' }[kind] ?? kind),
+      sound: (name) => this.cb.onSfx?.(name),
+    });
     this.root = document.getElementById('abyss-hud');
     this.root.innerHTML = TEMPLATE;
     this.root.hidden = false;
@@ -148,7 +161,9 @@ export class AbyssHudView {
         dy = (dy / len) * STICK_RADIUS;
       }
       knob.style.transform = `translate(${dx}px, ${dy}px)`;
-      const k = len < 8 ? 0 : 1 / STICK_RADIUS;
+      // 데드존(반경의 18%) 안의 손떨림은 무시하고, 바깥은 0부터 다시 1까지 늘린다
+      const dz = STICK_RADIUS * ABYSS_VIEW.stickDeadzone;
+      const k = len < dz ? 0 : (Math.min(len, STICK_RADIUS) - dz) / (STICK_RADIUS - dz) / Math.max(1, Math.min(len, STICK_RADIUS));
       this.cb.onStick(dx * k, dy * k);
     };
     const end = (e) => {
@@ -269,8 +284,9 @@ export class AbyssHudView {
     this.q('.ab-panel-body').innerHTML = `<section><h3>스탯 (Lv ${p.level} ${state.classDef.name})</h3>${statsHtml(p, { action: 'run-stat' })}</section>
       <section class="abyss-pets"><h3>펫 & 아티팩트</h3>${petsHtml(p, { action: 'run', icons: petIcons() })}</section>
       <section class="abyss-equip"><h3>심연 장비</h3>${equipmentHtml(p, { action: 'run' })}</section>
-      <section><h3>스킬 보드</h3>${boardHtml(p)}<ul class="skill-sum">${slots}</ul>
-      <p class="muted small">소켓 바꾸기·젬 레벨업은 거점(로비 심연 탭)에서 합니다</p></section>`;
+      <section><h3>스킬 보드</h3><div class="sb-host"></div><ul class="skill-sum">${slots}</ul>
+      <p class="muted small">젬 레벨업은 거점에 모아 둔 심연의 정수로 냅니다 (이번 판 정수는 귀환 뒤에 들어옵니다)</p></section>`;
+    this.skillBoard.mount(this.q('.ab-panel-body .sb-host'), p);
   }
 
   /** 전체 지도: 탐사한 칸만 색으로, 영웅·광맥·보스방 표시 */

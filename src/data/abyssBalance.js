@@ -132,6 +132,16 @@ export const ABYSS_COMBAT = {
   bossTelegraphMs: 900,
 };
 
+/** 5B 핫픽스: 이동·채굴 조작 보정 */
+export const ABYSS_CONTROL = {
+  slideMinRatio: 0.45, // 정면이 막혔을 때 부축/주축 비율이 이보다 작으면 옆으로 미끄러지지 않는다
+  slideProbe: 0.25, // 주축으로 이만큼(칸) 앞이 막혔으면 '정면이 벽'으로 본다
+  laneAssistMul: 0.9, // 1칸 굴 중심 보정 속도 = 이동 속도 × 이 값
+  laneAssistMax: 0.48, // 중심에서 이만큼(칸) 안쪽으로 벗어났을 때만 보정
+  mineTurnDeg: 60, // 채굴 대상을 유지하다 이 각도 넘게 돌리면 다시 고른다
+  mineKeepReach: 1.6, // 영웅 중심과 대상 칸 중심 거리가 이보다 멀면 놓는다
+};
+
 // ── MVP 5B 탐험 보상 ────────────────────────────────────
 
 /** 상호작용 거리(칸). 상자는 접촉(touch 이내)하면 저절로 열린다 */

@@ -6,6 +6,8 @@ export const AbyssCommandType = {
   EQUIP_ABYSS_ITEM: 'EQUIP_ABYSS_ITEM', UNEQUIP_ABYSS_ITEM: 'UNEQUIP_ABYSS_ITEM', DISMANTLE_ABYSS_ITEM: 'DISMANTLE_ABYSS_ITEM',
   // 5C
   TOGGLE_LOCK_ABYSS_ITEM: 'TOGGLE_LOCK_ABYSS_ITEM', EQUIP_ABYSS_PET: 'EQUIP_ABYSS_PET', UNEQUIP_ABYSS_PET: 'UNEQUIP_ABYSS_PET',
+  // 5B 핫픽스: 탐사 중 Tab 창에서도 스킬 보드를 직접 고친다 (거점 명령과 이름·규칙이 같다)
+  SOCKET: 'SOCKET', UNSOCKET: 'UNSOCKET', SWAP_ABYSS_SOCKETS: 'SWAP_ABYSS_SOCKETS', LEVEL_GEM: 'LEVEL_GEM',
 };
 
 /** 이동 방향 (WASD·방향키·가상 조이스틱). 길이가 1보다 크면 1로 줄인다 */
@@ -43,3 +45,12 @@ export const toggleLockInRun = (uid) => ({ type: AbyssCommandType.TOGGLE_LOCK_AB
 /** 탐사 중 동행 펫 바꾸기: slotIndex(0~2) 칸에 포획한 몬스터 id */
 export const equipPetInRun = (slotIndex, monsterId) => ({ type: AbyssCommandType.EQUIP_ABYSS_PET, slotIndex, monsterId });
 export const unequipPetInRun = (slotIndex) => ({ type: AbyssCommandType.UNEQUIP_ABYSS_PET, slotIndex });
+
+// ── 5B 핫픽스: 탐사 중 스킬 보드 ─────────────────────
+
+/** 탐사 중 index번 소켓에 젬 uid를 끼운다 (다른 소켓에 있던 젬이면 옮긴다) */
+export const socketInRun = (index, uid) => ({ type: AbyssCommandType.SOCKET, index, uid });
+export const unsocketInRun = (index) => ({ type: AbyssCommandType.UNSOCKET, index });
+export const swapSocketsInRun = (a, b) => ({ type: AbyssCommandType.SWAP_ABYSS_SOCKETS, a, b });
+/** 탐사 중 젬 레벨업: 거점 보유 정수로 낸다 (이번 판 정수는 쓰지 않는다) */
+export const levelGemInRun = (uid) => ({ type: AbyssCommandType.LEVEL_GEM, uid });
