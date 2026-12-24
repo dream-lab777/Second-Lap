@@ -1,7 +1,7 @@
 // 5B 핫픽스: 직접 끼우는 6소켓 스킬 보드. 로비 심연 탭과 탐사 중 Tab 창이 같이 쓴다.
 // 상태는 바꾸지 않고, 사용자의 끌어 놓기·클릭을 명령 객체로 바꿔 host의 send()로 넘긴다.
 // 드래그는 HTML5 drag 대신 Pointer Events로 만들어 마우스와 터치가 똑같이 동작한다
-import { ABYSS_GEMS, SKILL_BOARD } from '../data/abyssSkills.js';
+import { ABYSS_GEMS, SKILL_BOARD, SKILL_RUNEWORDS, SKILL_TAG_NAMES } from '../data/abyssSkills.js';
 import { ABYSS_GEM_LEVEL } from '../data/abyssBalance.js';
 import { resolveLinks, findRuneword } from '../core/abyss/abyssSkillEngine.js';
 import { gemLevelCost } from '../core/abyss/abyssProfile.js';
@@ -13,6 +13,14 @@ const kindOf = (id) => {
 };
 const KIND_NAME = { active: '액티브 스킬석', support: '보조 룬', rare: '희귀 보조 룬' };
 const ORDER = { active: 0, support: 1, rare: 2 };
+// 6A: 젬 태그 뱃지. 액티브는 자기 태그, 보조 룬은 듣는 태그(appliesTo)를 보여 준다
+const tagsOf = (def) => (def.kind === 'active' ? def.tags ?? [] : def.appliesTo ?? []);
+const tagText = (t) => (t === '*' ? '모든 스킬' : SKILL_TAG_NAMES[t] ?? t);
+const tagBadges = (def, max = 3) => {
+  const tags = tagsOf(def);
+  if (!tags.length) return '';
+  return `<span class="sb-tags">${tags.slice(0, max).map((t) => `<i class="sb-tag t-${t === '*' ? 'all' : t}">${tagText(t)}</i>`).join('')}</span>`;
+};
 
 /**
  * @param send (command) => { ok, reason? } — 성공하면 host가 다시 그리고 mount()를 다시 부른다
@@ -95,7 +103,7 @@ export class SkillBoardUI {
     const gemFace = (g, { small = false } = {}) => {
       const def = ABYSS_GEMS[g.id];
       const k = kindOf(g.id);
-      return `<span class="sb-gem ${k}${small ? ' small' : ''}"><i class="sb-gem-icon"></i><b>${def.name}</b><small>Lv.${g.level}</small></span>`;
+      return `<span class="sb-gem ${k}${small ? ' small' : ''}"><i class="sb-gem-icon"></i><b>${def.name}</b><small>Lv.${g.level}</small>${small ? tagBadges(def, 2) : ''}</span>`;
     };
     const socket = (i) => {
       const g = this._gemAt(i);
@@ -139,7 +147,35 @@ export class SkillBoardUI {
       ${this._detail(sel, placed)}
       <h4 class="sb-bag-title">젬 보관함 ${p.gems.length}개</h4>
       <div class="sb-bag">${bag || '<p class="muted small">젬이 없습니다</p>'}</div>
+      ${this._codex(words)}
     </div>`;
+    const codex = this.el.querySelector('.sb-codex');
+    if (codex) codex.ontoggle = () => { this.codexOpen = codex.open; };
+  }
+
+  /** 6A: 접이식 룬워드 도감 12종. 발동 중이면 강조, 아니면 가진 젬으로 조합 힌트를 준다 */
+  _codex(words) {
+    const owned = new Set(this.profile.gems.map((g) => g.id));
+    const awake = new Set(Object.values(words).filter(Boolean).map((w) => w.id));
+    const list = Object.values(SKILL_RUNEWORDS);
+    const rows = list.map((rw) => {
+      const parts = [rw.active, ...rw.supports];
+      const have = parts.filter((id) => owned.has(id));
+      const recipe = parts.map((id) => `<i class="${owned.has(id) ? 'have' : 'miss'}">${owned.has(id) ? ABYSS_GEMS[id].name : '???'}</i>`).join(' + ');
+      if (awake.has(rw.id)) {
+        return `<li class="sb-rw awake"><b>★ ${rw.name}</b> <small>각성 중</small><div class="sb-rw-recipe">${parts.map((id) => ABYSS_GEMS[id].name).join(' + ')}</div><p class="small">${rw.desc}</p></li>`;
+      }
+      if (have.length === parts.length) {
+        return `<li class="sb-rw ready"><b>${rw.name}</b> <small>재료를 모두 가졌습니다 · 한 링크에 모아 보세요</small><div class="sb-rw-recipe">${recipe}</div></li>`;
+      }
+      const hint = have.length
+        ? `<small>가진 젬 ${have.length}개가 들어가는 조합 · ${parts.length - have.length}개가 더 필요</small>`
+        : '<small>아직 단서가 없습니다</small>';
+      return `<li class="sb-rw hidden"><b>??? </b>${hint}<div class="sb-rw-recipe">${recipe}</div></li>`;
+    }).join('');
+    return `<details class="sb-codex"${this.codexOpen ? ' open' : ''}>
+      <summary>룬워드 도감 <small>${awake.size ? `각성 ${awake.size}` : ''} · 12종 (액티브 1 + 보조 2를 한 링크에)</small></summary>
+      <ul class="sb-rw-list">${rows}</ul></details>`;
   }
 
   /** 고른 젬의 상세와 정수 레벨업 */
@@ -150,7 +186,8 @@ export class SkillBoardUI {
     const cost = gemLevelCost(g.level);
     const at = placed.get(g.uid);
     return `<div class="sb-detail ${kindOf(g.id)}">
-      <div><b>${def.name}</b> <small>${KIND_NAME[kindOf(g.id)]} · Lv.${g.level}${def.tags ? ` · [${def.tags.join('/')}]` : ''}${at != null ? ` · ${at + 1}번 소켓` : ''}</small>
+      <div><b>${def.name}</b> <small>${KIND_NAME[kindOf(g.id)]} · Lv.${g.level}${at != null ? ` · ${at + 1}번 소켓` : ''}</small>
+      ${tagsOf(def).length ? `<div class="sb-detail-tags">${def.kind === 'active' ? '' : '<small>효과가 듣는 스킬</small>'}${tagBadges(def, 9)}</div>` : ''}
       <p class="small">${def.desc}</p><p class="muted small">이제 끼울 소켓을 누르세요</p></div>
       <div class="sb-detail-btns">
         <button type="button" class="primary" data-sb-level="${g.uid}" ${max || this.profile.essence < cost ? 'disabled' : ''}>${max ? '최대 레벨' : `레벨업 ◆${cost}`}</button>

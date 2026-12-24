@@ -267,4 +267,27 @@ const RECIPES = {
     s.tone(t + 0.5, { freq: 70, slide: 40, ms: 350, type: 'sine', gain: 0.35 });
     s.notes(t + 0.55, [semi(-5), semi(0), semi(4), semi(7), semi(12)], { stepMs: 60, ms: 600, type: 'triangle', gain: 0.12 });
   } },
+  // ── 6A 스킬 확장팩 ──
+  // 점멸 난타 '슈팍': 짧게 찢는 바람 + 날카로운 타격
+  flicker: { ms: 90, make: (s, t) => {
+    s.hiss(t, { ms: 60, filter: 'highpass', freq: 2500, slide: 7000, gain: 0.18 });
+    s.tone(t + 0.04, { freq: 2200, slide: 900, ms: 45, type: 'square', gain: 0.05 });
+  } },
+  // 투척·톱날 회전 '휘리릭': 오르내리는 바람결
+  whirl: { ms: 320, make: (s, t) => {
+    s.hiss(t, { ms: 300, filter: 'bandpass', freq: 900, slide: 2600, q: 3, gain: 0.16 });
+    s.tone(t, { freq: 340, slide: 620, ms: 280, type: 'triangle', gain: 0.04 });
+  } },
+  // 연쇄 번개 '찌릿': 떨리는 고음 톱니 + 지직
+  zap: { ms: 200, make: (s, t) => {
+    s.tone(t, { freq: 1900, slide: 420, ms: 160, type: 'sawtooth', gain: 0.06 });
+    s.tone(t + 0.02, { freq: 2600, slide: 700, ms: 120, type: 'square', gain: 0.03 });
+    s.hiss(t, { ms: 140, filter: 'highpass', freq: 4000, gain: 0.14 });
+  } },
+  // 운석 '콰앙': 낮게 떨어지는 굉음 + 긴 파열
+  meteor: { ms: 650, make: (s, t) => {
+    s.tone(t, { freq: 110, slide: 28, ms: 600, gain: 0.5 });
+    s.hiss(t, { ms: 560, freq: 1600, slide: 90, gain: 0.38 });
+    s.tone(t, { freq: 60, ms: 420, type: 'sawtooth', gain: 0.1 });
+  } },
 };

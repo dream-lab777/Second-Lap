@@ -1,4 +1,4 @@
-import { TILE, MOTION, COLORS, ABYSS_VIEW, toWorld } from './theme.js';
+import { TILE, MOTION, COLORS, ABYSS_VIEW, RARITY_VIEW, toWorld } from './theme.js';
 import { ABYSS_TILE_VARIANTS } from './abyssTextures.js';
 import { CRACK_STAGES } from './textures.js';
 import { TILE_CODES as T, FOG } from '../core/abyss/AbyssMap.js';
@@ -8,6 +8,14 @@ const FLASH_MS = 110;
 const SWING_MS = 170;
 const LUNGE_PX = 5;
 const RECOIL_PX = 6;
+
+/** 6A [무기] 스킬 도트: 장착 무기 종류 → 도구 텍스처, 희귀도 → 색 (미장착이면 곡괭이·무색) */
+export function weaponArtLook(art) {
+  const S = ABYSS_VIEW.skills6a;
+  const tool = (art?.base && S.weaponTool[art.base]) || 'pickaxe';
+  const tint = art?.tier > 1 ? RARITY_VIEW[Math.min(RARITY_VIEW.length, art.tier) - 1].color : 0xffffff;
+  return { key: `tool-${tool}`, tint };
+}
 
 /**
  * 심연 지도와 그 위의 영웅·몬스터·탄을 그린다. 상태는 읽기만 한다 (MVP 5A)
@@ -46,6 +54,148 @@ export class AbyssWorldView {
     this.pulseGfx = scene.add.graphics().setDepth(7.6); // 박쥐 펄스 고리와 드러난 위치
     this.pulseRings = [];
     this.bracketGfx = scene.add.graphics().setDepth(6.5); // 5B 핫픽스: 채굴 대상 조준 브래킷
+    // 6A 스킬 확장팩
+    this.summonViews = new Map(); // 소환물 uid → 그림
+    this.fieldGfx = scene.add.graphics().setDepth(1.6); // 화염 장판
+    this.fxGfx = scene.add.graphics().setDepth(6.8); // 번개·광선·소용돌이 (잠깐 보였다 사라짐)
+    this.fx = []; // { kind, leftMs, ms, ... }
+    this.ghosts = []; // 점멸 잔상 이미지
+  }
+
+  // ── 6A 스킬 확장팩 연출 ───────────────────────────────
+
+  /** 연쇄 번개: 지그재그 선 (흔들림은 시각과 마디 번호로 정해 난수를 쓰지 않는다) */
+  lightning(e) {
+    const S = ABYSS_VIEW.skills6a;
+    this.fx.push({ kind: 'bolt', points: e.points, color: ABYSS_VIEW.elements[e.element] ?? ABYSS_VIEW.elements.lightning, leftMs: S.boltMs, ms: S.boltMs, seed: e.points.length * 7.3 });
+  }
+
+  /** 점멸: 출발 자리에 영웅 잔상, 출발 → 도착 사이 빛줄기 */
+  flicker(e) {
+    const S = ABYSS_VIEW.skills6a;
+    const ghost = this.scene.add.image(toWorld(e.fromX), toWorld(e.fromY), this.hero.body.texture.key)
+      .setDepth(4.9).setTint(S.afterimageTint).setAlpha(S.afterimageAlpha).setBlendMode('ADD')
+      .setScale(this.hero.body.scaleX, this.hero.body.scaleY).setFlipX(e.x < e.fromX);
+    this.ghosts.push({ img: ghost, leftMs: S.afterimageMs * 3, ms: S.afterimageMs * 3 });
+    this.fx.push({ kind: 'dashLine', x: e.fromX, y: e.fromY, tx: e.x, ty: e.y, color: S.afterimageTint, leftMs: S.afterimageMs * 2, ms: S.afterimageMs * 2 });
+  }
+
+  beam(e) {
+    const S = ABYSS_VIEW.skills6a;
+    this.fx.push({ kind: 'beam', x: e.x, y: e.y, tx: e.tx, ty: e.ty, color: S.beam, leftMs: S.beamMs, ms: S.beamMs });
+  }
+
+  vortex(e) {
+    const S = ABYSS_VIEW.skills6a;
+    this.fx.push({ kind: 'vortex', x: e.x, y: e.y, radius: e.radius, color: S.vortex, leftMs: S.vortexMs, ms: S.vortexMs });
+  }
+
+  /** 운석 예고: 주황 원이 delayMs 동안 차오른다 */
+  meteorWarn(e) {
+    this.warnings.push({ x: e.x, y: e.y, radius: e.radius, leftMs: e.delayMs, ms: e.delayMs, color: ABYSS_VIEW.skills6a.meteorWarn });
+  }
+
+  /** 소환물 (분신·톱날): 장착 무기 도트를 따른다. 분신은 푸른 잔영 오라, 톱날은 빠르게 돈다 */
+  _drawSummons(time, deltaMs, alpha) {
+    const S = ABYSS_VIEW.skills6a;
+    const seen = new Set();
+    for (const s of this.state.summons) {
+      seen.add(s.uid);
+      let item = this.summonViews.get(s.uid);
+      if (!item) {
+        const look = weaponArtLook(s.art);
+        const sprite = this.scene.add.image(0, 0, look.key).setDepth(5.05).setTint(look.tint)
+          .setScale(s.kind === 'saw' ? S.sawScale : S.cloneScale);
+        const aura = this.scene.add.image(0, 0, 'orb').setDepth(4.95).setBlendMode('ADD')
+          .setTint(s.kind === 'saw' ? look.tint : S.cloneAura).setScale(s.kind === 'saw' ? 0.9 : 1.3);
+        if (s.kind === 'clone') sprite.setOrigin(0.05, 0.5).setAlpha(S.cloneAlpha);
+        item = { sprite, aura, spin: (s.uid % 7) * 0.9 };
+        this.summonViews.set(s.uid, item);
+      }
+      const px = s.prevX ?? s.x;
+      const py = s.prevY ?? s.y;
+      const x = toWorld(px + (s.x - px) * alpha);
+      const y = toWorld(py + (s.y - py) * alpha);
+      const visible = this.map.fogAt(Math.round(s.x), Math.round(s.y)) !== FOG.UNSEEN;
+      item.sprite.setVisible(visible);
+      item.aura.setVisible(visible);
+      if (!visible) continue;
+      const fade = Math.min(1, s.leftMs / 400);
+      if (s.kind === 'saw') {
+        item.spin += (deltaMs / 1000) * S.sawSpinPerSec * (s.dir ?? 1);
+        item.sprite.setPosition(x, y).setRotation(item.spin).setAlpha(fade);
+        item.aura.setPosition(x, y).setAlpha(0.35 * fade);
+      } else {
+        // 분신: 휘두를 때 무기가 반원을 그린다
+        const swing = s.swingMs > 0 ? Math.sin((1 - s.swingMs / S.cloneSwingMs) * Math.PI) * 1.6 : 0;
+        const face = s.facing ?? 1;
+        item.sprite.setPosition(x, y).setFlipY(face < 0).setRotation((face < 0 ? Math.PI : 0) - swing * face).setAlpha(S.cloneAlpha * fade);
+        item.aura.setPosition(x, y + 2).setAlpha((0.3 + Math.sin(time / 160 + item.spin) * 0.08) * fade);
+      }
+    }
+    for (const [uid, item] of this.summonViews) {
+      if (seen.has(uid)) continue;
+      item.sprite.destroy();
+      item.aura.destroy();
+      this.summonViews.delete(uid);
+    }
+  }
+
+  /** 화염 장판: 일렁이는 원 */
+  _drawFields(time) {
+    const S = ABYSS_VIEW.skills6a;
+    const g = this.fieldGfx;
+    g.clear();
+    for (const f of this.state.fields) {
+      const r = f.radius * TILE;
+      const fade = Math.min(1, f.leftMs / 400);
+      g.fillStyle(ABYSS_VIEW.elements[f.element] ?? S.burn, (S.burnAlpha + Math.sin(time / 90 + f.uid) * 0.06) * fade).fillCircle(toWorld(f.x), toWorld(f.y), r);
+      g.lineStyle(2, S.burn, 0.7 * fade).strokeCircle(toWorld(f.x), toWorld(f.y), r * (0.92 + Math.sin(time / 140) * 0.05));
+    }
+  }
+
+  /** 잠깐 보이는 선 연출 */
+  _drawFx(time, deltaMs) {
+    const S = ABYSS_VIEW.skills6a;
+    const g = this.fxGfx;
+    g.clear();
+    this.fx = this.fx.filter((f) => (f.leftMs -= deltaMs) > 0);
+    for (const f of this.fx) {
+      const t = f.leftMs / f.ms;
+      if (f.kind === 'bolt') {
+        for (let i = 1; i < f.points.length; i++) {
+          const a = f.points[i - 1];
+          const b = f.points[i];
+          const pts = [];
+          const seg = 5;
+          for (let k = 0; k <= seg; k++) {
+            const jitter = k === 0 || k === seg ? 0 : Math.sin(f.seed + i * 13.1 + k * 7.7 + time / 30) * S.boltJitterPx;
+            const ang = Math.atan2(b.y - a.y, b.x - a.x);
+            pts.push({ x: toWorld(a.x + (b.x - a.x) * (k / seg)) - Math.sin(ang) * jitter, y: toWorld(a.y + (b.y - a.y) * (k / seg)) + Math.cos(ang) * jitter });
+          }
+          g.lineStyle(S.boltWidth + 3, f.color, 0.35 * t).strokePoints(pts);
+          g.lineStyle(S.boltWidth, S.boltCore, t).strokePoints(pts);
+        }
+      } else if (f.kind === 'dashLine') {
+        g.lineStyle(4, f.color, 0.6 * t).lineBetween(toWorld(f.x), toWorld(f.y), toWorld(f.tx), toWorld(f.ty));
+      } else if (f.kind === 'beam') {
+        g.lineStyle(TILE * 0.7 * t, f.color, 0.45).lineBetween(toWorld(f.x), toWorld(f.y), toWorld(f.tx), toWorld(f.ty));
+        g.lineStyle(3, 0xffffff, t).lineBetween(toWorld(f.x), toWorld(f.y), toWorld(f.tx), toWorld(f.ty));
+      } else if (f.kind === 'vortex') {
+        const r = f.radius * TILE * t;
+        g.lineStyle(2, f.color, 0.8 * t).strokeCircle(toWorld(f.x), toWorld(f.y), r);
+        g.lineStyle(2, f.color, 0.5 * t).strokeCircle(toWorld(f.x), toWorld(f.y), r * 0.6);
+      }
+    }
+    this.ghosts = this.ghosts.filter((gh) => {
+      gh.leftMs -= deltaMs;
+      if (gh.leftMs <= 0) {
+        gh.img.destroy();
+        return false;
+      }
+      gh.img.setAlpha(ABYSS_VIEW.skills6a.afterimageAlpha * (gh.leftMs / gh.ms));
+      return true;
+    });
   }
 
   // ── 5C 동행 펫 연출 ──────────────────────────────────
@@ -168,7 +318,10 @@ export class AbyssWorldView {
     this._drawHero(time, deltaMs, alpha);
     this._drawMonsters(time, deltaMs, alpha);
     this._drawPets(time, deltaMs, alpha);
-    this._drawShots(alpha);
+    this._drawShots(alpha, deltaMs);
+    this._drawSummons(time, deltaMs, alpha);
+    this._drawFields(time);
+    this._drawFx(time, deltaMs);
     this._drawPulse(time, deltaMs);
     this._drawMineBracket(time);
     this._drawObjects(time, deltaMs);
@@ -361,7 +514,7 @@ export class AbyssWorldView {
     }
   }
 
-  _drawShots(alpha) {
+  _drawShots(alpha, deltaMs = 16) {
     const seen = new Set();
     for (const p of this.state.projectiles) {
       seen.add(p.uid);
@@ -371,11 +524,19 @@ export class AbyssWorldView {
         const pet = p.owner === 'pet';
         const color = pet ? ABYSS_VIEW.monsters[p.petId] ?? ABYSS_VIEW.pets.aura
           : hero ? (ABYSS_VIEW.elements[p.element] ?? 0xffffff) : (ABYSS_VIEW.monsters[p.id] ?? ABYSS_VIEW.shots[p.id] ?? COLORS.danger);
-        img = this.scene.add.image(0, 0, hero || pet ? 'orb' : 'abyss-shot').setDepth(6).setTint(color)
-          .setScale(pet ? ABYSS_VIEW.pets.shotScale : hero ? (p.gemId === 'meteorBarrage' ? 2.6 : p.gemId === 'basic' ? 1.2 : 1.8) : 1.6)
-          .setBlendMode(hero || pet ? 'ADD' : 'NORMAL');
+        if (hero && p.weapon) {
+          // 6A [무기] 투사체: 장착 무기 도트가 돌며 날아간다
+          const look = weaponArtLook(p.art);
+          img = this.scene.add.image(0, 0, look.key).setDepth(6).setTint(look.tint).setScale(ABYSS_VIEW.skills6a.throwScale);
+          if (p.ghost) img.setAlpha(0.7).setBlendMode('ADD');
+        } else {
+          img = this.scene.add.image(0, 0, hero || pet ? 'orb' : 'abyss-shot').setDepth(6).setTint(color)
+            .setScale(pet ? ABYSS_VIEW.pets.shotScale : hero ? (p.gemId === 'meteorBarrage' ? 2.6 : p.gemId === 'basic' ? 1.2 : 1.8) : 1.6)
+            .setBlendMode(hero || pet ? 'ADD' : 'NORMAL');
+        }
         this.shots.set(p.uid, img);
       }
+      if (p.weapon && p.owner === 'hero') img.rotation += (deltaMs / 1000) * ABYSS_VIEW.skills6a.throwSpinPerSec;
       img.setPosition(toWorld(p.prevX + (p.x - p.prevX) * alpha), toWorld(p.prevY + (p.y - p.prevY) * alpha));
       img.setVisible(this.map.fogAt(Math.round(p.x), Math.round(p.y)) !== FOG.UNSEEN);
     }
@@ -504,8 +665,9 @@ export class AbyssWorldView {
         continue;
       }
       const r = w.radius * TILE;
-      g.lineStyle(3, ABYSS_VIEW.telegraph, 0.9).strokeCircle(toWorld(w.x), toWorld(w.y), r);
-      g.fillStyle(ABYSS_VIEW.telegraph, 0.18 + t * 0.25).fillCircle(toWorld(w.x), toWorld(w.y), r * t);
+      const c = w.color ?? ABYSS_VIEW.telegraph;
+      g.lineStyle(3, c, 0.9).strokeCircle(toWorld(w.x), toWorld(w.y), r);
+      g.fillStyle(c, 0.18 + t * 0.25).fillCircle(toWorld(w.x), toWorld(w.y), r * t);
     }
   }
 }

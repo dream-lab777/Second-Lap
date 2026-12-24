@@ -4,7 +4,7 @@ import { cleanAbyss, settleRun, actInfo } from '../core/abyss/abyssProfile.js';
 import {
   moveHero, aimHero, holdAttack, castSkill, dash, returnToHub, allocateInRun,
   interact, enterPortal, buyItem, closeShop, equipInRun, unequipInRun, dismantleInRun,
-  toggleLockInRun, equipPetInRun, unequipPetInRun,
+  toggleLockInRun, equipPetInRun, unequipPetInRun, holdAutoCast,
 } from '../core/abyss/abyssCommands.js';
 import { cleanMaterials } from '../core/metaProgress.js';
 import { TILE_CODES as T } from '../core/abyss/AbyssMap.js';
@@ -77,6 +77,7 @@ export class AbyssScene extends Phaser.Scene {
       onPause: (on) => {
         this.paused = on;
         if (on) this.state.applyCommand(holdAttack(false));
+        this.state.applyCommand(holdAutoCast(on)); // 6A: 창이 열려 있으면 자동 영창도 쉰다
       },
       onToggleMute: () => {
         const muted = !this.sfx.muted;
@@ -324,6 +325,66 @@ export class AbyssScene extends Phaser.Scene {
         case 'quake':
           this.effects.shockwave(e.x, e.y, TILE * e.radius * 2.4, 240, 0xd9f3ff);
           break;
+        // ── 6A 스킬 확장팩 ──
+        case 'summonSpawn':
+          this.effects.shockwave(e.x, e.y, TILE * 2.2, 260, ABYSS_VIEW.skills6a.cloneAura);
+          break;
+        case 'summonHit':
+          if (e.kind === 'clone') this.vfx.strike({ weaponId: 'sword', x: e.tx, y: e.ty, fromX: e.x, fromY: e.y, onMonster: true, vfxTier: e.trail ? 2 : 1 });
+          break;
+        case 'summonEnd':
+          this.effects.pop('spark', e.x, e.y, 4);
+          break;
+        case 'flicker':
+          this.world.flicker(e);
+          this.vfx.strike({ weaponId: 'sword', x: e.tx, y: e.ty, fromX: e.x, fromY: e.y, onMonster: true, vfxTier: 2 });
+          this.sfx.play('flicker');
+          break;
+        case 'flickerMiss':
+          this.hud.toast('주변에 노릴 대상이 없습니다');
+          break;
+        case 'lunge':
+          this.effects.shockwave(e.fromX, e.fromY, TILE * 1.2, 160, 0xffffff);
+          break;
+        case 'throwSpin':
+          this.vfx.cleave({ x: e.x, y: e.y, reach: 0.9, vfxTier: 2 });
+          this.sfx.play('whirl');
+          break;
+        case 'boomerang':
+          this.sfx.play('whirl');
+          break;
+        case 'fork':
+          this.effects.shockwave(e.x, e.y, TILE * 1.4, 200, ABYSS_VIEW.elements[e.element] ?? 0xffffff);
+          break;
+        case 'lightning':
+          this.world.lightning(e);
+          break;
+        case 'thunderStrike':
+          this.world.lightning({ points: [{ x: e.x, y: e.y - 5 }, { x: e.x + 0.4, y: e.y - 2.5 }, { x: e.x, y: e.y }], element: 'lightning' });
+          this.effects.shockwave(e.x, e.y, TILE * e.radius * 2.2, 300, ABYSS_VIEW.elements.lightning);
+          this.effects.shake(120, 0.005);
+          this.sfx.play('zap');
+          break;
+        case 'meteorWarn':
+          this.world.meteorWarn(e);
+          break;
+        case 'meteorImpact':
+          this.vfx.magicImpact({ weaponId: 'mage', x: e.x, y: e.y, vfxTier: 4, blast: true });
+          this.effects.shockwave(e.x, e.y, TILE * e.radius * 2.4, 420, ABYSS_VIEW.skills6a.meteorWarn);
+          this.effects.pop('rock', e.x, e.y, 16);
+          this.effects.shake(180, 0.008);
+          this.sfx.play('meteor');
+          break;
+        case 'vortex':
+          this.world.vortex(e);
+          break;
+        case 'shatter':
+          this.effects.shockwave(e.x, e.y, TILE * e.radius * 2.2, 220, ABYSS_VIEW.skills6a.shatter);
+          this.sfx.play('blockBreak');
+          break;
+        case 'beam':
+          this.world.beam(e);
+          break;
         case 'expGain':
           break;
         case 'levelUp':
@@ -487,7 +548,7 @@ export class AbyssScene extends Phaser.Scene {
   _skillVfx(e) {
     const color = ABYSS_VIEW.elements[e.element] ?? 0xffffff;
     this.sfx.play(e.sound ?? 'hitHammer');
-    if (e.runeword && !e.echo) this.hud.toast(`✦ ${e.name}`, 'gold');
+    if (e.runeword && !e.echo && !e.auto) this.hud.toast(`✦ ${e.name}`, 'gold');
     const dir = { x: Math.cos(e.angle), y: Math.sin(e.angle) };
     switch (e.shape) {
       case 'cone': {

@@ -9,11 +9,17 @@ import { ABYSS_CLASSES } from '../../data/abyssClasses.js';
 import {
   ABYSS_MONSTERS, ABYSS_SPAWN, ABYSS_BOSSES, ABYSS_HIDDEN_BOSSES, ABYSS_HIDDEN_BOSS_IDS, ABYSS_HIDDEN_BOSS_RULES, ABYSS_MIRROR_CRYSTAL,
 } from '../../data/abyssMonsters.js';
-import { ACTIVE_GEM_IDS, COMMON_SUPPORT_IDS, RARE_SUPPORT_IDS, SKILL_BOARD } from '../../data/abyssSkills.js';
+import {
+  ACTIVE_GEM_IDS, COMMON_SUPPORT_IDS, RARE_SUPPORT_IDS, SKILL_BOARD, ABYSS_SKILL_LIMITS,
+  ACTIVE_6A_IDS, COMMON_SUPPORT_6A_IDS, RARE_SUPPORT_6A_IDS, ALL_ACTIVE_IDS, ALL_COMMON_SUPPORT_IDS, ALL_RARE_SUPPORT_IDS,
+} from '../../data/abyssSkills.js';
 import { ABYSS_CONSUMABLES, ABYSS_EQUIP_SLOT_IDS } from '../../data/abyssEquipment.js';
 import { AbyssMap, TILE_CODES as T, tileDef, isGateRow, arenaOf, FOG } from './AbyssMap.js';
 import { DimensionArena } from './DimensionArena.js';
 import { buildSkills } from './abyssSkillEngine.js';
+import {
+  castClone, castOrbit, stepSummons, castFlicker, castLightning, castMeteor, stepFields, pullAround, shatterAt,
+} from './abyssSkillActions.js';
 import {
   heroStats, addExp, actOfDepth, actInfo, actStartDepth, recordDepth, recordActCleared, refreshUnlockedClasses,
   applyAbyssHubCommand, allocateStat, addGem, chestNpcRateMul, portalRateMul, AbyssHubCommandType,
@@ -89,6 +95,11 @@ export class AbyssState {
     this.dimension = null;
     this.hazards = []; // 용암 균열 장판 { x, y, size, leftMs, tickMs, nextMs, damage }
     this.portalCdMs = 0;
+    // 6A: 소환물(분신·톱날), 영웅 쪽 장판(운석 화염), 자동 영창 멈춤(창이 열렸을 때)과 차원 이동 직후 대기
+    this.summons = [];
+    this.fields = [];
+    this.autoCastHeld = false;
+    this.warpMs = 0;
 
     this.input = { mx: 0, my: 0, ax: 0, ay: 1, attack: false, skills: [], dash: false };
     /** 5B 핫픽스: 지금 스냅된 채굴 대상 칸 { tx, ty } | null (뷰가 조준 브래킷으로 그린다) */
@@ -100,6 +111,7 @@ export class AbyssState {
       hp: this.stats.maxHp, maxHp: this.stats.maxHp, shield: 0,
       facing: 1, attackCdMs: 0, dashCdMs: 0, dashMs: 0, dashVx: 0, dashVy: 0, invulnMs: 0,
       slowMs: 0, slowMul: 1, skillCd: { q: 0, e: 0 }, moving: false,
+      haste: { stacks: 0, ms: 0, per: 0 }, // 6A 섬광 쇄도 가속 중첩
     };
     this.act = actOfDepth(sy);
     this.pets = buildPets(this);
@@ -114,7 +126,8 @@ export class AbyssState {
     const built = buildSkills(this.profile.skillBoard.sockets, this.profile.gems, this.classDef, this.stats);
     // 5C 서리 정령 동행: Q/E 재사용 대기 감소
     const cdMul = this.stats.skillCooldownMul ?? 1;
-    const withCd = (sk) => (sk && cdMul !== 1 ? { ...sk, cooldownMs: Math.round(sk.cooldownMs * cdMul) } : sk);
+    const art = this.weaponArt();
+    const withCd = (sk) => (sk ? { ...sk, cooldownMs: Math.round(sk.cooldownMs * cdMul), art: sk.weapon ? art : null } : sk);
     this.skills = { q: withCd(built.q), e: withCd(built.e) };
     this.links = built.links;
     if (this.hero) {
@@ -123,6 +136,15 @@ export class AbyssState {
       this.hero.hp = Math.max(1, Math.round(this.stats.maxHp * ratio));
       this.pets = buildPets(this); // 동행 칸이 바뀌었을 수도 있다
     }
+  }
+
+  /**
+   * 6A [무기] 스킬이 빌려 쓸 장착 무기 외형 { base, tier }. 미장착이면 기본 곡괭이 { base: null, tier: 0 }
+   */
+  weaponArt() {
+    const eq = this.profile.equipment;
+    const item = eq?.weapon != null ? eq.inventory.find((it) => it.uid === eq.weapon) : null;
+    return item ? { base: item.base, tier: item.tier } : { base: null, tier: 0 };
   }
 
   /** 지금 깊이(m). 차원 아레나 안에서는 들어간 포탈의 깊이 */
@@ -169,6 +191,10 @@ export class AbyssState {
         return { ok: true };
       case AbyssCommandType.DASH:
         inp.dash = true;
+        return { ok: true };
+      case AbyssCommandType.HOLD_AUTO_CAST:
+        // 6A 자동 영창 멈춤: 지도·Tab 창이 열려 있는 동안
+        this.autoCastHeld = !!cmd.held;
         return { ok: true };
       case AbyssCommandType.RETURN:
         this.outcome = 'returned';
@@ -257,19 +283,24 @@ export class AbyssState {
     h.skillCd.q -= TICK_MS;
     h.skillCd.e -= TICK_MS;
     this.portalCdMs -= TICK_MS;
+    this.warpMs -= TICK_MS;
     if (h.slowMs > 0 && (h.slowMs -= TICK_MS) <= 0) h.slowMul = 1;
+    if (h.haste.ms > 0 && (h.haste.ms -= TICK_MS) <= 0) h.haste.stacks = 0;
 
     this._moveHero();
     this._afterMove();
     this._updateMiningTarget();
     this._castQueued();
+    this._autoCast();
     this._basicAttack();
     stepPets(this);
+    stepSummons(this);
     this._stepPulse();
     this._updateMonsters();
     this._updateProjectiles();
     this._runPending();
     this._updateHazards();
+    stepFields(this);
     if (h.hp <= 0 && !this.outcome) {
       this.outcome = 'dead';
       this.events.push({ type: 'heroDied', x: h.x, y: h.y });
@@ -302,7 +333,7 @@ export class AbyssState {
       vx = h.dashVx;
       vy = h.dashVy;
     } else {
-      const speed = this.stats.moveSpeed * h.slowMul;
+      const speed = this.stats.moveSpeed * h.slowMul * this._hasteMul();
       [vx, vy] = this._steer(inp.mx, inp.my);
       vx *= speed;
       vy *= speed;
@@ -478,7 +509,7 @@ export class AbyssState {
     const mt = target ? null : this.miningTarget;
     const tile = mt ? { x: mt.tx, y: mt.ty } : null;
     if (!target && !tile) return;
-    h.attackCdMs = this.stats.attackIntervalMs;
+    h.attackCdMs = this.stats.attackIntervalMs / this._hasteMul();
     const tx = target ? target.x : tile.x;
     const ty = target ? target.y : tile.y;
     const angle = Math.atan2(ty - h.y, tx - h.x);
@@ -533,17 +564,26 @@ export class AbyssState {
     }
   }
 
-  /** 타일에 채굴 피해. 부서지면 경험치와 광맥 드롭 */
-  _hitTile(x, y, amount) {
+  /**
+   * 타일에 채굴 피해. 부서지면 경험치와 광맥 드롭
+   * @param src 6A 스킬(있으면): 파쇄 충격(한 방에 부수면 둘레 폭발), 차원 천공기 광맥 추가 드롭
+   */
+  _hitTile(x, y, amount, src = null) {
+    const full = src?.shatter && this.map.isBreakable(x, y) && this.map.hpAt(x, y) >= this.map.maxHpOf(this.map.get(x, y), y);
     const r = this.map.damage(x, y, amount);
     if (!r) return null;
-    this.events.push({ type: r.broken ? 'tileBroken' : 'tileHit', x, y, code: r.code, amount });
+    this.events.push({ type: r.broken ? 'tileBroken' : 'tileHit', x, y, code: r.code, amount, skill: !!src });
     if (!r.broken) return r;
     const def = tileDef(r.code);
     this.runStats.blocks += 1;
     this.profile.classProgress.blocks += 1;
     this._gainExp(def.exp * depthScale(ABYSS_SCALING.monsterExpPerMeter, y), x, y);
-    if (def.vein) this._veinDrops(x, y);
+    if (def.vein) {
+      this._veinDrops(x, y);
+      // 차원 천공기: 특수 광맥이 한 번 더 굴린다 (veinBonus 확률)
+      if (src?.veinBonus && this.rng() < src.veinBonus) this._veinDrops(x, y);
+    }
+    if (full) shatterAt(this, x, y, src, src.damage, amount);
     this._checkUnlocks();
     return r;
   }
@@ -562,6 +602,21 @@ export class AbyssState {
     if (rng() < E.chance) this._gainEquipment(rollTier(rng, E.tiers), y, x, y);
     // 5C 원정 [심연 영웅 소환]권: 특수 암석 2.5% (망령 동행 3.0%)
     if (rng() < ABYSS_SUMMON_CHARGES.veinChance * rare) this._gainSummonCharge(x, y, 'vein');
+    // 6A 확장팩 젬: 40m부터 (얕은 곳은 난수를 쓰지 않아 5C 이전과 같은 결과가 나온다)
+    const S = ABYSS_DROPS.sixA;
+    if (y >= S.fromDepth && rng() < S.veinChance * rare) {
+      const kinds = [['active', ACTIVE_6A_IDS], ['common', COMMON_SUPPORT_6A_IDS], ['rare', RARE_SUPPORT_6A_IDS]];
+      const [, list] = kinds[pickWeighted(kinds.map(([k]) => S.weights[k]), rng)];
+      this._dropGem(this._pickFair(list), x, y);
+    }
+  }
+
+  /** 6A: 목록 중 가진 수(영구 + 이번 판)가 가장 적은 젬을 고른다 (같으면 무작위). 확장팩 젬이 고르게 모이도록 */
+  _pickFair(list) {
+    const owned = (id) => this.profile.gems.filter((g) => g.id === id).length + this.loot.gems.filter((g) => g === id).length;
+    const counts = list.map(owned);
+    const min = Math.min(...counts);
+    return pick(list.filter((_, i) => counts[i] === min), this.rng);
   }
 
   /** 5C 소환권 1개를 바로 영구 기록에 더한다 (상한 99, 죽어도 잃지 않는다) */
@@ -590,9 +645,15 @@ export class AbyssState {
     this.events.push({ type: 'loot', kind: 'essence', count: amount, x, y });
   }
 
+  /**
+   * 몬스터에게 피해. 6A: opts.src(스킬)에 파쇄 충격이 있으면 한 방에 쓰러뜨렸을 때 둘레 폭발,
+   * opts.shock이면 감전(받는 피해 증가). 반환 { killed, oneShot }
+   */
   _hitMonster(m, amount, fromX, fromY, opts = {}) {
-    if (m.dead) return;
+    if (m.dead) return null;
+    const full = m.hp >= m.maxHp;
     if (m.boss) amount *= this.stats.bossDamageMul ?? 1; // 장비 접사 '보스 피해'
+    if (m.shockMs > 0 && this.timeMs < m.shockUntil) amount *= m.shockMul; // 6A 감전
     // 반사 수정이 살아 있으면 수정 거울 군주가 받는 피해가 줄어든다
     if (m.hidden && m.def.mirrors && this.monsters.some((o) => o.def.stationary && !o.dead)) amount *= m.def.mirrors.shieldMul;
     const dmg = Math.max(1, Math.round(amount));
@@ -603,13 +664,22 @@ export class AbyssState {
       m.slowMul = opts.slow.mul;
       m.slowMs = opts.slow.ms;
     }
+    if (opts.shock) {
+      m.shockMs = opts.shock.ms;
+      m.shockUntil = this.timeMs + opts.shock.ms;
+      m.shockMul = opts.shock.takenMul;
+    }
     // 살짝 밀려난다 (보스는 안 밀린다)
     if (!m.boss && !m.def.stationary) {
       const [kx, ky] = norm(m.x - fromX, m.y - fromY);
       this._moveCircle(m, kx * 0.12, ky * 0.12, m.def.phase);
     }
-    this.events.push({ type: 'monsterHit', uid: m.uid, x: m.x, y: m.y, amount: dmg, fromX, fromY, element: opts.element, boss: !!m.boss, pet: !!opts.pet });
-    if (m.hp <= 0) this._killMonster(m);
+    this.events.push({ type: 'monsterHit', uid: m.uid, x: m.x, y: m.y, amount: dmg, fromX, fromY, element: opts.element, boss: !!m.boss, pet: !!opts.pet, skill: !!opts.src, dot: !!opts.dot });
+    if (m.hp > 0) return { killed: false, oneShot: false };
+    this._killMonster(m);
+    const src = opts.src;
+    if (full && src?.shatter && !opts.noShatter) shatterAt(this, m.x, m.y, src, amount, src.blockDamage);
+    return { killed: true, oneShot: full };
   }
 
   _killMonster(m) {
@@ -663,6 +733,7 @@ export class AbyssState {
     const owned = this.profile.gems.some((g) => g.id === def.rareRune) || this.loot.gems.includes(def.rareRune);
     this._dropGem(owned ? pick(RARE_SUPPORT_IDS, this.rng) : def.rareRune, m.x, m.y);
     for (const mat of def.materials) this._dropMaterial(mat.id, mat.count, m.x, m.y);
+    this._dropGem(this._pickFair(ACTIVE_6A_IDS), m.x, m.y); // 6A 확장팩 액티브
     this._gainEquipment(rollTier(this.rng, ABYSS_EQUIP_DROPS.actBoss.tiers), m.gateY, m.x, m.y);
     this.events.push({ type: 'bossDown', id: def.id, name: def.name, act, x: m.x, y: m.y });
     this.events.push({ type: 'gateOpen', y: m.gateY });
@@ -702,7 +773,7 @@ export class AbyssState {
     for (const slot of queue) this._cast(slot);
   }
 
-  _cast(slot) {
+  _cast(slot, auto = false) {
     const h = this.hero;
     const skill = this.skills[slot];
     if (!skill) {
@@ -716,38 +787,73 @@ export class AbyssState {
       h.shield = Math.max(h.shield, Math.round(h.maxHp * skill.shield));
       this.events.push({ type: 'shield', x: h.x, y: h.y, amount: h.shield });
     }
+    this._castingAuto = auto;
     this._doCast(skill, 1);
+    this._castingAuto = false;
     if (skill.echo) this.pending.push({ atMs: this.timeMs + SKILL_BOARD.echoDelayMs, run: () => this._doCast(skill, skill.echo, true) });
     this._checkUnlocks();
+  }
+
+  /**
+   * 6A 자동 영창: 연결된 스킬을 재사용 대기마다 저절로 시전한다.
+   * 상점(틱 정지)·지도·Tab 창(autoCastHeld)·차원 포탈 출입 직후(warpMs)·대시 중에는 쉰다
+   */
+  get autoCastPaused() {
+    return !!(this.outcome || this.shop || this.autoCastHeld || this.warpMs > 0 || this.hero.dashMs > 0);
+  }
+
+  _autoCast() {
+    if (this.autoCastPaused) return;
+    for (const slot of ['q', 'e']) {
+      const sk = this.skills[slot];
+      if (sk?.autoCast && this.hero.skillCd[slot] <= 0) this._cast(slot, true);
+    }
+  }
+
+  /** 섬광 쇄도 가속 배율 (이동·기본 공격) */
+  _hasteMul() {
+    const hs = this.hero.haste;
+    return hs.ms > 0 ? 1 + hs.stacks * hs.per : 1;
   }
 
   _doCast(skill, mul, echo = false) {
     const h = this.hero;
     const angle = Math.atan2(this.input.ay, this.input.ax);
+    // 6A 연쇄 도약: 근접 스킬은 2칸 앞으로 돌진하며 시전 (벽에서 멈춘다)
+    if (skill.lunge && !echo) {
+      const fromX = h.x;
+      const fromY = h.y;
+      this._moveCircle(h, Math.cos(angle) * skill.lunge, Math.sin(angle) * skill.lunge, false);
+      this._afterMove();
+      this.events.push({ type: 'lunge', fromX, fromY, x: h.x, y: h.y });
+    }
     const dmg = skill.damage * mul;
     const mine = skill.blockDamage * mul;
-    const hit = { element: skill.element, slow: skill.slow };
+    const hit = { element: skill.element, slow: skill.slow, src: skill };
     this.events.push({
       type: 'skillCast', slot: skill.slot, gemId: skill.gemId, name: skill.name, runeword: skill.runeword, shape: skill.shape,
       x: h.x, y: h.y, angle, range: skill.range, arc: skill.arc, radius: skill.radius, element: skill.element, sound: skill.sound, echo,
+      art: skill.art ?? null, auto: !!this._castingAuto,
     });
-    if (skill.shape === 'projectile') {
-      const n = skill.projectiles;
-      const spread = 0.21; // 약 12°
-      for (let i = 0; i < n; i++) {
-        this._spawnHeroProjectile({
-          x: h.x, y: h.y, angle: angle + (i - (n - 1) / 2) * spread, speed: skill.speed, range: skill.range,
-          damage: dmg, blockDamage: mine, pierce: skill.pierce, explodeRadius: skill.explodeRadius, chain: skill.chain,
-          element: skill.element, gemId: skill.runeword ?? skill.gemId, radius: 0.35, slow: skill.slow,
-        });
-      }
+    switch (skill.shape) {
+      case 'clone': castClone(this, skill, mul); return;
+      case 'orbit': castOrbit(this, skill, mul); return;
+      case 'flicker': castFlicker(this, skill, mul); return;
+      case 'lightning': castLightning(this, skill, mul, angle); return;
+      case 'meteor': castMeteor(this, skill, mul, angle); return;
+      default: break;
+    }
+    if (skill.shape === 'projectile' || skill.shape === 'throw') {
+      this._castProjectiles(skill, mul, angle);
       return;
     }
     if (skill.shape === 'cone') {
       const half = (skill.arc * Math.PI) / 360;
       const inCone = (x, y, extra = 0) => len(x - h.x, y - h.y) <= skill.range + extra && (len(x - h.x, y - h.y) < 0.5 || angleDiff(Math.atan2(y - h.y, x - h.x), angle) <= half);
       for (const m of [...this.monsters]) if (inCone(m.x, m.y, m.radius)) this._hitWithChain(m, dmg, hit, skill.chain);
-      this._hitTilesWhere(h.x, h.y, skill.range + skill.blockRadius, (x, y) => inCone(x, y, skill.blockRadius), mine);
+      this._hitTilesWhere(h.x, h.y, skill.range + skill.blockRadius, (x, y) => inCone(x, y, skill.blockRadius), mine, skill);
+      if (skill.beamLength) this._beam(angle, skill, mine, dmg);
+      if (skill.pull) pullAround(this, h.x + Math.cos(angle) * skill.range * 0.5, h.y + Math.sin(angle) * skill.range * 0.5, skill.pull);
       return;
     }
     // circle·spin: 영웅 둘레
@@ -757,21 +863,69 @@ export class AbyssState {
         for (const m of [...this.monsters]) {
           if (len(m.x - h.x, m.y - h.y) <= skill.radius + m.radius) this._hitWithChain(m, dmg, hit, skill.chain);
         }
-        this._hitTilesWhere(h.x, h.y, skill.radius + skill.blockRadius, () => true, mine);
+        this._hitTilesWhere(h.x, h.y, skill.radius + skill.blockRadius, () => true, mine, skill);
         if (i > 0) this.events.push({ type: 'spinHit', x: h.x, y: h.y, radius: skill.radius, element: skill.element });
+        if (i === 0 && skill.pull) pullAround(this, h.x, h.y, skill.pull);
       };
       if (i === 0) run();
       else this.pending.push({ atMs: this.timeMs + i * skill.hitGapMs, run });
     }
   }
 
-  _hitTilesWhere(cx, cy, radius, test, amount) {
+  /** 6A 차원 천공기: 조준 방향 beamLength칸 직선 광선이 타일과 적을 꿰뚫는다 */
+  _beam(angle, skill, mine, dmg) {
+    const h = this.hero;
+    const [dx, dy] = [Math.cos(angle), Math.sin(angle)];
+    const tiles = new Set();
+    for (let d = 0.6; d <= skill.beamLength; d += 0.25) {
+      const x = Math.round(h.x + dx * d);
+      const y = Math.round(h.y + dy * d);
+      if (!this.map.inside(x, y) || (this.map.isSolid(x, y) && !this.map.isBreakable(x, y))) break;
+      const key = `${x},${y}`;
+      if (tiles.has(key)) continue;
+      tiles.add(key);
+      if (this.map.isBreakable(x, y)) this._hitTile(x, y, mine, skill);
+    }
+    for (const m of [...this.monsters]) {
+      const px = m.x - h.x;
+      const py = m.y - h.y;
+      const along = px * dx + py * dy;
+      if (along < 0 || along > skill.beamLength || Math.abs(px * dy - py * dx) > 0.5 + m.radius) continue;
+      this._hitMonster(m, dmg * 0.6, h.x, h.y, { element: skill.element, src: skill });
+    }
+    this.events.push({ type: 'beam', x: h.x, y: h.y, tx: h.x + dx * skill.beamLength, ty: h.y + dy * skill.beamLength, element: skill.element });
+  }
+
+  /**
+   * 투사체·무기 투척 발사. 노바면 360° nova방향 + (투사체 - 1), 아니면 앞쪽 부채꼴로 나란히.
+   * 분리·귀환·끝점 회전 같은 6A 기능은 탄에 실어 _stepHeroProjectile이 처리한다
+   */
+  _castProjectiles(skill, mul, angle) {
+    const h = this.hero;
+    const nova = skill.nova > 0;
+    const n = nova ? skill.nova + skill.projectiles - 1 : skill.projectiles;
+    const k = nova ? skill.novaDamage : 1;
+    const spread = 0.21; // 약 12°
+    for (let i = 0; i < n; i++) {
+      const a = nova ? angle + (i / n) * Math.PI * 2 : angle + (i - (n - 1) / 2) * spread;
+      this._spawnHeroProjectile({
+        x: h.x, y: h.y, angle: a, speed: skill.speed, range: skill.range,
+        damage: skill.damage * mul * k, blockDamage: skill.blockDamage * mul * k, pierce: skill.pierce,
+        explodeRadius: skill.explodeRadius, chain: skill.chain, element: skill.element,
+        gemId: skill.runeword ?? skill.gemId, radius: skill.shape === 'throw' ? 0.42 : 0.35, slow: skill.slow,
+        src: skill, fork: skill.fork, boomerang: skill.boomerang,
+        spinMs: skill.spinMs, spinHitEveryMs: skill.spinHitEveryMs, art: skill.art ?? null, weapon: skill.shape === 'throw',
+      });
+    }
+  }
+
+  _hitTilesWhere(cx, cy, radius, test, amount, src = null) {
     if (amount <= 0) return;
     const r = Math.ceil(radius);
     for (let y = Math.max(0, Math.round(cy) - r); y <= Math.round(cy) + r; y++) {
       for (let x = Math.round(cx) - r; x <= Math.round(cx) + r; x++) {
         if (len(x - cx, y - cy) > radius || !test(x, y)) continue;
-        this._hitTile(x, y, amount);
+        this._hitTile(x, y, amount, src);
       }
     }
   }
@@ -793,69 +947,197 @@ export class AbyssState {
     }
   }
 
-  _explode(x, y, radius, dmg, mine, element, skip) {
+  _explode(x, y, radius, dmg, mine, element, skip, src = null) {
     this.events.push({ type: 'explosion', x, y, radius, element });
     for (const m of [...this.monsters]) {
       if (m === skip) continue;
-      if (len(m.x - x, m.y - y) <= radius + m.radius) this._hitMonster(m, dmg * 0.7, x, y, { element });
+      if (len(m.x - x, m.y - y) <= radius + m.radius) this._hitMonster(m, dmg * 0.7, x, y, { element, src });
     }
-    this._hitTilesWhere(x, y, radius, () => true, mine * 0.6);
+    this._hitTilesWhere(x, y, radius, () => true, mine * 0.6, src);
   }
 
   // ── 투사체 ────────────────────────────────────────────
 
+  /** 지금 날고 있는 영웅 쪽 투사체 수 (6A 상한 판정) */
+  heroProjectileCount() {
+    const count = (list) => list.reduce((n, p) => n + (p.owner === 'hero' ? 1 : 0), 0);
+    return count(this.projectiles) + (this._flying ? count(this._flying) : 0);
+  }
+
+  /**
+   * 영웅 쪽 투사체. 6A 상한(maxHeroProjectiles)을 넘으면 만들지 않고 null
+   * o의 6A 값: src(스킬), fork(분열 갈래 수), boomerang(귀환 피해 비율), spinMs·spinHitEveryMs(끝점 회전),
+   *   homing(따라갈 몬스터), forked(이미 갈라진 탄), weapon·art(무기 도트)
+   */
   _spawnHeroProjectile(o) {
-    this.projectiles.push({
+    if (this.heroProjectileCount() >= ABYSS_SKILL_LIMITS.maxHeroProjectiles) {
+      this.droppedShots = (this.droppedShots ?? 0) + 1;
+      return null;
+    }
+    const p = {
       uid: this.nextUid++, owner: 'hero', x: o.x, y: o.y, prevX: o.x, prevY: o.y,
-      vx: Math.cos(o.angle) * o.speed, vy: Math.sin(o.angle) * o.speed, left: o.range,
+      vx: Math.cos(o.angle) * o.speed, vy: Math.sin(o.angle) * o.speed, left: o.range, speed: o.speed,
       damage: o.damage, blockDamage: o.blockDamage, pierce: o.pierce, explodeRadius: o.explodeRadius,
-      chain: o.chain, element: o.element, gemId: o.gemId, radius: o.radius, slow: o.slow, hitSet: new Set(),
-    });
+      chain: o.chain, element: o.element, gemId: o.gemId, radius: o.radius, slow: o.slow, hitSet: o.hitSet ?? new Set(),
+      src: o.src ?? null, fork: o.fork ?? 0, forked: !!o.forked, boomerang: o.boomerang ?? 0, returned: false,
+      spinMs: o.spinMs ?? 0, spinHitEveryMs: o.spinHitEveryMs ?? 0, spun: false, homing: o.homing ?? null,
+      phase: 'fly', weapon: !!o.weapon, art: o.art ?? null, ghost: !!o.ghost,
+    };
+    this.projectiles.push(p);
+    return p;
   }
 
   _updateProjectiles() {
     const keep = [];
-    for (const p of this.projectiles) {
-      const steps = Math.max(1, Math.ceil((len(p.vx, p.vy) * DT) / 0.3));
+    const list = this.projectiles;
+    this.projectiles = []; // 이번 틱에 새로 생긴 탄(분열 등)은 여기에 쌓였다가 다음 틱부터 움직인다
+    this._flying = list;
+    for (const p of list) {
       let alive = true;
-      for (let s = 0; s < steps && alive; s++) {
-        p.x += (p.vx * DT) / steps;
-        p.y += (p.vy * DT) / steps;
-        p.left -= (len(p.vx, p.vy) * DT) / steps;
-        if (p.owner === 'hero') alive = this._stepHeroProjectile(p);
-        else if (p.owner === 'pet') alive = this._stepPetProjectile(p);
-        else alive = this._stepMonsterProjectile(p);
-        if (alive && p.left <= 0) {
-          if (p.owner === 'hero' && p.explodeRadius > 0) this._explode(p.x, p.y, p.explodeRadius, p.damage, p.blockDamage, p.element);
-          alive = false;
+      if (p.phase === 'spin') alive = this._spinHeroProjectile(p);
+      else {
+        const steps = Math.max(1, Math.ceil((len(p.vx, p.vy) * DT) / 0.3));
+        for (let s = 0; s < steps && alive; s++) {
+          if (p.owner === 'hero') {
+            alive = this._steerHeroProjectile(p);
+            if (!alive) break;
+          }
+          p.x += (p.vx * DT) / steps;
+          p.y += (p.vy * DT) / steps;
+          p.left -= (len(p.vx, p.vy) * DT) / steps;
+          if (p.owner === 'hero') alive = this._stepHeroProjectile(p);
+          else if (p.owner === 'pet') alive = this._stepPetProjectile(p);
+          else alive = this._stepMonsterProjectile(p);
+          if (alive && p.left <= 0 && (p.phase ?? 'fly') === 'fly') alive = p.owner === 'hero' ? this._heroProjectileEnd(p) : false;
+          if (p.phase === 'spin') break;
         }
       }
       if (alive) keep.push(p);
       else this.events.push({ type: 'projectileEnd', uid: p.uid, x: p.x, y: p.y, owner: p.owner, element: p.element });
     }
-    this.projectiles = keep;
+    this._flying = null;
+    this.projectiles = [...keep, ...this.projectiles];
+  }
+
+  /** 유도(유령 검기)와 귀환(부메랑) 탄의 방향을 고친다. 귀환 탄이 영웅에게 닿으면 false */
+  _steerHeroProjectile(p) {
+    if (p.phase === 'return') {
+      const h = this.hero;
+      const d = len(h.x - p.x, h.y - p.y);
+      if (d < 0.45) return false;
+      const [nx, ny] = norm(h.x - p.x, h.y - p.y);
+      p.vx = nx * p.speed * 1.15;
+      p.vy = ny * p.speed * 1.15;
+      return true;
+    }
+    if (p.homing && !p.homing.dead) {
+      const [nx, ny] = norm(p.homing.x - p.x, p.homing.y - p.y);
+      p.vx = nx * p.speed;
+      p.vy = ny * p.speed;
+    }
+    return true;
+  }
+
+  /** 사거리 끝이나 벽: 폭발 → (무기 투척) 제자리 회전 → (귀환) 돌아오기, 아니면 사라진다 */
+  _heroProjectileEnd(p) {
+    if (p.explodeRadius > 0 && !p.exploded) {
+      p.exploded = true;
+      this._explode(p.x, p.y, p.explodeRadius, p.damage, p.blockDamage, p.element, null, p.src);
+    }
+    if (p.spinMs > 0 && !p.spun) {
+      p.phase = 'spin';
+      p.spinLeft = p.spinMs;
+      p.spinNext = 0;
+      this.events.push({ type: 'throwSpin', uid: p.uid, x: p.x, y: p.y });
+      return true;
+    }
+    return this._startReturn(p);
+  }
+
+  /** 6A 귀환: 영웅 쪽으로 돌아오며 다시 친다 (피해 boomerang배, 무기 폭풍이면 무한 관통) */
+  _startReturn(p) {
+    if (!p.boomerang || p.returned) return false;
+    p.phase = 'return';
+    p.returned = true;
+    p.hitSet = new Set();
+    p.damage *= p.boomerang;
+    p.blockDamage *= p.boomerang;
+    p.pierce = p.src?.returnPierceAll ? Infinity : 0;
+    p.explodeRadius = 0;
+    p.left = Infinity;
+    this.events.push({ type: 'boomerang', uid: p.uid, x: p.x, y: p.y });
+    return true;
+  }
+
+  /** 끝점 회전: spinHitEveryMs마다 둘레 적과 그 칸 암반을 친다 */
+  _spinHeroProjectile(p) {
+    p.prevX = p.x;
+    p.prevY = p.y;
+    p.spinLeft -= TICK_MS;
+    p.spinNext -= TICK_MS;
+    if (p.spinNext <= 0) {
+      p.spinNext = p.spinHitEveryMs || 120;
+      for (const m of [...this.monsters]) {
+        if (!m.dead && len(m.x - p.x, m.y - p.y) <= 0.8 + m.radius) this._hitMonster(m, p.damage * 0.5, p.x, p.y, { element: p.element, src: p.src });
+      }
+      const tx = Math.round(p.x);
+      const ty = Math.round(p.y);
+      if (this.map.isBreakable(tx, ty)) this._hitTile(tx, ty, p.blockDamage * 0.5, p.src);
+    }
+    if (p.spinLeft > 0) return true;
+    p.spun = true;
+    return this._startReturn(p);
   }
 
   _stepHeroProjectile(p) {
     const tx = Math.round(p.x);
     const ty = Math.round(p.y);
-    if (this.map.isSolid(tx, ty)) {
-      this._hitTile(tx, ty, p.blockDamage);
-      if (p.explodeRadius > 0) this._explode(p.x, p.y, p.explodeRadius, p.damage, p.blockDamage, p.element);
-      return false;
+    const returning = p.phase === 'return';
+    if (!returning && this.map.isSolid(tx, ty)) {
+      this._hitTile(tx, ty, p.blockDamage, p.src);
+      // 무기 투척은 벽 앞에서 돈다 (벽 속에 박히지 않게 한 걸음 물린다)
+      if (p.spinMs > 0 && !p.spun) {
+        const [nx, ny] = norm(p.vx, p.vy);
+        p.x -= nx * 0.35;
+        p.y -= ny * 0.35;
+      }
+      return this._heroProjectileEnd(p);
     }
     for (const m of this.monsters) {
       if (p.hitSet.has(m) || len(m.x - p.x, m.y - p.y) > m.radius + p.radius) continue;
       p.hitSet.add(m);
-      this._hitWithChain(m, p.damage, { element: p.element, slow: p.slow }, p.chain);
+      this._hitWithChain(m, p.damage, { element: p.element, slow: p.slow, src: p.src }, p.chain);
+      if (p.fork > 0 && !p.forked && !returning) this._forkProjectile(p, m);
       if (p.pierce > 0) {
         p.pierce -= 1;
         continue;
       }
-      if (p.explodeRadius > 0) this._explode(p.x, p.y, p.explodeRadius, p.damage, p.blockDamage, p.element, m);
-      return false;
+      if (returning) return false;
+      if (p.explodeRadius > 0) {
+        p.exploded = true;
+        this._explode(p.x, p.y, p.explodeRadius, p.damage, p.blockDamage, p.element, m, p.src);
+      }
+      return this._startReturn(p);
     }
     return true;
+  }
+
+  /** 6A 분리: 처음 맞힌 자리에서 좌우 ±forkAngle로 2갈래. 갈라진 탄은 다시 갈라지지 않는다 */
+  _forkProjectile(p, m) {
+    p.forked = true;
+    const src = p.src;
+    const base = Math.atan2(p.vy, p.vx);
+    if (src?.forkExplode) this._explode(p.x, p.y, 1, p.damage, p.blockDamage, p.element, m, src);
+    this.events.push({ type: 'fork', x: p.x, y: p.y, element: p.element });
+    for (const side of [-1, 1]) {
+      this._spawnHeroProjectile({
+        x: p.x, y: p.y, angle: base + side * src.forkAngle, speed: p.speed, range: Math.max(2.5, p.left),
+        damage: p.damage * src.forkDamage, blockDamage: p.blockDamage * src.forkDamage, pierce: 0,
+        explodeRadius: p.explodeRadius, chain: p.chain, element: p.element, gemId: p.gemId, radius: p.radius * 0.85,
+        slow: p.slow, src, forked: true, boomerang: src.forkBoomerang ? p.boomerang : 0,
+        hitSet: new Set([m]), weapon: p.weapon, art: p.art,
+      });
+    }
   }
 
   /** 5C 펫 탄. 심연 망령 탄은 벽을 통과하고 노린 적을 따라간다. 용암 임프 탄은 맞으면 주변 1칸 폭발 */
@@ -1119,7 +1401,8 @@ export class AbyssState {
     const maxTotal = M.stock.equip[1] + M.stock.gem[0] + M.stock.consumable[0] + 1;
     for (let i = 0, c = Math.min(n(M.stock.gem), maxTotal - stock.length - M.stock.consumable[0]); i < c; i++) {
       const rare = rng() < 0.5;
-      const id = rare ? pick(RARE_SUPPORT_IDS, rng) : pick(ACTIVE_GEM_IDS, rng);
+      // 6A: 떠돌이 상인은 확장팩 젬도 판다
+      const id = rare ? pick(ALL_RARE_SUPPORT_IDS, rng) : pick(ALL_ACTIVE_IDS, rng);
       stock.push({ kind: 'gem', id, price: Math.round((rare ? M.rareRunePrice : M.activeGemPrice) * priceMul), sold: false });
     }
     const consumables = Object.keys(ABYSS_CONSUMABLES);
@@ -1203,9 +1486,12 @@ export class AbyssState {
     const depth = o.depth ?? o.y;
     const { x, y } = o;
     this.events.push({ type: 'chestOpened', id: o.id, tier: o.tier, name: C.name, x, y });
+    // 6A: 40m부터는 젬 칸·희귀 룬 칸이 확장팩 젬까지 포함한 목록에서 고른다
+    const deep = depth >= ABYSS_DROPS.sixA.fromDepth;
+    const [actives, commons, rares] = deep ? [ALL_ACTIVE_IDS, ALL_COMMON_SUPPORT_IDS, ALL_RARE_SUPPORT_IDS] : [ACTIVE_GEM_IDS, COMMON_SUPPORT_IDS, RARE_SUPPORT_IDS];
     if (rng() < C.equipChance) this._gainEquipment(rollTier(rng, C.equip, ABYSS_CHESTS.equipTierWeights), depth, x, y);
-    else this._dropGem(rng() < 0.5 ? pick(COMMON_SUPPORT_IDS, rng) : pick(ACTIVE_GEM_IDS, rng), x, y);
-    if (C.rareRune && rng() < C.rareRune) this._dropGem(pick(RARE_SUPPORT_IDS, rng), x, y);
+    else this._dropGem(rng() < 0.5 ? pick(commons, rng) : pick(actives, rng), x, y);
+    if (C.rareRune && rng() < C.rareRune) this._dropGem(pick(rares, rng), x, y);
     const [eLo, eHi] = C.essence;
     this._dropEssence(Math.round((eLo + Math.floor(rng() * (eHi - eLo + 1))) * (1 + depth * ABYSS_CHESTS.essencePerMeter)), x, y);
     const [mLo, mHi] = C.material;
@@ -1319,6 +1605,7 @@ export class AbyssState {
     this.projectiles = [];
     this.pending = [];
     this.hazards = [];
+    this._clearSkillObjects();
     this.input.attack = false;
     h.x = h.prevX = arena.cx;
     h.y = h.prevY = arena.top + 3;
@@ -1326,6 +1613,14 @@ export class AbyssState {
     for (const pet of this.pets) warpToHero(this, pet);
     this._spawnHiddenBoss(id, arena, o.depth);
     this.events.push({ type: 'portalEnter', depth: o.depth, bossId: id, name: ABYSS_HIDDEN_BOSSES[id].name, x: h.x, y: h.y });
+  }
+
+  /** 6A: 차원 이동 때 소환물·장판을 지우고 자동 영창을 잠깐 쉰다 */
+  _clearSkillObjects() {
+    for (const sm of this.summons) this.events.push({ type: 'summonEnd', uid: sm.uid, kind: sm.kind, x: sm.x, y: sm.y });
+    this.summons = [];
+    this.fields = [];
+    this.warpMs = ABYSS_SKILL_LIMITS.autoCastAfterWarpMs;
   }
 
   /** 아레나에서 본 지도로 돌아온다 (후퇴 포탈이든 처치 뒤 복귀 포탈이든) */
@@ -1339,6 +1634,7 @@ export class AbyssState {
     this.projectiles = [];
     this.pending = [];
     this.hazards = [];
+    this._clearSkillObjects();
     this.dimension = null;
     h.x = h.prevX = d.returnX;
     h.y = h.prevY = d.returnY;
@@ -1500,6 +1796,7 @@ export class AbyssState {
     this._dropEssence(Math.round(m.def.essence * (m.essenceMul ?? 1)), m.x, m.y);
     this._dropMaterial(pick(R.bossMaterial, this.rng), 1, m.x, m.y);
     for (const mat of R.fixedMaterials) this._dropMaterial(mat.id, mat.count, m.x, m.y);
+    this._dropGem(this._pickFair(RARE_SUPPORT_6A_IDS), m.x, m.y); // 6A 확장팩 희귀 룬
     // 5C 소환권 30% (망령 동행 시 ×1.2)
     if (this.rng() < ABYSS_SUMMON_CHARGES.hiddenBossChance * (this.stats.rareDropMul ?? 1)) this._gainSummonCharge(m.x, m.y, 'hiddenBoss');
     if (d) {

@@ -777,6 +777,32 @@ span.pet-icon.unknown { display: grid; place-items: center; border: 2px dashed #
 .sb-tile.on { border-color: #fff4d8; box-shadow: 0 0 10px #fff4d8; background: #2a2236; }
 .sb-tile.placed { opacity: 0.72; }
 .sb-tile .sb-at { position: absolute; top: 1px; right: 3px; font-style: normal; font-size: 10px; color: #ffd23f; }
+/* 6A: 태그 뱃지와 룬워드 도감 */
+.sb-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin-top: 1px; }
+.sb-tag { font-style: normal; font-size: 9px; line-height: 1; padding: 1px 3px; color: #d8d0e6; background: #2c2538; border: 1px solid #4a4060; }
+.sb-tag.t-weapon { color: #ffe0a0; border-color: #a07a3a; }
+.sb-tag.t-summon { color: #b8f0c0; border-color: #3f8f55; }
+.sb-tag.t-projectile, .sb-tag.t-chain { color: #a8dcff; border-color: #3f74a8; }
+.sb-tag.t-magic { color: #d7b8ff; border-color: #6c4ab0; }
+.sb-tag.t-area, .sb-tag.t-quake { color: #ffc29a; border-color: #a8603a; }
+.sb-tag.t-melee, .sb-tag.t-movement { color: #ffb0b0; border-color: #a04848; }
+.sb-tag.t-all { color: #fff4d8; border-color: #b8a070; }
+.sb-detail-tags { display: flex; align-items: center; gap: 4px; margin-top: 3px; }
+.sb-detail-tags .sb-tags { justify-content: flex-start; }
+.sb-codex { border: 2px solid #3d3450; background: #120f18; padding: 4px 8px; }
+.sb-codex summary { cursor: pointer; font-size: 13px; color: #ffd23f; padding: 4px 0; }
+.sb-codex summary small { color: #a39ab3; }
+.sb-rw-list { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 4px; }
+.sb-rw { padding: 4px 6px; border-left: 3px solid #3d3450; background: #17131f; font-size: 12px; }
+.sb-rw small { color: #a39ab3; }
+.sb-rw p { margin: 2px 0 0; }
+.sb-rw.awake { border-color: #ffd23f; background: #2a2210; box-shadow: 0 0 8px rgb(255 210 63 / 0.35); }
+.sb-rw.awake b { color: #ffd23f; }
+.sb-rw.ready { border-color: #3fbfae; }
+.sb-rw-recipe { font-size: 11px; color: #cfc6dd; }
+.sb-rw-recipe i { font-style: normal; }
+.sb-rw-recipe i.miss { color: #6f6684; }
+.sb-rw-recipe i.have { color: #9ff5e6; }
 .sb-ghost { position: fixed; left: -32px; top: -32px; z-index: 1000; width: 64px; padding: 4px; border: 2px solid #fff4d8; background: #2a2236; pointer-events: none; opacity: 0.92; box-shadow: 0 0 14px #fff4d8; }
 .sb.dragging .sb-tile, .sb.dragging .sb-socket { cursor: grabbing; }
 

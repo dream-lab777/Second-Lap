@@ -120,6 +120,10 @@ export const ABYSS_DROPS = {
   monster: { material: 0.12, essence: { chance: 0.15, amount: 1 }, supportGem: 0.015 },
   rareFromDepth: 100,
   rareVeinChance: 0.01,
+  // 6A 확장팩 젬: fromDepth부터 특수 광맥이 veinChance로 하나 더 준다 (액티브·일반·희귀 가중치)
+  // 상자는 fromDepth부터 젬 칸과 희귀 룬 칸이 확장팩까지 포함한 목록에서 고른다. 상인은 깊이와 상관없이 포함
+  // Act 보스는 잡을 때마다 확장팩 액티브 하나, 히든 보스는 확장팩 희귀 룬 하나 (가진 수가 가장 적은 것부터)
+  sixA: { fromDepth: 40, veinChance: 0.02, weights: { active: 1, common: 1.5, rare: 0.6 } },
 };
 
 /** 기본 공격과 몬스터 접촉 판정 */

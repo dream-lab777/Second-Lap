@@ -217,7 +217,17 @@ export const ABYSS_VIEW = {
   monsterScale: 1.2,
   bossScale: 2.2,
   telegraph: 0xff3b1f,
-  elements: { neutral: 0xffe08a, fire: 0xff7a3d, earth: 0xd9a066, arcane: 0xb57bff, void: 0x9d6bff },
+  elements: { neutral: 0xffe08a, fire: 0xff7a3d, earth: 0xd9a066, arcane: 0xb57bff, void: 0x9d6bff, lightning: 0x9fe8ff },
+  // 6A 스킬 확장팩 연출. [무기] 스킬은 장착 무기 종류 → 도구 도트, 희귀도 → RARITY_VIEW 색 (미장착이면 곡괭이·무색)
+  skills6a: {
+    weaponTool: { rustyPick: 'pickaxe', minerDrill: 'pickaxe', boneBlade: 'sword', emberStaff: 'mage', quakeMaul: 'hammer', crystalSpear: 'sword', voidEdge: 'sword' },
+    cloneAura: 0x9fd8ff, cloneAlpha: 0.75, cloneSwingMs: 160, cloneScale: 1.5, sawScale: 1.4, sawSpinPerSec: 14,
+    throwScale: 1.6, throwSpinPerSec: 16,
+    afterimageMs: 80, afterimageAlpha: 0.55, afterimageTint: 0xbfe9ff,
+    boltMs: 180, boltJitterPx: 7, boltWidth: 3, boltCore: 0xffffff,
+    meteorWarn: 0xff8a3d, burn: 0xff5a1f, burnAlpha: 0.28,
+    beamMs: 220, beam: 0xc79bff, vortex: 0x7fb0ff, vortexMs: 380, shatter: 0xfff0c0,
+  },
   // 지도 창: 1칸 = cellPx 픽셀
   minimap: {
     cellPx: 5, unseen: '#0b0a0e', empty: '#3d3646', rock: '#6b6254', hard: '#45404f', gold: '#ffd23f', crystal: '#5fe8ff',

@@ -438,7 +438,7 @@ export class LobbyView {
   _abyssBoard() {
     return `<section class="card abyss-board"><h2>스킬 보드 (6소켓)</h2>
       <div class="sb-host"></div>
-      <p class="muted small">숨은 룬워드: 특정 액티브와 보조 룬을 한 링크에 모으면 이름이 바뀌고 강해집니다 (3종)</p>
+      <p class="muted small">숨은 룬워드: 특정 액티브와 보조 룬을 한 링크에 모으면 이름이 바뀌고 강해집니다 (12종 · 아래 룬워드 도감)</p>
     </section>`;
   }
 
