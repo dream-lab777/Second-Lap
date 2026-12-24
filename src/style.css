@@ -818,3 +818,21 @@ span.pet-icon.unknown { display: grid; place-items: center; border: 2px dashed #
 @keyframes sb-awaken { 0% { transform: scale(1.25); box-shadow: 0 0 24px #ffd23f; } 100% { transform: none; } }
 @keyframes sb-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-5px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
 @media (prefers-reduced-motion: reduce) { .sb-link.q, .sb-link.e { animation: none; } }
+
+/* ── 6B 모바일 멀티터치: 조작 영역은 브라우저 스크롤·확대·길게 누르기 메뉴·글자 선택을 끈다 ── */
+#game, #game canvas,
+#abyss-hud .ab-stick-zone, #abyss-hud .ab-touch-buttons, #abyss-hud .ab-touch-buttons button,
+#abyss-hud .ab-skills, #abyss-hud .ab-skills button, #abyss-hud .ab-interact {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+/* 스크롤하는 창(Tab 보드·상인·장비 가방)은 세로로 밀어 내릴 수 있게 둔다. 지도는 끌기 이동이라 none 그대로 */
+#abyss-hud .ab-modal, #abyss-hud .ab-panel-body, #abyss-hud .ab-shop-body, #abyss-hud .equip-bag { touch-action: pan-y; }
+
+/* ── 6B 5속성 배지 ── */
+.el-badge { display: inline-block; padding: 0 5px; border: 1px solid var(--el); color: var(--el); background: rgb(0 0 0 / 0.35); font-size: 11px; line-height: 16px; white-space: nowrap; vertical-align: middle; }
+.el-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.el-line small { color: #b9b0c6; font-size: 11px; }
+.sb-gem .el-badge, .sb-tile .el-badge { padding: 0 3px; font-size: 10px; line-height: 14px; }

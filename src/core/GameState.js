@@ -10,6 +10,10 @@ import { generateStage, generateRaid, shuffle } from './stageGenerator.js';
 import { calcUnitStats, calcGlobalStats, relicStarChances, EMPTY_EQUIPMENT } from './statCalculator.js';
 import { stageInfo, raidInfo } from './stageProgress.js';
 import { createRng, pickWeighted } from './rng.js';
+import {
+  strongTargetMul, rockMineMul, pierceShield, countHit, burnOf, chillOf, iceShieldOf, FIRE_BURST, ICE_SHIELD, LIGHTNING_ARC,
+} from './elementEffects.js';
+import { DEFAULT_ELEMENT } from '../data/elements.js';
 import { WEAPONS } from '../data/weapons.js';
 import { MONSTERS, NESTS } from '../data/monsters.js';
 import { MASTERY } from '../data/mastery.js';
@@ -41,6 +45,8 @@ const isRuneDrop = (id) => id === 'theme.rune' || !!RUNES[id];
 
 /** 몬스터의 몸집까지 더한, 공격이 닿는 거리 */
 const reachTo = (reach, monster) => reach + (monster.def.bodyRadius ?? 0);
+// 6B: 물리 채굴 보너스를 받는 '일반·단단한 암반' 블록 (원정 외피·중층)
+const ROCK_BLOCKS = new Set(['shell', 'rock']);
 
 /**
  * 한 판의 전체 상태. Phaser와 무관한 순수 로직.
@@ -91,6 +97,8 @@ export class GameState {
     this.offerIsFree = false;
     this.result = null; // null(진행 중) | 'clear' | 'defeat'
     this.elapsedMs = 0;
+    this._hitElement = null; // 6B: 잠깐 정해 둔 타격 속성 (심연 영웅 스킬)
+    this._dotting = false; // 6B: 화상 피해 중에는 상태 이상을 다시 걸지 않는다
     this.blocksDestroyed = 0;
     this.monstersKilled = 0;
     this.bossesKilled = 0;
@@ -418,6 +426,7 @@ export class GameState {
     if (stats.cleave && (aim instanceof Monster || this._isPriority(aim))) this._cleave(unit, aim);
     const { chain } = stats;
     if (chain && !(aim instanceof Monster)) this._chain(unit, aim, chain.chance, chain.damage);
+    this._elementProcs(unit, aim);
   }
 
   /** 마법탄 발사. [이중 영창]이면 옆 목표로 갈라지는 여러 발, 한 발 피해는 shotDamageMul배 */
@@ -465,6 +474,97 @@ export class GameState {
     this._events.push({ type: 'projectileLanded', x: projectile.x, y: projectile.y, blast: !!stats.blast, ...vfxOf(projectile) });
     this._damageOne(aim, projectile);
     if (stats.blast) this._damageArea(projectile, stats.blast.radius, stats.blast.ratio, projectile, aim);
+    this._elementProcs(projectile, aim);
+  }
+
+  // ── 6B 상성 없는 5속성 ─────────────────────────────────
+
+  /** 이번 타격의 속성: 심연 영웅 스킬처럼 잠깐 정해 둔 것이 있으면 그것, 아니면 공격자 스탯 */
+  _elementOf(attacker) {
+    return this._hitElement ?? attacker?.stats?.element ?? DEFAULT_ELEMENT;
+  }
+
+  /**
+   * 공격 한 번(근접 타격·마법탄 착탄)마다: 적중 수를 세어 화염 소폭발·빙결 보호막 주기를 보고, 번개는 옆 적에게 전격.
+   * 이 효과로 생긴 피해는 다시 속성 주기를 세지 않는다
+   */
+  _elementProcs(attacker, aim) {
+    if (this.isOver) return;
+    const element = this._elementOf(attacker);
+    const owner = attacker.owner ?? attacker;
+    owner.elementHits ??= {};
+    const { explode, shield } = countHit(owner.elementHits, element);
+    if (explode) this._fireBurst(attacker, aim);
+    if (element === 'lightning' && aim instanceof Monster) this._lightningArc(attacker, aim);
+    if (shield && owner instanceof Unit) this._iceShield(owner);
+  }
+
+  /** 화염: 맞은 자리 반경 1.1칸(가운데와 상하좌우 칸) 소폭발 35% */
+  _fireBurst(attacker, aim) {
+    const { radius, ratio } = FIRE_BURST;
+    const cx = Math.round(aim.x);
+    const cy = Math.round(aim.y);
+    this._events.push({ type: 'elementBurst', element: 'fire', x: aim.x, y: aim.y, radius, ...vfxOf(attacker) });
+    const caught = this.monsters.filter((m) => m.alive && Math.hypot(m.x - aim.x, m.y - aim.y) <= reachTo(radius, m));
+    const r = Math.floor(radius);
+    for (let y = cy - r; y <= cy + r; y++) {
+      for (let x = cx - r; x <= cx + r; x++) {
+        if (Math.hypot(x - cx, y - cy) <= radius) this._damageBlock(x, y, attacker.stats.blockDamage * ratio, attacker);
+      }
+    }
+    for (const m of caught) this._damageMonster(m, attacker.stats.monsterDamage * ratio, attacker);
+  }
+
+  /** 번개: 맞은 적 2.5칸 안의 다른 적 하나(가장 가까운)에게 30% 전격 */
+  _lightningArc(attacker, aim) {
+    const { range, ratio } = LIGHTNING_ARC;
+    let best = null;
+    let bestD = Infinity;
+    for (const m of this.monsters) {
+      if (!m.alive || m === aim) continue;
+      const d = Math.hypot(m.x - aim.x, m.y - aim.y);
+      if (d <= range && d < bestD) {
+        best = m;
+        bestD = d;
+      }
+    }
+    if (!best) return;
+    this._events.push({ type: 'elementArc', element: 'lightning', fromX: aim.x, fromY: aim.y, x: best.x, y: best.y });
+    this._damageMonster(best, attacker.stats.monsterDamage * ratio, attacker);
+  }
+
+  /** 빙결: 5번째 적중마다 최대 체력 5% 보호막 (4초에 한 번, 쌓여도 원래 보호막 + 한 번 크기까지) */
+  _iceShield(unit) {
+    if (!unit.alive || this.elapsedMs < (unit.iceShieldReadyMs ?? 0)) return;
+    unit.iceShieldReadyMs = this.elapsedMs + ICE_SHIELD.cooldownSec * 1000;
+    const add = iceShieldOf(unit.stats.maxHp);
+    unit.shield = Math.min(unit.shield + add, (unit.stats.shield ?? 0) + add);
+    this._events.push({ type: 'elementShield', element: 'ice', unitId: unit.id, x: unit.x, y: unit.y, amount: add });
+  }
+
+  /** 적중한 몬스터에 상태 이상: 화염 화상(갱신), 빙결 감속(보스 절반) */
+  _elementStatus(monster, element, baseHit, attacker) {
+    if (!monster.alive || this._dotting) return;
+    if (element === 'fire') {
+      const b = burnOf(baseHit);
+      const old = monster.burn; // 갱신: 시간은 새로, 피해는 더 센 쪽
+      monster.burn = { left: b.sec, dps: Math.max(b.dps, old?.dps ?? 0), tickSec: b.tickSec, tickLeft: old?.tickLeft ?? b.tickSec, attacker };
+    } else if (element === 'ice') monster.chill(chillOf(monster.isBoss));
+  }
+
+  /** 화상 피해는 tickSec마다. 기절·그로기 중에도 탄다 */
+  _stepBurn(monster, dtSec) {
+    const b = monster.burn;
+    if (!b) return;
+    b.left -= dtSec;
+    b.tickLeft -= dtSec;
+    if (b.tickLeft <= READY) {
+      b.tickLeft += b.tickSec;
+      this._dotting = true;
+      this._damageMonster(monster, b.dps * b.tickSec, b.attacker);
+      this._dotting = false;
+    }
+    if (b.left <= READY || !monster.alive) monster.burn = null;
   }
 
   // ── 피해 처리. attacker는 소인 또는 투사체 (weapon, stats, x, y를 가짐) ──
@@ -511,8 +611,10 @@ export class GameState {
     const type = BLOCK_TYPES[target.type];
     const { layer } = type;
     let dealt = amount;
+    const element = this._elementOf(attacker);
     if (layer === 'core') dealt *= this.globals.coreDamageMul;
-    if (type.turret) dealt *= attacker.stats.turretDamageMul ?? 1;
+    if (type.turret) dealt *= (attacker.stats.turretDamageMul ?? 1) * strongTargetMul(element, true); // 6B 심연: 포탑은 강적
+    if (ROCK_BLOCKS.has(target.type)) dealt *= rockMineMul(element); // 6B 물리: 일반·단단한 암반
     const before = target.hp;
     const hit = this.grid.damage(x, y, dealt);
     const { block, destroyed } = hit;
@@ -564,19 +666,23 @@ export class GameState {
   _damageNumber(at, amount, attacker, heavy, key) {
     if (!(amount > 0)) return;
     const strong = this._strongHit || (attacker.rarity ?? 1) >= 3;
-    this._events.push({ type: 'damage', key, x: at.x, y: at.y, amount, strong, heavy });
+    this._events.push({ type: 'damage', key, x: at.x, y: at.y, amount, strong, heavy, element: this._elementOf(attacker) });
   }
 
   _damageMonster(monster, amount, attacker) {
     if (!monster.alive || this.isOver) return;
-    const bossMul = monster.isBoss ? this.globals.bossDamageMul * (attacker.stats.bossDamageMul ?? 1) * this._raidGuardMul(monster) : 1;
-    const dealt = Math.min(monster.hp, amount * bossMul);
+    const element = this._elementOf(attacker);
+    const bossMul = monster.isBoss ? this.globals.bossDamageMul * (attacker.stats.bossDamageMul ?? 1) * this._raidGuardMul(monster, element) : 1;
+    // 6B 심연: 보스·정예에게 +12% (상성 배율이 아니라 공격 속성의 특징. 몬스터 종류·테마와 무관)
+    const strongMul = strongTargetMul(element, monster.isBoss || monster.elite);
+    const dealt = Math.min(monster.hp, amount * bossMul * strongMul);
     monster.hp = Math.max(0, monster.hp - dealt);
     if (this.isRaid && monster.isBoss && monster.alive) this._checkRaidPhase(monster);
     this._events.push({ type: 'monsterHit', monster });
     this._damageNumber(monster, dealt, attacker, monster.isBoss, `m${monster.id}`);
     if (attacker.stats.slow) monster.slow(attacker.stats.slow);
     if (attacker.stats.stun) this._stun(monster, attacker);
+    this._elementStatus(monster, element, amount, attacker);
     this._trainBy(attacker, 'monsterDamage', dealt);
     if (monster.alive) return;
 
@@ -596,11 +702,11 @@ export class GameState {
 
   // ── 보스 토벌전 페이즈 (MVP 4.5C) ───────────────────────
 
-  /** 토벌전 보스가 받는 피해 배율: 동력 수정이 살아 있으면 감소, 그로기면 증가 */
-  _raidGuardMul(monster) {
+  /** 토벌전 보스가 받는 피해 배율: 동력 수정이 살아 있으면 감소(6B 심연은 감소분 35% 관통), 그로기면 증가 */
+  _raidGuardMul(monster, element = DEFAULT_ELEMENT) {
     if (!this.isRaid) return 1;
     let mul = 1;
-    if (this.crystals.length) mul *= RAID_PHASES.shieldMul;
+    if (this.crystals.length) mul *= pierceShield(element, RAID_PHASES.shieldMul);
     if (monster.groggyLeft > 0) mul *= RAID_PHASES.groggyDamageMul;
     return mul;
   }
@@ -780,7 +886,8 @@ export class GameState {
   _hatch(block) {
     const { monster, count } = NESTS[block.type];
     this._events.push({ type: 'nestOpened', block });
-    this._spawnMonsters(Array(count).fill(monster), block.x, block.y);
+    const spawned = this._spawnMonsters(Array(count).fill(monster), block.x, block.y);
+    if (block.type === 'eliteNest') for (const m of spawned) m.elite = true; // 6B: 심연 속성의 '강적'
   }
 
   /** 같은 자리에서 여러 마리가 나오면 조금씩 벌려 놓는다 */
@@ -820,6 +927,9 @@ export class GameState {
 
   _stepMonster(monster, dtSec) {
     if (!monster.alive || this.isOver) return;
+    this._stepBurn(monster, dtSec);
+    if (!monster.alive || this.isOver) return;
+    monster.chillLeft = Math.max(0, monster.chillLeft - dtSec);
     monster.stunGuard = Math.max(0, monster.stunGuard - dtSec);
     if (monster.groggyLeft > 0) {
       monster.groggyLeft = Math.max(0, monster.groggyLeft - dtSec);
@@ -843,7 +953,7 @@ export class GameState {
     monster.attacking = !!prey && monster.distanceTo(prey) <= reachTo(COMBAT.meleeReach, monster);
     if (monster.attacking) {
       if (monster.cooldown === 0) {
-        monster.cooldown = def.attackIntervalSec;
+        monster.cooldown = def.attackIntervalSec / (monster.chillLeft > 0 ? monster.chillAtk : 1); // 6B 빙결: 공격 간격 ÷0.85
         this._events.push({ type: 'monsterStrike', monsterId: monster.id, x: prey.x, y: prey.y, splash: def.splash ?? 0 });
         if (def.splash) {
           for (const u of this.units) if (u.alive && u.distanceTo(prey) <= def.splash) this._damageUnit(u, monster.damage, monster);
@@ -1105,10 +1215,10 @@ export class GameState {
     return true;
   }
 
-  _statsFor(weapon, rarity) {
+  _statsFor(weapon, rarity, element = null) {
     return calcUnitStats({
       weapon, rarity, masteryLevel: this.mastery.level(weapon.id), relics: this.relics, equipment: this.equipment,
-      fieldMods: this.fieldMods, artifacts: this.artifacts,
+      fieldMods: this.fieldMods, artifacts: this.artifacts, element,
     });
   }
 
@@ -1130,7 +1240,8 @@ export class GameState {
   _abyssHeroStats() {
     const def = this.abyssHeroDef;
     const weapon = WEAPONS[def.template];
-    const base = this._statsFor(weapon, RARITIES.length);
+    // 6B: 심연 영웅은 원정 틀 무기 대신 자기 기본 공격 속성(장착 심연 무기, 공허파괴자는 심연)으로 싸운다
+    const base = this._statsFor(weapon, RARITIES.length, def.element ?? null);
     const k = def.power;
     return {
       ...base,
@@ -1200,7 +1311,9 @@ export class GameState {
         x: aim.x, y: aim.y, fromX: unit.x, fromY: unit.y, radius: sk.radius,
       });
       this._strongHit = true;
+      this._hitElement = sk.element ?? null; // 6B: 스킬 피해는 그 스킬의 속성으로 (화상·감속·보스 피해 등)
       this._damageArea(aim, sk.radius, sk.ratio, unit);
+      this._hitElement = null;
       this._strongHit = false;
     }
   }

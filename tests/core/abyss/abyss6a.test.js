@@ -300,14 +300,14 @@ describe('연쇄 번개', () => {
     const bolt = of(ev, 'lightning')[0];
     expect(bolt.points.length).toBe(5); // 영웅 + 4마리
     for (const m of ms) expect(m.hp).toBeLessThan(500);
-    const hits = of(ev, 'monsterHit');
+    const hits = of(ev, 'monsterHit').filter((e) => !e.proc); // 6B 번개 속성 전격(proc)은 따로 센다
     expect(hits).toHaveLength(4);
-    // 감전 확인: 같은 피해를 다시 주면 15% 더 들어간다
+    // 감전 확인: 같은 피해를 다시 주면 15% 더 들어간다 (빙결은 피해 배율이 없는 속성이라 그대로 비교)
     const before = ms[0].hp;
-    s._hitMonster(ms[0], 100, CX, CY, {});
+    s._hitMonster(ms[0], 100, CX, CY, { element: 'ice' });
     expect(before - ms[0].hp).toBe(115);
     const fresh = mon(s, CX - 3, CY);
-    s._hitMonster(fresh, 100, CX, CY, {});
+    s._hitMonster(fresh, 100, CX, CY, { element: 'ice' });
     expect(500 - fresh.hp).toBe(100);
   });
 });

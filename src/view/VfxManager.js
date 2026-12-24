@@ -1,5 +1,6 @@
 import {
   TILE, MAGIC_VFX, VFX_TIERS, VFX_TIER_EXTRAS, VFX_LIMITS, TURRET_VIEW, RARITY_VIEW, vfxColor, toWorld,
+  ELEMENT_HEX, ELEMENT_FX,
 } from './theme.js';
 import { ImpactThrottle } from './ImpactThrottle.js';
 
@@ -39,6 +40,8 @@ export class VfxManager {
     // 레이저 포탑의 조준선과 광선. 매 프레임 다시 그린다
     this.lines = scene.add.graphics().setDepth(6.6).setBlendMode('ADD');
     this.aims = []; // { turret, unit, leftMs, ms }
+    // 6B 속성 상태(화상 불씨·빙결 서리 고리). 매 프레임 다시 그린다
+    this.status = scene.add.graphics().setDepth(6.4);
     this.beams = []; // { x1, y1, x2, y2, leftMs }
     this.debris = particles('chip', {
       speed: { min: 60, max: 210 }, lifespan: { min: 260, max: 560 }, scale: { start: 1.3, end: 0.2 },
@@ -50,6 +53,7 @@ export class VfxManager {
   strike(e) {
     const tier = tierOf(e.vfxTier);
     const color = vfxColor(e.weaponId, e.vfxElement);
+    if (e.vfxElement === 'abyss' && e.weaponId !== 'mage') this._abyssGhost(e, tier);
     switch (e.weaponId) {
       case 'hammer': return this._hammer(e, tier, color);
       case 'mage': return; // 발사는 마법탄(ProjectileView)만 보여 준다
@@ -194,6 +198,65 @@ export class VfxManager {
     this._rings(e.x, e.y, TILE * (2.5 + e.rarity * 0.6), 420, 2, color);
     this._play('star', e.x, e.y, { size: TILE * (1.6 + e.rarity * 0.3), from: 0.2, ms: 380, delay: 260, color: 0xffffff });
     this._burst(this.sparks, e.x, e.y, 10 + e.rarity * 4, color);
+  }
+
+  // ── 6B 상성 없는 5속성 ────────────────────────────────
+
+  /** 심연: 휘두른 자리에 늦게 따라오는 보라 잔상 */
+  _abyssGhost(e, tier) {
+    const angle = Math.atan2(e.y - e.fromY, e.x - e.fromX);
+    this._play('slash', e.x, e.y, {
+      size: TILE * 1.6 * tier.size, from: 0.8, ms: ELEMENT_FX.afterimageMs, delay: 50, color: ELEMENT_HEX.abyss, alpha: ELEMENT_FX.afterimageAlpha, angle,
+    });
+  }
+
+  /** 화염 4번째 적중 소폭발 */
+  elementBurst(e) {
+    const color = ELEMENT_HEX.fire;
+    this._rings(e.x, e.y, TILE * e.radius * 2.2, ELEMENT_FX.burstMs, 2, color, 0.8);
+    this._play('star', e.x, e.y, { size: TILE * 1.2, ms: ELEMENT_FX.burstMs * 0.7, color: 0xfff0c0 });
+    this._burst(this.sparks, e.x, e.y, 8, color);
+  }
+
+  /** 번개 전격: 맞은 적에서 옆 적으로 짧게 튀는 선 */
+  elementArc(e) {
+    const angle = Math.atan2(e.y - e.fromY, e.x - e.fromX);
+    const dist = Math.hypot(e.x - e.fromX, e.y - e.fromY);
+    this._play('bolt', (e.fromX + e.x) / 2, (e.fromY + e.y) / 2, {
+      size: TILE * Math.max(0.8, dist), from: 1, ms: ELEMENT_FX.arcMs, color: ELEMENT_HEX.lightning, angle,
+    });
+    this._play('star', e.x, e.y, { size: TILE * 0.8, ms: ELEMENT_FX.arcMs, color: ELEMENT_HEX.lightning2 });
+  }
+
+  /** 빙결 보호막 */
+  elementShield(e) {
+    this._rings(e.x, e.y, TILE * 1.7, ELEMENT_FX.shieldMs, 2, ELEMENT_HEX.ice, 0.75);
+  }
+
+  /**
+   * 화상 불씨와 빙결 서리 고리. list: [{ x, y, burning, chilled, size }] (칸 좌표, size는 몸 반지름 칸)
+   * 불씨는 시간으로만 움직여 입자를 만들지 않는다
+   */
+  drawStatus(list) {
+    const g = this.status.clear();
+    const F = ELEMENT_FX;
+    for (const m of list) {
+      const x = toWorld(m.x);
+      const y = toWorld(m.y);
+      const r = TILE * Math.max(0.35, m.size ?? 0.4);
+      if (m.chilled) {
+        g.lineStyle(1, ELEMENT_HEX.ice, F.frostAlpha).strokeEllipse(x, y + r * 0.8, r * 2.2, r * 0.8);
+        g.fillStyle(ELEMENT_HEX.ice, F.frostAlpha).fillRect(Math.round(x - r), Math.round(y + r * 0.8), 2, 2).fillRect(Math.round(x + r - 2), Math.round(y + r * 0.8), 2, 2);
+      }
+      if (m.burning) {
+        for (let i = 0; i < 3; i++) {
+          const t = ((this.clockMs + i * F.emberEveryMs * 1.7 + m.x * 97) % (F.emberEveryMs * 3)) / (F.emberEveryMs * 3);
+          const ex = x + (i - 1) * r * 0.6 + Math.sin(t * 6 + i) * 2;
+          const ey = y - r * 0.2 - t * F.emberRisePx;
+          g.fillStyle(i === 1 ? 0xffd27a : ELEMENT_HEX.fire, F.emberAlpha * (1 - t)).fillRect(Math.round(ex), Math.round(ey), 2, 2);
+        }
+      }
+    }
   }
 
   // ── 레이저 포탑 ────────────────────────────────────────

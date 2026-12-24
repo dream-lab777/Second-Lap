@@ -74,6 +74,7 @@ export function buildAbyssHero(profile) {
   });
   return {
     classId: cls.id, className: cls.name, body: cls.body, level: profile.level,
+    element: stats.basicElement, // 6B: 기본 공격 속성 (원정에서도 그대로)
     template: H.template[cls.basic.kind] ?? 'sword',
     power: Math.round(power * 100) / 100, heroPower: Math.round(heroPower * 100) / 100, skills,
   };

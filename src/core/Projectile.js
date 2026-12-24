@@ -9,6 +9,7 @@ export class Projectile {
     this.weapon = shooter.weapon;
     this.rarity = shooter.rarity;
     this.isAbyssHero = !!shooter.isAbyssHero; // 5C 심연 영웅의 마법탄 (숙련도를 쌓지 않는다)
+    this.owner = shooter; // 6B: 속성 적중 횟수(화염 폭발·빙결 보호막 주기)는 쏜 소인에게 센다
     this.stats = damageMul === 1 ? shooter.stats : {
       ...shooter.stats,
       blockDamage: shooter.stats.blockDamage * damageMul,

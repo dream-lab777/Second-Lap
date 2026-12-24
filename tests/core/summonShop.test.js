@@ -5,6 +5,9 @@ import { WEAPONS } from '../../src/data/weapons.js';
 import { RARITIES, SUMMON, UNIT_CAP } from '../../src/data/balance.js';
 import { ImpactThrottle } from '../../src/view/ImpactThrottle.js';
 import { gridFrom } from './helpers.js';
+import { ELEMENTS } from '../../src/data/elements.js';
+
+const P = ELEMENTS.physical.damageMul; // 6B: 무기 미장착 = 물리
 
 const make = (options = {}) => new GameState({ grid: gridFrom(Array(9).fill('.........')), startUnits: [], ...options });
 
@@ -93,9 +96,9 @@ describe('숙련도 이어하기와 초기화', () => {
   it('저장된 숙련도가 시작 소인부터 적용되고, 초기화하면 기본값으로 돌아간다', () => {
     const state = make({ startUnits: [{ weapon: 'pickaxe', count: 1 }], mastery: { pickaxe: 400 } });
     const [unit] = state.units;
-    expect(unit.stats.blockDamage).toBeCloseTo(3 * 1.08);
+    expect(unit.stats.blockDamage).toBeCloseTo(3 * 1.08 * P);
     expect(state.applyCommand(resetMastery())).toBe(true);
-    expect(unit.stats.blockDamage).toBe(3);
+    expect(unit.stats.blockDamage).toBeCloseTo(3 * P);
     expect(state.mastery.counts).toEqual({ pickaxe: 0, sword: 0, mage: 0, hammer: 0 });
   });
 });

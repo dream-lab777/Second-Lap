@@ -8,6 +8,7 @@ import { mergeMods, scaleMods } from './statCalculator.js';
 import { cleanMaterials } from './metaProgress.js';
 import { pickWeighted } from './rng.js';
 import { ForgeCommandType } from './commands.js';
+import { forgeWeaponElement } from './elementEffects.js';
 
 /**
  * 대장간 (MVP 4단계) 순수 로직. 화면·저장소를 모른다.
@@ -158,13 +159,19 @@ export function itemMods(item) {
   return mergeMods([base, ...runes, ...(tier ? [{ vfxTier: tier }] : [])]);
 }
 
+/** 6B: 대장간 장비의 5속성 (무기만. 부적·인챈트는 null) */
+export const itemElement = (item) => forgeWeaponElement(recipeOf(item));
+
 /** 장착 상태를 statCalculator의 equipment 훅 모양으로. GameState({ equipment })에 넘긴다 */
 export function buildEquipment(forge) {
   const out = {};
   for (const id of CLASSES) {
     for (const slot of SLOTS) {
       const item = findItem(forge, forge.equipped?.[id]?.[slot]);
-      if (item) out[`${id}:${slot}`] = { weapon: id, mods: itemMods(item) };
+      if (!item) continue;
+      // 6B: 무기는 레시피에서 도출한 5속성을 함께 넘긴다 (세이브에는 저장하지 않는다)
+      const element = slot === 'weapon' ? itemElement(item) : null;
+      out[`${id}:${slot}`] = { weapon: id, mods: element ? { ...itemMods(item), element } : itemMods(item) };
     }
   }
   return out;

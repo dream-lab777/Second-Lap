@@ -323,7 +323,7 @@ export class AbyssWorldView {
     this._drawFields(time);
     this._drawFx(time, deltaMs);
     this._drawPulse(time, deltaMs);
-    this._drawMineBracket(time);
+    this._drawMineBracket(time, deltaMs);
     this._drawObjects(time, deltaMs);
     this._drawHazards(time);
     this._drawTelegraphs(deltaMs);
@@ -594,27 +594,42 @@ export class AbyssWorldView {
 
   /** 박쥐 펄스: 퍼지는 고리 + 드러난 상자·광맥·상인·포탈 표시 (안개 위에 그린다) */
   /** 지금 캐는 암반 위 도트풍 4모서리 브래킷 (황금 바깥 + 청록 안쪽, 살짝 맥동) */
-  _drawMineBracket(time) {
+  _drawMineBracket(time, deltaMs = 16) {
     const g = this.bracketGfx;
     g.clear();
-    const t = this.state.miningTarget;
-    if (!t) return;
     const B = ABYSS_VIEW.mineBracket;
+    const t = this.state.miningTarget;
+    // 6B: 화면 위치(px, py)가 대상 칸으로 짧게 보간해 따라가고, 대상이 없어지면 살짝 흐려지며 사라진다
+    const br = (this.bracket ??= { x: 0, y: 0, a: 0, on: false });
+    if (t) {
+      const tx = toWorld(t.tx);
+      const ty = toWorld(t.ty);
+      if (!br.on || br.a <= 0) Object.assign(br, { x: tx, y: ty });
+      const k = 1 - Math.exp(-deltaMs / (B.followMs / 3));
+      br.x += (tx - br.x) * k;
+      br.y += (ty - br.y) * k;
+      br.a = Math.min(1, br.a + deltaMs / B.fadeMs);
+      br.on = true;
+    } else {
+      br.a = Math.max(0, br.a - deltaMs / B.fadeMs);
+      br.on = false;
+    }
+    if (br.a <= 0) return;
     const pulse = Math.round((Math.sin((time / B.pulseMs) * Math.PI) * 0.5 + 0.5) * B.pulsePx);
     const half = TILE / 2 + pulse;
-    const cx = toWorld(t.tx);
-    const cy = toWorld(t.ty);
-    const corner = (color, h, arm, w) => {
-      g.fillStyle(color, B.alpha);
+    const cx = Math.round(br.x);
+    const cy = Math.round(br.y);
+    const corner = (color, alpha, off) => {
+      g.fillStyle(color, alpha * br.a);
       for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-        const x = sx < 0 ? cx - h : cx + h - w;
-        const y = sy < 0 ? cy - h : cy + h - w;
-        g.fillRect(sx < 0 ? x : cx + h - arm, y, arm, w); // 가로 팔
-        g.fillRect(x, sy < 0 ? y : cy + h - arm, w, arm); // 세로 팔
+        const x = (sx < 0 ? cx - half : cx + half - B.thick) + off;
+        const y = (sy < 0 ? cy - half : cy + half - B.thick) + off;
+        g.fillRect(sx < 0 ? x : cx + half - B.arm + off, y, B.arm, B.thick); // 가로 팔
+        g.fillRect(x, sy < 0 ? y : cy + half - B.arm + off, B.thick, B.arm); // 세로 팔
       }
     };
-    corner(B.color, half, B.arm + 1, B.thick);
-    corner(B.inner, half - B.thick, B.arm - 1, 1);
+    corner(B.shadow, B.alpha * 0.5, 1); // 1픽셀 그림자로 밝은 암반 위에서도 보이게
+    corner(B.color, B.alpha, 0);
   }
 
   _drawPulse(time, deltaMs) {

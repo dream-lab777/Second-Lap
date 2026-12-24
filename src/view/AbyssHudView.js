@@ -10,8 +10,10 @@ import { socketInRun, unsocketInRun, swapSocketsInRun, levelGemInRun } from '../
 import { petIcons } from './petArt.js';
 import { ABYSS_CONSUMABLES } from '../data/abyssEquipment.js';
 import { equipmentName } from '../core/abyss/abyssEquipment.js';
+import { PointerOwner, ActionGate, acceptsClick } from '../core/inputGate.js';
 
 const TOAST_MS = 2600;
+const ACTION_KEYS = ['q', 'e', 'dash', 'interact']; // 누르는 순간 발동하는 행동 버튼
 const STICK_RADIUS = 46; // 가상 조이스틱이 움직이는 반경(px)
 // [F] 안내 버튼 글자 (가까운 오브젝트 종류별)
 const INTERACT_LABEL = { chest: '상자 열기', merchant: '상인과 거래', portal: '포탈 진입', retreat: '후퇴 포탈', exit: '복귀 포탈' };
@@ -46,7 +48,12 @@ export class AbyssHudView {
     this.touch = window.matchMedia('(pointer: coarse)').matches;
     this.root.classList.toggle('touch', this.touch);
     this.root.onclick = (e) => this._click(e);
-    this._bindHold('[data-ab="attack"]', (held) => this.cb.onAttack(held));
+    // 6B 멀티터치: 조이스틱·[공격]은 각자 손가락 하나(pointerId)를 독점하고, Q·E·대시·[F]는 누르는 순간 발동
+    this.stickPointer = new PointerOwner();
+    this.attackPointer = new PointerOwner();
+    this.gate = new ActionGate(ABYSS_VIEW.actionDedupMs);
+    this._bindHold('[data-ab="attack"]', this.attackPointer, (held) => this.cb.onAttack(held));
+    this._bindActions();
     this._bindStick();
     this._bindMapDrag();
     // 손가락으로 처음 만지면 터치 조작을 보여 준다
@@ -94,12 +101,12 @@ export class AbyssHudView {
       this._renderShop();
       return;
     }
+    if (ACTION_KEYS.includes(el.dataset.ab)) {
+      // 손가락·마우스로 누른 버튼은 pointerdown에서 이미 발동했다. 키보드(Enter·Space)·보조 기기 click만 받는다
+      if (acceptsClick(e.detail)) this.fireAction(el.dataset.ab, 'click');
+      return undefined;
+    }
     switch (el.dataset.ab) {
-      case 'q':
-      case 'e':
-        return this.cb.onSkill(el.dataset.ab);
-      case 'dash':
-        return this.cb.onDash();
       case 'panel':
         return this.toggleModal('panel');
       case 'map':
@@ -111,8 +118,6 @@ export class AbyssHudView {
         return this.cb.onReturn();
       case 'close':
         return this.closeModal();
-      case 'interact':
-        return this.cb.onInteract();
       case 'portal-yes':
         this.closeModal();
         return this.cb.onEnterPortal();
@@ -125,34 +130,67 @@ export class AbyssHudView {
     }
   }
 
-  /** 누르고 있는 동안 true (마우스·터치 모두) */
-  _bindHold(sel, fn) {
+  /**
+   * 행동 하나를 발동한다. source가 다른 경로(키보드·버튼 click·버튼 pointerdown)에서 같은 동작이
+   * actionDedupMs 안에 또 오면 무시한다. AbyssScene의 키보드 Q·E·Space·F도 이 문을 지난다
+   */
+  fireAction(key, source) {
+    if (!this.gate.fire(key, source, performance.now())) return false;
+    if (key === 'q' || key === 'e') this.cb.onSkill(key);
+    else if (key === 'dash') this.cb.onDash();
+    else if (key === 'interact') this.cb.onInteract();
+    return true;
+  }
+
+  /** Q·E·대시·[F]: 손가락이 닿는 순간(pointerdown) 발동. 조이스틱을 쥔 채 다른 손가락으로 눌러도 바로 나간다 */
+  _bindActions() {
+    for (const key of ACTION_KEYS) {
+      const el = this.q(`[data-ab="${key}"]`);
+      el.addEventListener('pointerdown', (e) => {
+        if (e.button > 0 || el.disabled || el.hidden) return;
+        e.preventDefault(); // 초점·길게 누르기 메뉴·뒤따르는 마우스 흉내 이벤트를 막는다
+        e.stopPropagation();
+        this.fireAction(key, 'pointer');
+      });
+    }
+  }
+
+  /** 누르고 있는 동안 true (마우스·터치 모두). owner가 쥔 손가락의 해제만 받는다 */
+  _bindHold(sel, owner, fn) {
     const el = this.q(sel);
     const on = (e) => {
       e.preventDefault();
+      e.stopPropagation();
+      if (!owner.claim(e.pointerId)) return;
+      try {
+        el.setPointerCapture(e.pointerId);
+      } catch {
+        // 캡처를 못 해도 pointerId 비교로 다른 손가락은 걸러진다
+      }
       el.classList.add('held');
       fn(true);
     };
-    const off = () => {
+    const off = (e) => {
+      if (!owner.release(e.pointerId)) return;
       el.classList.remove('held');
       fn(false);
     };
     el.addEventListener('pointerdown', on);
     el.addEventListener('pointerup', off);
     el.addEventListener('pointercancel', off);
-    el.addEventListener('pointerleave', off);
+    el.addEventListener('lostpointercapture', off);
   }
 
-  /** 왼쪽 아래 가상 조이스틱: 누른 곳에서 끄는 방향과 거리로 이동 */
+  /** 왼쪽 아래 가상 조이스틱: 누른 곳에서 끄는 방향과 거리로 이동 (쥔 손가락 하나만 따른다) */
   _bindStick() {
     const zone = this.q('.ab-stick-zone');
     const base = this.q('.ab-stick');
     const knob = this.q('.ab-stick i');
-    let id = null;
+    const owner = this.stickPointer;
     let ox = 0;
     let oy = 0;
     const move = (e) => {
-      if (e.pointerId !== id) return;
+      if (!owner.owns(e.pointerId)) return;
       let dx = e.clientX - ox;
       let dy = e.clientY - oy;
       const len = Math.hypot(dx, dy);
@@ -161,22 +199,26 @@ export class AbyssHudView {
         dy = (dy / len) * STICK_RADIUS;
       }
       knob.style.transform = `translate(${dx}px, ${dy}px)`;
-      // 데드존(반경의 18%) 안의 손떨림은 무시하고, 바깥은 0부터 다시 1까지 늘린다
+      // 데드존(반경의 10%) 안의 손떨림은 무시하고, 바깥은 0부터 다시 1까지 늘린다
       const dz = STICK_RADIUS * ABYSS_VIEW.stickDeadzone;
       const k = len < dz ? 0 : (Math.min(len, STICK_RADIUS) - dz) / (STICK_RADIUS - dz) / Math.max(1, Math.min(len, STICK_RADIUS));
       this.cb.onStick(dx * k, dy * k);
     };
     const end = (e) => {
-      if (e.pointerId !== id) return;
-      id = null;
+      if (!owner.release(e.pointerId)) return;
       knob.style.transform = '';
       base.classList.remove('on');
       this.cb.onStick(0, 0);
     };
     zone.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      id = e.pointerId;
-      zone.setPointerCapture(id);
+      e.stopPropagation();
+      if (!owner.claim(e.pointerId)) return; // 두 번째 손가락은 조이스틱을 빼앗지 않는다
+      try {
+        zone.setPointerCapture(e.pointerId);
+      } catch {
+        // 캡처 실패는 무시 (pointerId 비교로 충분)
+      }
       const r = zone.getBoundingClientRect();
       ox = e.clientX;
       oy = e.clientY;
@@ -187,6 +229,7 @@ export class AbyssHudView {
     zone.addEventListener('pointermove', move);
     zone.addEventListener('pointerup', end);
     zone.addEventListener('pointercancel', end);
+    zone.addEventListener('lostpointercapture', end);
   }
 
   /** 지도 창: 끌어서 위아래로 움직인다 (휠·스크롤 막대도 된다) */

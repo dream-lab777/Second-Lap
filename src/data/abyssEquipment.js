@@ -50,32 +50,34 @@ export const ABYSS_AFFIXES = {
 
 /**
  * 베이스 템플릿 21종 (칸마다 7). stats는 0m·일반 기준 스탯 포인트, affixPool은 붙을 수 있는 접사
+ * element(6B): 5속성 (data/elements.js). 공허·심연 계열 베이스는 심연, 나머지는 고르게 나눴다.
+ * 효과는 무기 칸 속성만 낸다 (기본 공격·[무기] 스킬). 부적·인챈트 속성은 표시용 (세이브에는 저장하지 않고 베이스 id로 조회)
  */
 export const ABYSS_EQUIPMENT = {
   // 무기
-  rustyPick: { slot: 'weapon', name: '녹슨 곡괭이', stats: { mining: 3, atk: 1 }, affixPool: ['skillDamageMul', 'expGainMul', 'visionAdd'] },
-  minerDrill: { slot: 'weapon', name: '광부 드릴', stats: { mining: 4, atkSpeed: 1 }, affixPool: ['expGainMul', 'essenceGainMul', 'skillDamageMul'] },
-  boneBlade: { slot: 'weapon', name: '뼈 칼날', stats: { atk: 4 }, affixPool: ['bossDamageMul', 'skillDamageMul', 'damageReduction'] },
-  emberStaff: { slot: 'weapon', name: '잔불 지팡이', stats: { atk: 3, atkSpeed: 1 }, affixPool: ['skillDamageMul', 'bossDamageMul', 'visionAdd'] },
-  quakeMaul: { slot: 'weapon', name: '지진 망치', stats: { atk: 3, mining: 2 }, affixPool: ['bossDamageMul', 'damageReduction', 'skillDamageMul'] },
-  crystalSpear: { slot: 'weapon', name: '수정 창', stats: { atk: 3, moveSpeed: 1 }, affixPool: ['skillDamageMul', 'expGainMul', 'bossDamageMul'] },
-  voidEdge: { slot: 'weapon', name: '공허의 날', stats: { atk: 5 }, affixPool: ['bossDamageMul', 'skillDamageMul', 'essenceGainMul'] },
+  rustyPick: { slot: 'weapon', element: 'physical', name: '녹슨 곡괭이', stats: { mining: 3, atk: 1 }, affixPool: ['skillDamageMul', 'expGainMul', 'visionAdd'] },
+  minerDrill: { slot: 'weapon', element: 'lightning', name: '광부 드릴', stats: { mining: 4, atkSpeed: 1 }, affixPool: ['expGainMul', 'essenceGainMul', 'skillDamageMul'] },
+  boneBlade: { slot: 'weapon', element: 'physical', name: '뼈 칼날', stats: { atk: 4 }, affixPool: ['bossDamageMul', 'skillDamageMul', 'damageReduction'] },
+  emberStaff: { slot: 'weapon', element: 'fire', name: '잔불 지팡이', stats: { atk: 3, atkSpeed: 1 }, affixPool: ['skillDamageMul', 'bossDamageMul', 'visionAdd'] },
+  quakeMaul: { slot: 'weapon', element: 'physical', name: '지진 망치', stats: { atk: 3, mining: 2 }, affixPool: ['bossDamageMul', 'damageReduction', 'skillDamageMul'] },
+  crystalSpear: { slot: 'weapon', element: 'ice', name: '수정 창', stats: { atk: 3, moveSpeed: 1 }, affixPool: ['skillDamageMul', 'expGainMul', 'bossDamageMul'] },
+  voidEdge: { slot: 'weapon', element: 'abyss', name: '공허의 날', stats: { atk: 5 }, affixPool: ['bossDamageMul', 'skillDamageMul', 'essenceGainMul'] },
   // 부적
-  lanternCharm: { slot: 'charm', name: '등불 부적', stats: { hp: 2, mining: 1 }, affixPool: ['visionAdd', 'expGainMul', 'damageReduction'] },
-  ironWard: { slot: 'charm', name: '쇠 수호부', stats: { hp: 4 }, affixPool: ['damageReduction', 'bossDamageMul', 'visionAdd'] },
-  swiftFeather: { slot: 'charm', name: '날쌘 깃털', stats: { moveSpeed: 2, atkSpeed: 1 }, affixPool: ['visionAdd', 'expGainMul', 'skillDamageMul'] },
-  hunterFang: { slot: 'charm', name: '사냥꾼 송곳니', stats: { atk: 2, captureRate: 2 }, affixPool: ['bossDamageMul', 'expGainMul', 'essenceGainMul'] },
-  luckyCoin: { slot: 'charm', name: '행운 동전', stats: { captureRate: 3, hp: 1 }, affixPool: ['essenceGainMul', 'expGainMul', 'visionAdd'] },
-  stoneHeart: { slot: 'charm', name: '돌 심장', stats: { hp: 3, atk: 1 }, affixPool: ['damageReduction', 'skillDamageMul', 'bossDamageMul'] },
-  echoBell: { slot: 'charm', name: '메아리 종', stats: { atkSpeed: 2 }, affixPool: ['skillDamageMul', 'expGainMul', 'damageReduction'] },
+  lanternCharm: { slot: 'charm', element: 'fire', name: '등불 부적', stats: { hp: 2, mining: 1 }, affixPool: ['visionAdd', 'expGainMul', 'damageReduction'] },
+  ironWard: { slot: 'charm', element: 'physical', name: '쇠 수호부', stats: { hp: 4 }, affixPool: ['damageReduction', 'bossDamageMul', 'visionAdd'] },
+  swiftFeather: { slot: 'charm', element: 'lightning', name: '날쌘 깃털', stats: { moveSpeed: 2, atkSpeed: 1 }, affixPool: ['visionAdd', 'expGainMul', 'skillDamageMul'] },
+  hunterFang: { slot: 'charm', element: 'physical', name: '사냥꾼 송곳니', stats: { atk: 2, captureRate: 2 }, affixPool: ['bossDamageMul', 'expGainMul', 'essenceGainMul'] },
+  luckyCoin: { slot: 'charm', element: 'ice', name: '행운 동전', stats: { captureRate: 3, hp: 1 }, affixPool: ['essenceGainMul', 'expGainMul', 'visionAdd'] },
+  stoneHeart: { slot: 'charm', element: 'physical', name: '돌 심장', stats: { hp: 3, atk: 1 }, affixPool: ['damageReduction', 'skillDamageMul', 'bossDamageMul'] },
+  echoBell: { slot: 'charm', element: 'lightning', name: '메아리 종', stats: { atkSpeed: 2 }, affixPool: ['skillDamageMul', 'expGainMul', 'damageReduction'] },
   // 인챈트 (특수 덩어리)
-  goldLump: { slot: 'enchant', name: '금 덩어리', stats: { mining: 2, captureRate: 1 }, affixPool: ['essenceGainMul', 'expGainMul', 'visionAdd'] },
-  crystalCore: { slot: 'enchant', name: '수정 핵', stats: { atk: 2, hp: 1 }, affixPool: ['skillDamageMul', 'visionAdd', 'damageReduction'] },
-  obsidianShard: { slot: 'enchant', name: '흑요 조각', stats: { atk: 2, mining: 2 }, affixPool: ['bossDamageMul', 'skillDamageMul', 'essenceGainMul'] },
-  abyssPearl: { slot: 'enchant', name: '심연 진주', stats: { hp: 2, captureRate: 1 }, affixPool: ['damageReduction', 'essenceGainMul', 'expGainMul'] },
-  stormSigil: { slot: 'enchant', name: '폭풍 인장', stats: { moveSpeed: 1, atkSpeed: 2 }, affixPool: ['skillDamageMul', 'visionAdd', 'bossDamageMul'] },
-  voidEmber: { slot: 'enchant', name: '공허 불씨', stats: { atk: 3 }, affixPool: ['bossDamageMul', 'skillDamageMul', 'expGainMul'] },
-  deepAmber: { slot: 'enchant', name: '심층 호박', stats: { mining: 1, hp: 2 }, affixPool: ['expGainMul', 'essenceGainMul', 'damageReduction'] },
+  goldLump: { slot: 'enchant', element: 'physical', name: '금 덩어리', stats: { mining: 2, captureRate: 1 }, affixPool: ['essenceGainMul', 'expGainMul', 'visionAdd'] },
+  crystalCore: { slot: 'enchant', element: 'ice', name: '수정 핵', stats: { atk: 2, hp: 1 }, affixPool: ['skillDamageMul', 'visionAdd', 'damageReduction'] },
+  obsidianShard: { slot: 'enchant', element: 'fire', name: '흑요 조각', stats: { atk: 2, mining: 2 }, affixPool: ['bossDamageMul', 'skillDamageMul', 'essenceGainMul'] },
+  abyssPearl: { slot: 'enchant', element: 'abyss', name: '심연 진주', stats: { hp: 2, captureRate: 1 }, affixPool: ['damageReduction', 'essenceGainMul', 'expGainMul'] },
+  stormSigil: { slot: 'enchant', element: 'lightning', name: '폭풍 인장', stats: { moveSpeed: 1, atkSpeed: 2 }, affixPool: ['skillDamageMul', 'visionAdd', 'bossDamageMul'] },
+  voidEmber: { slot: 'enchant', element: 'abyss', name: '공허 불씨', stats: { atk: 3 }, affixPool: ['bossDamageMul', 'skillDamageMul', 'expGainMul'] },
+  deepAmber: { slot: 'enchant', element: 'abyss', name: '심층 호박', stats: { mining: 1, hp: 2 }, affixPool: ['expGainMul', 'essenceGainMul', 'damageReduction'] },
 };
 export const ABYSS_EQUIPMENT_IDS = Object.keys(ABYSS_EQUIPMENT);
 

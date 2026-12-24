@@ -1,7 +1,7 @@
 // 난이도·숙련도 시뮬레이션. 화면 없이 core만 돌린다.
 // 사용법: node scripts/simulate.mjs [판 수=20] [구역=all]
 //   구역: all(전부) | ab(3합체 A/B) | raid(보스 토벌전) | base(스테이지·숙련도·장비·합체 통계)
-//         | c5(5C 고난도: 아티팩트·심연 영웅) | mastery(숙련도 성장 속도만)
+//         | c5(5C 고난도: 아티팩트·심연 영웅) | mastery(숙련도 성장 속도만) | el(6B 5속성 무기 세트 비교)
 // 결과는 PROJECT_CONTEXT.md의 "난이도 시뮬레이션"에 옮겨 적는다
 import { GameState } from '../src/core/GameState.js';
 import { MasteryTracker } from '../src/core/MasteryTracker.js';
@@ -15,6 +15,7 @@ import { RAIDS } from '../src/data/stages.js';
 import { MASTERY } from '../src/data/mastery.js';
 import { cleanForge, buildEquipment } from '../src/core/forgeLogic.js';
 import { weaponRecipeId } from '../src/data/forge.js';
+import { ELEMENTS } from '../src/data/elements.js';
 
 const RUNS = Number(process.argv[2]) || 20;
 const PART = process.argv[3] ?? 'all';
@@ -332,5 +333,42 @@ if (runs('c5')) {
       }
       console.log(`${stageNumber} | ${name} | ${pct(wins, RUNS)} | ${wins ? sec(time / wins) : '-'}`);
     }
+  }
+}
+
+// 7) MVP 6B 5속성: 4병종이 모두 같은 속성의 +5 무기를 낄 때 (주재료가 속성을 정한다, 심연은 보스 부산물)
+//    주재료·부산물마다 기본 스탯도 조금 달라서 순수한 속성 차이만은 아니다
+if (runs('el')) {
+  const SETS = [
+    ['장비 없음 (물리)', undefined],
+    ...[['physical', 'rockShard', 'miteJaw'], ['fire', 'obsidian', 'miteJaw'], ['ice', 'iceCrystal', 'miteJaw'], ['lightning', 'ancientGear', 'miteJaw'], ['abyss', 'rockShard', 'golemCore']]
+      .map(([el, region, byproduct]) => {
+        const items = [];
+        const equipped = {};
+        for (const [i, id] of Object.keys(MASTERY).entries()) {
+          items.push({ id: i + 1, recipe: weaponRecipeId(id, region, byproduct), level: 5, sockets: [null] });
+          equipped[id] = { weapon: i + 1, charm: null };
+        }
+        return [`${ELEMENTS[el].name} +5 (${region}·${byproduct})`, buildEquipment(cleanForge({ items, equipped }))];
+      }),
+  ];
+  console.log('\n## 6B 5속성 무기 세트 (숙련도 5, 3합체 적극 + 집결)');
+  console.log('세트 | 스테이지 20 | 스테이지 25 | 스테이지 30 | 골렘 토벌전 | 수호자 토벌전');
+  for (const [name, equipment] of SETS) {
+    const cells = [20, 25, 30, ...Object.values(RAIDS).map((r) => r.id)].map((target) => {
+      const raid = typeof target === 'string' ? RAIDS[target] : null;
+      let wins = 0;
+      let time = 0;
+      for (let seed = 1; seed <= RUNS; seed++) {
+        const stage = raid ? raid.stage : target;
+        const s = play(stage, seed * 131 + stage, AB.eagerMerge, masteryAt(5), equipment, raid?.id ?? null);
+        if (s.result === 'clear') {
+          wins++;
+          time += s.elapsedMs;
+        }
+      }
+      return `${pct(wins, RUNS)} (${wins ? sec(time / wins) : '-'})`;
+    });
+    console.log(`${name} | ${cells.join(' | ')}`);
   }
 }

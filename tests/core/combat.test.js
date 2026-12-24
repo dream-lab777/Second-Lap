@@ -10,6 +10,11 @@ import { RELICS } from '../../src/data/relics.js';
 import { BLOCK_TYPES, SUMMON } from '../../src/data/balance.js';
 import { STAGES } from '../../src/data/stages.js';
 import { gridFrom, tickUntil } from './helpers.js';
+import { ELEMENTS } from '../../src/data/elements.js';
+
+// 6B: 무기를 끼지 않은 소인은 물리 속성 → 피해 ×1.08, 외피·중층 블록 채굴 ×1.12 더
+const P = ELEMENTS.physical.damageMul;
+const ROCK = ELEMENTS.physical.rockMineMul;
 
 const only = (weapon, count = 1) => [{ weapon, count }];
 const EMPTY = Array(9).fill('.........');
@@ -101,7 +106,7 @@ describe('마법사', () => {
     const block = unit.target;
     expect(block.hp).toBe(block.maxHp); // 아직 날아가는 중
     tickUntil(state, () => block.hp < block.maxHp);
-    expect(block.maxHp - block.hp).toBe(WEAPONS.mage.blockDamage);
+    expect(block.maxHp - block.hp).toBeCloseTo(WEAPONS.mage.blockDamage * P * ROCK);
   });
 
   it('사거리 안에 몬스터가 있으면 블록보다 먼저 노리고, 밖에 있으면 블록을 캔다', () => {
@@ -131,8 +136,8 @@ describe('마법사', () => {
     expect(landed.blast).toBe(true);
     const full = BLOCK_TYPES.shell.hp;
     const { blockDamage } = state.units[0].stats;
-    expect(state.grid.blockAt(landed.x, landed.y).hp).toBeCloseTo(full - blockDamage);
-    expect(state.grid.blockAt(landed.x, landed.y + 1).hp).toBeCloseTo(full - blockDamage * 0.4);
+    expect(state.grid.blockAt(landed.x, landed.y).hp).toBeCloseTo(full - blockDamage * ROCK);
+    expect(state.grid.blockAt(landed.x, landed.y + 1).hp).toBeCloseTo(full - blockDamage * 0.4 * ROCK);
   });
 });
 
@@ -247,7 +252,7 @@ describe('타격 연출 정보', () => {
 
   it('타격 이벤트에 이펙트 등급과 속성이 실린다', () => {
     const normal = make(withBlock('s'), { startUnits: only('pickaxe') });
-    expect(eventsUntil(normal, 'strike')).toMatchObject({ weaponId: 'pickaxe', vfxTier: 1, vfxElement: 'neutral', onMonster: false });
+    expect(eventsUntil(normal, 'strike')).toMatchObject({ weaponId: 'pickaxe', vfxTier: 1, vfxElement: 'physical', onMonster: false });
     const elite = make(withBlock('r'), { startUnits: [{ weapon: 'hammer', count: 1, rarity: 3 }] });
     expect(eventsUntil(elite, 'strike')).toMatchObject({ weaponId: 'hammer', vfxTier: 2, splash: 1 });
   });

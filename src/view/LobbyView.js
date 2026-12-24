@@ -1,4 +1,6 @@
 import { WEAPONS } from '../data/weapons.js';
+import { elementBadge } from './elementBadge.js';
+import { forgeWeaponElement } from '../core/elementEffects.js';
 import { MATERIALS, DROPS } from '../data/materials.js';
 import { MONSTERS } from '../data/monsters.js';
 import { MASTERY } from '../data/mastery.js';
@@ -270,6 +272,7 @@ export class LobbyView {
       <section class="card">${kinds}${body}</section>
       <section class="card recipe ${known ? 'known' : 'unknown'}">
         <h2>${known ? recipe.name : '[ ? ] 미발견 조합'}</h2>
+        ${recipe.kind === 'weapon' ? elementBadge(forgeWeaponElement(recipe), { withDesc: true }) : ''}
         ${known ? '' : `<p class="hint">${hintUnlocked(recipe, materials) ? `힌트: ${recipe.hint}` : '관련 재료를 모으면 힌트가 열립니다'}</p>`}
         <p>${modsText(preview)}</p>
         ${odds ? `<p class="muted">소켓 뽑기: 1개 ${pct(odds[0])} · 2개 ${pct(odds[1])} · 3개 ${pct(odds[2])}${recipe.boss ? ' (보스 무기)' : ''}</p>` : '<p class="muted">소켓 없음 · 강화 가능</p>'}
@@ -287,7 +290,7 @@ export class LobbyView {
       const at = equippedAt(forge, item.id);
       const owner = recipe.kind === 'weapon' ? recipe.frame : at?.classId;
       return `<button type="button" data-action="select-item" data-item="${item.id}" class="${item.id === this.selectedItem ? 'on' : ''}${recipe.boss ? ' boss' : ''}" style="--weapon:${owner ? weaponColor(owner) : '#a9bfb3'}">
-        <b>${itemName(item)}</b><small>${recipe.kind === 'weapon' ? `소켓 ${socketText(item)}` : '부적'}${at ? ` · ${WEAPONS[at.classId].name} 장착 중` : ''}</small></button>`;
+        <b>${itemName(item)} ${elementBadge(forgeWeaponElement(recipe))}</b><small>${recipe.kind === 'weapon' ? `소켓 ${socketText(item)}` : '부적'}${at ? ` · ${WEAPONS[at.classId].name} 장착 중` : ''}</small></button>`;
     }).join('');
     const item = findItem(forge, this.selectedItem);
     return `<div class="items"><section class="card item-list">${list}</section>${item ? this._itemDetail(item) : '<section class="card"><p class="muted">왼쪽에서 장비를 고르세요</p></section>'}</div>`;
@@ -312,6 +315,7 @@ export class LobbyView {
     }).join('') : '';
     return `<section class="card item-detail">
       <h2>${itemName(item)}</h2>
+      ${recipe.kind === 'weapon' ? elementBadge(forgeWeaponElement(recipe), { withDesc: true }) : ''}
       <p class="muted">${recipe.kind === 'weapon' ? `${WEAPONS[recipe.frame].name} 전용 무기${recipe.boss ? ' · 보스 무기' : ''}` : '부적·인챈트 (어느 병종이든)'}${tier ? ` · 이펙트 Tier ${tier}` : ''}${at ? ` · ${WEAPONS[at.classId].name}에 장착 중` : ''}</p>
       <p>${modsText(itemMods(item))}</p>
       <h3>강화 ${item.level}/${ENHANCE.maxLevel}</h3>
@@ -364,7 +368,9 @@ export class LobbyView {
           ${row('이동 속도', plain.speed, geared.speed)}
           ${row('보스 피해', plain.bossDamageMul, geared.bossDamageMul)}
           ${row('이펙트 Tier', plain.vfxTier, geared.vfxTier)}
+          <tr><th>속성</th><td>${elementBadge(plain.element)}</td><td>${elementBadge(geared.element)}</td></tr>
         </tbody></table>
+        ${plain.element !== geared.element ? elementBadge(geared.element, { withDesc: true }) : ''}
         <p class="muted small">희귀도 일반 기준. 희귀·전설 소인은 체력·피해가 더 높습니다</p>
       </article>`;
     }).join('')}</div>`;
@@ -378,7 +384,7 @@ export class LobbyView {
     const total = Object.keys(WEAPON_RECIPES).length + Object.keys(CHARM_RECIPES).length;
     const cell = (recipe) => {
       if (forge.codex[recipe.id]) {
-        return `<li class="found${recipe.boss ? ' boss' : ''}"><b>${recipe.name}</b><small>${modsText(itemMods({ recipe: recipe.id, level: 0, sockets: [], spent: {} }))}</small></li>`;
+        return `<li class="found${recipe.boss ? ' boss' : ''}"><b>${recipe.name} ${elementBadge(forgeWeaponElement(recipe))}</b><small>${modsText(itemMods({ recipe: recipe.id, level: 0, sockets: [], spent: {} }))}</small></li>`;
       }
       const hint = hintUnlocked(recipe, materials) ? recipe.hint : '관련 재료를 모으면 힌트가 열립니다';
       return `<li class="unknown"><b>[ ? ]</b><small>${hint}</small></li>`;

@@ -1,4 +1,4 @@
-import { DAMAGE_TEXT, TILE, PIXEL, toWorld } from './theme.js';
+import { DAMAGE_TEXT, TILE, PIXEL, toWorld, damageTintCss } from './theme.js';
 import { formatDamage } from './numberFormat.js';
 
 /**
@@ -23,10 +23,13 @@ export class DamageNumberView {
     if (!on) for (const item of this.items) this._hide(item);
   }
 
-  /** @param e { key, x, y, amount, strong, heavy } */
+  /** @param e { key, x, y, amount, strong, heavy, element? } */
   add(e) {
     if (!this.enabled) return;
-    const style = e.heavy && e.strong ? DAMAGE_TEXT.heavy : e.strong ? DAMAGE_TEXT.strong : DAMAGE_TEXT.normal;
+    let style = e.heavy && e.strong ? DAMAGE_TEXT.heavy : e.strong ? DAMAGE_TEXT.strong : DAMAGE_TEXT.normal;
+    // 6B: 보통 글자만 속성 색으로 살짝 물들인다 (강타 노랑·보스 주황 강조는 그대로)
+    const tint = style === DAMAGE_TEXT.normal ? damageTintCss(e.element) : null;
+    if (tint) style = { ...style, color: tint };
     const same = this.items.find((i) => i.key === e.key && this.clockMs - i.lastMs <= DAMAGE_TEXT.mergeMs);
     if (same) {
       same.amount += e.amount;

@@ -1,10 +1,10 @@
-// 5B 핫픽스: 심연 이동·채굴 스냅, 6소켓 보드 맞바꾸기
+// 5B 핫픽스 → 6B 리튜닝: 심연 자유 이동·코너 슬립·채굴 스냅(±10° 떨림 방지)·마우스 붓질 채굴, 6소켓 보드 맞바꾸기
 import { describe, it, expect } from 'vitest';
 import { defaultAbyss, cleanAbyss, applyAbyssHubCommand, addGem, swapAbyssSockets, socketGem } from '../../../src/core/abyss/abyssProfile.js';
 import { swapSockets } from '../../../src/core/abyss/abyssSkillEngine.js';
 import { AbyssState } from '../../../src/core/abyss/AbyssState.js';
 import { TILE_CODES as T } from '../../../src/core/abyss/AbyssMap.js';
-import { moveHero, socketInRun, unsocketInRun, swapSocketsInRun, levelGemInRun } from '../../../src/core/abyss/abyssCommands.js';
+import { moveHero, aimHero, holdAttack, socketInRun, unsocketInRun, swapSocketsInRun, levelGemInRun } from '../../../src/core/abyss/abyssCommands.js';
 import { ABYSS_GEMS } from '../../../src/data/abyssSkills.js';
 import { ABYSS_CONTROL } from '../../../src/data/abyssBalance.js';
 
@@ -28,7 +28,7 @@ const hpAt = (s, x, y) => { const { c, i } = s.map._cell(x, y); return c.hp[i]; 
 const column = (x, from, to) => Array.from({ length: to - from + 1 }, (_, k) => [x, from + k]);
 const row = (y, from, to) => Array.from({ length: to - from + 1 }, (_, k) => [from + k, y]);
 
-describe('이동: 즉시 정지 · 벽 슬라이딩 억제 · 1칸 굴 중심 보정', () => {
+describe('이동 (6B): 즉시 정지 · 자유 360° · 열린 코너 슬립', () => {
   it('입력을 떼면 관성 없이 그 자리에 멈춘다', () => {
     const s = arena(column(CX, CY - 4, CY + 4));
     place(s, CX, CY - 2);
@@ -40,35 +40,47 @@ describe('이동: 즉시 정지 · 벽 슬라이딩 억제 · 1칸 굴 중심 �
     expect(s.hero.y).toBe(y);
   });
 
-  it('정면이 막혔을 때 살짝 대각선(부축 45% 미만)은 옆으로 미끄러지지 않는다', () => {
+  it('정면이 막혀도 살짝 대각선이면 벽을 타고 자연스럽게 미끄러진다 (옛 45% 차단 제거)', () => {
     const s = arena(row(CY, CX - 3, CX + 3));
     for (let x = CX - 4; x <= CX + 4; x++) s.map.set(x, CY + 1, T.wall); // 부서지지 않는 벽
     place(s, CX, CY);
     s.applyCommand(moveHero(0.3, 1));
     run(s, 10);
-    expect(s.hero.x).toBe(CX);
+    expect(s.hero.x).toBeGreaterThan(CX + 0.15);
+    expect(s.hero.y).toBeCloseTo(CY, 5);
   });
 
-  it('부축이 45% 이상이면 의도한 꺾기로 보고 벽을 따라 움직인다', () => {
-    const s = arena(row(CY, CX - 3, CX + 3));
-    place(s, CX, CY);
-    s.applyCommand(moveHero(0.7, 1));
+  it('넓은 곳에서는 칸 중심으로 당기지 않는다 (레일 정렬 제거)', () => {
+    const open = [];
+    for (let y = CY - 3; y <= CY + 3; y++) open.push(...row(y, CX - 3, CX + 3));
+    const s = arena(open);
+    place(s, CX + 0.3, CY - 2);
+    s.applyCommand(moveHero(0, 1));
     run(s, 10);
-    expect(s.hero.x).toBeGreaterThan(CX + 0.3);
+    expect(s.hero.x).toBeCloseTo(CX + 0.3, 6);
+    expect(s.hero.y).toBeGreaterThan(CY - 1);
   });
 
-  it('넓은 곳에서 1칸 굴로 들어갈 때 모서리에 걸리지 않고 중심으로 정렬된다', () => {
+  it('1칸 굴 입구 모서리에 몸이 걸치면 열린 굴 쪽으로 가볍게 비켜 들어간다', () => {
     // 위 3줄은 넓게, CY부터 아래는 1칸 굴
     const s = arena([...row(CY - 3, CX - 2, CX + 2), ...row(CY - 2, CX - 2, CX + 2), ...row(CY - 1, CX - 2, CX + 2), ...column(CX, CY, CY + 4)]);
-    place(s, CX + 0.4, CY - 2);
+    place(s, CX + 0.35, CY - 2);
     s.applyCommand(moveHero(0, 1));
     run(s, 60);
-    expect(s.hero.y).toBeGreaterThan(CY + 1);
-    expect(Math.abs(s.hero.x - CX)).toBeLessThan(0.02);
+    expect(s.hero.y).toBeGreaterThan(CY + 1); // 모서리에 걸리지 않고 굴로 들어갔다
+    expect(Math.abs(s.hero.x - CX)).toBeLessThan(0.2); // 굴 안에서는 강제로 가운데에 붙이지 않는다
+  });
+
+  it('반대쪽으로 꺾는 입력에는 끼어들지 않는다', () => {
+    const s = arena([...row(CY - 1, CX - 2, CX + 2), ...column(CX, CY, CY + 4)]);
+    place(s, CX + 0.35, CY - 1);
+    s.applyCommand(moveHero(0.6, 1)); // 오른쪽으로 꺾는 중 → 왼쪽 굴로 끌려가지 않는다
+    run(s, 6);
+    expect(s.hero.x).toBeGreaterThan(CX + 0.35);
   });
 });
 
-describe('채굴 타겟 1칸 스냅과 유지', () => {
+describe('채굴 타겟 (6B): 즉시 전환 · ±10° 경계 떨림 방지 · 마우스 붓질', () => {
   it('벽에 밀면 이동 방향 1칸 앞 암반을 miningTarget으로 노출한다', () => {
     const s = arena(column(CX, CY - 3, CY));
     place(s, CX, CY);
@@ -93,17 +105,60 @@ describe('채굴 타겟 1칸 스냅과 유지', () => {
     expect(s.map.isSolid(CX, CY + 1)).toBe(false); // 가운데 암반만 부서졌다
   });
 
-  it(`방향을 ${ABYSS_CONTROL.mineTurnDeg}° 넘게 돌리면 새 암반으로 바꾸고, 입력을 떼면 놓는다`, () => {
+  it('방향을 틀면 곧바로 그쪽 암반으로 넘어가고, 입력을 떼면 놓는다 (옛 60° 고정 제거)', () => {
     const s = arena(column(CX, CY - 3, CY));
     place(s, CX, CY);
     s.applyCommand(moveHero(0, 1));
     run(s, 2);
-    s.applyCommand(moveHero(1, 0));
-    run(s, 2);
+    expect(s.miningTarget).toEqual({ tx: CX, ty: CY + 1 });
+    s.applyCommand(moveHero(1, 0.75)); // 37° — 옛 규칙(60°)이면 아래 암반을 붙잡고 있었다
+    s.tick();
     expect(s.miningTarget).toEqual({ tx: CX + 1, ty: CY });
     s.applyCommand(moveHero(0, 0));
     s.tick();
     expect(s.miningTarget).toBeNull();
+  });
+
+  it(`45° 대각선 경계에서는 ±${ABYSS_CONTROL.mineHysteresisDeg}° 안쪽으로 흔들려도 대상이 떨리지 않는다`, () => {
+    const s = arena(column(CX, CY - 3, CY));
+    place(s, CX, CY);
+    s.applyCommand(moveHero(0, 1));
+    run(s, 2);
+    const deg = (d) => [Math.cos((d * Math.PI) / 180), Math.sin((d * Math.PI) / 180)];
+    for (let i = 0; i < 10; i++) { // (아래 암반이 부서지기 전까지)
+      s.applyCommand(moveHero(...deg(i % 2 ? 42 : 48))); // 아래(90°)와 오른쪽(0°) 경계를 오간다
+      s.tick();
+      expect(s.miningTarget).toEqual({ tx: CX, ty: CY + 1 });
+    }
+    s.applyCommand(moveHero(...deg(30))); // 경계를 분명히 넘으면 바로 바뀐다
+    s.tick();
+    expect(s.miningTarget).toEqual({ tx: CX + 1, ty: CY });
+  });
+
+  it('마우스를 누르고 있으면 이동과 상관없이 커서가 가리키는 인접 블록을 캔다 (옆으로 걸으며 위 벽 깎기)', () => {
+    const s = arena(row(CY, CX - 4, CX + 4));
+    place(s, CX - 2, CY);
+    s.applyCommand(holdAttack(true));
+    s.applyCommand(moveHero(1, 0));
+    const hit = new Set();
+    for (let i = 0; i < 30; i++) {
+      const h = s.hero;
+      s.applyCommand(aimHero(Math.round(h.x) - h.x, CY - 1 - h.y, true)); // 커서는 늘 바로 위 칸
+      s.tick();
+      if (s.miningTarget) hit.add(`${s.miningTarget.tx},${s.miningTarget.ty}`);
+      expect(s.miningTarget?.ty).toBe(CY - 1);
+    }
+    expect(hit.size).toBeGreaterThanOrEqual(2); // 걸어가며 위쪽 여러 칸을 차례로 잡았다
+    expect(hpAt(s, CX - 2, CY - 1)).toBeLessThan(s.map.maxHpOf(T.rock, CY - 1));
+  });
+
+  it('커서가 대각선 인접 블록을 가리키면 그 블록을 먼저 고른다', () => {
+    const s = arena(row(CY, CX - 3, CX + 3));
+    place(s, CX, CY);
+    s.applyCommand(holdAttack(true));
+    s.applyCommand(aimHero(1, -1, true));
+    s.tick();
+    expect(s.miningTarget).toEqual({ tx: CX + 1, ty: CY - 1 });
   });
 
   it('대상이 부서지면 다음 1칸 앞 암반으로 넘어간다', () => {

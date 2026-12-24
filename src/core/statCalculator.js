@@ -1,6 +1,8 @@
 import { MASTERY, MASTERY_PER_LEVEL } from '../data/mastery.js';
 import { RELICS, RELIC_STARS } from '../data/relics.js';
 import { RARITIES, STAT_LIMITS, VFX, SUMMON, PASSIVE_SHARDS_PER_SEC } from '../data/balance.js';
+import { DEFAULT_ELEMENT } from '../data/elements.js';
+import { flatDamageMul, attackSpeedMul } from './elementEffects.js';
 
 /**
  * 대장간 장비용 훅. 유물과 같은 모양({ weapon?, mods })의 객체를 슬롯에 넣으면 합산된다.
@@ -92,9 +94,10 @@ export function abilitiesOf(weapon, rarity) {
  * 유닛 한 명의 최종 스탯.
  * (무기 + 덧셈 보정) × (1 + 유물 % 합계) × 곱셈 보정 × 희귀도 배율(체력·피해·공격 속도 따로)
  * @param fieldMods [{ appliesTo?, mods }] 스테이지 기믹처럼 판 전체에 걸리는 보정
+ * @param element 6B: 속성을 정해 줄 때 (심연 영웅). 없으면 장착 무기 속성, 그것도 없으면 물리
  */
 export function calcUnitStats({
-  weapon, rarity = 1, masteryLevel = 0, relics = [], equipment = EMPTY_EQUIPMENT, fieldMods = [], artifacts = [],
+  weapon, rarity = 1, masteryLevel = 0, relics = [], equipment = EMPTY_EQUIPMENT, fieldMods = [], artifacts = [], element = null,
 }) {
   const m = mergeMods([
     ...masteryMods(weapon.id, masteryLevel),
@@ -104,7 +107,9 @@ export function calcUnitStats({
     ...abilityMods(weapon, rarity),
   ]);
   const rank = RARITIES[rarity - 1];
-  const damage = (1 + (m.damagePctAdd ?? 0)) * m.damageMul * rank.damageMul;
+  // 6B 5속성: 상성 없음. 물리는 무조건 피해 +8%, 번개는 공격 속도 +8% (나머지 특징은 GameState가 적중 때 처리)
+  const el = element ?? m.element ?? DEFAULT_ELEMENT;
+  const damage = (1 + (m.damagePctAdd ?? 0)) * m.damageMul * rank.damageMul * flatDamageMul(el);
   const chainChance = Math.min(STAT_LIMITS.maxChainChance, m.chainChanceAdd ?? 0);
 
   const maxHp = (weapon.hp + (m.hpAdd ?? 0)) * (1 + (m.hpPctAdd ?? 0)) * (m.hpMul ?? 1) * rank.hpMul;
@@ -112,7 +117,7 @@ export function calcUnitStats({
     maxHp,
     blockDamage: (weapon.blockDamage + (m.blockDamageAdd ?? 0)) * (m.blockDamageMul ?? 1) * damage,
     monsterDamage: (weapon.monsterDamage + (m.monsterDamageAdd ?? 0)) * (m.monsterDamageMul ?? 1) * damage,
-    attackIntervalSec: Math.max(STAT_LIMITS.minAttackIntervalSec, (weapon.attackIntervalSec * m.attackIntervalMul) / rank.atkSpeedMul),
+    attackIntervalSec: Math.max(STAT_LIMITS.minAttackIntervalSec, (weapon.attackIntervalSec * m.attackIntervalMul) / rank.atkSpeedMul / attackSpeedMul(el)),
     range: weapon.range > 0 ? weapon.range + (m.rangeAdd ?? 0) : 0,
     speed: weapon.speed * (m.speedMul ?? 1),
     splash: weapon.splash,
@@ -140,7 +145,8 @@ export function calcUnitStats({
     areaDamageMul: m.areaDamageMul ?? 1, // 광역(splash)·폭발(blast) 피해
     turretDamageTakenMul: m.turretDamageTakenMul ?? 1, // 레이저 포탑에게 받는 피해
     vfxTier: Math.min(VFX.maxTier, Math.max(rank.vfxTier, m.vfxTier ?? 0)),
-    vfxElement: m.vfxElement ?? VFX.defaultElement,
+    element: el,
+    vfxElement: m.vfxElement ?? el ?? VFX.defaultElement,
   };
 }
 

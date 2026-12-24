@@ -15,7 +15,8 @@ export const AbyssCommandType = {
 /** 이동 방향 (WASD·방향키·가상 조이스틱). 길이가 1보다 크면 1로 줄인다 */
 export const moveHero = (dx, dy) => ({ type: AbyssCommandType.MOVE, dx, dy });
 /** 조준 방향 (마우스 위치 - 영웅 위치) */
-export const aimHero = (dx, dy) => ({ type: AbyssCommandType.AIM, dx, dy });
+/** 조준. cursor면 (dx, dy)는 영웅 → 마우스 커서 칸 거리 그대로 (6B 붓질 채굴) */
+export const aimHero = (dx, dy, cursor = false) => ({ type: AbyssCommandType.AIM, dx, dy, cursor });
 /** 공격 버튼·마우스를 누르고 있으면 조준한 쪽 타일을 계속 캔다 */
 export const holdAttack = (held) => ({ type: AbyssCommandType.ATTACK, held });
 /** slot: 'q' 또는 'e' */

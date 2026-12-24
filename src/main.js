@@ -13,6 +13,7 @@ function start() {
     backgroundColor: COLORS.ground,
     scale: { mode: Phaser.Scale.RESIZE },
     disableContextMenu: true, // 우클릭은 집결 해제에 사용
+    input: { activePointers: 4 }, // 6B: 조이스틱 + [공격] + Q/E 같은 동시 터치 (마우스 포함 손가락 4개까지)
     scene: [LobbyScene, GameScene, AbyssScene], // 처음에는 베이스캠프 로비
   });
 

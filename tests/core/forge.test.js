@@ -17,6 +17,9 @@ import { calcUnitStats } from '../../src/core/statCalculator.js';
 import { SaveStorage, SAVE_VERSION } from '../../src/core/saveStorage.js';
 import { GameState } from '../../src/core/GameState.js';
 import { createRng } from '../../src/core/rng.js';
+import { ELEMENTS } from '../../src/data/elements.js';
+
+const P = ELEMENTS.physical.damageMul; // 6B: 무기 미장착 = 물리
 
 /** 정해 둔 값을 차례로 돌려주는 가짜 난수 (끝나면 0.5) */
 const seq = (...values) => () => (values.length ? values.shift() : 0.5);
@@ -245,7 +248,7 @@ describe('장착과 스탯·이펙트 연동', () => {
     const equipment = buildEquipment(r.forge);
     const plain = calcUnitStats({ weapon: WEAPONS.sword });
     const geared = calcUnitStats({ weapon: WEAPONS.sword, equipment });
-    expect(geared.monsterDamage).toBeCloseTo(plain.monsterDamage * 1.14);
+    expect(geared.monsterDamage).toBeCloseTo((plain.monsterDamage / P) * 1.14); // 흑요석 무기는 화염 (물리 +8% 없음)
     expect(geared.attackIntervalSec).toBeCloseTo(plain.attackIntervalSec * 0.94);
     expect(calcUnitStats({ weapon: WEAPONS.pickaxe, equipment })).toEqual(calcUnitStats({ weapon: WEAPONS.pickaxe }));
   });

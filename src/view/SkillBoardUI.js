@@ -6,6 +6,8 @@ import { ABYSS_GEM_LEVEL } from '../data/abyssBalance.js';
 import { resolveLinks, findRuneword } from '../core/abyss/abyssSkillEngine.js';
 import { gemLevelCost } from '../core/abyss/abyssProfile.js';
 import { ABYSS_VIEW } from './theme.js';
+import { elementBadge } from './elementBadge.js';
+import { skillElement, abyssWeaponElement } from '../core/elementEffects.js';
 
 const kindOf = (id) => {
   const g = ABYSS_GEMS[id];
@@ -100,10 +102,13 @@ export class SkillBoardUI {
     const sel = this.selected != null ? p.gems.find((g) => g.uid === this.selected) : null;
     const slotOfLink = (state) => (state === 'q' || state === 'e' ? state : null);
 
+    const weaponEl = abyssWeaponElement(p.equipment);
+    // 6B: 액티브 젬은 속성 배지 ([무기] 스킬은 지금 장착한 무기 속성)
+    const elOf = (def) => (def.kind === 'active' ? elementBadge(skillElement(def.id, weaponEl)) : '');
     const gemFace = (g, { small = false } = {}) => {
       const def = ABYSS_GEMS[g.id];
       const k = kindOf(g.id);
-      return `<span class="sb-gem ${k}${small ? ' small' : ''}"><i class="sb-gem-icon"></i><b>${def.name}</b><small>Lv.${g.level}</small>${small ? tagBadges(def, 2) : ''}</span>`;
+      return `<span class="sb-gem ${k}${small ? ' small' : ''}"><i class="sb-gem-icon"></i><b>${def.name}</b><small>Lv.${g.level}</small>${elOf(def)}${small ? tagBadges(def, 2) : ''}</span>`;
     };
     const socket = (i) => {
       const g = this._gemAt(i);
@@ -187,6 +192,7 @@ export class SkillBoardUI {
     const at = placed.get(g.uid);
     return `<div class="sb-detail ${kindOf(g.id)}">
       <div><b>${def.name}</b> <small>${KIND_NAME[kindOf(g.id)]} · Lv.${g.level}${at != null ? ` · ${at + 1}번 소켓` : ''}</small>
+      ${def.kind === 'active' ? elementBadge(skillElement(def.id, abyssWeaponElement(this.profile.equipment)), { withDesc: true }) : ''}${def.weapon ? '<small class="muted"> [무기] 스킬은 장착 무기 속성을 따른다</small>' : ''}
       ${tagsOf(def).length ? `<div class="sb-detail-tags">${def.kind === 'active' ? '' : '<small>효과가 듣는 스킬</small>'}${tagBadges(def, 9)}</div>` : ''}
       <p class="small">${def.desc}</p><p class="muted small">이제 끼울 소켓을 누르세요</p></div>
       <div class="sb-detail-btns">

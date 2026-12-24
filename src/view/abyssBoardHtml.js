@@ -1,5 +1,8 @@
 // 6소켓 스킬 보드 HTML. 로비 심연 탭과 탐사 중 [스탯/스킬] 창이 같이 쓴다 (MVP 5A)
 import { ABYSS_GEMS } from '../data/abyssSkills.js';
+import { elementBadge } from './elementBadge.js';
+import { abyssEquipElement } from '../core/elementEffects.js';
+import { ELEMENTS } from '../data/elements.js';
 import { ABYSS_STATS, ABYSS_STAT_IDS } from '../data/abyssBalance.js';
 import { heroStats } from '../core/abyss/abyssProfile.js';
 import { ABYSS_EQUIP_SLOTS, ABYSS_EQUIP_SLOT_IDS, ABYSS_EQUIP_RULES, ABYSS_AFFIXES } from '../data/abyssEquipment.js';
@@ -71,7 +74,8 @@ function deltaText(profile, item) {
 export function equipmentHtml(profile, { action = 'abyss' } = {}) {
   const eq = profile.equipment;
   const byUid = new Map(eq.inventory.map((it) => [it.uid, it]));
-  const card = (item) => `<b style="color:${tierColor(item.tier)}">${equipmentName(item)}</b><small>${item.depth}m · ${equipmentStatsText(item)}</small>`;
+  // 6B: 속성 배지 (무기 칸만 효과가 있고, 부적·인챈트는 표시용)
+  const card = (item) => `<b style="color:${tierColor(item.tier)}">${equipmentName(item)}</b> ${elementBadge(abyssEquipElement(item.base))}<small>${item.depth}m · ${equipmentStatsText(item)}${item.slot === 'weapon' ? ` · ${ELEMENTS[abyssEquipElement(item.base)].desc}` : ''}</small>`;
   const slots = ABYSS_EQUIP_SLOT_IDS.map((slot) => {
     const item = byUid.get(eq[slot]);
     return `<li class="equip-slot ${item ? `tier-${item.tier}` : 'empty'}"><span class="slot-name">${ABYSS_EQUIP_SLOTS[slot].name}</span>

@@ -1,4 +1,5 @@
 // 표현 전용 상수 (게임 규칙에 영향 없음)
+import { ELEMENTS } from '../data/elements.js';
 export const TILE = 32; // 1칸의 월드 픽셀 크기
 
 /**
@@ -148,10 +149,39 @@ export const MAGIC_VFX = {
 
 const NEUTRAL_VFX = { pickaxe: 0xffe08a, sword: 0xffffff, mage: COLORS.magic, hammer: 0xd9f3ff, chain: 0x8fe3ff };
 
-/** 속성별 이펙트 색. 3단계에서 속성이 정해지면 { 속성: 색 }을 추가한다. 없는 속성은 무속성 색을 쓴다 */
-export const ELEMENT_COLORS = {};
+/** 6B 5속성 색 (data/elements.js의 #hex를 숫자로). lightning2는 번개 보조색 */
+const hexOf = (css) => parseInt(css.slice(1), 16);
+export const ELEMENT_HEX = Object.fromEntries(Object.values(ELEMENTS).map((e) => [e.id, hexOf(e.color)]));
+ELEMENT_HEX.lightning2 = hexOf(ELEMENTS.lightning.color2);
+
+/**
+ * 타격 이펙트 속성 색. 물리는 무기 고유 색(곡괭이 노랑·검 흰색·망치 하늘색)을 그대로 쓰고,
+ * 나머지 4속성만 덮는다 (6B: 원정 기본 소인이 모두 물리라 전투 화면 색이 한꺼번에 바뀌지 않게)
+ */
+export const ELEMENT_COLORS = { fire: ELEMENT_HEX.fire, ice: ELEMENT_HEX.ice, lightning: ELEMENT_HEX.lightning, abyss: ELEMENT_HEX.abyss };
+
+/**
+ * 6B 속성 상태 표시: 화상 불씨, 빙결 서리 고리, 번개 전격선, 심연 보라 잔상, 화염 소폭발, 빙결 보호막.
+ * 몬스터마다 그리는 것은 화상·감속 둘뿐이고 모두 한 Graphics에 그린다
+ */
+export const ELEMENT_FX = {
+  emberEveryMs: 140, emberRisePx: 9, emberAlpha: 0.85,
+  frostAlpha: 0.55,
+  arcMs: 160, arcJitterPx: 4,
+  burstMs: 260, shieldMs: 420,
+  afterimageMs: 120, afterimageAlpha: 0.45,
+  damageTint: 0.4, // 피해 숫자(보통 글자)를 속성 색 쪽으로 섞는 비율. 강타 노랑·보스 주황은 그대로
+};
 
 export const vfxColor = (kind, element) => ELEMENT_COLORS[element] ?? NEUTRAL_VFX[kind];
+
+/** 흰색 글자를 속성 색 쪽으로 k만큼 섞은 CSS 색 (물리·속성 없음은 null) */
+export function damageTintCss(element, k = ELEMENT_FX.damageTint) {
+  const c = ELEMENT_COLORS[element];
+  if (c == null) return null;
+  const mix = (sh) => Math.round(255 + (((c >> sh) & 0xff) - 255) * k);
+  return `#${[16, 8, 0].map((sh) => mix(sh).toString(16).padStart(2, '0')).join('')}`;
+}
 
 export const toWorld = (cell) => (cell + 0.5) * TILE;
 export const toCell = (world) => world / TILE - 0.5;
@@ -217,7 +247,11 @@ export const ABYSS_VIEW = {
   monsterScale: 1.2,
   bossScale: 2.2,
   telegraph: 0xff3b1f,
-  elements: { neutral: 0xffe08a, fire: 0xff7a3d, earth: 0xd9a066, arcane: 0xb57bff, void: 0x9d6bff, lightning: 0x9fe8ff },
+  // 6B 5속성 색 + 옛 id(몬스터 탄 등에서 남은 것) 호환
+  elements: {
+    physical: ELEMENT_HEX.physical, fire: ELEMENT_HEX.fire, ice: ELEMENT_HEX.ice, lightning: ELEMENT_HEX.lightning2, abyss: ELEMENT_HEX.abyss,
+    neutral: 0xffe08a, earth: 0xd9a066, arcane: 0xb57bff, void: 0x9d6bff,
+  },
   // 6A 스킬 확장팩 연출. [무기] 스킬은 장착 무기 종류 → 도구 도트, 희귀도 → RARITY_VIEW 색 (미장착이면 곡괭이·무색)
   skills6a: {
     weaponTool: { rustyPick: 'pickaxe', minerDrill: 'pickaxe', boneBlade: 'sword', emberStaff: 'mage', quakeMaul: 'hammer', crystalSpear: 'sword', voidEdge: 'sword' },
@@ -268,8 +302,10 @@ export const ABYSS_VIEW = {
   pets: { scale: 0.85, aura: 0x5fffd0, auraAlpha: 0.32, auraScale: 1.25, downAlpha: 0.35, shotScale: 1.3, bar: 0x5fffd0 },
   // 5C 초음파 박쥐 펄스: 퍼지는 고리와 드러난 위치 표시 색
   // 5B 핫픽스: 채굴 대상 4모서리 조준 브래킷 (맥동), 가상 조이스틱 데드존(반경 비율)
-  mineBracket: { color: 0xffd23f, inner: 0x5fffe0, arm: 7, thick: 3, pulseMs: 520, pulsePx: 1.5, alpha: 0.95 },
-  stickDeadzone: 0.18,
+  // 6B: 얇은 반투명 픽셀 코너 가이드. 대상 칸이 바뀌면 followMs 동안 미끄러지듯 따라간다
+  mineBracket: { color: 0xfff0b0, shadow: 0x000000, arm: 5, thick: 1, pulseMs: 640, pulsePx: 1, alpha: 0.6, followMs: 70, fadeMs: 90 },
+  stickDeadzone: 0.1,
+  actionDedupMs: 180, // 6B: 같은 동작이 다른 입력 경로(키보드·버튼 접근성 click)로 이 시간 안에 또 오면 무시
   board: { dragPx: 6, shakeMs: 420 }, // 6소켓 보드: 이만큼 끌면 드래그, 거부 흔들기 길이
   pulse: { ring: 0xb9a6ff, marks: { chest: 0xffd23f, vein: 0x5fe8ff, merchant: 0x7fe3b0, portal: 0xd28cff, exit: 0xffd23f, retreat: 0x5fb8ff } },
   captureBanner: 0x5fffd0,

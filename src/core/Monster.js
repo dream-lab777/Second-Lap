@@ -14,6 +14,11 @@ export class Monster extends Mover {
     this.cooldown = rng() * def.attackIntervalSec;
     this.slowLeft = 0;
     this.slowMul = 1;
+    // 6B 5속성 상태: 화상 { left, dps, tickSec, tickLeft, attacker }, 빙결 감속(이동·공격 속도 배율)
+    this.burn = null;
+    this.chillLeft = 0;
+    this.chillMove = 1;
+    this.chillAtk = 1;
     this.stunLeft = 0; // [충격파 강화] 기절 남은 시간
     this.stunGuard = 0; // 다시 기절하지 않는 남은 시간
     this.groggyLeft = 0; // 토벌전 그로기 남은 시간 (동력 수정을 모두 부쉈을 때)
@@ -21,7 +26,14 @@ export class Monster extends Mover {
   }
 
   get speed() {
-    return this.def.speed * this.speedMul * (this.slowLeft > 0 ? this.slowMul : 1);
+    return this.def.speed * this.speedMul * (this.slowLeft > 0 ? this.slowMul : 1) * (this.chillLeft > 0 ? this.chillMove : 1);
+  }
+
+  /** 6B 빙결 감속 (다시 맞으면 시간을 새로 쓴다) */
+  chill({ sec, moveMul, attackSpeedMul }) {
+    this.chillLeft = sec;
+    this.chillMove = moveMul;
+    this.chillAtk = attackSpeedMul;
   }
 
   slow({ mul, sec }) {

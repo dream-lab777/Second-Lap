@@ -4,6 +4,7 @@
 // - 액티브 1개: 나머지 5칸의 보조 룬이 모두 Q에 연결
 // - 액티브 2개: 1~3번 소켓은 Q, 4~6번 소켓은 E. 두 액티브는 서로 다른 쪽에 있어야 한다
 // - 액티브 3개째는 넣을 수 없다
+import { skillElement } from '../elementEffects.js';
 import { ABYSS_GEMS, SKILL_BOARD, SKILL_RUNEWORDS, ABYSS_SKILL_LIMITS } from '../../data/abyssSkills.js';
 import { ABYSS_GEM_LEVEL } from '../../data/abyssBalance.js';
 
@@ -148,7 +149,8 @@ export function buildSkill(link, classDef, stats) {
   return {
     slot: link.slot, gemId: def.id, uid: link.active.uid, level: link.active.level,
     name: runeword ? runeword.name : def.name, runeword: runeword?.id ?? null,
-    tags: def.tags, shape: def.shape, element: runeword?.element ?? def.element, sound: def.sound,
+    // 6B: 5속성. [무기] 스킬('weapon')은 장착 무기 속성, 룬워드는 액티브 속성을 따른다
+    tags: def.tags, shape: def.shape, element: skillElement(def.id, stats.weaponElement), sound: def.sound,
     weapon: !!def.weapon, inert,
     damage: stats.atk * def.damage * levelMul * (acc.damageMul ?? 1) * gearMul,
     blockDamage: stats.mining * def.blockDamage * levelMul * (acc.blockMul ?? 1) * (acc.damageMul ?? 1),

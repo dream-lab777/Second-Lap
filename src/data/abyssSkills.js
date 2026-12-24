@@ -12,6 +12,7 @@
 //      meteor: 운석 낙하 (range, delayMs, radius, burn { ms, tickMs, ratio })
 // 공통: damage(공격력 배율), blockDamage(채굴력 배율), cooldownMs, blockRadius(함께 때리는 타일 반경), slow
 // weapon: true면 [무기] 스킬. 장착한 심연 무기의 도트와 희귀도 색을 그대로 쓴다 (미장착이면 곡괭이)
+// element(6B): 5속성 id. 'weapon'이면 장착 심연 무기의 속성을 이어받는다 (미장착이면 물리). 룬워드는 액티브 속성을 따른다
 //
 // 보조 mods (이름이 Mul이면 곱하고 젬 레벨만큼 강해지고, Add면 더한다. 그 밖의 이름은 큰 값을 쓴다)
 //   blockMul, radiusMul, cooldownMul, damageMul, projectilesAdd, explodeRadiusAdd, chainAdd, echo(두 번째 시전 피해 비율)
@@ -25,7 +26,7 @@ export const ABYSS_GEMS = {
     id: 'heavyStrike', kind: 'active', name: '강타 채굴', tags: ['melee', 'area'],
     desc: '앞쪽 부채꼴을 크게 내리친다',
     shape: 'cone', range: 2.4, arc: 100, damage: 2.2, blockDamage: 2.6, cooldownMs: 3000, blockRadius: 0,
-    element: 'neutral', sound: 'hitHammer',
+    element: 'physical', sound: 'hitHammer',
   },
   fireball: {
     id: 'fireball', kind: 'active', name: '화염구', tags: ['projectile', 'magic'],
@@ -37,13 +38,13 @@ export const ABYSS_GEMS = {
     id: 'earthSlam', kind: 'active', name: '대지 강타', tags: ['melee', 'area', 'quake'],
     desc: '둘레를 내리쳐 적을 느리게 한다',
     shape: 'circle', radius: 2.2, damage: 1.9, blockDamage: 2, cooldownMs: 5000, blockRadius: 0,
-    slow: { mul: 0.55, ms: 2200 }, element: 'earth', sound: 'thud',
+    slow: { mul: 0.55, ms: 2200 }, element: 'physical', sound: 'thud',
   },
   spinSlash: {
     id: 'spinSlash', kind: 'active', name: '회전 베기', tags: ['melee', 'slash'],
     desc: '제자리에서 세 번 휘몰아 벤다',
     shape: 'spin', radius: 1.8, hits: 3, hitGapMs: 110, damage: 0.9, blockDamage: 0.8, cooldownMs: 4000,
-    element: 'neutral', sound: 'hitSword',
+    element: 'physical', sound: 'hitSword',
   },
 
   miningFocus: { id: 'miningFocus', kind: 'support', name: '채굴 특화', desc: '타일 피해 +80%', mods: { blockMul: 1.8 } },
@@ -56,25 +57,25 @@ export const ABYSS_GEMS = {
     id: 'weaponClone', since: 6, kind: 'active', name: '무기 분신술', tags: ['summon', 'weapon', 'duration'], weapon: true,
     desc: '장착 무기의 환영 2자루가 7초 동안 주변 적과 암반을 쫓아 친다',
     shape: 'clone', count: 2, durationMs: 7000, hitEveryMs: 550, seekRadius: 4,
-    damage: 0.85, blockDamage: 1, cooldownMs: 8000, element: 'neutral', sound: 'hitSword',
+    damage: 0.85, blockDamage: 1, cooldownMs: 8000, element: 'weapon', sound: 'hitSword',
   },
   flickerStrike: {
     id: 'flickerStrike', since: 6, kind: 'active', name: '점멸 난타', tags: ['melee', 'movement', 'weapon'], weapon: true,
     desc: '6칸 안 가장 가까운 적이나 드러난 암반으로 순간이동해 강타. 한 방에 쓰러뜨리면 다음 대상으로 연쇄',
     shape: 'flicker', seekRadius: 6, chains: 5, chainGapMs: 80,
-    damage: 2.1, blockDamage: 2.4, cooldownMs: 3200, element: 'neutral', sound: 'flicker',
+    damage: 2.1, blockDamage: 2.4, cooldownMs: 3200, element: 'weapon', sound: 'flicker',
   },
   weaponThrow: {
     id: 'weaponThrow', since: 6, kind: 'active', name: '무기 투척', tags: ['projectile', 'weapon'], weapon: true,
     desc: '장착 무기를 돌려 던진다. 2번 관통하고 끝에서 0.35초 제자리 회전',
     shape: 'throw', range: 6.5, speed: 10, pierce: 2, projectiles: 1, spinMs: 350, spinHitEveryMs: 120,
-    damage: 1.5, blockDamage: 1.7, cooldownMs: 1800, element: 'neutral', sound: 'whirl',
+    damage: 1.5, blockDamage: 1.7, cooldownMs: 1800, element: 'weapon', sound: 'whirl',
   },
   orbitSaw: {
     id: 'orbitSaw', since: 6, kind: 'active', name: '회전 톱날', tags: ['summon', 'weapon', 'area'], weapon: true,
     desc: '둘레 1.9칸을 도는 칼날 2개가 6초 동안 닿는 적과 벽을 연달아 깎는다',
     shape: 'orbit', count: 2, durationMs: 6000, orbitRadius: 1.9, hitEveryMs: 350, spinSpeed: 4.2,
-    damage: 0.65, blockDamage: 0.85, cooldownMs: 7000, element: 'neutral', sound: 'whirl',
+    damage: 0.65, blockDamage: 0.85, cooldownMs: 7000, element: 'weapon', sound: 'whirl',
   },
   chainLightning: {
     id: 'chainLightning', since: 6, kind: 'active', name: '연쇄 번개', tags: ['magic', 'chain'],
@@ -177,62 +178,62 @@ export const SKILL_RUNEWORDS = {
   meteorBarrage: {
     id: 'meteorBarrage', name: '유성 폭격', active: 'fireball', supports: ['multiProjectile', 'blastWave'],
     desc: '화염구가 유성이 되어 쏟아진다',
-    mods: { damageMul: 1.5, explodeRadiusAdd: 1, projectilesAdd: 1 }, element: 'fire',
+    mods: { damageMul: 1.5, explodeRadiusAdd: 1, projectilesAdd: 1 },
   },
   earthCollapse: {
     id: 'earthCollapse', name: '대지 붕괴', active: 'earthSlam', supports: ['widerArea', 'miningFocus'],
     desc: '대지 강타가 둘레 땅을 통째로 무너뜨린다',
-    mods: { blockMul: 2, blockRadiusAdd: 2, radiusMul: 1.2 }, element: 'earth',
+    mods: { blockMul: 2, blockRadiusAdd: 2, radiusMul: 1.2 },
   },
   bladeStorm: {
     id: 'bladeStorm', name: '칼날 폭풍', active: 'spinSlash', supports: ['echo', 'quickCast'],
     desc: '회전 베기가 끊이지 않는 칼날 폭풍이 된다',
-    mods: { damageMul: 1.3, hitsAdd: 2, cooldownMul: 0.85 }, element: 'neutral',
+    mods: { damageMul: 1.3, hitsAdd: 2, cooldownMul: 0.85 },
   },
   // ── 6A 숨은 룬워드 9종 (모두 액티브 1 + 보조 2라 Q/E 3+3 양쪽에서 동시에 깨어날 수 있다) ──
   thousandBlades: {
     id: 'thousandBlades', name: '천검진', active: 'weaponClone', supports: ['autoTrigger', 'extraSummon'],
     desc: '분신이 한 자루 더 나오고 공격·채굴 속도 +30%. 황금 검기 궤적',
-    mods: { summonAdd: 1, summonRateMul: 1.3, trail: 1 }, element: 'neutral',
+    mods: { summonAdd: 1, summonRateMul: 1.3, trail: 1 },
   },
   flashRush: {
     id: 'flashRush', name: '섬광 쇄도', active: 'flickerStrike', supports: ['shatterBlast', 'chainHop'],
     desc: '점멸 강타 피해 +40%. 연쇄마다 이동·공격 속도 +6% (2초, 최대 5중첩)',
-    mods: { damageMul: 1.4, hasteStack: 0.06, hasteMs: 2000, hasteMax: 5 }, element: 'neutral',
+    mods: { damageMul: 1.4, hasteStack: 0.06, hasteMs: 2000, hasteMax: 5 },
   },
   weaponStorm: {
     id: 'weaponStorm', name: '무기 폭풍', active: 'weaponThrow', supports: ['forkSplit', 'returnBoomerang'],
     desc: '분열한 무기까지 모두 돌아오고, 돌아오는 길은 끝없이 관통한다',
-    mods: { forkBoomerang: 1, returnPierceAll: 1 }, element: 'neutral',
+    mods: { forkBoomerang: 1, returnPierceAll: 1 },
   },
   endlessSaw: {
     id: 'endlessSaw', name: '무한 톱날진', active: 'orbitSaw', supports: ['extraSummon', 'widerArea'],
     desc: '안쪽·바깥쪽 2중 고리로 돌고, 닿으면 밀쳐 내며 채굴 피해 +30%',
-    mods: { orbitRings: 2, knockback: 0.5, blockMul: 1.3 }, element: 'neutral',
+    mods: { orbitRings: 2, knockback: 0.5, blockMul: 1.3 },
   },
   thunderGod: {
     id: 'thunderGod', name: '뇌신 강림', active: 'chainLightning', supports: ['chainBounce', 'echo'],
     desc: '연쇄 +4회, 마지막 대상 자리에 반경 1.8칸 낙뢰 폭발',
-    mods: { chainAdd: 4, finalStrikeRadius: 1.8, finalStrikeDamage: 1.5 }, element: 'lightning',
+    mods: { chainAdd: 4, finalStrikeRadius: 1.8, finalStrikeDamage: 1.5 },
   },
   doomMeteor: {
     id: 'doomMeteor', name: '종말의 운석', active: 'meteorDrop', supports: ['blastWave', 'vortexPull'],
     desc: '예고 0.45초 동안 둘레 적을 세게 빨아들이고 낙하 피해 +35%',
-    mods: { damageMul: 1.35, warnPullRadius: 4.5 }, element: 'fire',
+    mods: { damageMul: 1.35, warnPullRadius: 4.5 },
   },
   supernova: {
     id: 'supernova', name: '초신성 탄막', active: 'fireball', supports: ['novaCast', 'forkSplit'],
     desc: '방사한 화염구가 갈라질 때도 그 자리에 반경 1칸 작은 폭발',
-    mods: { forkExplode: 1 }, element: 'fire',
+    mods: { forkExplode: 1 },
   },
   dimensionDrill: {
     id: 'dimensionDrill', name: '차원 천공기', active: 'heavyStrike', supports: ['miningFocus', 'shatterBlast'],
     desc: '앞으로 6칸 직선 광선이 암반을 꿰뚫고, 특수 광맥 추가 드롭 +15%',
-    mods: { beamLength: 6, veinBonus: 0.15 }, element: 'neutral',
+    mods: { beamLength: 6, veinBonus: 0.15 },
   },
   phantomDance: {
     id: 'phantomDance', name: '유령 검무', active: 'weaponClone', supports: ['chainBounce', 'returnBoomerang'],
     desc: '분신이 칠 때마다 둘레 적에게 유도 검기를 쏘고, 검기는 영웅에게 돌아오며 한 번 더 친다',
-    mods: { seeker: 1 }, element: 'neutral',
+    mods: { seeker: 1 },
   },
 };

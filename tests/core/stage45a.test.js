@@ -13,6 +13,10 @@ import { TURRETS } from '../../src/data/turrets.js';
 import { RAIDS, SILHOUETTE_CYCLE, CORE_HINT } from '../../src/data/stages.js';
 import { BLOCK_TYPES, RARITIES, TICK_MS } from '../../src/data/balance.js';
 import { gridFrom, tickUntil } from './helpers.js';
+import { ELEMENTS } from '../../src/data/elements.js';
+
+// 6B: 무기를 끼지 않은 소인은 물리 속성 → 외피·중층 블록 채굴 ×1.12
+const ROCK = ELEMENTS.physical.rockMineMul;
 
 const { pickaxe, sword, mage, hammer } = WEAPONS;
 const LASER = TURRETS.laser;
@@ -214,7 +218,7 @@ describe('레이저 포탑', () => {
     const material = state.stage.theme.material;
     expect(state.loot[material]).toBeGreaterThanOrEqual(1);
     expect(state.loot[material]).toBeLessThanOrEqual(2);
-    expect(state.grid.blockAt(2, 2).hp).toBe(BLOCK_TYPES.rock.hp - LASER.burst.damage);
+    expect(state.grid.blockAt(2, 2).hp).toBeCloseTo(BLOCK_TYPES.rock.hp - LASER.burst.damage * ROCK);
     expect(state.turrets).toHaveLength(1); // 다음 틱에 목록에서 빠진다
     state.tick();
     expect(state.turrets).toHaveLength(0);
@@ -443,7 +447,8 @@ describe('피해 숫자 이벤트', () => {
     const unit = state._spawn(pickaxe, 1, 2, 3);
     state._attack(unit, state.grid.blockAt(2, 2));
     const [e] = eventsOf(state, 'damage');
-    expect(e).toMatchObject({ x: 2, y: 2, amount: unit.stats.blockDamage, strong: false, heavy: false });
+    expect(e).toMatchObject({ x: 2, y: 2, strong: false, heavy: false, element: 'physical' });
+    expect(e.amount).toBeCloseTo(unit.stats.blockDamage * ROCK);
     const epic = state._spawn(pickaxe, 3, 2, 1);
     state._attack(epic, state.grid.blockAt(2, 2));
     expect(eventsOf(state, 'damage')[0].strong).toBe(true);

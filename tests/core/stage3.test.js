@@ -17,6 +17,11 @@ import { THEMES, STAGES } from '../../src/data/stages.js';
 import { BLOCK_TYPES, SUMMON, PASSIVE_SHARDS_PER_SEC, STAT_LIMITS } from '../../src/data/balance.js';
 import { SoundThrottle } from '../../src/view/SoundThrottle.js';
 import { gridFrom, tickUntil } from './helpers.js';
+import { ELEMENTS } from '../../src/data/elements.js';
+
+// 6B: 무기를 끼지 않은 소인은 물리 속성 → 피해 ×1.08, 외피·중층 블록 채굴 ×1.12 더
+const P = ELEMENTS.physical.damageMul;
+const ROCK = ELEMENTS.physical.rockMineMul;
 
 const only = (weapon, count = 1) => [{ weapon, count }];
 const EMPTY = Array(9).fill('.........');
@@ -278,7 +283,7 @@ describe('유물 20종과 등급', () => {
   it('등급이 다른 같은 유물도 모두 합쳐진다', () => {
     const relics = [{ id: 'diamondEdge', star: 1 }, { id: 'diamondEdge', star: 5 }];
     const { blockDamage } = calcUnitStats({ weapon: WEAPONS.pickaxe, relics });
-    expect(blockDamage).toBeCloseTo(WEAPONS.pickaxe.blockDamage + 2 * (RELIC_STARS.scale[0] + RELIC_STARS.scale[4]));
+    expect(blockDamage).toBeCloseTo((WEAPONS.pickaxe.blockDamage + 2 * (RELIC_STARS.scale[0] + RELIC_STARS.scale[4])) * P);
   });
 
   it('등급 확률은 합이 1이고, 스테이지와 뽑은 수가 늘면 높은 등급이 조금씩 늘어난다', () => {
@@ -320,7 +325,7 @@ describe('유물 20종과 등급', () => {
     state._damageBlock(2, 1, 100, hit);
     state._damageBlock(1, 1, 5, hit);
     expect(grid.blockAt(2, 1).maxHp - grid.blockAt(2, 1).hp).toBeCloseTo(130);
-    expect(grid.blockAt(1, 1).maxHp - grid.blockAt(1, 1).hp).toBe(5);
+    expect(grid.blockAt(1, 1).maxHp - grid.blockAt(1, 1).hp).toBeCloseTo(5 * ROCK); // 외피는 물리 채굴 보너스만
   });
 
   it('소환 비용 할인이 실제 소환에 적용된다', () => {

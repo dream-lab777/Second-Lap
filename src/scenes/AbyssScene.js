@@ -67,8 +67,8 @@ export class AbyssScene extends Phaser.Scene {
         this.stick = { x, y };
         if (x || y) this.state.applyCommand(aimHero(x, y));
       },
-      onSkill: (slot) => this.state.applyCommand(castSkill(slot)),
-      onDash: () => this.state.applyCommand(dash()),
+      onSkill: (slot) => !this.paused && this.state.applyCommand(castSkill(slot)),
+      onDash: () => !this.paused && this.state.applyCommand(dash()),
       onReturn: () => this.state.applyCommand(returnToHub()),
       onAllocate: (stat, amount) => {
         const r = this.state.applyCommand(allocateInRun(stat, amount));
@@ -76,7 +76,10 @@ export class AbyssScene extends Phaser.Scene {
       },
       onPause: (on) => {
         this.paused = on;
-        if (on) this.state.applyCommand(holdAttack(false));
+        if (on) {
+          this.mouseHeld = false;
+          this.state.applyCommand(holdAttack(false));
+        }
         this.state.applyCommand(holdAutoCast(on)); // 6A: 창이 열려 있으면 자동 영창도 쉰다
       },
       onToggleMute: () => {
@@ -86,7 +89,7 @@ export class AbyssScene extends Phaser.Scene {
         return muted;
       },
       onToHub: () => this.scene.start('LobbyScene', { tab: 'abyss' }),
-      onInteract: () => this._interact(),
+      onInteract: () => !this.paused && this._interact(),
       onEnterPortal: () => {
         const r = this.state.applyCommand(enterPortal());
         if (!r.ok) this.hud.toast(r.reason);
@@ -157,23 +160,29 @@ export class AbyssScene extends Phaser.Scene {
       if (e.repeat && key !== 'SPACE') return;
       fn();
     });
-    when('Q', () => !this.paused && this.state.applyCommand(castSkill('q')));
-    when('E', () => !this.paused && this.state.applyCommand(castSkill('e')));
-    when('SPACE', () => !this.paused && this.state.applyCommand(dash()));
+    // 6B: 키보드도 HUD의 같은 문(fireAction)을 지나 버튼 접근성 click과 두 번 나가지 않는다
+    when('Q', () => !this.paused && this.hud.fireAction('q', 'key'));
+    when('E', () => !this.paused && this.hud.fireAction('e', 'key'));
+    when('SPACE', () => !this.paused && this.hud.fireAction('dash', 'key'));
     when('M', () => this.hud.toggleModal('map'));
     when('TAB', () => this.hud.toggleModal('panel'));
     when('ESC', () => this.hud.closeModal());
-    when('F', () => !this.paused && this._interact());
+    when('F', () => !this.paused && this.hud.fireAction('interact', 'key'));
+    // 마우스 조준·채굴은 캔버스 위 마우스 포인터만 따른다 (6B: 손가락·HUD 버튼 이벤트가 덮어쓰지 않게)
+    const onCanvas = (p) => !p.wasTouch && p === this.input.mousePointer && p.event?.target === this.game.canvas;
     this.input.on('pointermove', (p) => {
-      if (!p.wasTouch) this.mouse = true;
+      if (onCanvas(p)) this.mouse = true;
     });
     this.input.on('pointerdown', (p) => {
-      if (p.wasTouch || this.paused) return;
+      if (!onCanvas(p) || this.paused || !p.leftButtonDown()) return;
       this.mouse = true;
+      this.mouseHeld = true;
       this.state.applyCommand(holdAttack(true));
     });
     this.input.on('pointerup', (p) => {
-      if (!p.wasTouch) this.state.applyCommand(holdAttack(false));
+      if (p.wasTouch || p !== this.input.mousePointer || !this.mouseHeld || p.leftButtonDown()) return;
+      this.mouseHeld = false;
+      this.state.applyCommand(holdAttack(false));
     });
   }
 
@@ -191,10 +200,10 @@ export class AbyssScene extends Phaser.Scene {
       if (!this.mouse && (mx || my)) this.state.applyCommand(aimHero(mx, my));
     }
     if (this.mouse) {
-      const p = this.input.activePointer;
+      const p = this.input.mousePointer; // activePointer는 여러 손가락 중 마지막 것일 수 있다
       const { x, y } = this.cameras.main.getWorldPoint(p.x, p.y);
       const h = this.state.hero;
-      this.state.applyCommand(aimHero(toCell(x) - h.x, toCell(y) - h.y));
+      this.state.applyCommand(aimHero(toCell(x) - h.x, toCell(y) - h.y, true));
     }
   }
 
@@ -208,6 +217,9 @@ export class AbyssScene extends Phaser.Scene {
     this._playEvents(this.state.drainEvents());
     this.world.update(time, delta);
     this.vfx.update(delta);
+    this.vfx.drawStatus(this.state.monsters.filter((m) => !m.dead && (m.burn || m.chillMs > 0)).map((m) => ({
+      x: m.x, y: m.y, burning: !!m.burn, chilled: m.chillMs > 0, size: m.radius,
+    })));
     this.damageNumbers.update(delta);
     this._follow(ABYSS_VIEW.cameraLerp);
     this.hud.update(this.state);
@@ -267,15 +279,26 @@ export class AbyssScene extends Phaser.Scene {
         case 'heroAttack':
           this.world.heroSwing(e);
           if (e.kind === 'quake') {
-            this.vfx.strike({ weaponId: 'hammer', x: e.tx, y: e.ty, fromX: e.x, fromY: e.y, vfxTier: 2, splash: 1 });
+            this.vfx.strike({ weaponId: 'hammer', x: e.tx, y: e.ty, fromX: e.x, fromY: e.y, vfxTier: 2, splash: 1, vfxElement: e.element });
             this.sfx.play('hitHammer');
           } else if (e.kind === 'bolt') this.sfx.play('hitMage');
           break;
         case 'tileHit':
           this.effects.chip({ type: 'rock', x: e.x, y: e.y }, hero.x, hero.y);
-          if (this.state.classDef.basic.kind === 'melee') this.vfx.strike({ weaponId: body, x: e.x, y: e.y, fromX: hero.x, fromY: hero.y, vfxTier: 1 });
+          if (this.state.classDef.basic.kind === 'melee') this.vfx.strike({ weaponId: body, x: e.x, y: e.y, fromX: hero.x, fromY: hero.y, vfxTier: 1, vfxElement: this.state.stats.basicElement });
           this.sfx.play(HIT_SOUND[body] ?? 'hitPickaxe');
           this.world.tileChanged();
+          break;
+        // ── 6B 5속성 ──
+        case 'elementBurst':
+          this.vfx.elementBurst(e);
+          this.sfx.play('hitMage');
+          break;
+        case 'elementArc':
+          this.vfx.elementArc(e);
+          break;
+        case 'elementShield':
+          this.vfx.elementShield(e);
           break;
         case 'tileBroken':
           this.effects.pop(TILE_POP[e.code] ?? 'rock', e.x, e.y, TILE_POP[e.code] ? 18 : 9);
@@ -283,10 +306,10 @@ export class AbyssScene extends Phaser.Scene {
           break;
         case 'monsterHit':
           this.world.monsterHit(e.uid);
-          this.damageNumbers.add({ key: `m${e.uid}`, x: e.x, y: e.y, amount: e.amount, strong: e.boss, heavy: false });
+          this.damageNumbers.add({ key: `m${e.uid}`, x: e.x, y: e.y, amount: e.amount, strong: e.boss, heavy: false, element: e.element });
           if (e.pet) break; // 펫 타격은 petAttack에서 가볍게 연출한다
-          if (this.state.classDef.basic.kind === 'melee' && !e.element) {
-            this.vfx.strike({ weaponId: body === 'pickaxe' ? 'pickaxe' : 'sword', x: e.x, y: e.y, fromX: e.fromX, fromY: e.fromY, onMonster: true, vfxTier: 1 });
+          if (this.state.classDef.basic.kind === 'melee' && !e.skill && !e.proc && !e.dot) {
+            this.vfx.strike({ weaponId: body === 'pickaxe' ? 'pickaxe' : 'sword', x: e.x, y: e.y, fromX: e.fromX, fromY: e.fromY, onMonster: true, vfxTier: 1, vfxElement: e.element });
           }
           this.sfx.play(HIT_SOUND[body] ?? 'hitSword');
           break;

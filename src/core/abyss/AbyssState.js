@@ -30,6 +30,10 @@ import { calculateCaptureChance } from './abyssProfile.js';
 import { recordCapture, addSummonCharge } from './abyssPets.js';
 import { buildPets, stepPets, tauntTarget, hurtPet, warpToHero } from './AbyssPet.js';
 import { ABYSS_SUMMON_CHARGES, ABYSS_PET_AI } from '../../data/abyssPets.js';
+import {
+  normalizeElement, flatDamageMul, rockMineMul, strongTargetMul, pierceShield, countHit, burnOf, chillOf, iceShieldOf,
+  FIRE_BURST, ICE_SHIELD, LIGHTNING_ARC,
+} from '../elementEffects.js';
 
 const DT = TICK_MS / 1000;
 const len = (x, y) => Math.hypot(x, y);
@@ -45,6 +49,9 @@ export function depthScale(perMeter, y) {
   const beyond = y >= S.beyondFrom ? S.beyondMul ** (Math.floor((y - S.beyondFrom) / S.beyondEvery) + 1) : 1;
   return (1 + y * perMeter) * beyond;
 }
+
+/** 6B 심연 속성의 '강적': 보스·히든 보스·제자리 구조물(반사 수정 같은 포탑류) */
+const isStrong = (m) => !!(m.boss || m.hidden || m.def?.stationary);
 
 export class AbyssState {
   /**
@@ -68,6 +75,8 @@ export class AbyssState {
     if (this.startAct > 1) this.map.clearArea(sx, sy, 1, 1);
 
     this.timeMs = 0;
+    this.elementHits = {}; // 6B: 속성별 적중 수 (화염 소폭발·빙결 보호막 주기)
+    this.iceShieldReadyMs = 0;
     this.events = [];
     this.monsters = [];
     this.projectiles = [];
@@ -101,10 +110,9 @@ export class AbyssState {
     this.autoCastHeld = false;
     this.warpMs = 0;
 
-    this.input = { mx: 0, my: 0, ax: 0, ay: 1, attack: false, skills: [], dash: false };
+    this.input = { mx: 0, my: 0, ax: 0, ay: 1, aimDist: 0, attack: false, skills: [], dash: false };
     /** 5B 핫픽스: 지금 스냅된 채굴 대상 칸 { tx, ty } | null (뷰가 조준 브래킷으로 그린다) */
     this.miningTarget = null;
-    this._mineLockAngle = null;
     this._refreshStats();
     this.hero = {
       x: sx, y: sy, prevX: sx, prevY: sy, radius: ABYSS_HERO.radius,
@@ -180,6 +188,8 @@ export class AbyssState {
       case AbyssCommandType.AIM: {
         const [ax, ay] = norm(cmd.dx || 0, cmd.dy || 0);
         if (ax || ay) [inp.ax, inp.ay] = [ax, ay];
+        // 6B: 마우스 조준은 커서까지 거리도 받아 커서가 가리키는 인접 블록을 먼저 캔다 (이동 방향 조준은 0)
+        inp.aimDist = cmd.cursor ? len(cmd.dx || 0, cmd.dy || 0) : 0;
         return { ok: true };
       }
       case AbyssCommandType.ATTACK:
@@ -334,10 +344,10 @@ export class AbyssState {
       vy = h.dashVy;
     } else {
       const speed = this.stats.moveSpeed * h.slowMul * this._hasteMul();
-      [vx, vy] = this._steer(inp.mx, inp.my);
-      vx *= speed;
-      vy *= speed;
-      this._laneAssist(vx, vy, speed);
+      // 6B: 입력 그대로 360° 자유 이동 (대각선은 _moveCircle이 벽을 타고 미끄러지게 한다). 입력이 없으면 즉시 정지
+      vx = inp.mx * speed;
+      vy = inp.my * speed;
+      this._cornerSlip(vx, vy, speed);
     }
     h.moving = vx !== 0 || vy !== 0;
     const blocked = this._moveCircle(h, vx * DT, vy * DT, false);
@@ -347,44 +357,31 @@ export class AbyssState {
   }
 
   /**
-   * 벽 슬라이딩 억제: 주축 정면이 막혔고 부축 입력이 작으면(손떨림·살짝 대각선)
-   * 부축 성분을 버려 옆 벽을 타고 미끄러지지 않게 한다. 입력이 없으면 그대로 0(관성 없음)
+   * 6B 코너 슬립: 정면이 막혔는데, 몸이 바로 옆(수직 방향) 열린 칸 쪽으로 조금 걸쳐 있으면
+   * 그 칸 중심 쪽으로 가볍게 비켜 준다. 정면이 열려 있거나 넓은 곳에서는 아무것도 하지 않는다
    */
-  _steer(mx, my) {
-    if (!mx || !my) return [mx, my];
+  _cornerSlip(vx, vy, speed) {
+    if (!vx && !vy) return;
     const h = this.hero;
-    const majorX = Math.abs(mx) >= Math.abs(my);
-    const major = majorX ? mx : my;
-    const minor = majorX ? my : mx;
-    if (Math.abs(minor) / Math.abs(major) >= ABYSS_CONTROL.slideMinRatio) return [mx, my];
-    const probe = ABYSS_CONTROL.slideProbe * Math.sign(major);
-    const ahead = majorX ? this._hitsSolid(h.x + probe, h.y, h.radius) : this._hitsSolid(h.x, h.y + probe, h.radius);
-    if (!ahead) return [mx, my];
-    const k = Math.hypot(mx, my);
-    return majorX ? [Math.sign(mx) * k, 0] : [0, Math.sign(my) * k];
-  }
-
-  /**
-   * 1칸 굴 중심 보정: 한 축으로 가는 중이면 수직 좌표를 칸 중심(정수)으로 부드럽게 당긴다.
-   * 가는 쪽 앞 칸 중심이 비어 있고 그 칸의 옆이 막혀 있을 때(좁은 굴·모서리)만 쓴다
-   */
-  _laneAssist(vx, vy, speed) {
-    if (!vx === !vy) return; // 정지 또는 대각선(꺾는 중)은 보정하지 않는다
-    const h = this.hero;
-    const alongX = vx !== 0;
-    const perp = alongX ? h.y : h.x;
-    const center = Math.round(perp);
-    const off = center - perp;
-    if (Math.abs(off) < 1e-3 || Math.abs(off) > ABYSS_CONTROL.laneAssistMax) return;
+    const C = ABYSS_CONTROL;
+    const alongX = Math.abs(vx) >= Math.abs(vy);
     const dir = Math.sign(alongX ? vx : vy);
-    const ax = alongX ? Math.round(h.x) + dir : center;
-    const ay = alongX ? center : Math.round(h.y) + dir;
-    if (this.map.isSolid(ax, ay)) return;
-    const narrow = alongX
-      ? this.map.isSolid(ax, ay - 1) || this.map.isSolid(ax, ay + 1)
-      : this.map.isSolid(ax - 1, ay) || this.map.isSolid(ax + 1, ay);
-    if (!narrow) return;
-    const step = Math.sign(off) * Math.min(Math.abs(off), speed * ABYSS_CONTROL.laneAssistMul * DT);
+    const probe = C.cornerProbe * dir;
+    if (!(alongX ? this._hitsSolid(h.x + probe, h.y, h.radius) : this._hitsSolid(h.x, h.y + probe, h.radius))) return;
+    const perp = alongX ? h.y : h.x;
+    const minor = alongX ? vy : vx;
+    const ahead = Math.round(alongX ? h.x : h.y) + dir;
+    let best = null;
+    for (const lane of [Math.round(perp), Math.round(perp) + Math.sign(perp - Math.round(perp) || 1), Math.round(perp) - Math.sign(perp - Math.round(perp) || 1)]) {
+      const off = lane - perp;
+      if (Math.abs(off) < 1e-3 || Math.abs(off) > C.cornerSlipMax) continue;
+      if (minor && Math.sign(minor) !== Math.sign(off)) continue; // 반대쪽으로 꺾는 중이면 끼어들지 않는다
+      const open = alongX ? !this.map.isSolid(ahead, lane) && !this.map.isSolid(Math.round(h.x), lane)
+        : !this.map.isSolid(lane, ahead) && !this.map.isSolid(lane, Math.round(h.y));
+      if (open && (!best || Math.abs(off) < Math.abs(best))) best = off;
+    }
+    if (best == null) return;
+    const step = Math.sign(best) * Math.min(Math.abs(best), speed * C.cornerSlipMul * DT);
     if (alongX) this._moveCircle(h, 0, step, false);
     else this._moveCircle(h, step, 0, false);
   }
@@ -446,46 +443,74 @@ export class AbyssState {
     const h = this.hero;
     const inp = this.input;
     if (inp.attack) return { dir: [inp.ax, inp.ay], aimed: true };
-    if ((inp.mx || inp.my) && (h.blocked?.x || h.blocked?.y)) return { dir: norm(inp.mx, inp.my), aimed: false };
+    // 6B: 벽에 밀고 있는지는 '막힘' 대신 정면 칸과 몸 사이 틈(mineContact)으로 본다 (자유 이동이라 살짝 미끄러져도 놓치지 않게)
+    if (inp.mx || inp.my) return { dir: norm(inp.mx, inp.my), aimed: false };
     return null;
   }
 
-  /** 의도 방향에서 가장 분명한 1칸 앞 암반: 주축 바로 옆 칸, 조준이면 조준선 위 칸도 본다 */
+  /**
+   * 의도 방향에서 캘 1칸 앞 암반.
+   * - 마우스(커서 거리가 있음): 커서가 가리키는 인접 블록이 손이 닿으면 그 블록, 아니면 조준선 위 첫 암반 (붓질 채굴)
+   * - 이동 방향·[공격] 버튼: 주축 바로 옆 칸, 조준이면 조준선 위 칸도 본다
+   */
   _snapMineTile(dir, aimed) {
     const h = this.hero;
     const cx = Math.round(h.x);
     const cy = Math.round(h.y);
+    const reach = ABYSS_COMBAT.mineReach;
+    const solidAt = (x, y) => (this.map.isSolid(x, y) ? (this.map.isBreakable(x, y) ? { tx: x, ty: y } : false) : null);
+    const dist = this.input.aimDist;
+    if (aimed && dist > 0) {
+      const x = Math.round(h.x + dir[0] * dist);
+      const y = Math.round(h.y + dir[1] * dist);
+      if (Math.max(Math.abs(x - cx), Math.abs(y - cy)) === 1 && len(x - h.x, y - h.y) <= reach + 0.45) {
+        const hit = solidAt(x, y);
+        if (hit) return hit;
+      }
+      for (const k of [0.6, 0.9, reach]) {
+        const hit = solidAt(Math.round(h.x + dir[0] * k), Math.round(h.y + dir[1] * k));
+        if (hit !== null) return hit || null;
+      }
+      return null;
+    }
     const majorX = Math.abs(dir[0]) >= Math.abs(dir[1]);
     const tx = cx + (majorX ? Math.sign(dir[0]) : 0);
     const ty = cy + (majorX ? 0 : Math.sign(dir[1]));
-    if (this.map.isSolid(tx, ty)) return this.map.isBreakable(tx, ty) ? { tx, ty } : null;
-    if (!aimed) return null;
-    for (const k of [0.6, 0.9, ABYSS_COMBAT.mineReach]) {
-      const x = Math.round(h.x + dir[0] * k);
-      const y = Math.round(h.y + dir[1] * k);
-      if (this.map.isSolid(x, y)) return this.map.isBreakable(x, y) ? { tx: x, ty: y } : null;
+    const front = solidAt(tx, ty);
+    if (!aimed) {
+      const gap = Math.abs(majorX ? tx - h.x : ty - h.y) - 0.5 - h.radius;
+      return front && gap <= ABYSS_CONTROL.mineContact ? front : null;
+    }
+    if (front !== null) return front || null;
+    for (const k of [0.6, 0.9, reach]) {
+      const hit = solidAt(Math.round(h.x + dir[0] * k), Math.round(h.y + dir[1] * k));
+      if (hit !== null) return hit || null;
     }
     return null;
   }
 
   /**
-   * 채굴 대상 스냅과 유지(Sticky Mining). 한번 캐기 시작한 암반은 방향을 60° 넘게 돌리거나
-   * 부서지거나 멀어지기 전까지 그대로 둔다. 뷰는 this.miningTarget을 읽어 조준 브래킷을 그린다
+   * 채굴 대상 (6B): 방향을 틀면 곧바로 그쪽 암반으로 넘어간다.
+   * 단 새 후보가 지금 대상보다 mineHysteresisDeg 이상 더 정면이 아니면(45° 대각선 경계 등) 지금 대상을 유지해 떨리지 않게 한다.
+   * 뷰는 this.miningTarget을 읽어 조준 브래킷을 그린다
    */
   _updateMiningTarget() {
     const intent = this._mineIntent();
     if (!intent || this.hero.dashMs > 0) {
       this.miningTarget = null;
-      this._mineLockAngle = null;
       return;
     }
-    const angle = Math.atan2(intent.dir[1], intent.dir[0]);
+    const h = this.hero;
+    const next = this._snapMineTile(intent.dir, intent.aimed);
     const cur = this.miningTarget;
-    if (cur && this.map.isBreakable(cur.tx, cur.ty)
-      && len(cur.tx - this.hero.x, cur.ty - this.hero.y) <= ABYSS_CONTROL.mineKeepReach
-      && angleDiff(angle, this._mineLockAngle) <= (ABYSS_CONTROL.mineTurnDeg * Math.PI) / 180) return;
-    this.miningTarget = this._snapMineTile(intent.dir, intent.aimed);
-    this._mineLockAngle = this.miningTarget ? angle : null;
+    if (next && cur && (next.tx !== cur.tx || next.ty !== cur.ty) && this.map.isBreakable(cur.tx, cur.ty)
+      && len(cur.tx - h.x, cur.ty - h.y) <= ABYSS_CONTROL.mineKeepReach) {
+      const angle = Math.atan2(intent.dir[1], intent.dir[0]);
+      const toCur = angleDiff(angle, Math.atan2(cur.ty - h.y, cur.tx - h.x));
+      const toNext = angleDiff(angle, Math.atan2(next.ty - h.y, next.tx - h.x));
+      if (toCur <= toNext + (ABYSS_CONTROL.mineHysteresisDeg * Math.PI) / 180) return;
+    }
+    this.miningTarget = next;
   }
 
   _nearestMonster(x, y, range, visibleOnly = true) {
@@ -516,12 +541,13 @@ export class AbyssState {
     if (Math.cos(angle) !== 0) h.facing = Math.cos(angle) > 0 ? 1 : -1;
     const dmg = this.stats.atk * basic.damageMul;
     const mine = this.stats.mining * basic.damageMul;
-    this.events.push({ type: 'heroAttack', kind: basic.kind, classId: this.classDef.id, x: h.x, y: h.y, tx, ty, angle, reach: basic.reach, arc: basic.arc ?? 0, element: basic.element });
+    const element = this.stats.basicElement; // 6B: 장착 무기 속성 (공허파괴자는 심연 고정)
+    this.events.push({ type: 'heroAttack', kind: basic.kind, classId: this.classDef.id, x: h.x, y: h.y, tx, ty, angle, reach: basic.reach, arc: basic.arc ?? 0, element });
 
     if (basic.kind === 'bolt') {
       this._spawnHeroProjectile({
         x: h.x, y: h.y, angle, speed: basic.speed, range: basic.reach + 0.5, damage: dmg, blockDamage: mine,
-        pierce: 0, explodeRadius: 0, chain: 0, element: basic.element, gemId: 'basic', radius: 0.3,
+        pierce: 0, explodeRadius: 0, chain: 0, element, gemId: 'basic', radius: 0.3,
       });
       return;
     }
@@ -529,12 +555,13 @@ export class AbyssState {
       const cx = target ? Math.round(target.x) : tile.x;
       const cy = target ? Math.round(target.y) : tile.y;
       for (const m of [...this.monsters]) {
-        if (len(m.x - cx, m.y - cy) <= basic.blockRadius + 0.6 + m.radius) this._hitMonster(m, dmg, h.x, h.y);
+        if (len(m.x - cx, m.y - cy) <= basic.blockRadius + 0.6 + m.radius) this._hitMonster(m, dmg, h.x, h.y, { element });
       }
       for (let y = cy - basic.blockRadius; y <= cy + basic.blockRadius; y++) {
-        for (let x = cx - basic.blockRadius; x <= cx + basic.blockRadius; x++) this._hitTile(x, y, mine);
+        for (let x = cx - basic.blockRadius; x <= cx + basic.blockRadius; x++) this._hitTile(x, y, mine, null, element);
       }
-      this.events.push({ type: 'quake', x: cx, y: cy, radius: basic.blockRadius + 0.5, element: basic.element });
+      if (!target) this._elementTileProc(cx, cy, element);
+      this.events.push({ type: 'quake', x: cx, y: cy, radius: basic.blockRadius + 0.5, element });
       return;
     }
     // 근접: 조준 방향 부채꼴 안의 적을 모두, 없으면 타일 하나
@@ -544,10 +571,11 @@ export class AbyssState {
         const d = len(m.x - h.x, m.y - h.y) - m.radius;
         if (d > basic.reach) continue;
         if (m !== target && angleDiff(Math.atan2(m.y - h.y, m.x - h.x), angle) > half) continue;
-        this._hitMonster(m, dmg, h.x, h.y);
+        this._hitMonster(m, dmg, h.x, h.y, { element });
       }
     } else {
-      this._hitTile(tile.x, tile.y, mine);
+      this._hitTile(tile.x, tile.y, mine, null, element);
+      this._elementTileProc(tile.x, tile.y, element);
     }
   }
 
@@ -568,8 +596,12 @@ export class AbyssState {
    * 타일에 채굴 피해. 부서지면 경험치와 광맥 드롭
    * @param src 6A 스킬(있으면): 파쇄 충격(한 방에 부수면 둘레 폭발), 차원 천공기 광맥 추가 드롭
    */
-  _hitTile(x, y, amount, src = null) {
+  _hitTile(x, y, amount, src = null, element = null) {
     const full = src?.shatter && this.map.isBreakable(x, y) && this.map.hpAt(x, y) >= this.map.maxHpOf(this.map.get(x, y), y);
+    // 6B 5속성: 물리는 피해 +8%, 일반·단단한 암석은 +12% 더 (상성 없음)
+    const el = normalizeElement(element ?? src?.element ?? this.stats.basicElement);
+    const code = this.map.get(x, y);
+    amount *= flatDamageMul(el) * (code === T.rock || code === T.hard ? rockMineMul(el) : 1);
     const r = this.map.damage(x, y, amount);
     if (!r) return null;
     this.events.push({ type: r.broken ? 'tileBroken' : 'tileHit', x, y, code: r.code, amount, skill: !!src });
@@ -652,10 +684,14 @@ export class AbyssState {
   _hitMonster(m, amount, fromX, fromY, opts = {}) {
     if (m.dead) return null;
     const full = m.hp >= m.maxHp;
+    // 6B 5속성 (영웅 쪽 속성만. 펫 탄처럼 5속성이 아닌 것은 null → 특징 없음)
+    const el = opts.pet ? null : normalizeElement(opts.element ?? this.stats.basicElement);
+    const base = amount;
+    amount *= flatDamageMul(el) * strongTargetMul(el, isStrong(m));
     if (m.boss) amount *= this.stats.bossDamageMul ?? 1; // 장비 접사 '보스 피해'
     if (m.shockMs > 0 && this.timeMs < m.shockUntil) amount *= m.shockMul; // 6A 감전
-    // 반사 수정이 살아 있으면 수정 거울 군주가 받는 피해가 줄어든다
-    if (m.hidden && m.def.mirrors && this.monsters.some((o) => o.def.stationary && !o.dead)) amount *= m.def.mirrors.shieldMul;
+    // 반사 수정이 살아 있으면 수정 거울 군주가 받는 피해가 줄어든다 (6B 심연은 감소분 35% 관통)
+    if (m.hidden && m.def.mirrors && this.monsters.some((o) => o.def.stationary && !o.dead)) amount *= pierceShield(el, m.def.mirrors.shieldMul);
     const dmg = Math.max(1, Math.round(amount));
     m.hp -= dmg;
     m.flashMs = 120;
@@ -674,12 +710,102 @@ export class AbyssState {
       const [kx, ky] = norm(m.x - fromX, m.y - fromY);
       this._moveCircle(m, kx * 0.12, ky * 0.12, m.def.phase);
     }
-    this.events.push({ type: 'monsterHit', uid: m.uid, x: m.x, y: m.y, amount: dmg, fromX, fromY, element: opts.element, boss: !!m.boss, pet: !!opts.pet, skill: !!opts.src, dot: !!opts.dot });
+    this.events.push({ type: 'monsterHit', uid: m.uid, x: m.x, y: m.y, amount: dmg, fromX, fromY, element: el ?? opts.element, boss: !!m.boss, pet: !!opts.pet, skill: !!opts.src, dot: !!opts.dot, proc: !!opts.proc });
+    if (el && !opts.dot) this._elementOnHit(m, el, base, !opts.proc);
     if (m.hp > 0) return { killed: false, oneShot: false };
     this._killMonster(m);
     const src = opts.src;
     if (full && src?.shatter && !opts.noShatter) shatterAt(this, m.x, m.y, src, amount, src.blockDamage);
     return { killed: true, oneShot: full };
+  }
+
+  // ── 6B 상성 없는 5속성 ─────────────────────────────────
+
+  /**
+   * 몬스터 적중 뒤 속성 특징: 화상·감속을 걸고, count면 적중 수를 세어 화염 소폭발·빙결 보호막, 번개는 옆 적에게 전격.
+   * 소폭발·전격(proc)이나 화상 피해(dot)는 다시 세지 않는다
+   */
+  _elementOnHit(m, el, base, count) {
+    if (!m.dead) {
+      if (el === 'fire') {
+        const b = burnOf(base);
+        // 다시 맞으면 시간만 갱신하고 피해는 더 센 쪽 (약한 소폭발이 화상을 깎지 않게)
+        const damage = Math.max(b.dps * b.tickSec, m.burn?.damage ?? 0);
+        m.burn = { ms: b.sec * 1000, tickMs: b.tickSec * 1000, nextMs: m.burn?.nextMs ?? b.tickSec * 1000, damage };
+      } else if (el === 'ice') {
+        const c = chillOf(!!(m.boss || m.hidden));
+        Object.assign(m, { chillMs: c.sec * 1000, chillMove: c.moveMul, chillAtk: c.attackSpeedMul });
+      }
+    }
+    if (!count) return;
+    this._elementCount(el, m.x, m.y, base);
+    if (el === 'lightning') {
+      let best = null;
+      let bestD = Infinity;
+      for (const o of this.monsters) {
+        if (o === m || o.dead) continue;
+        const d = len(o.x - m.x, o.y - m.y);
+        if (d <= LIGHTNING_ARC.range && d < bestD) [best, bestD] = [o, d];
+      }
+      if (best) {
+        this.events.push({ type: 'elementArc', element: 'lightning', fromX: m.x, fromY: m.y, x: best.x, y: best.y });
+        this._hitMonster(best, base * LIGHTNING_ARC.ratio, m.x, m.y, { element: 'lightning', proc: true });
+      }
+    }
+  }
+
+  /** 기본 공격이 암반을 쳤을 때도 화염·빙결 주기를 센다 (스킬의 여러 칸 타격은 세지 않는다) */
+  _elementTileProc(x, y, element) {
+    const el = normalizeElement(element);
+    if (el) this._elementCount(el, x, y, this.stats.atk * this.classDef.basic.damageMul);
+  }
+
+  /** 적중 수 세기: 화염 4번째마다 반경 1.1칸 소폭발 35%, 빙결 5번째마다 최대 체력 5% 보호막(4초 대기) */
+  _elementCount(el, x, y, base) {
+    const { explode, shield } = countHit(this.elementHits, el);
+    if (explode) {
+      const { radius, ratio } = FIRE_BURST;
+      this.events.push({ type: 'elementBurst', element: 'fire', x, y, radius });
+      for (const o of [...this.monsters]) {
+        if (!o.dead && len(o.x - x, o.y - y) <= radius + o.radius) this._hitMonster(o, base * ratio, x, y, { element: 'fire', proc: true });
+      }
+      const cx = Math.round(x);
+      const cy = Math.round(y);
+      for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (len(dx, dy) <= radius) this._hitTile(cx + dx, cy + dy, this.stats.mining * ratio, null, 'fire');
+      }
+    }
+    if (shield && this.timeMs >= this.iceShieldReadyMs) {
+      const h = this.hero;
+      this.iceShieldReadyMs = this.timeMs + ICE_SHIELD.cooldownSec * 1000;
+      const add = Math.round(iceShieldOf(h.maxHp));
+      h.shield = Math.min(h.shield + add, Math.max(h.shield, add));
+      this.events.push({ type: 'elementShield', element: 'ice', x: h.x, y: h.y, amount: add });
+    }
+  }
+
+  /** 화상 피해·빙결 감속 시간 (몬스터 틱마다) */
+  _stepMonsterElements(m) {
+    if (m.chillMs > 0) m.chillMs -= TICK_MS;
+    const b = m.burn;
+    if (!b) return;
+    b.ms -= TICK_MS;
+    b.nextMs -= TICK_MS;
+    if (b.nextMs <= 0) {
+      b.nextMs += b.tickMs;
+      this._hitMonster(m, b.damage, m.x, m.y, { element: 'fire', dot: true });
+    }
+    if (b.ms <= 0) m.burn = null;
+  }
+
+  /** 몬스터 이동 배율: 둔화 × 빙결 감속 */
+  _moveMul(m) {
+    return m.slowMul * (m.chillMs > 0 ? m.chillMove : 1);
+  }
+
+  /** 몬스터 공격 간격: 빙결이면 ÷0.85 (보스 ÷0.925) */
+  _attackMs(m) {
+    return m.def.attackMs / (m.chillMs > 0 ? m.chillAtk : 1);
   }
 
   _killMonster(m) {
@@ -1253,6 +1379,8 @@ export class AbyssState {
     for (const m of [...this.monsters]) {
       if (m.dead) continue;
       if (Math.abs(m.y - h.y) > 22) continue; // 멀리 있는 몬스터는 쉰다
+      this._stepMonsterElements(m);
+      if (m.dead) continue;
       m.flashMs -= TICK_MS;
       m.attackCdMs -= TICK_MS;
       if (m.slowMs > 0 && (m.slowMs -= TICK_MS) <= 0) m.slowMul = 1;
@@ -1269,7 +1397,7 @@ export class AbyssState {
       const reach = ABYSS_COMBAT.monsterMeleeReach + m.radius + h.radius - 0.36;
       if (def.attack === 'ranged' && dist <= def.range) {
         if (m.attackCdMs <= 0) {
-          m.attackCdMs = def.attackMs;
+          m.attackCdMs = this._attackMs(m);
           this.projectiles.push({
             uid: this.nextUid++, owner: 'monster', id: def.id, x: m.x, y: m.y, prevX: m.x, prevY: m.y,
             vx: nx * def.projSpeed, vy: ny * def.projSpeed, left: def.range + 1, damage: m.damage, radius: 0.25,
@@ -1278,7 +1406,7 @@ export class AbyssState {
           this.events.push({ type: 'monsterShoot', uid: m.uid, id: def.id, x: m.x, y: m.y });
         }
         // 너무 가까우면 살짝 물러난다
-        if (dist < def.range * 0.5) this._moveCircle(m, -nx * def.speed * m.slowMul * DT * 0.6, -ny * def.speed * m.slowMul * DT * 0.6, def.phase);
+        if (dist < def.range * 0.5) this._moveCircle(m, -nx * def.speed * this._moveMul(m) * DT * 0.6, -ny * def.speed * this._moveMul(m) * DT * 0.6, def.phase);
         continue;
       }
       // 5C 화석 골렘 동행: 골렘이 훨씬 가까우면 근접 몬스터가 골렘을 친다 (어그로 분산)
@@ -1290,24 +1418,24 @@ export class AbyssState {
         if (tx) m.facing = tx > 0 ? 1 : -1;
         if (len(tdx, tdy) <= ABYSS_COMBAT.monsterMeleeReach + m.radius + tank.radius - 0.36) {
           if (m.attackCdMs <= 0) {
-            m.attackCdMs = def.attackMs;
+            m.attackCdMs = this._attackMs(m);
             this.events.push({ type: 'monsterAttack', uid: m.uid, x: m.x, y: m.y, tx: tank.x, ty: tank.y, pet: tank.uid });
             hurtPet(this, tank, m.damage);
           }
         } else {
-          this._moveCircle(m, tx * def.speed * m.slowMul * DT, ty * def.speed * m.slowMul * DT, def.phase);
+          this._moveCircle(m, tx * def.speed * this._moveMul(m) * DT, ty * def.speed * this._moveMul(m) * DT, def.phase);
         }
         continue;
       }
       if (dist <= reach) {
         if (m.attackCdMs <= 0) {
-          m.attackCdMs = def.attackMs;
+          m.attackCdMs = this._attackMs(m);
           this.events.push({ type: 'monsterAttack', uid: m.uid, x: m.x, y: m.y, tx: h.x, ty: h.y });
           this._hurtHero(m.damage, m.x, m.y, def.slowOnHit);
         }
         continue;
       }
-      const step = def.speed * m.slowMul * DT;
+      const step = def.speed * this._moveMul(m) * DT;
       if (step <= 0) continue;
       // 벽 우회: 땅을 파거나 벽을 통과하는 몬스터가 아니면, 영웅이 안 보일 때 BFS 경로의 다음 칸으로 간다
       let [mx, my] = [nx, ny];

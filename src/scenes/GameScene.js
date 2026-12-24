@@ -35,6 +35,14 @@ const DEFEAT_DELAY_MS = 900;
 const VIEW_PAD = 1.5; // 덩어리 둘레로 남겨 보여 줄 빈 땅(칸)
 const HIT_SOUNDS = { pickaxe: 'hitPickaxe', sword: 'hitSword', mage: 'hitMage', hammer: 'hitHammer' };
 
+/** 6B: 화상·빙결 중인 몬스터 (보간 위치) */
+const statusList = (monsters, alpha) => monsters
+  .filter((m) => m.alive && (m.burn || m.chillLeft > 0))
+  .map((m) => ({
+    x: m.prevX + (m.x - m.prevX) * alpha, y: m.prevY + (m.y - m.prevY) * alpha,
+    burning: !!m.burn, chilled: m.chillLeft > 0, size: m.def.bodyRadius ?? 0.4,
+  }));
+
 export class GameScene extends Phaser.Scene {
   constructor() {
     super('GameScene');
@@ -168,6 +176,7 @@ export class GameScene extends Phaser.Scene {
     const { units, monsters, projectiles, tickAlpha, isOver, rally, result } = this.state;
     this.unitView.update(units, tickAlpha, time, delta, result === 'clear');
     this.monsterView.update(monsters, tickAlpha, time, delta);
+    this.vfx.drawStatus(statusList(monsters, tickAlpha));
     this.projectileView.update(isOver ? [] : projectiles, tickAlpha, delta);
     this.healthBars.update(units, result === 'clear' ? [] : monsters, tickAlpha);
     this.rallyView.update(isOver ? null : rally, time);
@@ -251,6 +260,16 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'projectileLanded':
           this.vfx.magicImpact(e);
+          break;
+        // ── 6B 5속성 ──
+        case 'elementBurst':
+          this.vfx.elementBurst(e);
+          break;
+        case 'elementArc':
+          this.vfx.elementArc(e);
+          break;
+        case 'elementShield':
+          this.vfx.elementShield(e);
           break;
         // ── 5C ──
         case 'abyssHeroSummoned':

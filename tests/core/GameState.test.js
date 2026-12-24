@@ -5,6 +5,11 @@ import { WEAPONS } from '../../src/data/weapons.js';
 import { BLOCK_TYPES, PASSIVE_SHARDS_PER_SEC, TICK_MS } from '../../src/data/balance.js';
 import { STAGES } from '../../src/data/stages.js';
 import { gridFrom, tickUntil } from './helpers.js';
+import { ELEMENTS } from '../../src/data/elements.js';
+
+// 6B: 무기를 끼지 않은 소인은 물리 속성 → 피해 ×1.08, 외피·중층 블록 채굴 ×1.12 더
+const P = ELEMENTS.physical.damageMul;
+const ROCK = ELEMENTS.physical.rockMineMul;
 
 const FIVE = ['.......', '.sssss.', '.sssss.', '.sssss.', '.sssss.', '.sssss.', '.......'];
 const only = (weapon, count = 1) => [{ weapon, count }];
@@ -35,7 +40,7 @@ describe('무기 피해 범위', () => {
     for (let y = 1; y <= 5; y++) {
       for (let x = 1; x <= 5; x++) {
         const near = Math.abs(x - strike.x) <= 1 && Math.abs(y - strike.y) <= 1;
-        expect(grid.blockAt(x, y).hp).toBe(near ? hp - WEAPONS.hammer.blockDamage : hp);
+        expect(grid.blockAt(x, y).hp).toBeCloseTo(near ? hp - WEAPONS.hammer.blockDamage * P * ROCK : hp);
       }
     }
   });

@@ -3,17 +3,21 @@ import { calcUnitStats, calcGlobalStats, mergeMods } from '../../src/core/statCa
 import { WEAPONS } from '../../src/data/weapons.js';
 import { MASTERY } from '../../src/data/mastery.js';
 import { RARITIES, STAT_LIMITS } from '../../src/data/balance.js';
+import { ELEMENTS } from '../../src/data/elements.js';
 
 const { pickaxe, sword, mage, hammer } = WEAPONS;
 const times = (id, n) => Array(n).fill(id);
+// 6B: 무기를 끼지 않은 소인은 물리 속성 → 피해(블록·몬스터) ×1.08
+const P = ELEMENTS.physical.damageMul;
 
 describe('스탯 합산', () => {
   it('보정이 없으면 무기 기본값 그대로다', () => {
     for (const weapon of Object.values(WEAPONS)) {
       expect(calcUnitStats({ weapon })).toMatchObject({
-        maxHp: weapon.hp, blockDamage: weapon.blockDamage, monsterDamage: weapon.monsterDamage,
-        attackIntervalSec: weapon.attackIntervalSec, range: weapon.range,
+        maxHp: weapon.hp, attackIntervalSec: weapon.attackIntervalSec, range: weapon.range, element: 'physical',
       });
+      expect(calcUnitStats({ weapon }).blockDamage).toBeCloseTo(weapon.blockDamage * P);
+      expect(calcUnitStats({ weapon }).monsterDamage).toBeCloseTo(weapon.monsterDamage * P);
     }
   });
 
@@ -22,8 +26,8 @@ describe('스탯 합산', () => {
     // 검/방패는 특수 능력이 공격 간격을 바꾸지 않는다
     const stats = calcUnitStats({ weapon: sword, rarity });
     expect(stats.maxHp).toBeCloseTo(sword.hp * hpMul);
-    expect(stats.blockDamage).toBeCloseTo(sword.blockDamage * damageMul);
-    expect(stats.monsterDamage).toBeCloseTo(sword.monsterDamage * damageMul);
+    expect(stats.blockDamage).toBeCloseTo(sword.blockDamage * damageMul * P);
+    expect(stats.monsterDamage).toBeCloseTo(sword.monsterDamage * damageMul * P);
     expect(stats.attackIntervalSec).toBeCloseTo(sword.attackIntervalSec / atkSpeedMul);
     expect(stats.vfxTier).toBe(vfxTier);
   });
@@ -31,9 +35,9 @@ describe('스탯 합산', () => {
   it('무기 + 유물 + 장비를 더한 뒤 숙련도와 희귀도 배율을 곱한다 (에픽 곡괭이는 [고속 연타] 블록 피해 ×1.5)', () => {
     const equipment = { hand: { weapon: 'pickaxe', mods: { blockDamageAdd: 1 } }, armor: null };
     const stats = calcUnitStats({ weapon: pickaxe, masteryLevel: 1, relics: ['diamondEdge'], equipment, rarity: 2 });
-    expect(stats.blockDamage).toBeCloseTo((pickaxe.blockDamage + 2 + 1) * 1.04 * RARITIES[1].damageMul);
+    expect(stats.blockDamage).toBeCloseTo((pickaxe.blockDamage + 2 + 1) * 1.04 * RARITIES[1].damageMul * P);
     const epic = calcUnitStats({ weapon: pickaxe, masteryLevel: 1, relics: ['diamondEdge'], equipment, rarity: 3 });
-    expect(epic.blockDamage).toBeCloseTo((pickaxe.blockDamage + 2 + 1) * 1.04 * RARITIES[2].damageMul * 1.5);
+    expect(epic.blockDamage).toBeCloseTo((pickaxe.blockDamage + 2 + 1) * 1.04 * RARITIES[2].damageMul * 1.5 * P);
     expect(stats.attackIntervalSec).toBeCloseTo((pickaxe.attackIntervalSec * 0.98) / RARITIES[1].atkSpeedMul);
   });
 
@@ -51,7 +55,7 @@ describe('스탯 합산', () => {
       charm: { mods: { vfxTier: 2 } },
     };
     expect(calcUnitStats({ weapon: sword, equipment, rarity: 4 })).toMatchObject({ vfxTier: 3, vfxElement: 'fire' });
-    expect(calcUnitStats({ weapon: mage, equipment })).toMatchObject({ vfxTier: 2, vfxElement: 'neutral' });
+    expect(calcUnitStats({ weapon: mage, equipment })).toMatchObject({ vfxTier: 2, vfxElement: 'physical' }); // 6B: 속성 없으면 물리 색
     expect(calcUnitStats({ weapon: mage, equipment: { a: { mods: { vfxTier: 9 } } } }).vfxTier).toBe(4);
   });
 
@@ -67,9 +71,9 @@ describe('유물 중첩', () => {
   });
 
   it('같은 유물을 겹치면 효과가 쌓인다', () => {
-    expect(calcUnitStats({ weapon: pickaxe, relics: times('diamondEdge', 3) }).blockDamage).toBe(pickaxe.blockDamage + 6);
+    expect(calcUnitStats({ weapon: pickaxe, relics: times('diamondEdge', 3) }).blockDamage).toBeCloseTo((pickaxe.blockDamage + 6) * P);
     expect(calcUnitStats({ weapon: sword, relics: times('steelShield', 3) }).maxHp).toBeCloseTo(sword.hp * 2.5);
-    expect(calcUnitStats({ weapon: mage, relics: times('arcaneAmplifier', 2) }).monsterDamage).toBeCloseTo(mage.monsterDamage * 1.7);
+    expect(calcUnitStats({ weapon: mage, relics: times('arcaneAmplifier', 2) }).monsterDamage).toBeCloseTo(mage.monsterDamage * 1.7 * P);
     expect(calcUnitStats({ weapon: hammer, relics: times('overloadHammer', 2) }).attackIntervalSec)
       .toBeCloseTo(hammer.attackIntervalSec * 0.8 ** 2);
     expect(calcGlobalStats({ relics: times('lootCall', 3) }).spawnOnKillChance).toBeCloseTo(1.5);
@@ -99,7 +103,7 @@ describe('유물 중첩', () => {
 describe('영구 숙련도 보상', () => {
   it('레벨마다 피해 +4%, 공격 간격 2% 단축(곱연산)', () => {
     const stats = calcUnitStats({ weapon: sword, masteryLevel: 1 });
-    expect(stats.monsterDamage).toBeCloseTo(sword.monsterDamage * 1.04);
+    expect(stats.monsterDamage).toBeCloseTo(sword.monsterDamage * 1.04 * P);
     expect(calcUnitStats({ weapon: sword, masteryLevel: 4 }).attackIntervalSec).toBeCloseTo(sword.attackIntervalSec * 0.98 ** 4);
   });
 
@@ -108,14 +112,14 @@ describe('영구 숙련도 보상', () => {
     expect(at(pickaxe, 2).attackIntervalSec).toBeCloseTo(0.5 * 0.98 ** 2 * 0.9);
     expect([4, 5].map((l) => at(pickaxe, l).bonusShardChance)).toEqual([0, 0.2]);
     expect([7, 8].map((l) => at(pickaxe, l).breakChainChance)).toEqual([0, 0.15]);
-    expect(at(hammer, 2).blockDamage).toBeCloseTo((hammer.blockDamage + 2) * 1.08);
+    expect(at(hammer, 2).blockDamage).toBeCloseTo((hammer.blockDamage + 2) * 1.08 * P);
     expect([4, 5].map((l) => at(hammer, l).slow)).toEqual([null, { mul: 0.6, sec: 0.8 }]);
-    expect(at(hammer, 8).blockDamage).toBeCloseTo((hammer.blockDamage + 2) * 1.32 * 1.2);
+    expect(at(hammer, 8).blockDamage).toBeCloseTo((hammer.blockDamage + 2) * 1.32 * 1.2 * P);
     expect([1, 2, 8].map((l) => +at(mage, l).range.toFixed(2))).toEqual([3.5, 4.3, 5]);
     expect([4, 5, 8].map((l) => at(mage, l).blast?.ratio)).toEqual([undefined, 0.4, 0.6]);
     expect([1, 2, 8].map((l) => +at(sword, l).damageTakenMul.toFixed(4))).toEqual([1, 0.85, 0.7225]);
     expect(at(sword, 5)).toMatchObject({ healOnKill: 15 });
-    expect(at(sword, 5).monsterDamage).toBeCloseTo((sword.monsterDamage + 4) * 1.2);
+    expect(at(sword, 5).monsterDamage).toBeCloseTo((sword.monsterDamage + 4) * 1.2 * P);
   });
 
   it('누적 기준은 10단계이고 무기마다 최고 기준만 다르다', () => {

@@ -10,6 +10,7 @@ import { canSocketGem, swapSockets } from './abyssSkillEngine.js';
 import { cleanAbyssEquipment, equipmentBonus, dismantleValue } from './abyssEquipment.js';
 import { ABYSS_EQUIP_SLOTS } from '../../data/abyssEquipment.js';
 import { ABYSS_PET_RULES, ABYSS_SUMMON_CHARGES } from '../../data/abyssPets.js';
+import { abyssWeaponElement, normalizeElement, attackSpeedMul } from '../elementEffects.js';
 import { cleanPets, canEquipPet, petSlotCount, petUtilBonus } from './abyssPets.js';
 
 const STAT_KEYS = ABYSS_STAT_IDS;
@@ -147,11 +148,16 @@ export function heroStats(profile, buffs = null) {
   const p = Object.fromEntries(STAT_KEYS.map((k) => [k, (profile.stats[k] || 0) + gear.points[k]]));
   const cls = ABYSS_CLASSES[profile.currentClass] ?? ABYSS_CLASSES[START_CLASS];
   const S = ABYSS_STATS;
+  // 6B 5속성: 장착 무기 속성(미장착이면 물리)과 기본 공격 속성(직업이 'weapon'이면 무기 속성)
+  const weaponElement = abyssWeaponElement(profile.equipment);
+  const basicElement = normalizeElement(cls.basic.element, weaponElement) ?? weaponElement;
   const base = {
+    weaponElement,
+    basicElement,
     atk: (S.atk.base + S.atk.per * p.atk) * pet.atkMul,
     mining: (S.mining.base + S.mining.per * p.mining) * pet.miningMul,
     moveSpeed: S.moveSpeed.base * (1 + S.moveSpeed.per * p.moveSpeed),
-    attackIntervalMs: Math.round((1000 * S.atkSpeed.base * cls.basic.intervalMul) / (1 + S.atkSpeed.per * p.atkSpeed)),
+    attackIntervalMs: Math.round((1000 * S.atkSpeed.base * cls.basic.intervalMul) / (1 + S.atkSpeed.per * p.atkSpeed) / attackSpeedMul(basicElement)),
     maxHp: Math.round(S.hp.base + S.hp.per * p.hp),
     captureStat: S.captureRate.base + S.captureRate.per * p.captureRate,
     vision: ABYSS_VISION.base + ABYSS_VISION.perLevel * (profile.upgrades.visionLevel || 0) + gear.visionAdd + pet.visionAdd,
