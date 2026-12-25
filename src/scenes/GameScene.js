@@ -26,6 +26,7 @@ import { SoundManager } from '../view/SoundManager.js';
 import { DamageNumberView } from '../view/DamageNumberView.js';
 import { LootView } from '../view/LootView.js';
 import { RaidView } from '../view/RaidView.js';
+import { preloadSheets } from '../view/assetLoader.js';
 
 const MAX_FRAME_MS = 250; // 탭 전환 등으로 프레임이 크게 밀렸을 때 상한
 const HINT_MS = 15000;
@@ -46,6 +47,11 @@ const statusList = (monsters, alpha) => monsters
 export class GameScene extends Phaser.Scene {
   constructor() {
     super('GameScene');
+  }
+
+  /** 6C: 목록에 있는 정식 그림만 읽는다. 없으면 코드 도트 */
+  preload() {
+    preloadSheets(this, ['unit', 'boss', 'abyssClass']);
   }
 
   /** @param data 로비 출격이나 restart로 넘긴 { stage } 또는 보스 토벌전 { raid } */
@@ -178,7 +184,7 @@ export class GameScene extends Phaser.Scene {
     this.monsterView.update(monsters, tickAlpha, time, delta);
     this.vfx.drawStatus(statusList(monsters, tickAlpha));
     this.projectileView.update(isOver ? [] : projectiles, tickAlpha, delta);
-    this.healthBars.update(units, result === 'clear' ? [] : monsters, tickAlpha);
+    this.healthBars.update(units, result === 'clear' ? [] : monsters, tickAlpha, (id) => this.unitView.barLift(id));
     this.rallyView.update(isOver ? null : rally, time);
     if (this.state.isRaid) this.raidView.update(this.state, tickAlpha, time);
     this.hud.update(this.state);

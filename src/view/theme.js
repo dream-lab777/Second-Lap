@@ -315,3 +315,32 @@ export const ABYSS_VIEW = {
 export const ABYSS_HERO_VIEW = {
   scale: 1.35, aura: 0xffd23f, auraInner: 0x5fffd0, auraAlpha: 0.4, bar: 0xffd23f, warpColor: 0x5fffd0, skillColor: 0xffd23f,
 };
+
+/**
+ * 그래픽 품질 (MVP 6C, settings.graphicsQuality).
+ * particles 파티클 수 배율, damagePool 피해 숫자 글자 수, sprites 타격 이미지 풀 배율, ambient 배경 불씨·반짝임 배율, glow 오라 맥동·번쩍이는 빛
+ */
+export const GRAPHICS = {
+  high: { name: '높음', particles: 1, damagePool: DAMAGE_TEXT.pool, sprites: 1, ambient: 1, glow: true },
+  medium: { name: '보통', particles: 0.55, damagePool: 35, sprites: 0.75, ambient: 0.5, glow: true },
+  low: { name: '낮음', particles: 0.2, damagePool: 18, sprites: 0.5, ambient: 0, glow: false },
+};
+
+/**
+ * 정식 2프레임 그림 (MVP 6C, view/assetLoader.js). 숫자는 몸 높이(월드 px, 1칸 = 32).
+ * footRatio 칸 중심에서 발까지의 비율, actUntil 휘두르기가 이만큼 남을 때까지 행동 프레임,
+ * bossActMs 보스가 행동 프레임을 유지하는 시간, breathe 서 있는 보스가 숨 쉬는 정도
+ */
+export const SPRITE_VIEW = {
+  unit: { pickaxe: 35, sword: 38, mage: 38, hammer: 41 },
+  hero: 46,
+  boss: { golem: 104, guardian: 124 },
+  abyssBoss: 92, // radius 1 기준
+  footRatio: 0.42, actUntil: 0.2, bossActMs: 380, breathe: 0.018, breatheMs: 520,
+};
+
+/** 타이틀·로비 배경의 불씨와 수정 반짝임 (view/AmbientFx.js) */
+export const AMBIENT = {
+  fps: 30, embers: 46, sparkles: 18, lobbyMul: 0.4,
+  emberColors: ['#ffb347', '#ff7a3d', '#ffd75e'], sparkleColors: ['#8ff5ff', '#c79bff', '#ffffff'],
+};

@@ -77,7 +77,9 @@
       </div>
     </section>
     <div id="abyss-hud" hidden></div>
+    <div id="loading" role="status" hidden><p>출격 준비 중…</p></div>
     <section id="lobby" aria-label="베이스캠프" hidden>
+      <div id="lobby-bg" aria-hidden="true"><canvas id="lobby-fx"></canvas></div>
       <header class="lobby-bar">
         <div class="camp">
           <h1>베이스캠프</h1>
@@ -85,16 +87,16 @@
         </div>
         <ul id="lobby-res" aria-label="보유 재료"></ul>
         <div class="bar-buttons">
-          <button type="button" data-action="settings">⚙ 설정</button>
+          <button type="button" data-action="settings" title="설정"><span aria-hidden="true">⚙</span><b> 설정</b></button>
           <button id="lobby-mute" type="button" aria-pressed="false" title="효과음 끄기/켜기">🔊</button>
         </div>
       </header>
       <nav id="lobby-tabs" role="tablist">
-        <button type="button" role="tab" data-tab="sortie">원정 출격</button>
-        <button type="button" role="tab" data-tab="forge">대장간</button>
-        <button type="button" role="tab" data-tab="gear">장비 & 숙련도</button>
-        <button type="button" role="tab" data-tab="codex">도감</button>
-        <button type="button" role="tab" data-tab="abyss">심연 탐사</button>
+        <button type="button" role="tab" data-tab="sortie"><i aria-hidden="true">⚔</i>원정 출격</button>
+        <button type="button" role="tab" data-tab="forge"><i aria-hidden="true">⚒</i>대장간</button>
+        <button type="button" role="tab" data-tab="gear"><i aria-hidden="true">⛨</i>장비·숙련도</button>
+        <button type="button" role="tab" data-tab="codex"><i aria-hidden="true">▤</i>도감</button>
+        <button type="button" role="tab" data-tab="abyss"><i aria-hidden="true">◈</i>심연 탐사</button>
       </nav>
       <div id="lobby-body">
         <section data-panel="sortie" role="tabpanel"></section>
@@ -113,13 +115,31 @@
         <p id="ritual-result" class="ritual-result" role="status" aria-live="polite"></p>
         <div id="ritual-buttons" class="foot"></div>
       </section>
+      <section id="title" class="title" aria-label="타이틀" hidden>
+        <canvas id="title-fx" aria-hidden="true"></canvas>
+        <header>
+          <img id="title-logo" alt="" hidden />
+          <h1 id="title-text">소인국 해체단<small>Tiny Breakers</small></h1>
+        </header>
+        <nav class="title-menu">
+          <button id="title-start" type="button" class="primary"><b></b><small></small></button>
+          <div>
+            <button id="title-slots" type="button">저장 슬롯</button>
+            <button id="title-settings" type="button">설정</button>
+            <button id="title-mute" type="button" aria-pressed="false" title="효과음 끄기/켜기">🔊</button>
+          </div>
+        </nav>
+      </section>
       <section id="lobby-settings" class="overlay" role="dialog" aria-modal="true" aria-labelledby="lobby-settings-title" hidden>
         <h2 id="lobby-settings-title">설정</h2>
         <section class="save-box">
           <h3>화면</h3>
           <label class="check"><input id="lobby-dmg" type="checkbox" /> 전투 중 피해 숫자 표시</label>
+          <h4 id="gfx-title">그래픽 품질</h4>
+          <div id="lobby-gfx" class="segments" role="group" aria-labelledby="gfx-title"></div>
+          <p id="lobby-gfx-desc"></p>
         </section>
-        <section class="save-box">
+        <section class="save-box" id="slots-box">
           <h3>저장 슬롯</h3>
           <p>지금 진행 상황을 슬롯에 복사해 둡니다. 자동 저장은 그대로 계속됩니다</p>
           <div id="lobby-slots" class="slots"></div>

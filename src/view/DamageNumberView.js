@@ -1,9 +1,10 @@
 import { DAMAGE_TEXT, TILE, PIXEL, toWorld, damageTintCss } from './theme.js';
 import { formatDamage } from './numberFormat.js';
+import { quality } from './quality.js';
 
 /**
  * 떠오르는 피해 숫자. core의 'damage' 이벤트를 받아 그린다.
- * - 글자 객체는 DAMAGE_TEXT.pool개만 만들어 돌려 쓴다 (모두 쓰는 중이면 가장 오래된 것을 다시 쓴다)
+ * - 글자 객체는 그래픽 품질의 damagePool개만 만들어 돌려 쓴다 (모두 쓰는 중이면 가장 오래된 것을 다시 쓴다)
  * - 같은 대상(key)을 mergeMs 안에 다시 때리면 새 글자를 만들지 않고 숫자를 더한다
  */
 export class DamageNumberView {
@@ -11,7 +12,7 @@ export class DamageNumberView {
     this.scene = scene;
     this.enabled = true;
     this.clockMs = 0;
-    this.items = Array.from({ length: DAMAGE_TEXT.pool }, () => ({
+    this.items = Array.from({ length: quality.damagePool }, () => ({
       text: scene.add.text(0, 0, '', { fontFamily: PIXEL.font, fontStyle: 'bold', stroke: '#1b1418', strokeThickness: 3 })
         .setOrigin(0.5, 1).setDepth(9).setVisible(false),
       key: null, amount: 0, bornMs: 0, lastMs: 0, x: 0, y: 0, style: null,

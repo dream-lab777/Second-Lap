@@ -1,4 +1,6 @@
-import { TILE, COLORS, RARITY_VIEW, MOTION, ABYSS_HERO_VIEW, toWorld } from './theme.js';
+import { TILE, COLORS, RARITY_VIEW, MOTION, ABYSS_HERO_VIEW, SPRITE_VIEW, toWorld } from './theme.js';
+import { sheetPose } from './assetLoader.js';
+import { quality } from './quality.js';
 
 const SWING_MS = { pickaxe: 190, sword: 200, mage: 260, hammer: 330 };
 const LUNGE_PX = { pickaxe: 7, sword: 9, mage: -4, hammer: 10 }; // 음수는 발사 반동
@@ -7,6 +9,7 @@ const FLASH_MS = 90;
 
 /**
  * 소인들을 그린다: 통통 튀는 걸음, 블록으로 달려들었다 튕겨 나오는 타격 모션.
+ * MVP 6C: 정식 2프레임 그림이 있으면 대기·행동 프레임으로, 없으면 코드 도트 몸 + 도구로 그린다.
  * MVP 4.5C: 몸은 회전하지 않고 좌우 반전(flipX)으로만 방향을 바꾼다. 도구 휘두르기만 기울어진다
  */
 export class UnitView {
@@ -18,9 +21,12 @@ export class UnitView {
   add(unit) {
     // 5C 심연 영웅: 직업 모습(heroBody), 1.35배, 금·청록 오라와 머리 위 작은 체력 막대
     const look0 = unit.isAbyssHero ? unit.heroBody ?? unit.weapon.id : unit.weapon.id;
-    const tool = this.scene.add.image(0, 0, `tool-${look0}`).setOrigin(0.05, 0.5).setDepth(3);
-    const body = this.scene.add.image(0, 0, `body-${look0}`).setDepth(4);
     const look = RARITY_VIEW[unit.rarity - 1];
+    const pose = unit.isAbyssHero
+      ? sheetPose(this.scene, 'abyssClass', unit.heroClass, SPRITE_VIEW.hero * ABYSS_HERO_VIEW.scale)
+      : sheetPose(this.scene, 'unit', look0, SPRITE_VIEW.unit[look0] * look.scale);
+    const tool = pose ? null : this.scene.add.image(0, 0, `tool-${look0}`).setOrigin(0.05, 0.5).setDepth(3);
+    const body = this.scene.add.image(0, 0, pose ? pose.sheet.key : `body-${look0}`).setDepth(4);
     const scale = unit.isAbyssHero ? SCALE[look0] * ABYSS_HERO_VIEW.scale : SCALE[unit.weapon.id] * look.scale;
     const aura = unit.isAbyssHero
       ? this.scene.add.image(0, 0, 'orb').setTint(ABYSS_HERO_VIEW.aura).setBlendMode('ADD').setDepth(2.5)
@@ -31,8 +37,8 @@ export class UnitView {
     const rank = unit.rarity > 1 ? this.scene.add.image(0, 0, `rank-${unit.rarity}`).setTint(look.color).setDepth(4.6) : null;
     const mid = this.scene.state.grid.size / 2;
     this.items.set(unit.id, {
-      body, tool, aura, rank, scale, inner, bar, hero: !!unit.isAbyssHero, kind: look0,
-      rankLift: MOTION.rankOffsetPx * look.scale,
+      pose, body, tool, aura, rank, scale, inner, bar, hero: !!unit.isAbyssHero, kind: look0,
+      rankLift: pose ? pose.head + 5 : MOTION.rankOffsetPx * look.scale,
       facing: unit.x <= mid ? 1 : -1, // 1 오른쪽, -1 왼쪽. 처음에는 덩어리 쪽을 본다
       swingLeft: 0,
       phase: unit.id * 1.7,
@@ -49,10 +55,12 @@ export class UnitView {
     const ms = 320;
     for (const from of e.from) {
       this.remove(from.id);
-      const ghost = this.scene.add.image(toWorld(from.x), toWorld(from.y), `body-${e.weaponId}`)
-        .setDepth(4.5).setScale(SCALE[e.weaponId]).setTintFill(RARITY_VIEW[e.rarity - 1].color);
+      const pose = sheetPose(this.scene, 'unit', e.weaponId, SPRITE_VIEW.unit[e.weaponId]);
+      const size = pose ? pose.scale : SCALE[e.weaponId];
+      const ghost = this.scene.add.image(toWorld(from.x), toWorld(from.y), pose ? pose.sheet.key : `body-${e.weaponId}`, 0)
+        .setDepth(4.5).setScale(size).setTintFill(RARITY_VIEW[e.rarity - 1].color);
       this.scene.tweens.add({
-        targets: ghost, x: toWorld(e.x), y: toWorld(e.y), scale: SCALE[e.weaponId] * 0.6, alpha: 0.4,
+        targets: ghost, x: toWorld(e.x), y: toWorld(e.y), scale: size * 0.6, alpha: 0.4,
         duration: ms, ease: 'Cubic.In', onComplete: () => ghost.destroy(),
       });
     }
@@ -76,12 +84,18 @@ export class UnitView {
     const item = this.items.get(unitId);
     if (!item) return;
     item.body.destroy();
-    item.tool.destroy();
+    item.tool?.destroy();
     item.aura?.destroy();
     item.rank?.destroy();
     item.inner?.destroy();
     item.bar?.destroy();
     this.items.delete(unitId);
+  }
+
+  /** 칸 중심에서 체력 막대까지의 높이. 정식 그림일 때만 (코드 도트는 HealthBarView 기본값) */
+  barLift(unitId) {
+    const item = this.items.get(unitId);
+    return item?.pose ? item.pose.head + (item.rank ? 12 : 6) : null;
   }
 
   update(units, alpha, time, deltaMs, celebrating) {
@@ -92,7 +106,7 @@ export class UnitView {
         item.hiddenLeft -= deltaMs;
         const show = item.hiddenLeft <= 0;
         item.body.setVisible(show);
-        item.tool.setVisible(show);
+        item.tool?.setVisible(show);
         item.aura?.setVisible(show);
         item.rank?.setVisible(show);
       }
@@ -131,14 +145,17 @@ export class UnitView {
       const bx = x + lx * lunge;
       const by = y + ly * lunge - hop - bounce;
 
-      item.body.setPosition(bx, by).setFlipX(dir < 0);
-      item.body.setScale(item.scale * (1 + s * 0.18 + land), item.scale * (1 - s * 0.14 - land));
-      const pulse = unit.rarity > 2 ? Math.sin(time / 180 + item.phase) * 0.07 : 0;
+      if (item.pose) item.pose.apply(item.body, bx, by, dir, s > SPRITE_VIEW.actUntil, 1 + s * 0.08 + land, 1 - s * 0.06 - land);
+      else {
+        item.body.setPosition(bx, by).setFlipX(dir < 0);
+        item.body.setScale(item.scale * (1 + s * 0.18 + land), item.scale * (1 - s * 0.14 - land));
+      }
+      const pulse = unit.rarity > 2 && quality.glow ? Math.sin(time / 180 + item.phase) * 0.07 : 0;
       item.aura?.setPosition(bx, y + ly * lunge - hop).setScale(item.scale * (0.78 + pulse));
       item.rank?.setPosition(bx, by - item.rankLift);
       // 도구는 앞쪽 아래에 들고, 휘두를 때만 기운다 (왼쪽을 볼 때는 거울처럼 반대로)
-      item.tool.setPosition(bx + dir * 2, by + 5).setFlipX(dir < 0).setOrigin(dir < 0 ? 0.95 : 0.05, 0.5);
-      item.tool.setRotation(dir * swing).setScale(item.scale);
+      item.tool?.setPosition(bx + dir * 2, by + 5).setFlipX(dir < 0).setOrigin(dir < 0 ? 0.95 : 0.05, 0.5)
+        .setRotation(dir * swing).setScale(item.scale);
       if (item.hero) this._heroExtras(item, unit, bx, by, y, time);
     }
   }
@@ -152,7 +169,7 @@ export class UnitView {
     const g = item.bar;
     g.clear();
     const w = TILE * 1.1;
-    const top = by - TILE * 0.95;
+    const top = by - (item.pose ? item.pose.head + 8 : TILE * 0.95);
     g.fillStyle(0x000000, 0.75).fillRect(bx - w / 2 - 1, top - 1, w + 2, 5);
     g.fillStyle(V.bar, 1).fillRect(bx - w / 2, top, w * Math.max(0, unit.hp / unit.maxHp), 3);
   }

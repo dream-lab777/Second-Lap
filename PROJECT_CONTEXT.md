@@ -2,11 +2,11 @@
 
 Gemini 리뷰와 다음 작업자(집 PC의 Claude) 인계용 요약. 매 단계가 끝날 때마다 갱신한다. 유닛·몬스터·유물·숙련도 수치 전체는 `docs/GDD.md`에 있다.
 
-- 기준일: 2026-12-24
-- 현재 단계: **MVP 6B단계 구현 완료 (심연 자유 이동 리튜닝: 코너 슬립·±10° 채굴 히스테리시스·PC 마우스 붓질 채굴·데드존 10%·얇은 브래킷, 모바일 멀티터치: 손가락 4개·조이스틱/[공격] 손가락 분리·누르는 순간 발동, 상성 없는 5속성: 물리·화염·빙결·번개·심연 고유 특징·4색 이펙트·속성 배지). 세이브는 v5 그대로. 속성 상성은 공식 제외. 다음은 6C(타이틀·UI/UX 개편, 정식 픽셀 이미지·2프레임 스프라이트, 글꼴 서브셋, 청크 분리, 그래픽 옵션)**
-- 이전 단계: **MVP 6A단계 구현 완료 (심연 6소켓 스킬 확장팩: 액티브 10종·보조 룬 16종·숨은 룬워드 12종, 태그·적용 대상, [무기] 스킬의 장착 무기 도트 계승, 소환물·점멸·투척·번개·운석·장판, 안전 상한 48/8, 원정 심연 영웅 호환, 보드 태그 뱃지·룬워드 도감). 세이브는 v5 그대로. 다음은 6B(5속성·기믹 카운터·vfxElement 4색·정식 아트·경량화)**
+- 기준일: 2026-12-25
+- 현재 단계: **MVP 6C단계 구현 완료 (타이틀 화면, 로비 5탭·HUD 개편, 정식 픽셀 그림 파이프라인과 2프레임 스프라이트, 그림 없으면 코드 도트 폴백, 글꼴 서브셋, Phaser 청크 분리와 전투·심연 지연 로딩, 그래픽 품질 3단계). 규칙·밸런스 변화 없음. 세이브는 v5 그대로 (`settings.graphicsQuality`만 추가)**
+- 이전 단계: **MVP 6B단계 구현 완료 (심연 자유 이동 리튜닝: 코너 슬립·±10° 채굴 히스테리시스·PC 마우스 붓질 채굴·데드존 10%·얇은 브래킷, 모바일 멀티터치: 손가락 4개·조이스틱/[공격] 손가락 분리·누르는 순간 발동, 상성 없는 5속성: 물리·화염·빙결·번개·심연 고유 특징·4색 이펙트·속성 배지). 세이브는 v5 그대로. 속성 상성은 공식 제외.**
 - 작업 브랜치: `tiny-breakers` (이전 게임 "팩션 워즈"는 `archive/faction-wars`에 보관)
-- 테스트: 단위 테스트 414개, `npm test`와 `npm run build` 통과
+- 테스트: 단위 테스트 430개, `npm test`와 `npm run build` 통과
 
 ## 폴더 트리
 
@@ -16,9 +16,13 @@ Second-Lap/
 ├─ docs/GDD.md               기획서 (로비와 대장간 10장, 4.5A 맵·포탑·합체·토벌전 11장, 4.5B 도트·체험형 대장간 12장, 4.5C 원정 폴리싱 13장, 5단계 심연 탐사 14장(5A 확정·5B·5C 골격), 로드맵 15장)
 ├─ docs/handoff.md           Claude와 Gemini 연락장
 ├─ scripts/simulate.mjs      난이도·숙련도 시뮬레이션 (node scripts/simulate.mjs [판 수] [ab|raid|base|all]). ab = 3합체 A/B, raid = 토벌전
-├─ index.html, vite.config.js, package.json
+├─ scripts/build-assets.mjs  6C 원본 그림 assets-raw/(커밋 안 함) → public/assets/ (배경 투명화, 프레임 자르기, 발 기준점 맞춤, webp, manifest.json). npm run assets:build
+├─ scripts/subset-font.mjs   6C 갈무리11 서브셋 (KS X 1001 한글 2,350자 + 소스에 쓰인 글자). npm run fonts:build
+├─ public/assets/            6C 화면 그림 ui/ 5장, 2프레임 시트 sprites/ 17장, manifest.json
+├─ public/fonts/             6C 서브셋 글꼴 2종과 라이선스
+├─ index.html, vite.config.js(phaser 청크 분리), package.json
 ├─ src/
-│  ├─ main.js                도트 글꼴을 읽은 뒤 Phaser 시작(pixelArt, 로비 → 전투·심연), 화면 크기 대응
+│  ├─ main.js                도트 글꼴과 그림 목록을 읽은 뒤 Phaser 시작(pixelArt, 타이틀·로비만), 화면 크기 대응
 │  ├─ style.css              UI 스타일, 도트 UI 테두리(계단 모서리·안쪽 그림자), 화로·모루 창
 │  ├─ data/
 │  │  ├─ balance.js          블록(층 구분 layer, 포탑 블록, 동력 수정), 기본 보급, 소환 비용·하한, 희귀도(확률·체력·피해·공격 속도 배율), 3합체, 저장 슬롯 수, 스탯 한계, 목표 선택, 전투 공통 수치
@@ -73,6 +77,7 @@ Second-Lap/
 │  │     └─ abyssCommands.js 탐사 중 명령 (MOVE, AIM, ATTACK, SKILL, DASH, RETURN, ALLOCATE, 5B INTERACT, ENTER_PORTAL, BUY, CLOSE_SHOP, 장비 장착·해제·분해, 5C 장비 잠금·펫 장착·해제, 핫픽스 소켓 끼우기·빼기·맞바꾸기·젬 레벨업, 6A HOLD_AUTO_CAST)
 │  ├─ scenes/LobbyScene.js   로비: 출격, 대장간 명령 적용·저장, 심연 거점 명령, 설정
 │  ├─ scenes/AbyssScene.js   심연 탐사: 키보드·마우스·터치 입력을 명령으로([F] 상호작용), 따라가는 카메라, 이벤트 → 연출·효과음, 판 끝 정산·저장(판 시작 재료 기준이라 여러 번 해도 같음), 화면이 가려지면 임시 정산
+│  ├─ scenes/lazyScenes.js   6C 전투·심연 장면을 출격할 때 읽어 시작 (startLazy, prefetchScenes)
 │  ├─ scenes/sharedSave.js   두 장면이 함께 쓰는 SaveStorage
 │  ├─ scenes/GameScene.js    입력, 화면 조립(장착 장비 반영), 이벤트를 연출·효과음으로 변환, 판 종료 시 저장, 로비로
 │  └─ view/                  CameraControl(맵 끌기·확대), VfxManager(합체·포탑 조준·광선·특수 능력), ImpactThrottle, LumpView(테마 색·수복·코어 위장·나침반), UnitView(flipX·바운스·lunge·희귀도 배지), MonsterView(flipX·바운스·보스 오라), RaidView(동력 수정 연결선·보호막·그로기 별),
@@ -84,12 +89,13 @@ Second-Lap/
 │                            AbyssWorldView(심연 타일 풀·균열·안개·영웅·몬스터·탄·보스 예고, 5B 상자·상인·포탈·돌진 띠·용암 장판, 차원 석실로 지도 교체),
 │                            AbyssHudView(체력·경험치·깊이·전리품·Q/E/대시·조이스틱·스탯/스킬·지도·결과 창, 5B [F] 안내 버튼·상점 창·포탈 확인 창·장비 칸·지도 아이콘),
 │                            abyssTextures(심연 타일, 5C 몬스터 8종 16×16 도트, 5B Act 보스 3·히든 보스 3·반사 수정·상자 3등급 열림/닫힘·상인·포탈), abyssBoardHtml(스탯·장비 3칸과 가방·5C 펫 & 아티팩트 HTML, 로비와 HUD 공용), SkillBoardUI(핫픽스: 끌어 놓는 6소켓 보드, Pointer Events, 로비와 Tab 창 공용, 6A 태그 뱃지·룬워드 도감),
+│                            6C: assetLoader(manifest 읽기·검사, 시트 등록, SheetPose, 없으면 null → 코드 도트), quality(그래픽 품질, 파티클 예산), TitleView(타이틀), AmbientFx(배경 불씨·반짝임 캔버스),
 │                            petArt(5C 몬스터 도트 → 도감 아이콘 이미지), numberFormat(5C 피해 숫자 k/M 축약)
-└─ tests/core/               BlockGrid, GameState, combat, statCalculator, summonShop, saveStorage, stage3, forge, stage45a, forgeRitual, stage45c 단위 테스트
+└─ tests/core/               BlockGrid, GameState, combat, statCalculator, summonShop, saveStorage, stage3, forge, stage45a, forgeRitual, stage45c, stage6c(그래픽 품질·세이브 왕복·manifest 폴백·커밋한 그림·시트 자르기) 단위 테스트
    └─ abyss/                 abyssSave(v4 → v5·슬롯·파일), skillBoard(링크·룬워드·수치), abyssProgress(포획·경험치·보스·죽음·환생·지도·안개·스킬), abyss5b(장비·세이브 호환·상자·상인 장부·포탈·히든 보스·BFS ㄱ자 굴),
                              abyss5c(포획·펫 레벨·세이브 정리·펫 명령·동행 AI·펄스·소환권·아티팩트·영웅 소환·보정 5건), abyssHotfix(즉시 정지·6B 자유 이동·코너 슬립·채굴 ±10° 히스테리시스·마우스 붓질 채굴·소켓 맞바꾸기·탐사 중 보드),
                              abyss6a(데이터·세이브 v5 호환·룬워드 12종·Q/E 동시 각성·직업 태그·액티브 6종·보조 8종·상한 48/8·드롭·룬워드 고유 효과·원정 영웅 호환),
-                             abyss6b(손가락 독점·이중 발동 막기·무기 64종/장비 21종/스킬 속성 배정·[무기] 계승·상성 0·5속성 특징·세이브 v5 무손실). 모두 합쳐 414개
+                             abyss6b(손가락 독점·이중 발동 막기·무기 64종/장비 21종/스킬 속성 배정·[무기] 계승·상성 0·5속성 특징·세이브 v5 무손실). 모두 합쳐 430개
 ```
 
 ## 구현 완료 기능
@@ -225,6 +231,22 @@ Second-Lap/
 - 6소켓 보드(`view/SkillBoardUI.js`): 큰 도트 소켓 6칸(넓으면 한 줄, 좁으면 3+3), 소켓 사이 링크선(액티브 0개 회색 / 1개 전체 Q 청록·황금 + [Q 몰빵 (6링크)] / 2개 1~3 Q 청록·황금, 4~6 E 보라·주황), 액티브 마름모·보조 청록·희귀 보라 배지와 Lv. Pointer Events 끌어 놓기(보관함 → 소켓 장착·교체, 소켓 → 소켓 맞바꾸기, 소켓 → 보관함 해제), 클릭(젬 고르기 → 소켓 누르기, 고른 젬 없이 꽂힌 소켓 누르기/우클릭 = 해제). 거부되면 알림 + 버저 + 소켓 흔들기. 룬워드 완성 순간 링크선 번쩍 + [★ 이름 각성] 배지·알림·효과음. 젬을 고르면 상세와 정수 레벨업. 로비 심연 탭과 탐사 중 Tab 창에서 똑같이 동작
 - 새 명령 `SWAP_ABYSS_SOCKETS`(거점·탐사 공용), 탐사 중 `SOCKET`·`UNSOCKET`·`LEVEL_GEM`. 효과음 4종(끼움, 빠짐, 거부, 룬워드 각성)
 
+**6C단계: 타이틀 · 화면 개편 · 정식 그림 · 경량화**
+- 타이틀: 접속 때 한 번. [모험 시작/이어하기]와 진행 요약, 저장 슬롯, 설정, 음소거. 로비와 같은 설정 창을 쓰고, 덮는 동안 로비는 `inert`
+- 로비: 배경 그림·비네트·옅은 불씨, 아이콘 자원 바, 원정·심연 배너, 보스 그림, 강화 칸·소켓 보석·▲▼ 비교, 도감 거르기(병종·속성·발견), 심연 작은 탭 6개
+- HUD: safe-area 여백, 심연 스킬 버튼 속성 색·남은 초, 휴대폰 가로 배치
+- 그림: 소인 4·직업 5·원정 보스 2·심연 보스 6(Act 3 + 히든 3)의 2프레임. 목록에 없는 개체와 목록을 못 읽은 경우는 코드 도트
+- 심연 지진·보스 내려찍기에 둘레 블록 들썩임 (`AbyssWorldView.bounce`)
+- 그래픽 품질 높음/보통/낮음: 로비·타이틀 설정에서 바로 적용
+- 첫 화면은 로비만 읽고, 전투·심연 코드는 타이틀을 지나면 미리 읽는다. 못 읽으면 알림을 띄우고 로비에 남는다
+
+## 6C단계에서 바뀐 파일
+
+- 새 파일: `scripts/build-assets.mjs`, `scripts/subset-font.mjs`, `public/assets/*`, `public/fonts/*`, `src/view/{assetLoader,quality,TitleView,AmbientFx}.js`, `src/scenes/lazyScenes.js`, `tests/core/stage6c.test.js`
+- data·core: `balance.js`(`GRAPHICS_QUALITIES`), `saveStorage.js`(`graphicsQualityOf`)
+- view·scene: `main.js`, `LobbyScene.js`, `GameScene.js`, `AbyssScene.js`, `LobbyView.js`, `AbyssHudView.js`, `UnitView.js`, `MonsterView.js`, `AbyssWorldView.js`, `HealthBarView.js`, `VfxManager.js`, `EffectsView.js`, `DamageNumberView.js`, `fonts.js`, `theme.js`(`GRAPHICS`, `SPRITE_VIEW`, `AMBIENT`), `index.html`, `style.css`
+- 빌드: `vite.config.js`(phaser 청크), `package.json`(`assets:build`, `fonts:build`, 개발 의존성 `sharp`·`subset-font`)
+
 ## 6B단계에서 바뀐 파일
 
 - 새 파일: `src/data/elements.js`, `src/core/elementEffects.js`, `src/core/inputGate.js`, `src/view/elementBadge.js`, `tests/core/abyss/abyss6b.test.js`
@@ -331,7 +353,7 @@ Second-Lap/
 | `mastery` | `{ pickaxe, sword, mage, hammer }` 숫자 | 무기별 숙련도 누적 점수 (`data/mastery.js`의 `gains` 기준) |
 | `progress` | `{ best, current }` 정수 | `best` 도달한 최고 스테이지(클리어하면 +1), `current` 다음에 시작할 스테이지 |
 | `materials` | `{ [재료 id]: 개수 }` | 판이 끝날 때(클리어·패배) 이번 판 전리품을 더한다 |
-| `settings` | `{ muted, showDamageNumbers }` | 효과음 끔, 피해 숫자 표시 |
+| `settings` | `{ muted, showDamageNumbers, gameSpeed, graphicsQuality }` | 효과음 끔, 피해 숫자 표시, 배속, 그래픽 품질(`'high'` 기본, `'medium'`, `'low'`. 없으면 높음) |
 | `forge` | `{ items, equipped, codex, nextItemId }` | 대장간. 아래 참고 |
 | `raids` | `{ golem, guardian }` 정수 | 토벌전 클리어 횟수. 해금 여부는 `progress.best`로 판단 |
 | `abyss` | 아래 참고 | 심연 탐사 영구 기록 (MVP 5A) |
@@ -538,6 +560,21 @@ Second-Lap/
 - 30스테이지는 보스 +8만으로 3/10, 아티팩트가 붙어야 안정적으로 깬다 (가장 큰 몫은 [점액 용해] 블록 피해 +8%: 코어 블록 체력 ×12에서 시간 제한 안 깨기의 차이). 심연 영웅은 클리어 시간을 절반 아래로 줄인다
 - 숙련도 성장 속도 (`node scripts/simulate.mjs 10 mastery`): 망치 판당 86블록, Lv.10(10,500)까지 약 123판 (목표 90~130판). 곡괭이 약 120판, 검 약 92판, 마법사 약 90판
 
+## 6C 수치 (`theme.js`의 `GRAPHICS`·`SPRITE_VIEW`·`AMBIENT`)
+
+- 품질(높음/보통/낮음): 파티클 1 / 0.55 / 0.2, 피해 숫자 풀 60 / 35 / 18, 이펙트 그림 풀 1 / 0.75 / 0.5, 배경 불씨 1 / 0.5 / 0
+- 몸 높이(px, 1칸 = 32): 곡괭이 35, 검 38, 마법사 38, 망치 41, 심연 영웅 46, 골렘 104, 수호자 124, 심연 보스 92(반지름 1 기준)
+
+| 항목 | 6C 전 | 6C 뒤 |
+|---|---|---|
+| 첫 화면에 받는 JS | 1,899 KB (gzip 487) | 1,682 KB (gzip 413) = Phaser 1,482 + 로비 200 |
+| 출격할 때 받는 JS | (첫 화면에 포함) | 원정 90 KB / 심연 127 KB + 공용 20 KB |
+| 글꼴 2종 | 671 KB | 85 KB (-87%) |
+| CSS | 48 KB (gzip 11) | 61 KB (gzip 14) |
+| 그림 (`public/assets/`) | 없음 | 926 KB (화면 그림 5장 + 2프레임 시트 17장) |
+
+- 그림이 926 KB 늘어, 전부 합친 첫 방문 전송량은 글꼴 감소분보다 크다. 화면 그림은 필요한 화면에서, 스프라이트 시트는 출격할 때 읽는다
+
 ## 6B 수치 (`src/data/elements.js`, `ABYSS_CONTROL`, `theme.js`)
 
 - 조작: 코너 슬립 탐지 0.2칸·최대 0.42칸·속도 × 0.85, 채굴 히스테리시스 10°, 이동 채굴 접촉 0.26칸, 유지 거리 1.6칸, 데드존 10%, 브래킷 알파 0.6·추적 70ms·페이드 90ms, 이중 발동 창 180ms, 손가락 4개
@@ -564,6 +601,17 @@ Second-Lap/
 - 드롭: 40m부터 광맥 2% (× 희귀 드롭 배율)
 
 ## 기획에 없어 임시로 정한 것
+
+6C에서 정한 것:
+- 타이틀은 접속할 때 한 번만. 전투·심연에서 돌아오면 바로 로비
+- [저장 슬롯]은 새 창을 만들지 않고 설정 창의 슬롯 위치로 연다
+- 품질 '보통'의 배경 불씨 0.5배, 이펙트 그림 풀 0.75·0.5배 (지시서에 수치 없음)
+- 품질은 이미 떠 있는 전투가 아니라 로비에서만 바꾼다. 다음 출격부터 풀 크기가 적용된다
+- 화면 그림의 몸 높이(위 "6C 수치"), 보스 숨쉬기 1.8%, 보스 행동 프레임 0.38초
+- 도감에서 모르는 조합도 속성 배지는 보여 준다 (속성으로 거르려면 필요). 부적은 속성이 없어 속성을 고르면 숨는다
+- 자원 바의 큰 수는 1.2k처럼 줄여 쓴다. 누르면 정확한 수
+- 원본 그림 `assets-raw/`는 커밋하지 않는다. 그림을 바꾸려면 원본을 넣고 `npm run assets:build`
+- 소스에 새 글자(기호 등)를 쓰면 `npm run fonts:build`를 다시 돌린다. 안 돌리면 그 글자만 기본 글꼴로 보인다
 
 6B에서 정한 것:
 - 물리 속성 타격 이펙트는 원래 무기 색을 유지한다 (배지·피해 숫자만 상아색). 4색 이펙트는 화염·빙결·번개·심연
@@ -760,6 +808,10 @@ Second-Lap/
 
 ## 남은 이슈
 
+- 6C 화면은 헤드리스 브라우저(PC 1280×760, 휴대폰 세로 375×740·가로 800×375)로만 확인했다. 실제 휴대폰의 노치 여백, 그래픽 품질별 프레임 수는 재지 못함
+- 정식 그림은 부드러운 고해상도 도트라 코드 도트 블록·일반 몬스터와 도트 크기가 다르다. 심연 몬스터 8종·상자·상인·포탈 그림이 오면 맞춘다
+- 전투 시작 화면(확대 1배)에서는 소인 그림이 작아 병종 구분은 확대했을 때 더 잘 보인다
+
 - 6B 조작감(코너 슬립 0.42칸, 히스테리시스 10°, 붓질 채굴)은 단위 테스트와 헤드리스 브라우저로만 확인했다. 실제 휴대폰 멀티터치(조이스틱 + [공격] + Q 동시)도 CDP 터치 에뮬레이션으로만 확인
 - 5속성 밸런스는 임시값. 30스테이지 번개 6/20 vs 심연 0/20처럼 주재료 기본 스탯과 섞여 있어 순수 속성 비교는 아니다. 화염 소폭발·번개 전격이 대형 맵에서 화면을 복잡하게 하는지 확인 필요
 - 원정 [심연 영웅 소환]은 기본 공격·스킬 피해에 속성을 싣지만 6A 환산 배율과 겹쳐 상한 6배에 더 자주 닿을 수 있다
@@ -776,7 +828,6 @@ Second-Lap/
 - 5C 펫 AI·포획 확률·소환권 빈도·심연 영웅 체급은 자동 테스트·시뮬레이션·헤드리스 화면으로만 확인했다. 펫이 화면을 가리는지, 영웅이 너무 센지(30스테이지 클리어 시간 226 → 85초) 플레이 테스트 필요
 - 30스테이지는 아티팩트 없이 보스 +8만으로 3/10. 아티팩트 의존도가 의도한 만큼인지 Gemini 검토 요청
 - 펫 경로 찾기는 직선 + 순간 이동뿐이다 (BFS 없음). 꺾인 굴에서는 8칸 넘게 벌어져야 따라온다
-- 같은 장면에서 원정 VfxManager를 그대로 써서 효과 일부(망치 블록 튕김)는 빠졌다
 
 - 4.5C 배율로 20스테이지 장비 없음(숙련도 5)이 78~88%로 쉬워졌다. 5C에서 21스테이지부터 복리 배율을 넣어 25스테이지 무장비 4/10, 30스테이지 0/10
 - 소환 값 26은 체감상 비싸게 느껴질 수 있다. 기본 보급(초당 0.5)만으로는 1명에 52초. 플레이 테스트로 확인
@@ -789,11 +840,9 @@ Second-Lap/
 - 수호자의 심장이 매우 드물다(1~10스테이지 판당 약 0.03개). 수호자 토벌전이 보충 경로지만 장비가 있어야 깬다
 - 강화 비용·분해 비율·부적 수치는 임시값. 실제 재료 수급으로 플레이 테스트 필요
 - 실제 휴대폰에서는 확인하지 못함 (PC에서 휴대폰 크기로만 확인. 4.5B 화로·모루 터치도 에뮬레이션으로만 확인)
-- 도트 그림은 코드로 찍은 임시 그림이다. 4.5C에서 회전을 없애고 병종 실루엣·희귀도 배지를 넣었다. 나중에 그림 파일로 바꿀 수 있다
-- 빌드 결과 JS가 1.6MB(Phaser 포함)이고 글꼴이 약 670KB 늘었다. 첫 로딩이 느리면 글꼴을 한글 일부만 남기는 방법을 검토
 
 ## 다음 할 일
 
-1. 6C: 타이틀 화면과 UI/UX 전면 개편, 코드 도트 → 정식 픽셀 이미지·2프레임 스프라이트 파이프라인, 갈무리11 woff2 서브셋, Vite 청크 분리·지연 로딩, 그래픽 품질 옵션
-2. 플레이 테스트: 6B 조작감·멀티터치(실제 휴대폰)·속성 밸런스, 심연 5A~5C 조작감·성장 속도·상자/상인/포탈 빈도·상점 값·히든 보스 난이도·펫 동행·포획 빈도, 원정 합체 이득과 소환 값 26, 심연 영웅 체급
+1. 심연 일반 몬스터 8종·상자·상인·포탈·아이콘 그림 제작(Gemini) → `assets-raw/`에 넣고 `npm run assets:build`
+2. 플레이 테스트: 6C 화면(실제 휴대폰)·그래픽 품질, 6B 조작감·멀티터치(실제 휴대폰)·속성 밸런스, 심연 5A~5C 조작감·성장 속도·상자/상인/포탈 빈도·상점 값·히든 보스 난이도·펫 동행·포획 빈도, 원정 합체 이득과 소환 값 26, 심연 영웅 체급
 3. 원정 대장간 무기 순서형 룬워드, 속성 상성(+30% / -15% 등)은 공식 제외

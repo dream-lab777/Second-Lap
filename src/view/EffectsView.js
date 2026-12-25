@@ -1,5 +1,6 @@
 import { BLOCK_TYPES } from '../data/balance.js';
 import { TILE, BLOCK_COLORS, COLORS, WEAPON_COLORS, MONSTER_COLORS, VENT_VIEW, toWorld } from './theme.js';
+import { quality } from './quality.js';
 
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -20,7 +21,7 @@ export class EffectsView {
       this.emitters[key] = scene.add
         .particles(0, 0, 'chip', {
           emitting: false,
-          maxAliveParticles: 500,
+          maxAliveParticles: Math.ceil(500 * quality.particles),
           tint,
           speed: { min: 50, max: 190 },
           lifespan: { min: 220, max: 520 },
@@ -40,7 +41,7 @@ export class EffectsView {
     emitter.setEmitterAngle({ min: deg - 55, max: deg + 55 });
     const edge = TILE * 0.4;
     const rad = (deg * Math.PI) / 180;
-    emitter.explode(3, toWorld(block.x) + Math.cos(rad) * edge, toWorld(block.y) + Math.sin(rad) * edge);
+    this._explode(emitter, 3, toWorld(block.x) + Math.cos(rad) * edge, toWorld(block.y) + Math.sin(rad) * edge);
   }
 
   burst(block) {
@@ -51,7 +52,13 @@ export class EffectsView {
   /** 사방으로 터지는 파티클. key는 블록 종류, 무기, 몬스터 id 또는 magic, spark */
   pop(key, x, y, count) {
     this.emitters[key].setEmitterAngle({ min: 0, max: 360 });
-    this.emitters[key].explode(count, toWorld(x), toWorld(y));
+    this._explode(this.emitters[key], count, toWorld(x), toWorld(y));
+  }
+
+  /** 그래픽 품질만큼 줄여 터뜨린다 */
+  _explode(emitter, count, x, y) {
+    const n = quality.budget.take(count);
+    if (n > 0) emitter.explode(n, x, y);
   }
 
   shockwave(x, y, size = TILE * 3.2, ms = 260, tint = 0xffffff) {
@@ -76,7 +83,7 @@ export class EffectsView {
   /** [자가 수복] 회복한 블록에서 초록 빛 */
   repairGlow(block) {
     this.emitters.repair.setEmitterAngle({ min: 240, max: 300 });
-    this.emitters.repair.explode(4, toWorld(block.x), toWorld(block.y));
+    this._explode(this.emitters.repair, 4, toWorld(block.x), toWorld(block.y));
   }
 
   shake(ms, intensity) {

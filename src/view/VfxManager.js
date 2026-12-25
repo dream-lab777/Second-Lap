@@ -3,6 +3,7 @@ import {
   ELEMENT_HEX, ELEMENT_FX,
 } from './theme.js';
 import { ImpactThrottle } from './ImpactThrottle.js';
+import { quality } from './quality.js';
 
 /**
  * 무기 타격 연출 전담.
@@ -12,6 +13,7 @@ import { ImpactThrottle } from './ImpactThrottle.js';
  * 성능: 이미지는 정해진 수만 만들어 돌려 쓰고, 모두 사용 중이면 그 연출은 생략한다.
  */
 export class VfxManager {
+  /** @param lumpView bounce(x, y, radius, px)를 가진 지형 그림 (원정 LumpView, 심연 AbyssWorldView) */
   constructor(scene, { lumpView, effects }) {
     this.lumpView = lumpView;
     this.effects = effects;
@@ -19,10 +21,10 @@ export class VfxManager {
     this.clockMs = 0;
     this.magicThrottle = new ImpactThrottle(MAGIC_VFX.merge);
     this.pools = Object.fromEntries(
-      Object.entries(VFX_LIMITS.sprites).map(([key, max]) => [key, new SpritePool(scene, `vfx-${key}`, max)]),
+      Object.entries(VFX_LIMITS.sprites).map(([key, max]) => [key, new SpritePool(scene, `vfx-${key}`, Math.ceil(max * quality.sprites))]),
     );
     const particles = (texture, config) => scene.add
-      .particles(0, 0, texture, { emitting: false, maxAliveParticles: VFX_LIMITS.particles, ...config })
+      .particles(0, 0, texture, { emitting: false, maxAliveParticles: Math.ceil(VFX_LIMITS.particles * quality.particles), ...config })
       .setDepth(6.5);
     this.sparks = particles('vfx-streak', {
       speed: { min: 120, max: 300 }, lifespan: { min: 110, max: 260 }, scale: { start: 1.3, end: 0.2 },
@@ -327,10 +329,12 @@ export class VfxManager {
 
   /** angle(라디안)을 주면 그쪽으로 spread도만큼 퍼지고, 없으면 사방으로 튄다 */
   _burst(emitter, x, y, count, color = null, angle = null, spread = 180) {
+    const n = quality.budget.take(count);
+    if (n <= 0) return;
     const deg = angle === null ? 0 : (angle * 180) / Math.PI;
     emitter.setEmitterAngle({ min: deg - spread, max: deg + spread });
     if (color !== null) emitter.setParticleTint(color);
-    emitter.explode(Math.round(count), toWorld(x), toWorld(y));
+    emitter.explode(n, toWorld(x), toWorld(y));
   }
 
   /** 망치가 많아도 화면이 계속 떨리지 않게 간격을 둔다 */

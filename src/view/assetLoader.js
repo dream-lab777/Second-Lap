@@ -1,0 +1,99 @@
+import { SPRITE_VIEW } from './theme.js';
+
+/**
+ * 정식 그림 로더 (MVP 6C). public/assets/manifest.json에 적힌 것만 읽는다.
+ * - 목록에 없거나 못 읽은 그림은 null이 되고, 부르는 쪽이 코드 도트(textures.js)·그라데이션으로 대신한다
+ * - manifest는 scripts/build-assets.mjs가 만든다
+ */
+const EMPTY = Object.freeze({ ui: {}, sprites: {} });
+const ROLES = ['unit', 'abyssClass', 'boss', 'abyssBoss'];
+let assets = EMPTY;
+
+const isRecord = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
+// 우리 폴더 안의 상대 경로만 받는다 (바깥 주소·상위 폴더 금지)
+const safeUrl = (url) => typeof url === 'string' && /^[\w-]+(\/[\w.-]+)+(\?v=\w+)?$/.test(url) && !url.includes('..');
+const positive = (n) => Number.isFinite(n) && n > 0;
+
+/** manifest JSON을 검사해 쓸 수 있는 항목만 남긴다. 모양이 이상한 항목은 하나씩 버린다 (순수 함수) */
+export function parseManifest(json) {
+  if (!isRecord(json) || json.version !== 1) return { ui: {}, sprites: {} };
+  const ui = {};
+  for (const [key, u] of Object.entries(isRecord(json.ui) ? json.ui : {})) {
+    if (isRecord(u) && safeUrl(u.url)) ui[key] = { url: u.url, width: u.width, height: u.height };
+  }
+  const sprites = {};
+  for (const [name, s] of Object.entries(isRecord(json.sprites) ? json.sprites : {})) {
+    if (!isRecord(s) || !safeUrl(s.url) || !ROLES.includes(s.role) || typeof s.id !== 'string') continue;
+    if (![s.frameWidth, s.frameHeight, s.bodyHeight].every(positive) || s.frames !== 2) continue;
+    const anchor = Array.isArray(s.anchor) && s.anchor.length === 2 && s.anchor.every((n) => n >= 0 && n <= 1) ? s.anchor : [0.5, 1];
+    sprites[name] = { name, key: `sheet-${name}`, url: s.url, role: s.role, id: s.id, frameWidth: s.frameWidth, frameHeight: s.frameHeight, bodyHeight: s.bodyHeight, anchor };
+  }
+  return { ui, sprites };
+}
+
+/** 역할과 게임 id로 시트 찾기. 없으면 null (코드 도트를 쓴다) */
+export const findSprite = (list, role, id) => Object.values(list.sprites).find((s) => s.role === role && s.id === id) ?? null;
+
+/** 게임을 켤 때 한 번. 실패하면 빈 목록으로 시작한다 */
+export async function loadAssets() {
+  try {
+    const res = await fetch(assetUrl('manifest.json'), { cache: 'no-cache' });
+    assets = res.ok ? parseManifest(await res.json()) : EMPTY;
+  } catch {
+    assets = EMPTY;
+  }
+  return assets;
+}
+
+const assetUrl = (rel) => new URL(`${import.meta.env.BASE_URL}assets/${rel}`, document.baseURI).href;
+
+export const uiUrl = (key) => (assets.ui[key] ? assetUrl(assets.ui[key].url) : null);
+
+/** 배경 그림 CSS 값. 없으면 none이라 아래 깔린 그라데이션이 보인다 */
+export const uiCss = (key) => (uiUrl(key) ? `url('${uiUrl(key)}')` : 'none');
+
+/** HTML에 넣는 대기 프레임 초상화. 그림이 없으면 빈 문자열 */
+export function spriteIcon(role, id, cls = '') {
+  const s = findSprite(assets, role, id);
+  return s ? `<i class="sprite-icon ${cls}" style="background-image:url('${assetUrl(s.url)}')" aria-hidden="true"></i>` : '';
+}
+
+/** 장면 preload(): 등록된 시트만, 아직 안 읽은 것만 읽는다 */
+export function preloadSheets(scene, roles) {
+  const list = Object.values(assets.sprites).filter((s) => roles.includes(s.role) && !scene.textures.exists(s.key));
+  for (const s of list) scene.load.spritesheet(s.key, assetUrl(s.url), { frameWidth: s.frameWidth, frameHeight: s.frameHeight });
+  // 64·128px 그림을 작게 줄여 그리므로 이 시트만 부드럽게 줄인다 (가장 가까운 점이면 걸을 때 픽셀이 깜빡인다)
+  scene.load.once('complete', () => {
+    for (const s of list) if (scene.textures.exists(s.key)) scene.textures.get(s.key).setFilter(0);
+  });
+}
+
+/**
+ * 2프레임 그림 하나의 자세 (0 대기·이동, 1 공격·채굴·스킬). 발 기준점을 칸 좌표 아래쪽에 맞춘다
+ */
+export class SheetPose {
+  constructor(sheet, heightPx) {
+    this.sheet = sheet;
+    this.height = heightPx;
+    this.scale = heightPx / sheet.bodyHeight;
+    this.foot = heightPx * SPRITE_VIEW.footRatio; // 칸 중심에서 발까지
+  }
+
+  /** 칸 중심에서 머리 꼭대기까지 (배지·체력 막대 위치) */
+  get head() {
+    return this.height - this.foot;
+  }
+
+  /** (x, y)는 몸 중심. dir 1 오른쪽, -1 왼쪽. 배율이 바뀌어도 발은 제자리 */
+  apply(image, x, y, dir, acting, sx = 1, sy = 1) {
+    const [ax, ay] = this.sheet.anchor;
+    return image.setFrame(acting ? 1 : 0).setFlipX(dir < 0).setOrigin(dir < 0 ? 1 - ax : ax, ay)
+      .setPosition(x, y + this.foot).setScale(this.scale * sx, this.scale * sy);
+  }
+}
+
+/** 이 장면에서 쓸 수 있는 시트 자세. 못 읽었으면 null */
+export function sheetPose(scene, role, id, heightPx) {
+  const s = findSprite(assets, role, id);
+  return s && heightPx && scene.textures.exists(s.key) ? new SheetPose(s, heightPx) : null;
+}

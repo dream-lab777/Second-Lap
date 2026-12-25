@@ -21,6 +21,7 @@ import { VfxManager } from '../view/VfxManager.js';
 import { SoundManager } from '../view/SoundManager.js';
 import { DamageNumberView } from '../view/DamageNumberView.js';
 import { showsDamageNumbers } from '../core/saveStorage.js';
+import { preloadSheets } from '../view/assetLoader.js';
 
 const MAX_FRAME_MS = 250;
 const HIT_SOUND = { pickaxe: 'hitPickaxe', sword: 'hitSword', mage: 'hitMage', hammer: 'hitHammer' };
@@ -34,6 +35,11 @@ const RESULT_DELAY_MS = 900;
 export class AbyssScene extends Phaser.Scene {
   constructor() {
     super('AbyssScene');
+  }
+
+  /** 6C: 목록에 있는 정식 그림만 읽는다. 없으면 코드 도트 */
+  preload() {
+    preloadSheets(this, ['abyssClass', 'abyssBoss']);
   }
 
   /** @param data 로비 심연 탭 출격 { act } */
@@ -53,7 +59,7 @@ export class AbyssScene extends Phaser.Scene {
 
     this.world = new AbyssWorldView(this, this.state);
     this.effects = new EffectsView(this);
-    this.vfx = new VfxManager(this, { lumpView: { bounce() {} }, effects: this.effects });
+    this.vfx = new VfxManager(this, { lumpView: this.world, effects: this.effects });
     this.sfx = new SoundManager({ muted: !!this.save.get('settings', {}).muted });
     this.damageNumbers = new DamageNumberView(this);
     this.damageNumbers.setEnabled(showsDamageNumbers(this.save.get('settings')));
@@ -347,6 +353,7 @@ export class AbyssScene extends Phaser.Scene {
           break;
         case 'quake':
           this.effects.shockwave(e.x, e.y, TILE * e.radius * 2.4, 240, 0xd9f3ff);
+          this.world.bounce(e.x, e.y, e.radius, 7);
           break;
         // ── 6A 스킬 확장팩 ──
         case 'summonSpawn':
@@ -437,6 +444,8 @@ export class AbyssScene extends Phaser.Scene {
           break;
         case 'bossSlam':
           this.effects.shockwave(e.x, e.y, TILE * e.radius * 2, 320, ABYSS_VIEW.telegraph);
+          this.world.bossAct();
+          this.world.bounce(e.x, e.y, e.radius, 9);
           this.effects.shake(200, 0.01);
           this.sfx.play('vent');
           break;
@@ -452,6 +461,7 @@ export class AbyssScene extends Phaser.Scene {
           this.hud.toast(`${e.y}m 관문이 열렸습니다`, 'big');
           break;
         case 'monsterShoot':
+          this.world.monsterShoot(e.uid);
           break;
         case 'skillEmpty':
           this.hud.toast(`${e.slot.toUpperCase()} 칸에 액티브 젬이 없습니다`);
@@ -538,6 +548,7 @@ export class AbyssScene extends Phaser.Scene {
           this.sfx.play('ventWarn');
           break;
         case 'bossCharge':
+          this.world.bossAct(500);
           this.effects.shockwave(e.tx, e.ty, TILE * 2, 260, ABYSS_VIEW.charge);
           this.effects.shake(180, 0.008);
           this.sfx.play('thud');
@@ -547,10 +558,12 @@ export class AbyssScene extends Phaser.Scene {
           this.sfx.play('ventWarn');
           break;
         case 'lavaZone':
+          this.world.bossAct();
           this.effects.shockwave(e.x, e.y, TILE * e.size, 300, ABYSS_VIEW.lava);
           this.sfx.play('vent');
           break;
         case 'bossVolley':
+          this.world.bossAct();
           this.sfx.play('hitMage');
           break;
         case 'hiddenBossDown':
@@ -572,16 +585,17 @@ export class AbyssScene extends Phaser.Scene {
     const color = ABYSS_VIEW.elements[e.element] ?? 0xffffff;
     this.sfx.play(e.sound ?? 'hitHammer');
     if (e.runeword && !e.echo && !e.auto) this.hud.toast(`✦ ${e.name}`, 'gold');
+    if (!e.echo && !e.auto) this.world.heroCast();
     const dir = { x: Math.cos(e.angle), y: Math.sin(e.angle) };
     switch (e.shape) {
       case 'cone': {
         const r = e.range * 0.6;
-        this.vfx.strike({ weaponId: 'hammer', x: e.x + dir.x * r, y: e.y + dir.y * r, fromX: e.x, fromY: e.y, vfxTier: e.echo ? 2 : 3, splash: 1 });
+        this.vfx.strike({ weaponId: 'hammer', x: e.x + dir.x * r, y: e.y + dir.y * r, fromX: e.x, fromY: e.y, vfxTier: e.echo ? 2 : 3, splash: 1, vfxElement: e.element });
         this.effects.shockwave(e.x + dir.x * r, e.y + dir.y * r, TILE * e.range * 1.6, 260, color);
         break;
       }
       case 'circle':
-        this.vfx.strike({ weaponId: 'hammer', x: e.x, y: e.y, fromX: e.x, fromY: e.y - 1, vfxTier: 4, splash: 2 });
+        this.vfx.strike({ weaponId: 'hammer', x: e.x, y: e.y, fromX: e.x, fromY: e.y - 1, vfxTier: 4, splash: 2, vfxElement: e.element });
         this.effects.shockwave(e.x, e.y, TILE * e.radius * 2.2, 360, color);
         break;
       case 'spin':

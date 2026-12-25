@@ -1,4 +1,4 @@
-import { ABYSS_VIEW } from './theme.js';
+import { ABYSS_VIEW, cssColor } from './theme.js';
 import { MATERIALS } from '../data/materials.js';
 import { ABYSS_GEMS } from '../data/abyssSkills.js';
 import { ABYSS_MAP } from '../data/abyssBalance.js';
@@ -487,8 +487,22 @@ export class AbyssHudView {
       const ready = !s.cdMs;
       this._set(`[data-ab="${s.key}"] span`, 'textContent', s.name ?? '비어 있음');
       this._set(`[data-ab="${s.key}"] i`, 'style.height', `${s.maxMs ? (s.cdMs / s.maxMs) * 100 : 0}%`);
+      // 6C: 속성 색 테두리와 남은 초
+      const element = s.key === 'dash' ? null : state.skills[s.key]?.element;
+      const color = element ? cssColor(ABYSS_VIEW.elements[element] ?? 0xe2b65a) : '#8fe3ff';
+      if (this.cache[`el-${s.key}`] !== color) {
+        this.cache[`el-${s.key}`] = color;
+        el.style.setProperty('--el', color);
+      }
+      this._set(`[data-ab="${s.key}"] em`, 'textContent', ready ? '' : s.cdMs >= 1000 ? String(Math.ceil(s.cdMs / 1000)) : (s.cdMs / 1000).toFixed(1));
+      el.classList.toggle('cooling', !ready);
       el.classList.toggle('ready', ready && !!s.name);
       el.classList.toggle('runeword', !!s.runeword);
+    }
+    const basic = cssColor(ABYSS_VIEW.elements[state.stats.basicElement] ?? 0xe2b65a);
+    if (this.cache.basic !== basic) {
+      this.cache.basic = basic;
+      this.q('[data-ab="attack"]').style.setProperty('--el', basic);
     }
     // [F] 안내 버튼: 가까이 쓸 수 있는 것이 있을 때만
     const near = state.nearbyInteractable();
@@ -534,9 +548,9 @@ const TEMPLATE = `
   <div class="ab-boss" hidden><b></b><div class="ab-bar boss"><i></i></div></div>
   <div class="ab-toasts" role="status" aria-live="polite"></div>
   <div class="ab-skills">
-    <button type="button" data-ab="q"><b>Q</b><span></span><i></i></button>
-    <button type="button" data-ab="e"><b>E</b><span></span><i></i></button>
-    <button type="button" data-ab="dash"><b>Space</b><span></span><i></i></button>
+    <button type="button" data-ab="q"><b>Q</b><span></span><i></i><em></em></button>
+    <button type="button" data-ab="e"><b>E</b><span></span><i></i><em></em></button>
+    <button type="button" data-ab="dash"><b>Space</b><span></span><i></i><em></em></button>
   </div>
   <div class="ab-stick-zone" aria-hidden="true"><div class="ab-stick"><i></i></div></div>
   <div class="ab-touch-buttons">

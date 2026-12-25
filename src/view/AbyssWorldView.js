@@ -1,4 +1,6 @@
-import { TILE, MOTION, COLORS, ABYSS_VIEW, RARITY_VIEW, toWorld } from './theme.js';
+import { TILE, MOTION, COLORS, ABYSS_VIEW, RARITY_VIEW, SPRITE_VIEW, toWorld } from './theme.js';
+import { sheetPose } from './assetLoader.js';
+import { quality } from './quality.js';
 import { ABYSS_TILE_VARIANTS } from './abyssTextures.js';
 import { CRACK_STAGES } from './textures.js';
 import { TILE_CODES as T, FOG } from '../core/abyss/AbyssMap.js';
@@ -8,6 +10,11 @@ const FLASH_MS = 110;
 const SWING_MS = 170;
 const LUNGE_PX = 5;
 const RECOIL_PX = 6;
+const BOUNCE_MS = 240;
+const BOUNCE_LAG_MS = 35;
+
+/** 충격에 들썩이는 지형 (바닥·바깥 벽·관문·석실 바닥은 그대로) */
+const BOUNCY = new Set([T.rock, T.hard, T.goldVein, T.crystalVein]);
 
 /** 6A [무기] 스킬 도트: 장착 무기 종류 → 도구 텍스처, 희귀도 → 색 (미장착이면 곡괭이·무색) */
 export function weaponArtLook(art) {
@@ -41,13 +48,17 @@ export class AbyssWorldView {
     this.hazardGfx = scene.add.graphics().setDepth(1.5);
     this.objects = new Map(); // 오브젝트 객체 → 그림
 
+    this.bounces = new Map(); // 6C 망치·지진 충격으로 들썩이는 암반 "x,y" → { x, y, leftMs, px }
+
     const cls = state.classDef;
     this.hero = {
+      pose: null,
       tool: scene.add.image(0, 0, `tool-${cls.body}`).setOrigin(0.05, 0.5).setDepth(5),
       body: scene.add.image(0, 0, `body-${cls.body}`).setDepth(5.1),
       shield: scene.add.image(0, 0, 'outline').setDepth(5.2).setTint(0x8fe3ff).setVisible(false),
-      swingLeft: 0, flashLeft: 0, recoilLeft: 0, recoilX: 0, recoilY: 0, aimX: 1, aimY: 0, classId: cls.id,
+      swingLeft: 0, flashLeft: 0, recoilLeft: 0, recoilX: 0, recoilY: 0, aimX: 1, aimY: 0, classId: null,
     };
+    this._heroTextures();
     this.monsters = new Map();
     this.shots = new Map();
     this.pets = new Map(); // 5C 동행 펫 uid → 그림
@@ -73,9 +84,11 @@ export class AbyssWorldView {
   /** 점멸: 출발 자리에 영웅 잔상, 출발 → 도착 사이 빛줄기 */
   flicker(e) {
     const S = ABYSS_VIEW.skills6a;
-    const ghost = this.scene.add.image(toWorld(e.fromX), toWorld(e.fromY), this.hero.body.texture.key)
+    const { body } = this.hero;
+    const ghost = this.scene.add.image(toWorld(e.fromX), toWorld(e.fromY) + (this.hero.pose?.foot ?? 0), body.texture.key, body.frame.name)
+      .setOrigin(body.originX, body.originY)
       .setDepth(4.9).setTint(S.afterimageTint).setAlpha(S.afterimageAlpha).setBlendMode('ADD')
-      .setScale(this.hero.body.scaleX, this.hero.body.scaleY).setFlipX(e.x < e.fromX);
+      .setScale(body.scaleX, body.scaleY).setFlipX(body.flipX);
     this.ghosts.push({ img: ghost, leftMs: S.afterimageMs * 3, ms: S.afterimageMs * 3 });
     this.fx.push({ kind: 'dashLine', x: e.fromX, y: e.fromY, tx: e.x, ty: e.y, color: S.afterimageTint, leftMs: S.afterimageMs * 2, ms: S.afterimageMs * 2 });
   }
@@ -231,8 +244,9 @@ export class AbyssWorldView {
     const cls = this.state.classDef;
     if (cls.id === this.hero.classId) return;
     this.hero.classId = cls.id;
-    this.hero.body.setTexture(`body-${cls.body}`);
-    this.hero.tool.setTexture(`tool-${cls.body}`);
+    this.hero.pose = sheetPose(this.scene, 'abyssClass', cls.id, SPRITE_VIEW.hero);
+    this.hero.body.setTexture(this.hero.pose ? this.hero.pose.sheet.key : `body-${cls.body}`).setOrigin(0.5);
+    this.hero.tool.setTexture(`tool-${cls.body}`).setVisible(!this.hero.pose);
   }
 
   // ── 이벤트에서 부르는 연출 ───────────────────────────
@@ -262,7 +276,53 @@ export class AbyssWorldView {
 
   monsterAttack(uid) {
     const item = this.monsters.get(uid);
-    if (item) item.lungeLeft = 1;
+    if (!item) return;
+    item.lungeLeft = 1;
+    item.actLeft = SPRITE_VIEW.bossActMs;
+  }
+
+  /** 사격: 몸은 그대로 두고 행동 프레임만 */
+  monsterShoot(uid) {
+    const item = this.monsters.get(uid);
+    if (item) item.actLeft = SPRITE_VIEW.bossActMs;
+  }
+
+  /** 6C 보스 행동 프레임 (내려치기·돌진·탄막·용암). 보스는 한 번에 하나뿐이다 */
+  bossAct(ms = SPRITE_VIEW.bossActMs) {
+    for (const item of this.monsters.values()) if (item.boss) item.actLeft = Math.max(item.actLeft, ms);
+  }
+
+  /** 영웅 스킬 시전 자세 */
+  heroCast() {
+    this.hero.swingLeft = 1;
+  }
+
+  /** 망치·지진 충격: 둘레 암반이 들썩인다 (원정 LumpView.bounce와 같은 약속, VfxManager가 부른다) */
+  bounce(cx, cy, radius, px) {
+    const x0 = Math.round(cx);
+    const y0 = Math.round(cy);
+    const r = Math.ceil(radius);
+    for (let y = y0 - r; y <= y0 + r; y++) {
+      for (let x = x0 - r; x <= x0 + r; x++) {
+        const key = `${x},${y}`;
+        if (this.bounces.has(key) || !BOUNCY.has(this.map.get(x, y))) continue;
+        this.bounces.set(key, { x, y, leftMs: BOUNCE_MS + Math.hypot(x - x0, y - y0) * BOUNCE_LAG_MS, px });
+      }
+    }
+  }
+
+  _drawBounces(deltaMs) {
+    for (const [key, b] of this.bounces) {
+      b.leftMs -= deltaMs;
+      const r = b.y - this.topRow;
+      if (r >= 0 && r < this.rows) {
+        const lift = b.leftMs > 0 && b.leftMs < BOUNCE_MS ? Math.sin((b.leftMs / BOUNCE_MS) * Math.PI) * b.px : 0;
+        const i = r * this.map.width + b.x;
+        this.tiles[i].setY(toWorld(b.y) - lift);
+        this.cracks[i].setY(toWorld(b.y) - lift);
+      }
+      if (b.leftMs <= 0) this.bounces.delete(key);
+    }
   }
 
   telegraph(e) {
@@ -301,7 +361,10 @@ export class AbyssWorldView {
       grown = true;
     }
     if (grown || top !== this.topRow || this.map.version !== this.drawnVersion || this.hpDirty || this.map !== this.drawnMap) {
-      if (this.map !== this.drawnMap) this.drawnFog = -1;
+      if (this.map !== this.drawnMap) {
+        this.drawnFog = -1;
+        this.bounces.clear();
+      }
       this.drawnMap = this.map;
       this.topRow = top;
       this.drawnVersion = this.map.version;
@@ -313,6 +376,7 @@ export class AbyssWorldView {
       this.drawnFog = this.map.fogVersion;
       this._drawFog();
     }
+    this._drawBounces(deltaMs);
     this._heroTextures();
     const alpha = this.state.tickAlpha;
     this._drawHero(time, deltaMs, alpha);
@@ -356,7 +420,7 @@ export class AbyssWorldView {
         if (sprite.texture.key !== key) sprite.setTexture(key);
         const big = o.tier === 'normal' ? 1.4 : 1.6;
         sprite.setScale(big * pop).setY(toWorld(o.y) - (o.opened ? 0 : Math.abs(Math.sin(time / 500 + item.phase)) * 2));
-        glow?.setScale(1.6 + Math.sin(time / 300 + item.phase) * 0.3).setAlpha(o.tier === 'normal' ? 0.25 : 0.45);
+        glow?.setScale(1.6 + (quality.glow ? Math.sin(time / 300 + item.phase) * 0.3 : 0)).setAlpha(o.tier === 'normal' ? 0.25 : 0.45);
       } else if (o.kind === 'merchant') {
         sprite.setScale(1.5).setY(toWorld(o.y) - Math.abs(Math.sin(time / 600)) * 2).setFlipX(this.state.hero.x < o.x);
       } else {
@@ -461,8 +525,11 @@ export class AbyssWorldView {
     const by = y + h.aimY * lunge + h.recoilY * h.recoilLeft * RECOIL_PX - bounce;
     const scale = ABYSS_VIEW.heroScale;
     const dashing = s.dashMs > 0;
-    h.body.setPosition(bx, by).setFlipX(dir < 0).setAlpha(s.invulnMs > 0 && !dashing ? 0.6 + Math.sin(time / 40) * 0.3 : 1);
-    h.body.setScale(scale * (1 + sw * 0.18 + land + (dashing ? 0.15 : 0)), scale * (1 - sw * 0.14 - land - (dashing ? 0.1 : 0)));
+    h.body.setAlpha(s.invulnMs > 0 && !dashing ? 0.6 + Math.sin(time / 40) * 0.3 : 1);
+    const wide = 1 + sw * (h.pose ? 0.08 : 0.18) + land + (dashing ? 0.15 : 0);
+    const tall = 1 - sw * (h.pose ? 0.06 : 0.14) - land - (dashing ? 0.1 : 0);
+    if (h.pose) h.pose.apply(h.body, bx, by, dir, sw > SPRITE_VIEW.actUntil, wide, tall);
+    else h.body.setPosition(bx, by).setFlipX(dir < 0).setScale(scale * wide, scale * tall);
     const swing = sw > 0 ? 0.5 - (1 - sw) * 0.9 : -0.4;
     h.tool.setPosition(bx + dir * 2, by + 5).setFlipX(dir < 0).setOrigin(dir < 0 ? 0.95 : 0.05, 0.5).setRotation(dir * swing).setScale(scale);
     h.shield.setVisible(s.shield > 0).setPosition(bx, by).setScale(scale * 1.5).setAlpha(0.5 + Math.sin(time / 120) * 0.2);
@@ -476,8 +543,10 @@ export class AbyssWorldView {
       seen.add(m.uid);
       let item = this.monsters.get(m.uid);
       if (!item) {
-        const sprite = this.scene.add.image(0, 0, m.boss ? `abyss-boss-${m.id}` : `abyss-${m.id}`).setDepth(m.boss ? 4.2 : 4);
-        item = { sprite, flashLeft: 0, lungeLeft: 0, phase: m.uid * 1.3 };
+        // 6C: 보스는 2프레임 그림 (없으면 코드 도트). 일반 몬스터 8종은 코드 도트
+        const pose = m.boss ? sheetPose(this.scene, 'abyssBoss', m.id, SPRITE_VIEW.abyssBoss * m.radius) : null;
+        const sprite = this.scene.add.image(0, 0, pose ? pose.sheet.key : m.boss ? `abyss-boss-${m.id}` : `abyss-${m.id}`).setDepth(m.boss ? 4.2 : 4);
+        item = { sprite, pose, boss: !!m.boss, actLeft: 0, flashLeft: 0, lungeLeft: 0, phase: m.uid * 1.3 };
         this.monsters.set(m.uid, item);
       }
       const x = toWorld(m.prevX + (m.x - m.prevX) * alpha);
@@ -487,6 +556,7 @@ export class AbyssWorldView {
       if (!visible) continue;
       if (item.flashLeft > 0 && (item.flashLeft -= deltaMs) <= 0) item.sprite.clearTint();
       item.lungeLeft = Math.max(0, item.lungeLeft - deltaMs / 200);
+      item.actLeft = Math.max(0, item.actLeft - deltaMs);
       const motion = m.boss ? MOTION.boss : MOTION.monster;
       const moving = !m.def.stationary && (m.x !== m.prevX || m.y !== m.prevY);
       const step = moving ? Math.abs(Math.sin(time / motion.stepMs + item.phase)) : 1;
@@ -496,10 +566,14 @@ export class AbyssWorldView {
       const len = Math.hypot(dx, dy) || 1;
       const lunge = item.lungeLeft > 0 ? Math.sin(item.lungeLeft * Math.PI) * 6 : 0;
       const scale = m.boss ? ABYSS_VIEW.bossTextureScale * m.radius : ABYSS_VIEW.monsterScale;
-      item.sprite.setPosition(x + (dx / len) * lunge, y + (dy / len) * lunge - (moving ? step * motion.bouncePx : 0) + hover)
-        .setFlipX(m.facing < 0)
-        .setScale(scale * (1 + (moving ? (1 - step) * motion.squash : 0)), scale * (1 - (moving ? (1 - step) * motion.squash : 0)))
-        .setAlpha(m.def.phase ? 0.8 : 1);
+      const sx = x + (dx / len) * lunge;
+      const sy = y + (dy / len) * lunge - (moving ? step * motion.bouncePx : 0) + hover;
+      const land = moving ? (1 - step) * motion.squash : 0;
+      item.sprite.setAlpha(m.def.phase ? 0.8 : 1);
+      if (item.pose) {
+        const breath = moving ? 0 : Math.sin(time / SPRITE_VIEW.breatheMs + item.phase) * SPRITE_VIEW.breathe;
+        item.pose.apply(item.sprite, sx, sy, m.facing < 0 ? -1 : 1, item.actLeft > 0, 1 + land, 1 - land + breath);
+      } else item.sprite.setPosition(sx, sy).setFlipX(m.facing < 0).setScale(scale * (1 + land), scale * (1 - land));
       // 맞은 일반 몬스터만 머리 위 체력 막대 (보스는 HUD 막대)
       if (!m.boss && m.hp < m.maxHp) {
         const w = TILE * 0.9;
@@ -577,7 +651,7 @@ export class AbyssWorldView {
       item.sprite.setPosition(x + item.aimX * lunge, y + item.aimY * lunge - (moving ? step * MOTION.monster.bouncePx : 0) + hover)
         .setFlipX(p.facing < 0).setScale(V.scale * (1 + squash), V.scale * (1 - squash))
         .setAlpha(down ? V.downAlpha : p.def.phase ? 0.85 : 1);
-      item.aura.setPosition(x, y + 4).setScale(V.auraScale + Math.sin(time / 300 + item.phase) * 0.12).setAlpha(down ? 0.08 : V.auraAlpha);
+      item.aura.setPosition(x, y + 4).setScale(V.auraScale + (quality.glow ? Math.sin(time / 300 + item.phase) * 0.12 : 0)).setAlpha(down ? 0.08 : V.auraAlpha);
       if (p.maxHp > 0 && (p.hp < p.maxHp || down)) {
         const w = TILE * 0.8;
         this.bars.fillStyle(0x000000, 0.7).fillRect(x - w / 2 - 1, y - TILE * 0.7 - 1, w + 2, 5);

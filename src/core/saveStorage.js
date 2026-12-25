@@ -2,7 +2,7 @@ import { migrateMasteryV1 } from './MasteryTracker.js';
 import { cleanProgress, cleanMaterials, cleanRaids, defaultRaids } from './metaProgress.js';
 import { defaultForge, cleanForge } from './forgeLogic.js';
 import { defaultAbyss, cleanAbyss } from './abyss/abyssProfile.js';
-import { SAVE_SLOTS, GAME_SPEEDS } from '../data/balance.js';
+import { SAVE_SLOTS, GAME_SPEEDS, GRAPHICS_QUALITIES } from '../data/balance.js';
 
 const KEY = 'tiny-breakers-save';
 const SLOT_KEY = 'tiny-breakers-slot-'; // 수동 저장 슬롯 1~SAVE_SLOTS
@@ -34,6 +34,7 @@ const MAX_IMPORT_CHARS = 200_000;
  *
  * 버전을 올리지 않은 선택 항목:
  * - settings.gameSpeed: 전투 배속 (GAME_SPEEDS 중 하나, 없거나 이상하면 1)
+ * - settings.graphicsQuality: 그래픽 품질 'high' | 'medium' | 'low' (없거나 이상하면 'high', MVP 6C)
  */
 export const SAVE_VERSION = 5;
 
@@ -57,6 +58,9 @@ export const gameSpeedOf = (settings) => (GAME_SPEEDS.includes(settings?.gameSpe
 
 /** 지금 배속 다음 단계 (마지막이면 처음으로) */
 export const nextGameSpeed = (speed) => GAME_SPEEDS[(GAME_SPEEDS.indexOf(speed) + 1) % GAME_SPEEDS.length];
+
+/** 저장된 그래픽 품질 (없거나 모르는 값이면 'high') */
+export const graphicsQualityOf = (settings) => (GRAPHICS_QUALITIES.includes(settings?.graphicsQuality) ? settings.graphicsQuality : GRAPHICS_QUALITIES[0]);
 
 /** 피해 숫자 표시 여부 (설정이 없으면 켬) */
 export const showsDamageNumbers = (settings) => settings?.showDamageNumbers !== false;

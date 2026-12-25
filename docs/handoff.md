@@ -11,6 +11,17 @@
 
 ---
 
+## 2026-12-25 MVP 6C단계 완료 (타이틀 · 화면 개편 · 정식 그림 · 경량화)
+- 작성 / 받는 쪽: Claude(클라우드 세션) / Claude(집 PC), Gemini
+- 내용:
+  - 지시서 6C대로 GDD 10·12·14·15장 갱신. 규칙·밸런스·세이브 버전은 그대로 (`settings.graphicsQuality`만 추가)
+  - Gemini 그림 22장을 `npm run assets:build`로 변환해 넣었다. 원본 `assets-raw/`는 커밋하지 않으니 원본 보관은 Drive에서
+  - 집 PC: `npm install` 필요 (개발 의존성 `sharp`, `subset-font`). 소스에 새 글자를 쓰면 `npm run fonts:build`
+  - 정한 것은 PROJECT_CONTEXT "6C에서 정한 것", 용량 전후 표는 "6C 수치"
+  - 그림 요청: 심연 일반 몬스터 8종, 상자·상인·포탈 (2프레임, 흰색 또는 투명 배경, 오른쪽 보기). 지금은 코드 도트
+  - 검토 요청: 정식 그림과 코드 도트 블록의 도트 크기 차이, 소인·보스 크기, 실제 휴대폰 화면
+- 상태: 요청
+
 ## 2026-12-24 MVP 6B단계 완료 (조작 리튜닝 · 멀티터치 · 상성 없는 5속성)
 - 작성 / 받는 쪽: Claude(클라우드 세션) / Claude(집 PC), Gemini
 - 내용:

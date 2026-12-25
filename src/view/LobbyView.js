@@ -20,7 +20,12 @@ import {
 import {
   socketRune, extractRune, dismantleItem, equipItem, unequipItem,
 } from '../core/commands.js';
-import { WEAPON_COLORS, THEME_VIEW, cssColor } from './theme.js';
+import { WEAPON_COLORS, THEME_VIEW, GRAPHICS, AMBIENT, cssColor } from './theme.js';
+import { ELEMENTS, ELEMENT_IDS } from '../data/elements.js';
+import { materialIcon } from './LootView.js';
+import { formatDamage } from './numberFormat.js';
+import { uiCss, spriteIcon } from './assetLoader.js';
+import { AmbientFx } from './AmbientFx.js';
 import { ABYSS_CLASSES, CLASS_REQUIREMENT_NAMES } from '../data/abyssClasses.js';
 import { ABYSS_UPGRADES } from '../data/abyssBalance.js';
 import { ABYSS_BOSSES } from '../data/abyssMonsters.js';
@@ -41,6 +46,12 @@ const weaponColor = (id) => cssColor(WEAPON_COLORS[id]);
 const pct = (x) => `${Math.round(x * 100)}%`;
 const NOTICE_MS = 3200;
 const KIND_ORDER = ['region', 'byproduct', 'rune', 'special'];
+const ABYSS_TABS = [['go', '출격'], ['grow', '성장'], ['board', '스킬 보드'], ['equip', '장비'], ['pets', '펫·아티팩트'], ['class', '직업·환생']];
+const GFX_DESC = {
+  high: '모든 불꽃·파편과 배경 반짝임을 보여 줍니다',
+  medium: '파편을 절반쯤 줄이고 배경 움직임을 옅게 합니다',
+  low: '파편과 피해 숫자를 크게 줄이고 배경 움직임·빛 번짐을 끕니다 (오래된 휴대폰용)',
+};
 
 /** 장비·룬 효과 문장. 키는 statCalculator의 mods 이름 */
 const MOD_TEXT = {
@@ -63,6 +74,12 @@ const costText = (cost, materials) => Object.entries(cost)
   .map(([id, n]) => `<span class="${(materials[id] ?? 0) >= n ? 'have' : 'lack'}">${MATERIALS[id].name} ${materials[id] ?? 0}/${n}</span>`).join(' ');
 
 const itemName = (item) => `${recipeOf(item).name}${item.level ? ` +${item.level}` : ''}`;
+/** 강화 단계 막대: 한눈에 +몇인지 */
+const levelPips = (item) => `<span class="lv-pips" title="강화 ${item.level}/${ENHANCE.maxLevel}">${Array.from({ length: ENHANCE.maxLevel }, (_, i) => `<i class="${i < item.level ? 'on' : ''}"></i>`).join('')}</span>`;
+/** 소켓 그림: 박힌 룬은 채운 보석, 빈 소켓은 빈 테두리 */
+const socketGems = (item) => (item.sockets ? `<span class="socket-gems">${item.sockets.map((r) => (r ? `<i class="on" title="${MATERIALS[r].name}: ${RUNES[r].desc}">${MATERIALS[r].name[0]}</i>` : '<i title="빈 소켓"></i>')).join('')}</span>` : '');
+/** 탭 머리의 그림 배너 */
+const banner = (key, title, sub, extra = '') => `<header class="banner" style="--bg:${uiCss(key)}"><div><h2>${title}</h2><p>${sub}</p></div>${extra}</header>`;
 const socketText = (item) => (item.sockets ? item.sockets.map((r) => (r ? MATERIALS[r].name.replace(' 룬', '') : '○')).join(' · ') : '');
 
 /**
@@ -71,11 +88,15 @@ const socketText = (item) => (item.sockets ? item.sockets.map((r) => (r ? MATERI
  */
 export class LobbyView {
   constructor({
-    onSortie, onRaid, onForge, onSfx, onToggleMute, onExportSave, onImportSave, onSlot, onToggleDamage, onAbyss, onAbyssSortie,
+    onSortie, onRaid, onForge, onSfx, onToggleMute, onExportSave, onImportSave, onSlot, onToggleDamage, onAbyss, onAbyssSortie, onQuality,
   }) {
     this.onAbyss = onAbyss; // 심연 거점 명령 → { ok, reason? }
     this.onAbyssSortie = onAbyssSortie;
+    this.onQuality = onQuality;
     this.abyssAct = null; // 고른 출격 Act
+    this.abyssView = 'go'; // 심연 탭 안의 작은 탭
+    this.codexFilter = { kind: 'all', element: 'all', state: 'all' };
+    this.fx = new AmbientFx($('lobby-fx'));
     // 5B 핫픽스: 끌어 놓는 6소켓 보드 (선택 상태를 다시 그려도 유지한다)
     this.skillBoard = new SkillBoardUI({
       send: (command) => this.onAbyss(command),
@@ -102,7 +123,8 @@ export class LobbyView {
     this.root = $('lobby');
     this.root.onclick = (e) => this._click(e);
     this.root.onchange = (e) => this._change(e);
-    $('lobby-mute').onclick = () => this.setMuted(onToggleMute());
+    this.root.style.setProperty('--lobby-bg', uiCss('bg_lobby'));
+    for (const id of ['lobby-mute', 'title-mute']) $(id).onclick = () => this.setMuted(onToggleMute());
     $('lobby-dmg').onchange = (e) => {
       e.stopPropagation();
       e.target.checked = this.onToggleDamage();
@@ -123,19 +145,32 @@ export class LobbyView {
     this.root.hidden = false;
     this.selectedStage = model.progress.current;
     this.render(model);
+    this.refreshFx();
   }
 
   close() {
     document.body.classList.remove('in-lobby');
     this.root.hidden = true;
+    this.fx.stop();
     this.ritual.close();
     $('lobby-settings').hidden = true;
     $('lobby-confirm').hidden = true;
   }
 
   setMuted(muted) {
-    $('lobby-mute').textContent = muted ? '🔇' : '🔊';
-    $('lobby-mute').setAttribute('aria-pressed', String(muted));
+    for (const id of ['lobby-mute', 'title-mute']) {
+      $(id).textContent = muted ? '🔇' : '🔊';
+      $(id).setAttribute('aria-pressed', String(muted));
+    }
+  }
+
+  /** 배경 불씨를 지금 그래픽 품질로 다시 시작한다 */
+  refreshFx() {
+    this.fx.start(AMBIENT.lobbyMul);
+  }
+
+  notify(text, kind) {
+    this._notice(text, kind);
   }
 
   /** @param event 방금 처리한 대장간 결과 (알림·연출용) */
@@ -152,7 +187,8 @@ export class LobbyView {
     const panel = this.root.querySelector(`[data-panel="${this.tab}"]`);
     const draw = { sortie: () => this._sortie(), forge: () => this._forge(), gear: () => this._gear(), codex: () => this._codex(), abyss: () => this._abyss() };
     panel.innerHTML = draw[this.tab]();
-    if (this.tab === 'abyss') this.skillBoard.mount(panel.querySelector('.sb-host'), model.abyss);
+    const board = panel.querySelector('.sb-host');
+    if (board) this.skillBoard.mount(board, model.abyss);
     if (event) this._announce(event);
   }
 
@@ -161,11 +197,14 @@ export class LobbyView {
   _renderBar() {
     const { materials, progress } = this.model;
     $('lobby-best').textContent = `스테이지 ${progress.best}`;
+    const { abyss } = this.model;
+    const extra = [['◆', '심연의 정수', abyss.essence, 'essence'], ['★', '심연 영웅 소환권', abyss.expeditionSummonCharges, 'ticket']]
+      .map(([icon, name, n, cls]) => `<li class="${cls}${n ? '' : ' none'}" data-action="res-info" data-text="${name} ${n}" title="${name}"><i class="mat-icon ${cls}">${icon}</i><b>${formatDamage(n)}</b></li>`);
     const chips = Object.values(MATERIALS).sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind)).map((m) => {
       const n = materials[m.id] ?? 0;
-      return `<li class="${m.kind}${n ? '' : ' none'}" title="${m.name}"><span>${m.name}</span><b>${n}</b></li>`;
+      return `<li class="${m.kind}${n ? '' : ' none'}" data-action="res-info" data-text="${m.name} ${n}개" title="${m.name}">${materialIcon(m.id)}<b>${formatDamage(n)}</b></li>`;
     });
-    $('lobby-res').innerHTML = chips.join('');
+    $('lobby-res').innerHTML = [...extra, ...chips].join('');
   }
 
   // ── 1) 원정 출격 ─────────────────────────────────────
@@ -201,21 +240,23 @@ export class LobbyView {
     const gear = CLASSES.map((id) => {
       const w = findItem(forge, forge.equipped[id].weapon);
       const c = findItem(forge, forge.equipped[id].charm);
-      return `<li style="--weapon:${weaponColor(id)}"><b>${WEAPONS[id].name}</b> ${w ? itemName(w) : '<i>무기 없음</i>'} · ${c ? itemName(c) : '<i>부적 없음</i>'}</li>`;
+      return `<li style="--weapon:${weaponColor(id)}">${spriteIcon('unit', id)}<span><b>${WEAPONS[id].name}</b> ${w ? itemName(w) : '<i>무기 없음</i>'} · ${c ? itemName(c) : '<i>부적 없음</i>'}</span></li>`;
     }).join('');
-    return `<div class="sortie">
+    return `${banner('banner_expedition', '원정 출격', `최고 도달 스테이지 ${progress.best} · 덩어리를 파고들어 코어를 부수세요`,
+      `<button type="button" class="primary" data-action="sortie" data-stage="${chosen}">스테이지 ${chosen} 출격</button>`)}
+    <div class="sortie">
       <section class="card"><h2>도전할 스테이지</h2><div class="stage-grid">${stages}</div>
         <p class="muted">클리어하면 다음 스테이지가 열립니다 (최고 ${progress.best})</p></section>
       <section class="card stage-detail" style="--accent:${cssColor(THEME_VIEW[info.theme.id].accent)}">
         <h2>스테이지 ${chosen} · ${info.theme.name}</h2>
         <p>${info.theme.desc}</p>
-        <p>${bosses.length ? `<b class="danger">보스 출현:</b> ${bosses.join(', ')}` : '보스 없음'}</p>
+        <p class="boss-line">${info.bosses.map((id) => spriteIcon('boss', id, 'big')).join('')}${bosses.length ? `<b class="danger">보스 출현:</b> ${bosses.join(', ')}` : '보스 없음'}</p>
         <p class="muted">블록 체력 ×${info.blockHpMul.toFixed(2)}, 몬스터 체력 ×${info.monsterHpMul.toFixed(2)}</p>
         <p class="muted">${info.map.sizeName} 맵 ${info.map.gridSize}×${info.map.gridSize} · ${SILHOUETTES[info.map.silhouette].name} · 레이저 포탑 ${info.map.turrets.join('~')}기 · 코어 위치 숨김</p>
+        <button type="button" class="primary big" data-action="sortie" data-stage="${chosen}">출격 시작 — 스테이지 ${chosen}</button>
         <h3>주요 드롭</h3><ul class="drops">${drops.map((d) => `<li>${d}</li>`).join('')}</ul>
         <h3>장착 장비</h3><ul class="gear-sum">${gear}</ul>
         ${this._artifactBadge()}
-        <button type="button" class="primary big" data-action="sortie" data-stage="${chosen}">출격 시작 — 스테이지 ${chosen}</button>
       </section>
       ${this._raids()}
     </div>`;
@@ -230,6 +271,7 @@ export class LobbyView {
       const reward = r.drops.map((d) => `${MATERIALS[d.id].name}${d.chance < 1 ? ` (${pct(d.chance)})` : ''}`).join(', ');
       const cleared = raids?.cleared?.[r.id] ?? 0;
       return `<article class="raid${unlocked ? '' : ' locked'}">
+        ${spriteIcon('boss', r.boss, 'big')}
         <h3>${r.name} · ${MONSTERS[r.boss].name}</h3>
         <p>${unlocked ? `${r.arena}×${r.arena} 경기장, 호위 포탑 ${r.turrets}기 · 클리어 ${cleared}회` : `${r.unlockStage}스테이지를 처음 클리어하면 열립니다`}</p>
         <p class="muted">확정 보상: ${reward}</p>
@@ -290,7 +332,7 @@ export class LobbyView {
       const at = equippedAt(forge, item.id);
       const owner = recipe.kind === 'weapon' ? recipe.frame : at?.classId;
       return `<button type="button" data-action="select-item" data-item="${item.id}" class="${item.id === this.selectedItem ? 'on' : ''}${recipe.boss ? ' boss' : ''}" style="--weapon:${owner ? weaponColor(owner) : '#a9bfb3'}">
-        <b>${itemName(item)} ${elementBadge(forgeWeaponElement(recipe))}</b><small>${recipe.kind === 'weapon' ? `소켓 ${socketText(item)}` : '부적'}${at ? ` · ${WEAPONS[at.classId].name} 장착 중` : ''}</small></button>`;
+        <b>${itemName(item)} ${elementBadge(forgeWeaponElement(recipe))}</b><span class="item-marks">${levelPips(item)}${socketGems(item)}</span><small>${recipe.kind === 'weapon' ? `${WEAPONS[recipe.frame].name} 무기` : '부적'}${at ? ` · ${WEAPONS[at.classId].name} 장착 중` : ''}</small></button>`;
     }).join('');
     const item = findItem(forge, this.selectedItem);
     return `<div class="items"><section class="card item-list">${list}</section>${item ? this._itemDetail(item) : '<section class="card"><p class="muted">왼쪽에서 장비를 고르세요</p></section>'}</div>`;
@@ -318,7 +360,7 @@ export class LobbyView {
       ${recipe.kind === 'weapon' ? elementBadge(forgeWeaponElement(recipe), { withDesc: true }) : ''}
       <p class="muted">${recipe.kind === 'weapon' ? `${WEAPONS[recipe.frame].name} 전용 무기${recipe.boss ? ' · 보스 무기' : ''}` : '부적·인챈트 (어느 병종이든)'}${tier ? ` · 이펙트 Tier ${tier}` : ''}${at ? ` · ${WEAPONS[at.classId].name}에 장착 중` : ''}</p>
       <p>${modsText(itemMods(item))}</p>
-      <h3>강화 ${item.level}/${ENHANCE.maxLevel}</h3>
+      <h3>강화 ${item.level}/${ENHANCE.maxLevel} ${levelPips(item)}</h3>
       ${maxed ? '<p class="gold">최대 강화</p>' : `<p>성공률 <b>${pct(enhanceChance(item))}</b>${item.failBonus ? ` <small>(실패 보정 +${pct(item.failBonus)}p)</small>` : ''} · 대성공(+2) ${pct(greatChance(item))} · 실패해도 부서지지 않음</p>
         <p class="cost">${costText(cost, materials)}</p>
         <button type="button" class="primary" data-action="enhance" data-item="${item.id}" ${canAfford(materials, cost) ? '' : 'disabled'}>강화 +${item.level} → +${item.level + 1}</button>`}
@@ -352,14 +394,18 @@ export class LobbyView {
         </select></label>`;
       };
       const row = (name, a, b, better = (x, y) => y > x) => {
-        const cls = b === a ? '' : better(a, b) ? 'up' : 'down';
-        return `<tr><th>${name}</th><td>${fmt(a)}</td><td class="${cls}">${fmt(b)}</td></tr>`;
+        if (b === a) return `<tr><th>${name}</th><td>${fmt(a)}</td><td>${fmt(b)}</td></tr>`;
+        const good = better(a, b);
+        const diff = a ? ` <small>${b > a ? '+' : '-'}${Math.abs(Math.round((b / a - 1) * 100))}%</small>` : '';
+        return `<tr><th>${name}</th><td>${fmt(a)}</td><td class="${good ? 'up' : 'down'}"><i aria-label="${good ? '좋아짐' : '나빠짐'}">${good ? '▲' : '▼'}</i> ${fmt(b)}${diff}</td></tr>`;
       };
+      const worn = ['weapon', 'charm'].map((s) => findItem(forge, forge.equipped[id][s])).filter(Boolean);
       return `<article class="card class-card" style="--weapon:${weaponColor(id)}">
-        <h2>${weapon.name} <span>숙련 Lv.${info.level}/${info.maxLevel}</span></h2>
+        <h2>${spriteIcon('unit', id, 'big')}<b>${weapon.name} ${elementBadge(geared.element)}</b> <span>숙련 Lv.${info.level}/${info.maxLevel}</span></h2>
         <span class="bar"><i style="width:${Math.floor(info.ratio * 100)}%"></i></span>
         <p class="muted">${MASTERY[id].unit} ${Math.floor(info.count).toLocaleString()}${info.next ? ` / ${info.next.toLocaleString()}` : ' (최고 레벨)'}</p>
         ${slot('weapon', '무기')}${slot('charm', '부적')}
+        ${worn.length ? `<ul class="worn">${worn.map((it) => `<li><small>${itemName(it)}</small>${levelPips(it)}${socketGems(it)}</li>`).join('')}</ul>` : ''}
         <table><thead><tr><th></th><th>장비 없음</th><th>장착 후</th></tr></thead><tbody>
           ${row('체력', plain.maxHp, geared.maxHp)}
           ${row('블록 피해', plain.blockDamage, geared.blockDamage)}
@@ -384,19 +430,29 @@ export class LobbyView {
     const total = Object.keys(WEAPON_RECIPES).length + Object.keys(CHARM_RECIPES).length;
     const cell = (recipe) => {
       if (forge.codex[recipe.id]) {
-        return `<li class="found${recipe.boss ? ' boss' : ''}"><b>${recipe.name} ${elementBadge(forgeWeaponElement(recipe))}</b><small>${modsText(itemMods({ recipe: recipe.id, level: 0, sockets: [], spent: {} }))}</small></li>`;
+        return `<li class="found${recipe.boss ? ' boss' : ''}"><b><i class="mark" aria-hidden="true">✔</i> ${recipe.name} ${elementBadge(forgeWeaponElement(recipe))}</b><small>${modsText(itemMods({ recipe: recipe.id, level: 0, sockets: [], spent: {} }))}</small></li>`;
       }
       const hint = hintUnlocked(recipe, materials) ? recipe.hint : '관련 재료를 모으면 힌트가 열립니다';
-      return `<li class="unknown"><b>[ ? ]</b><small>${hint}</small></li>`;
+      return `<li class="unknown"><b>[ ? ] ${elementBadge(forgeWeaponElement(recipe))}</b><small>${hint}</small></li>`;
     };
-    const groups = Object.values(FORGE_FRAMES).map((f) => {
+    const f0 = this.codexFilter;
+    const shows = (r) => (f0.element === 'all' || forgeWeaponElement(r) === f0.element) && (f0.state === 'all' || !!forge.codex[r.id] === (f0.state === 'found'));
+    const chips = (group, entries) => `<div class="chips" role="group">${entries.map(([id, label, color]) => `<button type="button" data-action="codex-filter" data-group="${group}" data-id="${id}" class="${f0[group] === id ? 'on' : ''}" aria-pressed="${f0[group] === id}" ${color ? `style="--chip:${color}"` : ''}>${label}</button>`).join('')}</div>`;
+    const filters = `<section class="card codex-top"><h2>조합 도감 <span>발견 ${found} / ${total}</span></h2>
+      <span class="bar"><i style="width:${(found / total) * 100}%"></i></span>
+      ${chips('kind', [['all', '전체'], ...CLASSES.map((id) => [id, WEAPONS[id].name, weaponColor(id)]), ['charm', '부적']])}
+      ${chips('element', [['all', '모든 속성'], ...ELEMENT_IDS.map((id) => [id, `${ELEMENTS[id].icon} ${ELEMENTS[id].name}`, ELEMENTS[id].color])])}
+      ${chips('state', [['all', '모두'], ['found', '발견'], ['unknown', '미발견']])}</section>`;
+    const empty = '<li class="muted">조건에 맞는 조합이 없습니다</li>';
+    const groups = Object.values(FORGE_FRAMES).filter((f) => f0.kind === 'all' || f0.kind === f.id).map((f) => {
       const list = Object.values(WEAPON_RECIPES).filter((r) => r.frame === f.id);
       const n = list.filter((r) => forge.codex[r.id]).length;
-      return `<section class="card" style="--weapon:${weaponColor(f.id)}"><h2>${WEAPONS[f.id].name} 무기 <span>${n}/${list.length}</span></h2><ul class="codex">${list.map(cell).join('')}</ul></section>`;
+      return `<section class="card" style="--weapon:${weaponColor(f.id)}"><h2>${WEAPONS[f.id].name} 무기 <span>${n}/${list.length}</span></h2><ul class="codex">${list.filter(shows).map(cell).join('') || empty}</ul></section>`;
     }).join('');
     const charms = Object.values(CHARM_RECIPES);
-    return `<p class="codex-total">발견 ${found} / ${total}</p>${groups}
-      <section class="card"><h2>부적·인챈트 <span>${charms.filter((r) => forge.codex[r.id]).length}/${charms.length}</span></h2><ul class="codex">${charms.map(cell).join('')}</ul></section>`;
+    const showCharms = f0.element === 'all' && ['all', 'charm'].includes(f0.kind); // 부적은 속성이 없다
+    return `${filters}${f0.kind === 'charm' ? '' : groups}${showCharms ? `
+      <section class="card"><h2>부적·인챈트 <span>${charms.filter((r) => forge.codex[r.id]).length}/${charms.length}</span></h2><ul class="codex">${charms.filter(shows).map(cell).join('') || empty}</ul></section>` : ''}${f0.kind === 'charm' && !showCharms ? '<section class="card"><p class="muted">부적은 속성이 없습니다. 속성을 [모든 속성]으로 바꾸면 보입니다</p></section>' : ''}`;
   }
 
   // ── 심연 탐사 거점 (MVP 5A) ─────────────────────────────
@@ -411,9 +467,10 @@ export class LobbyView {
       return `<button type="button" data-action="abyss-act" data-act="${n}" class="${n === act ? 'on' : ''}"><b>Act ${n}</b><small>${info.name} · ${actStartDepth(n)}m~</small></button>`;
     }).join('');
     const chosen = actInfo(act);
-    return `<div class="abyss-hub">
-      <section class="card abyss-sum">
-        <h2>Lv ${a.level} ${cls.name}</h2>
+    const tabs = ABYSS_TABS.map(([id, name]) => `<button type="button" data-action="abyss-view" data-view="${id}" class="${this.abyssView === id ? 'on' : ''}" aria-pressed="${this.abyssView === id}">${name}${id === 'grow' && a.statPoints ? ` <em>${a.statPoints}</em>` : ''}</button>`).join('');
+    const views = {
+      go: () => `<section class="card abyss-sum">
+        <h2>${spriteIcon('abyssClass', cls.id, 'big')}<b>Lv ${a.level} ${cls.name}</b></h2>
         <span class="bar exp" aria-label="경험치"><i style="width:${(a.exp / need) * 100}%"></i></span>
         <p class="muted">EXP ${a.exp} / ${need} · 스탯 포인트 <b class="gold">${a.statPoints}</b></p>
         <dl class="abyss-numbers">
@@ -424,21 +481,23 @@ export class LobbyView {
         </dl>
       </section>
       <section class="card abyss-go">
-        <h2>출격</h2><div class="stage-grid">${acts}</div>
-        <p>Act ${act} ${chosen.name}: ${chosen.from}m에서 시작 · ${chosen.to}m 보스방 <b class="danger">${ABYSS_BOSSES[chosen.boss].name}</b></p>
+        <h2>체크포인트 출격</h2><div class="stage-grid">${acts}</div>
+        <p class="boss-line">${spriteIcon('abyssBoss', chosen.boss, 'big')}Act ${act} ${chosen.name}: ${chosen.from}m에서 시작 · ${chosen.to}m 보스방 <b class="danger">${ABYSS_BOSSES[chosen.boss].name}</b></p>
         <p class="muted small">PC: WASD 이동, 마우스 조준·누르기 채굴, Q/E 스킬, Space 대시, M 지도 · 모바일: 왼쪽 조이스틱, 오른쪽 버튼</p>
         <p class="muted small">죽으면 쌓이는 재료·정수 10%와 현재 레벨 경험치 15%를 잃습니다 (젬·장비·레벨은 지킴). [귀환]하면 모두 가져갑니다</p>
         <p class="muted small">[F] 상자 열기 · 상인과 거래 · 포탈 진입 (모바일은 화면의 안내 버튼)${a.rebirthCount < 1 ? ' · 차원 포탈은 환생 1회 뒤 25m부터' : ''}</p>
         <button type="button" class="primary big" data-action="abyss-sortie" data-act="${act}">심연으로 — Act ${act}</button>
-      </section>
-      <section class="card abyss-stats"><h2>스탯 배분</h2>${statsHtml(a)}</section>
-      <section class="card abyss-pets"><h2>펫 & 아티팩트</h2>${petsHtml(a, { icons: petIcons() })}</section>
-      <section class="card abyss-equip"><h2>심연 장비</h2>${equipmentHtml(a)}</section>
-      ${this._abyssBoard(a)}
-      ${this._abyssClasses(a)}
-      ${this._abyssUpgrades(a)}
-      ${this._abyssRebirth(a)}
-    </div>`;
+      </section>`,
+      grow: () => `<section class="card abyss-stats"><h2>스탯 배분</h2>${statsHtml(a)}</section>${this._abyssUpgrades(a)}`,
+      board: () => this._abyssBoard(a),
+      equip: () => `<section class="card abyss-equip"><h2>심연 장비</h2>${equipmentHtml(a)}</section>`,
+      pets: () => `<section class="card abyss-pets"><h2>펫 & 아티팩트</h2>${petsHtml(a, { icons: petIcons() })}</section>`,
+      class: () => `${this._abyssClasses(a)}${this._abyssRebirth(a)}`,
+    };
+    return `${banner('banner_abyss', '심연 탐사', `Lv ${a.level} ${cls.name} · 최고 ${a.classProgress.maxDepth}m · 정수 ◆${a.essence}`,
+      `<button type="button" class="primary" data-action="abyss-sortie" data-act="${act}">Act ${act} 출격</button>`)}
+    <div class="subtabs" role="group">${tabs}</div>
+    <div class="abyss-hub" data-view="${this.abyssView}">${views[this.abyssView]()}</div>`;
   }
 
   _abyssBoard() {
@@ -457,7 +516,7 @@ export class LobbyView {
       const current = a.currentClass === c.id;
       const reqs = status.rows.map((r) => `<li class="${r.done ? 'have' : 'lack'}">${CLASS_REQUIREMENT_NAMES[r.key]} ${r.have}/${r.need}</li>`).join('');
       return `<article class="class-card${current ? ' on' : ''}${secret ? ' secret' : ''}">
-        <h3>${secret ? '??? (숨은 직업)' : c.name}</h3>
+        <h3>${secret ? '??? (숨은 직업)' : `${spriteIcon('abyssClass', c.id, 'big')}${c.name}`}</h3>
         <p class="small">${secret ? '조건을 채우면 드러납니다' : c.desc}</p>
         <ul class="reqs">${reqs}</ul>
         <button type="button" class="primary" data-action="abyss-class" data-id="${c.id}" ${can.ok ? '' : 'disabled'} title="${can.ok ? '' : can.reason}">${current ? '현재 직업' : can.ok ? '전직' : '잠김'}</button>
@@ -517,6 +576,7 @@ export class LobbyView {
     if (!el || el.disabled) return;
     if (el.dataset.tab) {
       this.tab = el.dataset.tab;
+      $('lobby-body').scrollTop = 0;
       this.render(this.model);
       return;
     }
@@ -541,6 +601,17 @@ export class LobbyView {
       case 'file-load':
         $('lobby-file').click();
         return undefined;
+      case 'res-info':
+        return this._notice(d.text, '');
+      case 'gfx':
+        this.onQuality(d.id);
+        return this._renderQuality();
+      case 'codex-filter':
+        this.codexFilter[d.group] = d.id;
+        return this.render(this.model);
+      case 'abyss-view':
+        this.abyssView = d.view;
+        return this.render(this.model);
       case 'forge-view':
         this.forgeView = d.view;
         return this.render(this.model);
@@ -561,7 +632,7 @@ export class LobbyView {
       case 'dismantle':
         return this._askDismantle(item);
       case 'settings':
-        return this._openSettings();
+        return this.openSettings();
       case 'settings-close':
         $('lobby-settings').hidden = true;
         return undefined;
@@ -724,13 +795,27 @@ export class LobbyView {
 
   // ── 설정 (세이브 옮기기) ───────────────────────────────
 
-  _openSettings() {
+  /** 로비와 타이틀이 같이 쓴다. slots면 저장 슬롯이 보이게 내린다 */
+  openSettings(slots = false) {
     $('lobby-save-text').value = '';
     $('lobby-save-status').textContent = '';
     $('lobby-dmg').checked = this.model.showDamageNumbers;
     this._renderSlots();
+    this._renderQuality();
     $('lobby-settings').hidden = false;
-    $('lobby-settings').querySelector('button').focus();
+    if (slots) {
+      $('lobby-settings').scrollTop = $('slots-box').offsetTop - 60;
+      $('lobby-slots').querySelector('button').focus({ preventScroll: true });
+    } else {
+      $('lobby-settings').scrollTop = 0;
+      $('lobby-dmg').focus({ preventScroll: true });
+    }
+  }
+
+  _renderQuality() {
+    const now = this.model.graphicsQuality;
+    $('lobby-gfx').innerHTML = Object.entries(GRAPHICS).map(([id, g]) => `<button type="button" data-action="gfx" data-id="${id}" class="${id === now ? 'on' : ''}" aria-pressed="${id === now}">${g.name}</button>`).join('');
+    $('lobby-gfx-desc').textContent = GFX_DESC[now];
   }
 
   // ── 저장 슬롯 3개와 파일 저장 (MVP 4.5A) ─────────────────

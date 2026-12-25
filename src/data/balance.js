@@ -78,3 +78,6 @@ export const COMBAT = {
   repathSec: 0.25, // 움직이는 상대를 쫓을 때 경로를 다시 찾는 간격
   structureReach: 0.4, // 동력 수정처럼 칸을 차지한 구조물은 공격이 닿는 거리에 이만큼 더한다 (칸 중심까지 재므로)
 };
+
+/** 그래픽 품질 단계 (MVP 6C). 단계별 연출 수치는 view/theme.js의 GRAPHICS */
+export const GRAPHICS_QUALITIES = ['high', 'medium', 'low'];

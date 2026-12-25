@@ -1,9 +1,8 @@
 import Phaser from 'phaser';
-import { GameScene } from './scenes/GameScene.js';
 import { LobbyScene } from './scenes/LobbyScene.js';
-import { AbyssScene } from './scenes/AbyssScene.js';
 import { COLORS } from './view/theme.js';
 import { loadPixelFont } from './view/fonts.js';
+import { loadAssets } from './view/assetLoader.js';
 
 function start() {
   const game = new Phaser.Game({
@@ -14,7 +13,7 @@ function start() {
     scale: { mode: Phaser.Scale.RESIZE },
     disableContextMenu: true, // 우클릭은 집결 해제에 사용
     input: { activePointers: 4 }, // 6B: 조이스틱 + [공격] + Q/E 같은 동시 터치 (마우스 포함 손가락 4개까지)
-    scene: [LobbyScene, GameScene, AbyssScene], // 처음에는 베이스캠프 로비
+    scene: [LobbyScene], // 타이틀·로비. 전투와 심연은 출격할 때 읽는다 (scenes/lazyScenes.js)
   });
 
   if (import.meta.env.DEV) window.__game = game; // 개발 중 콘솔 확인용
@@ -28,5 +27,5 @@ function start() {
   }).observe(document.getElementById('game'));
 }
 
-// 도트 글꼴을 먼저 읽고 게임을 켠다 (피해 숫자 같은 Phaser 글자도 도트 글꼴로)
-loadPixelFont().then(start);
+// 도트 글꼴과 그림 목록을 먼저 읽고 게임을 켠다 (피해 숫자 같은 Phaser 글자도 도트 글꼴로)
+Promise.all([loadPixelFont(), loadAssets()]).then(start);

@@ -1,4 +1,5 @@
-import { toWorld, MONSTER_VIEW, MOTION } from './theme.js';
+import { toWorld, MONSTER_VIEW, MOTION, SPRITE_VIEW } from './theme.js';
+import { sheetPose } from './assetLoader.js';
 
 const STRIKE_MS = 220;
 const FLASH_MS = 90;
@@ -17,19 +18,24 @@ export class MonsterView {
   add(monster) {
     const { id } = monster.def;
     const look = MONSTER_VIEW[id];
-    const image = this.scene.add.image(0, 0, id).setDepth(3.5).setScale(0.1);
-    this.scene.tweens.add({ targets: image, scale: look.scale, duration: monster.isBoss ? 600 : 260, ease: 'Back.Out' });
+    // 6C: 골렘·수호자는 2프레임 그림 (없으면 코드 도트). 나머지 몬스터는 코드 도트
+    const pose = sheetPose(this.scene, 'boss', id, SPRITE_VIEW.boss[id]);
+    const image = this.scene.add.image(0, 0, pose ? pose.sheet.key : id).setDepth(3.5).setScale(0.1);
+    const grow = { k: 0.1 }; // 등장할 때 커지는 정도
+    this.scene.tweens.add({ targets: grow, k: 1, duration: monster.isBoss ? 600 : 260, ease: 'Back.Out' });
     // 보스는 발밑에 맥동하는 오라
     const aura = look.aura ? this.scene.add.image(0, 0, 'aura').setTint(look.aura).setDepth(3.4).setScale(look.scale * 1.8) : null;
     this.items.set(monster.id, {
-      image, aura, look, baseScale: look.scale, motion: monster.isBoss ? MOTION.boss : MOTION.monster,
+      image, pose, grow, aura, look, baseScale: look.scale, actLeft: 0, motion: monster.isBoss ? MOTION.boss : MOTION.monster,
       facing: 1, lx: 1, ly: 0, strikeLeft: 0, flashLeft: 0,
     });
   }
 
   strike(id) {
     const item = this.items.get(id);
-    if (item) item.strikeLeft = 1;
+    if (!item) return;
+    item.strikeLeft = 1;
+    item.actLeft = SPRITE_VIEW.bossActMs;
   }
 
   hit(id) {
@@ -59,6 +65,7 @@ export class MonsterView {
       }
       item.strikeLeft = Math.max(0, item.strikeLeft - deltaMs / STRIKE_MS);
       item.flashLeft = Math.max(0, item.flashLeft - deltaMs);
+      item.actLeft = Math.max(0, item.actLeft - deltaMs);
 
       const lunge = Math.sin(item.strikeLeft * Math.PI) * item.look.lungePx;
       const { bouncePx, stepMs, squash } = item.motion;
@@ -66,11 +73,13 @@ export class MonsterView {
       const groundX = toWorld(m.prevX + (m.x - m.prevX) * alpha) + item.lx * lunge;
       const groundY = toWorld(m.prevY + (m.y - m.prevY) * alpha) + item.ly * lunge;
       const y = groundY - (moving ? step * bouncePx : 0);
-      item.image.setPosition(groundX, y).setFlipX(item.facing < 0);
-      // 등장 트윈이 끝난 뒤에만 착지 찌그러짐을 준다
-      if (!this.scene.tweens.isTweening(item.image)) {
-        const land = moving ? (1 - step) * squash : 0;
-        item.image.setScale(item.baseScale * (1 + land), item.baseScale * (1 - land));
+      const land = moving ? (1 - step) * squash : 0;
+      const { k } = item.grow;
+      if (item.pose) {
+        const breath = moving ? 0 : Math.sin(time / SPRITE_VIEW.breatheMs + m.id) * SPRITE_VIEW.breathe;
+        item.pose.apply(item.image, groundX, y, item.facing, item.actLeft > 0, k * (1 + land), k * (1 - land + breath));
+      } else {
+        item.image.setPosition(groundX, y).setFlipX(item.facing < 0).setScale(item.baseScale * k * (1 + land), item.baseScale * k * (1 - land));
       }
       item.aura?.setPosition(groundX, groundY).setAlpha(0.45 + Math.sin(time / 260) * 0.25);
       if (item.flashLeft > 0) item.image.setTintFill(0xffffff);
