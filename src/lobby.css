@@ -5,7 +5,7 @@
   --iron: #4a5670; --gold: #c8973f;
   height: 100vh; height: 100dvh; overflow: hidden; background: #0d111b;
 }
-#lobby-bg { background: linear-gradient(rgb(10 13 21 / 0.74), rgb(10 13 21 / 0.9)), var(--lobby-bg, none) center / cover no-repeat, #10141f; image-rendering: pixelated; }
+#lobby-bg { background: linear-gradient(rgb(10 13 21 / 0.42), rgb(10 13 21 / 0.62)), var(--lobby-bg, none) center / cover no-repeat, #10141f; image-rendering: pixelated; }
 .px-icon { display: inline-block; flex: none; width: 24px; height: 24px; background: center / contain no-repeat; image-rendering: pixelated; vertical-align: middle; }
 .el-badge .px-icon { width: 14px; height: 14px; margin: -2px 1px 0 -2px; }
 
@@ -49,7 +49,7 @@
 #lobby .pane > h2 > b { flex: 1 1 auto; }
 #lobby .pane > h2 > span:not(.lv-pips) { font-size: 12px; }
 .pane > .scroll { flex: 1; min-height: 0; display: grid; align-content: start; gap: 8px; overflow: hidden auto; overscroll-behavior: contain; }
-#lobby :is(.scroll, .sb-bag, .sb-side, .equip-bag, .abyss-pets, #lobby-res-all) { scrollbar-width: thin; scrollbar-color: var(--iron) transparent; }
+#lobby :is(.scroll, .sb-bag, .sb-side, .equip-bag, #lobby-res-all) { scrollbar-width: thin; scrollbar-color: var(--iron) transparent; }
 #lobby .pane-foot { flex: none; display: grid; gap: 6px; padding-top: 8px; border-top: 2px solid #2a3348; font-size: 13px; }
 #lobby .pane-foot button.big { min-height: 46px; padding: 8px; }
 #lobby .btn-row { display: flex; gap: 6px; }
@@ -84,20 +84,7 @@
 #lobby .gear-sum { font-size: 13px; }
 #lobby .drops { font-size: 13px; }
 
-/* 소켓: 룬과 단추를 한 줄에 */
-#lobby .sockets li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 6px 8px; border-width: 2px; }
-#lobby .sockets li.filled { background: #10141f; }
-#lobby .sockets li > button { margin-left: auto; padding: 4px 10px; font-size: 12px; }
 
-/* 5속성 줄 */
-.el-row { display: grid; gap: 4px; }
-.el-row ul { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
-.el-row li { display: grid; justify-items: center; gap: 2px; padding: 4px 0 2px; border: 2px solid #2a3348; background: #10141f; opacity: 0.45; }
-.el-row li.on { border-color: var(--el); opacity: 1; }
-.el-row li small { font-size: 11px; }
-.el-row li.on small { color: var(--el); }
-.el-row .px-icon { width: 24px; height: 24px; }
-#lobby .next-mods { padding: 6px 8px; border-left: 3px solid #7fe39a; background: rgb(20 40 34 / 0.6); color: #bff5cb; font-size: 13px; }
 
 /* 장비 */
 #lobby .classes button { display: flex; align-items: center; justify-content: center; gap: 4px; }
@@ -146,7 +133,6 @@
 .abyss-hub:is([data-view="board"], [data-view="equip"], [data-view="pets"]) { grid-template-columns: minmax(0, 1fr); }
 #lobby .abyss-equip .equip-bag { flex: 1; min-height: 0; max-height: none; align-content: start; }
 #lobby .abyss-equip .equip-slots { flex: none; }
-#lobby .pane.abyss-pets { display: block; overflow-y: auto; }
 #lobby :is(.equip-slot, .equip-item, .pet-slot, .pet-card, .class-card, .upgrade-list li) { border-width: 2px; background: #10141f; }
 .sprite-icon.pet { width: 40px; height: 40px; }
 .pet-icon { image-rendering: pixelated; }
@@ -163,7 +149,7 @@
 #lobby .sb-main { grid-area: 1 / 1; }
 #lobby .sb-side { grid-area: 1 / 2 / span 2; overflow-y: auto; }
 #lobby .sb-store { grid-area: 2 / 1; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
-#lobby .sb-bag { align-content: start; min-height: 0; overflow-y: auto; border-color: var(--iron); background: #0d111b; }
+#lobby .sb-bag { grid-auto-rows: max-content; align-content: start; min-height: 0; overflow-y: auto; border-color: var(--iron); background: #0d111b; }
 #lobby :is(.sb-detail, .sb-sum-row, .sb-codex) { background: #10141f; }
 #lobby .sb :is(.sb-sum, .sb-next) li { font-size: 13px; }
 
@@ -230,4 +216,233 @@
   #lobby .sb-bag { grid-auto-flow: column; grid-template: repeat(auto-fill, 84px) / none; grid-auto-columns: 78px; overflow: auto hidden; }
   #lobby .sb-bag > p { grid-column: 1 / span 3; }
   #lobby .sb-tile { touch-action: pan-x; }
+}
+
+/* ── MVP 6F: RPG 창틀 · 선택 카드 · 굵은 도트 버튼 ───────
+   창틀은 SVG 한 장(border-image)으로 이중 선과 네 귀퉁이 금색 리벳을 함께 그린다 */
+#lobby {
+  --slate: rgb(21 28 40 / 0.92); --cyan: #5fe8ff; --plus: #7fe39a;
+  --pick: linear-gradient(#5c4423, #3d2d18); --pick-line: #ffd57a;
+  --frame-iron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' shape-rendering='crispEdges'%3E%3Cpath d='M1 1h34v34H1z' fill='none' stroke='%234a5670' stroke-width='2'/%3E%3Cpath d='M4.5 4.5h27v27h-27z' fill='none' stroke='%234a5670' stroke-opacity='.45'/%3E%3Cpath d='M0 0h10v10H0z' fill='%231a1208'/%3E%3Cpath d='M1 1h8v8H1z' fill='%23c8973f'/%3E%3Cpath d='M1 1h8v2h-6v6h-2z' fill='%23ffe2a0'/%3E%3Cpath d='M4 4h3v3h-3z' fill='%231a1208'/%3E%3Cpath d='M26 0h10v10H26z' fill='%231a1208'/%3E%3Cpath d='M27 1h8v8H27z' fill='%23c8973f'/%3E%3Cpath d='M27 1h8v2h-6v6h-2z' fill='%23ffe2a0'/%3E%3Cpath d='M30 4h3v3h-3z' fill='%231a1208'/%3E%3Cpath d='M0 26h10v10H0z' fill='%231a1208'/%3E%3Cpath d='M1 27h8v8H1z' fill='%23c8973f'/%3E%3Cpath d='M1 27h8v2h-6v6h-2z' fill='%23ffe2a0'/%3E%3Cpath d='M4 30h3v3h-3z' fill='%231a1208'/%3E%3Cpath d='M26 26h10v10H26z' fill='%231a1208'/%3E%3Cpath d='M27 27h8v8H27z' fill='%23c8973f'/%3E%3Cpath d='M27 27h8v2h-6v6h-2z' fill='%23ffe2a0'/%3E%3Cpath d='M30 30h3v3h-3z' fill='%231a1208'/%3E%3C/svg%3E");
+  --frame-gold: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' shape-rendering='crispEdges'%3E%3Cpath d='M1 1h34v34H1z' fill='none' stroke='%23a9803a' stroke-width='2'/%3E%3Cpath d='M4.5 4.5h27v27h-27z' fill='none' stroke='%23a9803a' stroke-opacity='.45'/%3E%3Cpath d='M0 0h10v10H0z' fill='%231a1208'/%3E%3Cpath d='M1 1h8v8H1z' fill='%23e2b65a'/%3E%3Cpath d='M1 1h8v2h-6v6h-2z' fill='%23fff0c0'/%3E%3Cpath d='M4 4h3v3h-3z' fill='%231a1208'/%3E%3Cpath d='M26 0h10v10H26z' fill='%231a1208'/%3E%3Cpath d='M27 1h8v8H27z' fill='%23e2b65a'/%3E%3Cpath d='M27 1h8v2h-6v6h-2z' fill='%23fff0c0'/%3E%3Cpath d='M30 4h3v3h-3z' fill='%231a1208'/%3E%3Cpath d='M0 26h10v10H0z' fill='%231a1208'/%3E%3Cpath d='M1 27h8v8H1z' fill='%23e2b65a'/%3E%3Cpath d='M1 27h8v2h-6v6h-2z' fill='%23fff0c0'/%3E%3Cpath d='M4 30h3v3h-3z' fill='%231a1208'/%3E%3Cpath d='M26 26h10v10H26z' fill='%231a1208'/%3E%3Cpath d='M27 27h8v8H27z' fill='%23e2b65a'/%3E%3Cpath d='M27 27h8v2h-6v6h-2z' fill='%23fff0c0'/%3E%3Cpath d='M30 30h3v3h-3z' fill='%231a1208'/%3E%3C/svg%3E");
+}
+#lobby .pane { position: relative; padding: 13px; border: 0; background: var(--slate); }
+#lobby .pane.abyss-go { background: linear-gradient(rgb(21 28 40 / 0.86), rgb(21 28 40 / 0.95)), var(--bg) center / cover no-repeat, var(--l-card); }
+#lobby .pane::after { content: ''; position: absolute; inset: 0; z-index: 2; border: 12px solid transparent; border-image: var(--frame-iron) 12; pointer-events: none; }
+#lobby .pane:is(.detail, .board-pane)::after { border-image-source: var(--frame-gold); }
+
+#lobby :is(.subtabs, .chips, .rows, .stage-grid, .craft-picks, .segments, .rune-picks, .act-chips, .bag-list) button.on { border-color: var(--pick-line); background: var(--pick); color: #fff4d8; box-shadow: inset 0 2px 0 rgb(255 226 160 / 0.35), inset 0 -2px 0 rgb(0 0 0 / 0.35); }
+#lobby .class-card.on { border-color: var(--pick-line); background: var(--pick); }
+#lobby button:is(.primary, .aux) { border: 2px solid #1a1208; font-weight: 800; text-shadow: none; }
+#lobby button.primary { background: linear-gradient(#f2c45c, #d79a35); color: #2b1d08; box-shadow: inset 0 2px 0 #fff0b8, inset 0 -3px 0 #94611a, inset 2px 0 0 #ffdc8c, inset -2px 0 0 #b67c26; }
+#lobby button.aux { background: linear-gradient(#5fd8e4, #2f9fb4); color: #06222a; box-shadow: inset 0 2px 0 #c8fbff, inset 0 -3px 0 #17616f, inset 2px 0 0 #8deef5, inset -2px 0 0 #237f90; }
+#lobby button:is(.primary, .aux):not(:disabled):active { box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.35); transform: translateY(1px); }
+#lobby button:is(.primary, .aux):disabled { filter: saturate(0.35) brightness(0.7); opacity: 0.75; }
+#lobby button.big small { display: block; font-size: 11px; font-weight: 600; opacity: 0.85; }
+
+#lobby #lobby-tabs button { transition: transform 0.1s; }
+#lobby #lobby-tabs button.on { transform: translateY(-3px); border-color: var(--pick-line); background: linear-gradient(#6a4f28, #2e2618 70%); box-shadow: inset 0 3px 0 #ffe9ad, inset 0 8px 10px -4px rgb(255 213 122 / 0.55); }
+
+/* 장비 카드: 썸네일 | 속성·이름·+N | 스탯 한 줄 */
+.thumb { width: 38px; height: 38px; flex: none; }
+.thumb .sprite-icon { width: 36px; height: 36px; }
+.thumb.big .sprite-icon { width: 56px; height: 56px; }
+.gear-icon { width: 32px; height: 32px; image-rendering: pixelated; }
+#lobby :is(.item-list, .bag-list) .item-card { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 50px; padding: 4px 8px 4px 5px; border: 2px solid #2f3a50; border-left: 4px solid var(--weapon, #2f3a50); background: #10151f; text-align: left; }
+.item-main { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.item-main > b { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 14px; }
+:is(.item-main > b, .slot-chip, .worn b, .pane h2 b) .px-icon { width: 18px; height: 18px; }
+.nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item-main > small { overflow: hidden; color: #b4bfd4; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+#lobby em.plus { flex: none; padding: 0 4px; background: #143222; color: var(--plus); font-size: 12px; font-style: normal; font-weight: 700; line-height: 16px; }
+#lobby .item-card :is(.tag-on, .tag-off) { flex: none; color: var(--plus); font-size: 11px; font-style: normal; }
+#lobby .item-card .tag-off { color: var(--l-muted); }
+.socket-gems { flex: none; }
+.socket-gems i { width: 12px; height: 12px; border: 2px solid #5b6782; background: #0b0f18; }
+.socket-gems i.on { border-color: #10141f; background: linear-gradient(135deg, #fff 0 25%, var(--gem) 25%); box-shadow: 0 0 0 1px var(--gem); }
+
+/* 시각 프리뷰 상자 */
+.gear-preview { position: relative; display: grid; grid-template-columns: 150px minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 10px; min-height: 116px; padding: 8px; overflow: hidden; border: 2px solid color-mix(in srgb, var(--el) 55%, #2a3348); background: radial-gradient(circle at 75px 60%, color-mix(in srgb, var(--el) 26%, transparent), transparent 90px), repeating-linear-gradient(0deg, #0c1018 0 6px, #0f141e 6px 12px); }
+.gear-preview .sprite-icon.huge { grid-area: 1 / 1 / 3 / 2; width: 96px; height: 96px; margin: auto 0 0 4px; }
+.gear-preview .gear-icon.held { position: absolute; left: 92px; top: 42px; width: 64px; height: 64px; }
+.gear-preview .gear-icon.solo { grid-area: 1 / 1 / 3 / 2; width: 80px; height: 80px; margin: auto; }
+.gear-preview .aura { position: absolute; left: 22px; top: 18px; width: 96px; height: 96px; border: 4px dotted transparent; }
+.gear-preview:is(.tier-2, .tier-3, .tier-4) .aura { border-color: var(--el); box-shadow: 0 0 18px var(--el), inset 0 0 18px var(--el); opacity: 0.45; rotate: 45deg; animation: aura-pulse 1.8s steps(4) infinite; }
+.gear-preview.tier-3 .aura { opacity: 0.65; }
+.gear-preview.tier-4 .aura { border-style: double; border-color: #ffd57a; opacity: 0.85; }
+@keyframes aura-pulse { 50% { scale: 0.92; } }
+.gear-preview.unknown :is(.sprite-icon, .gear-icon) { filter: brightness(0) drop-shadow(0 0 1px var(--el)); }
+.pv-tags { display: flex; grid-area: 1 / 2; justify-content: flex-end; gap: 4px; font-size: 12px; }
+.pv-tags > * { padding: 1px 7px; border: 2px solid #2f3a50; background: #0b0f18; }
+.pv-tags b { border-color: #2f6b48; color: var(--plus); font-size: 14px; }
+.pv-info { display: flex; flex-wrap: wrap; grid-area: 2 / 2; align-content: end; align-items: center; gap: 2px 6px; font-size: 13px; }
+.pv-info b { color: var(--el); }
+.pv-info small { flex: 1 0 100%; color: #b4bfd4; font-size: 12px; line-height: 1.35; }
+#lobby .pv-info small.gold { color: var(--l-gold); }
+
+/* 보석 소켓 */
+.gem-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+#lobby .gem-slot { display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 44px; padding: 4px 7px; border: 2px dashed #4a5670; background: #0c1018; text-align: left; }
+#lobby .gem-slot.filled { border-style: solid; border-color: var(--gem); }
+#lobby .gem-slot.on { border-color: var(--pick-line); box-shadow: inset 0 0 0 2px rgb(255 213 122 / 0.3); }
+.gem-slot i, .rune-picks i { flex: none; width: 26px; height: 26px; border: 2px solid #2f3a50; background: #05070c; }
+.gem-slot.filled i, .rune-picks i { border-color: #05070c; background: linear-gradient(135deg, rgb(255 255 255 / 0.85) 0 22%, transparent 22%), linear-gradient(315deg, rgb(0 0 0 / 0.4) 0 28%, transparent 28%), var(--gem); box-shadow: 0 0 0 1px var(--gem); }
+.rune-picks i { width: 16px; height: 16px; }
+.gem-slot small { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+#lobby .rune-picks button { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; border: 2px solid #2f3a50; background: #10151f; }
+.rune-info { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rune-info small { display: block; }
+#lobby .rune-info button { flex: none; padding: 5px 10px; font-size: 12px; }
+
+/* 스탯 증감 표 */
+.growth { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 2px 10px; margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.growth li { display: grid; grid-template-columns: 1fr auto 60px; align-items: center; gap: 6px; padding: 2px 4px; background: rgb(255 255 255 / 0.035); }
+#lobby .growth li { font-size: 13px; }
+.growth span { color: #b4bfd4; }
+.growth :is(span, em) { white-space: nowrap; }
+.growth em { font-size: 12px; font-style: normal; text-align: right; }
+#lobby .item-detail .btn-row .danger-btn { flex: none; padding-inline: 14px; }
+#lobby .btn-row .big { display: grid; place-content: center; }
+
+/* 심연 요약 바 (휴대폰) */
+.mini-stats { display: flex; flex: none; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.mini-stats li { display: flex; flex: 1; align-items: baseline; justify-content: center; gap: 6px; padding: 3px 4px; border: 2px solid #3b465e; background: var(--slate); font-size: 14px; font-variant-numeric: tabular-nums; }
+.mini-stats small { color: var(--l-muted); font-size: 11px; }
+.mini-stats .pts { border-color: var(--gold); color: var(--l-gold); }
+.sb-flash { animation: sb-flash-num 0.7s ease-out; }
+
+/* 심연 창 */
+#lobby #lobby-modal { padding: 16px; background: rgb(6 8 14 / 0.9); }
+#lobby .modal-box .pane { background: #151c28; }
+.modal-box { display: flex; flex-direction: column; gap: 8px; width: min(1080px, 100%); height: min(640px, 100%); text-align: left; }
+.modal-box header { display: flex; flex: none; align-items: center; justify-content: space-between; }
+#lobby .modal-box header h2 { font-size: 20px; }
+#lobby .modal-box header button { min-width: 40px; min-height: 36px; border: 2px solid var(--iron); background: var(--l-card2); }
+.modal-class.split { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+.modal-grow.split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); }
+
+/* PC 한 화면 3단 (view/theme.js UI_VIEW.wideMinPx와 같은 폭) */
+@media (min-width: 1024px) {
+  #lobby-body > section { max-width: 1360px; }
+  #lobby .split.forge3 { grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr) minmax(0, 1.2fr); }
+  #lobby .split.abyss3 { grid-template-columns: minmax(0, 26fr) minmax(0, 34fr) minmax(0, 40fr); }
+  .col { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
+  .col > .pane { flex: 1; }
+  #lobby .col > .worn3 { flex: none; }
+
+  /* 대장간 가운데: 병종 4칸 */
+  #lobby .units > .scroll { grid-auto-rows: minmax(min-content, 1fr); align-content: stretch; }
+  #lobby .units > h2 > span { overflow: hidden; max-width: 60%; text-overflow: ellipsis; white-space: nowrap; }
+  .unit-card { display: grid; align-content: center; gap: 5px; padding: 6px 8px; border: 2px solid #2f3a50; border-left: 4px solid var(--weapon); background: #10151f; }
+  .unit-card.fits { border-color: #3f8a5a; border-left-color: var(--weapon); background: #10201c; }
+  .unit-card header { display: flex; align-items: center; gap: 8px; }
+  .unit-card header > div { flex: 1; min-width: 0; font-size: 14px; }
+  .unit-card header b { color: var(--weapon); }
+  .unit-card header small { color: var(--l-muted); font-size: 12px; }
+  .unit-card .sprite-icon.big { width: 44px; height: 44px; margin: -4px 0; }
+  #lobby .unit-card .aux { padding: 6px 14px; }
+  .slot-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  #lobby .slot-chip { display: flex; align-items: center; gap: 4px; min-width: 0; min-height: 28px; padding: 2px 6px; border: 2px solid #2f3a50; background: #0b0f18; font-size: 12px; }
+  #lobby .slot-chip.on { border-color: var(--pick-line); background: var(--pick); }
+  .slot-chip.empty { border-style: dashed !important; color: var(--l-muted); }
+  .unit-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+  #lobby .unit-stats li { display: grid; font-size: 13px; line-height: 1.2; }
+  .unit-stats small { color: var(--l-muted); font-size: 11px; }
+  .unit-stats em { font-size: 11px; font-style: normal; white-space: nowrap; }
+
+  /* 심연 머리줄 */
+  .abyss-head { display: flex; flex: none; align-items: center; gap: 8px; min-height: 36px; padding: 0 2px; }
+  #lobby .abyss-head h2 { font-size: 20px; color: #ffe2a0; text-shadow: 2px 2px 0 #1a1208; }
+  .abyss-head p { flex: 1; font-size: 13px; text-shadow: 1px 1px 0 #000; }
+  #lobby .abyss-head button { min-height: 34px; padding: 4px 14px; font-size: 13px; }
+
+  /* 왼쪽: 영웅 */
+  #lobby .abyss-hero { background: linear-gradient(rgb(21 28 40 / 0.8), rgb(21 28 40 / 0.96) 45%), var(--bg) center / cover no-repeat, var(--l-card); }
+  #lobby .abyss-hero > h2 { flex-wrap: nowrap; gap: 10px; }
+  .hero-face { flex: none; display: grid; place-items: end center; width: 76px; height: 72px; border: 2px solid var(--gold); background: radial-gradient(circle at 50% 70%, rgb(95 232 255 / 0.28), #0b0f18 70%); }
+  .hero-face .sprite-icon.huge { width: 72px; height: 68px; background-size: auto 100%; background-position: 0 100%; }
+  .hero-name { display: grid; flex: 1; gap: 4px; min-width: 0; }
+  .hero-name b { overflow: hidden; color: #ffe2a0; font-size: 17px; text-overflow: ellipsis; white-space: nowrap; }
+  .hero-name small { color: #b4bfd4; font-size: 12px; font-weight: 400; }
+  .hero-name .bar { height: 8px; }
+  .hero-name .bar i { background: #ffd23f; }
+  #lobby .abyss-hero .scroll { gap: 5px; }
+  #lobby .abyss-hero h3 { margin-top: 2px; font-size: 13px; }
+  #lobby .abyss-hero .stat-list { gap: 2px; }
+  #lobby .abyss-hero .stat-list li { grid-template-columns: minmax(0, 1fr) 22px 62px auto auto; font-size: 13px; }
+  .abyss-hero .stat-list em { color: #efe6d2; text-align: right; white-space: nowrap; }
+  #lobby .abyss-hero .stat-list button { min-height: 24px; padding: 1px 7px; }
+  .el-mul { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; margin: 0; padding: 0; list-style: none; }
+  #lobby .el-mul li { display: grid; justify-items: center; padding: 2px 0; border: 2px solid #2a3348; background: #0c1018; font-size: 12px; line-height: 1.2; }
+  .el-mul li.on { border-color: var(--el) !important; background: color-mix(in srgb, var(--el) 16%, #0c1018) !important; }
+  .el-mul .px-icon { width: 20px; height: 20px; }
+  .pet-mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  #lobby .pet-mini button { position: relative; display: grid; place-items: center; height: 44px; padding: 0; border: 2px solid #2f3a50; background: #0c1018; }
+  #lobby .pet-mini .filled { border-color: #3f9f8f; }
+  #lobby .pet-mini :is(.empty, .locked) { border-style: dashed; color: var(--l-muted); }
+  .pet-mini i:not(.sprite-icon) { font-size: 12px; font-style: normal; }
+  .pet-mini small { position: absolute; right: 3px; bottom: 1px; font-size: 10px; text-shadow: 1px 1px 0 #000; }
+  .act-chips { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
+  #lobby .act-chips button { flex: 1 0 auto; min-height: 30px; padding: 2px 8px; border: 2px solid var(--iron); background: var(--l-card2); font-size: 13px; }
+  .act-chips small { margin-left: 4px; color: var(--l-muted); }
+  #lobby .abyss-hero .pane-foot .big { min-height: 54px; font-size: 19px; }
+
+  /* 가운데: 장착 3칸과 가방 */
+  .wears, .bag-list { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+  .wear { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 3px 6px 3px 4px; border: 2px solid #2f3a50; background: #10151f; }
+  .wear.empty { border-style: dashed; color: var(--l-muted); }
+  :is(.wear, .bag-item > .item-card).tier-2, .bag-item.tier-2 > .item-card { border-color: #3f8a5a !important; }
+  .wear.tier-3, .bag-item.tier-3 > .item-card { border-color: #7a4ab8 !important; }
+  .wear.tier-4, .bag-item.tier-4 > .item-card { border-color: #c99633 !important; }
+  .wear .item-main > small { white-space: normal; line-height: 1.3; }
+  #lobby .wear button { flex: none; padding: 4px 8px; font-size: 12px; }
+  #lobby .bag-list .item-card.on { border-color: var(--pick-line) !important; }
+  .lock-mark { font-size: 11px; font-style: normal; }
+  .bag-more { display: grid; gap: 6px; padding: 7px 8px; border: 2px solid var(--gold); border-top: 0; background: #0c1018; }
+  .bag-more .delta { display: flex; flex-wrap: wrap; gap: 2px 10px; }
+  #lobby .bag-more button { flex: 1; min-height: 32px; padding: 4px 6px; font-size: 13px; }
+
+  /* 오른쪽: 6소켓 보드 → 고른 젬·Q/E 수치 → 보관함 */
+  #lobby .abyss3 .board-pane .sb { --sq: clamp(49px, 4.8vw, 72px); grid-template: auto minmax(0, 1.9fr) minmax(0, 1fr) / minmax(0, 1fr); gap: 7px; }
+  #lobby .abyss3 .sb-main { grid-area: 1 / 1; gap: 6px; }
+  #lobby .abyss3 .sb-side { grid-area: 2 / 1; min-height: 0; gap: 6px; }
+  #lobby .abyss3 .sb-store { grid-area: 3 / 1; gap: 4px; }
+  #lobby .abyss3 .sb-board { flex-direction: row; }
+  #lobby .abyss3 .sb-link { width: 8px; height: 6px; }
+  #lobby .abyss3 .sb-link.bridge { width: 14px; }
+  #lobby .abyss3 .sb-badge { padding: 2px 7px; }
+  #lobby .abyss3 .sb-detail { gap: 3px 8px; padding: 6px 8px; }
+  .abyss3 .sb-detail:not(.empty) > .muted { display: none; }
+  #lobby .abyss3 .sb-sum-row { padding: 4px 8px; }
+  #lobby .abyss3 .sb-socket { overflow: hidden; }
+  .abyss3 .sb-socket .sb-gem-icon { width: 14px; height: 14px; }
+  .abyss3 .sb-socket .el-badge { position: absolute; top: 1px; right: 1px; }
+  #lobby .abyss3 .sb-socket .el-badge .px-icon { width: 15px; height: 15px; }
+  .abyss3 .sb-tile .sb-tags { display: none; }
+}
+
+@media (max-width: 899px) {
+  #lobby .pane { padding: 11px; }
+  .split.forge:not(:has(.craft-picks), :has(> .wide)) { grid-template-rows: minmax(0, 0.48fr) minmax(0, 1fr); }
+  .gear-preview { grid-template-columns: 116px minmax(0, 1fr); min-height: 88px; padding: 6px; }
+  .gear-preview .sprite-icon.huge { width: 76px; height: 76px; margin-left: 0; }
+  .gear-preview .gear-icon.held { left: 70px; top: 36px; width: 48px; height: 48px; }
+  .gear-preview .gear-icon.solo { width: 64px; height: 64px; }
+  .gear-preview .aura { left: 14px; top: 10px; width: 72px; height: 72px; }
+  .pv-info small:not(.gold) { display: none; }
+  #lobby .item-detail .pane-foot > p { font-size: 12px; }
+  #lobby .gem-slot { min-height: 38px; }
+  #lobby .gem-slot i { width: 20px; height: 20px; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .split.forge:not(:has(.craft-picks), :has(> .wide)) { grid-template-rows: minmax(0, 1fr); }
+  .mini-stats li { padding: 0 4px; font-size: 12px; }
+}
+/* 알림이 아래쪽 강화·출격 버튼을 가리지 않게 넓은 화면에서는 위에 띄운다 */
+@media (min-width: 1024px) {
+  #lobby #lobby-notice { top: 1px; bottom: auto; }
+  .pv-info small:not(.gold) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  #lobby .item-detail .gear-preview { display: none; }
 }

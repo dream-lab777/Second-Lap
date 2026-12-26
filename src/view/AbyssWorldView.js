@@ -61,6 +61,8 @@ export class AbyssWorldView {
       shield: scene.add.image(0, 0, 'outline').setDepth(5.2).setTint(0x8fe3ff).setVisible(false),
       swingLeft: 0, flashLeft: 0, recoilLeft: 0, recoilX: 0, recoilY: 0, aimX: 1, aimY: 0, classId: null,
     };
+    this.aimMark = scene.add.image(0, 0, 'aim-chevron').setDepth(4.9); // 6F 바라보는 방향
+    this.aimAngle = Math.PI / 2;
     this._heroTextures();
     this.monsters = new Map();
     this.shots = new Map();
@@ -602,6 +604,19 @@ export class AbyssWorldView {
     const swing = sw > 0 ? 0.5 - (1 - sw) * 0.9 : -0.4;
     h.tool.setPosition(bx + dir * 2, by + 5).setFlipX(dir < 0).setOrigin(dir < 0 ? 0.95 : 0.05, 0.5).setRotation(dir * swing).setScale(scale);
     h.shield.setVisible(s.shield > 0).setPosition(bx, by).setScale(scale * 1.5).setAlpha(0.5 + Math.sin(time / 120) * 0.2);
+    this._drawAimMark(time, deltaMs, x, y);
+  }
+
+  /** 6F: 스킬·대시가 나갈 방향을 발밑 바깥에 반투명 도트 화살표로. 멈춰 있어도 보인다 */
+  _drawAimMark(time, deltaMs, x, y) {
+    const A = ABYSS_VIEW.aimMarker;
+    const [dx, dy] = this.state.aimDir;
+    const to = Math.atan2(dy, dx);
+    const diff = Math.atan2(Math.sin(to - this.aimAngle), Math.cos(to - this.aimAngle));
+    this.aimAngle += diff * (1 - Math.exp(-deltaMs / (A.turnMs / 3)));
+    const r = A.radius + Math.sin((time / A.pulseMs) * Math.PI) * A.pulsePx;
+    this.aimMark.setPosition(x + Math.cos(this.aimAngle) * r, y + A.footY + Math.sin(this.aimAngle) * r * A.squash)
+      .setRotation(this.aimAngle).setAlpha(A.alpha).setVisible(!this.state.outcome);
   }
 
   _drawMonsters(time, deltaMs, alpha) {

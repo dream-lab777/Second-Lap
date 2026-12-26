@@ -35,7 +35,7 @@ export class PointerOwner {
 
 /**
  * 같은 동작(q·e·dash·interact)이 서로 다른 입력 경로에서 거의 동시에 두 번 나가는 것을 막는다.
- * 예: 버튼에 초점이 있을 때 Space를 누르면 키보드 대시와 버튼의 접근성 click이 함께 온다.
+ * 예: 초점이 있는 버튼을 Enter로 누르는 것과 단축키가 겹칠 때.
  * 같은 경로의 연타(키 반복)는 막지 않는다 (재사용 대기는 core가 판단)
  */
 export class ActionGate {

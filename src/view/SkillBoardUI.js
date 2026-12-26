@@ -242,7 +242,7 @@ export class SkillBoardUI {
       const cells = Object.keys({ ...cur, ...up }).map((label) => {
         const lit = before && before[label] !== cur[label] ? ' class="sb-flash"' : '';
         const arrow = up[label] !== cur[label] ? ` <b class="up">▶ ${up[label]}</b>` : '';
-        return `<li><small>${label}</small> <span${lit}>${cur[label] ?? '-'}</span>${arrow}</li>`;
+        return `<li><small>${label}</small> <span${lit} data-live="${slot}-${label}">${cur[label] ?? '-'}</span>${arrow}</li>`;
       }).join('');
       const linked = sel && this.links[slot].supports.some((g) => g.uid === sel.uid);
       // 적용 태그가 안 맞거나, 이 모양의 스킬이 쓰지 않는 값만 오르면(예: 강타 채굴 + 광역 폭발) 정수를 쓰기 전에 알린다

@@ -1056,3 +1056,8 @@ html[data-gfx="low"] :is(#summon-hero, .runeword, .sb-link, .sb-badge) { box-sha
 .ab-touch-buttons .ab-el { top: 8px; right: 0; left: 0; display: grid; place-items: center; }
 #abyss-hud .ab-touch-buttons .big { padding-top: 24px; }
 #abyss-hud :is(.equip-slot, .equip-item, .shop-item, .pet-slot, .pet-card, .sb-detail, .sb-sum-row, .sb-codex) { background: #10141f; }
+
+/* 6F: 터치 화면에서는 키 이름 대신 Q·E·대시 */
+#abyss-hud.touch .ab-skills b { font-size: 0; }
+#abyss-hud.touch .ab-skills b::after { content: attr(data-touch); font-size: 15px; }
+#abyss-hud.touch .ab-skills [data-ab="dash"] span { display: none; }

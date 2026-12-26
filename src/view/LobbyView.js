@@ -11,16 +11,16 @@ import {
 } from '../data/forge.js';
 import { stageInfo, unlockedRaids } from '../core/stageProgress.js';
 import { RAIDS, SILHOUETTES } from '../data/stages.js';
-import { SAVE_SLOTS } from '../data/balance.js';
+import { SAVE_SLOTS, PC_AIM_MODES } from '../data/balance.js';
 import { calcUnitStats } from '../core/statCalculator.js';
 import {
   recipeOf, findItem, equippedAt, canAfford, enhanceChance, greatChance, enhanceCost, dismantleRefund,
-  itemVfxTier, itemMods, formatRuneEffect, runeScale, buildEquipment, hintUnlocked, canEquip,
+  itemMods, formatRuneEffect, runeScale, buildEquipment, hintUnlocked, canEquip,
 } from '../core/forgeLogic.js';
 import {
   socketRune, extractRune, dismantleItem, equipItem, unequipItem,
 } from '../core/commands.js';
-import { WEAPON_COLORS, THEME_VIEW, GRAPHICS, AMBIENT, MATERIAL_VIEW, cssColor } from './theme.js';
+import { THEME_VIEW, UI_VIEW, GRAPHICS, AMBIENT, MATERIAL_VIEW, cssColor } from './theme.js';
 import { ELEMENTS, ELEMENT_IDS } from '../data/elements.js';
 import { materialIcon } from './LootView.js';
 import { formatDamage } from './numberFormat.js';
@@ -34,7 +34,11 @@ import {
   allocateStat, buyUpgrade, levelGem, socketGem, unsocketGem, swapAbyssSockets, changeClass, rebirth,
   equipAbyssItem, unequipAbyssItem, dismantleAbyssItem, toggleLockAbyssItem, equipAbyssPet, unequipAbyssPet,
 } from '../core/abyss/abyssProfile.js';
-import { statsHtml, equipmentHtml, petsHtml } from './abyssBoardHtml.js';
+import { statsHtml, equipmentHtml, petsHtml, miniStatsHtml, elementMulHtml, petMiniHtml, equipmentCompact } from './abyssBoardHtml.js';
+import {
+  pct, weaponColor, modsText, itemName, itemTitle, levelPips, socketGems, itemCard, gearPreview, itemPreview, growthTable,
+} from './forgeHtml.js';
+import { runeColor } from './gearArt.js';
 import { SkillBoardUI } from './SkillBoardUI.js';
 import { petIcons } from './petArt.js';
 import { artifactBonus } from '../core/abyss/abyssPets.js';
@@ -42,42 +46,24 @@ import { ForgeRitualView } from './ForgeRitualView.js';
 
 const $ = (id) => document.getElementById(id);
 const CLASSES = Object.keys(WEAPONS);
-const weaponColor = (id) => cssColor(WEAPON_COLORS[id]);
-const pct = (x) => `${Math.round(x * 100)}%`;
 const NOTICE_MS = 3200;
 const KIND_ORDER = ['region', 'byproduct', 'rune', 'special'];
 const ABYSS_TABS = [['go', '출격·스탯'], ['board', '6소켓 보드'], ['equip', '장비'], ['pets', '펫·유물'], ['class', '전직·환생']];
+const ABYSS_MODALS = { grow: '정수 특성 · 펫·유물', class: '전직 · 환생' }; // 6F PC: 심연 판 오른쪽 위 버튼으로 여는 창
 const GFX_DESC = {
   high: '모든 불꽃·파편과 배경 반짝임을 보여 줍니다',
   medium: '파편을 절반쯤 줄이고 배경 움직임을 옅게 합니다',
   low: '파편과 피해 숫자를 크게 줄이고 배경 움직임·빛 번짐을 끕니다 (오래된 휴대폰용)',
 };
 
-/** 장비·룬 효과 문장. 키는 statCalculator의 mods 이름 */
-const MOD_TEXT = {
-  damagePctAdd: (v) => `모든 피해 +${pct(v)}`,
-  blockDamageMul: (v) => `블록 피해 +${pct(v - 1)}`,
-  monsterDamageMul: (v) => `몬스터 피해 +${pct(v - 1)}`,
-  attackIntervalMul: (v) => `공격 간격 -${pct(1 - v)}`,
-  speedMul: (v) => `이동 속도 +${pct(v - 1)}`,
-  hpPctAdd: (v) => `최대 체력 +${pct(v)}`,
-  damageTakenMul: (v) => `받는 피해 -${pct(1 - v)}`,
-  breakChainChanceAdd: (v) => `연쇄 파쇄 +${pct(v)}`,
-  blastRatioAdd: (v) => `마법 폭발 +${pct(v)}`,
-  bossHitPctAdd: (v) => `보스 피해 +${pct(v)}`,
-  healOnKillAdd: (v) => `처치 시 체력 +${+v.toFixed(1)}`,
-  vfxTier: (v) => `이펙트 Tier ${v}`,
+const AIM_TEXT = {
+  facing: { name: '이동 방향 (기본)', desc: `스킬·공격·대시가 마지막으로 움직인 쪽으로 나갑니다. 발밑 화살표가 그 방향입니다. 키보드만으로 할 수 있고, 마우스를 누르면 그 자리를 캡니다` },
+  mouse: { name: '마우스 커서', desc: '스킬·공격이 마우스 커서 쪽으로 나갑니다' },
 };
-export const modsText = (mods) => Object.entries(mods).filter(([k]) => MOD_TEXT[k]).map(([k, v]) => MOD_TEXT[k](v)).join(', ');
 
 const costText = (cost, materials) => Object.entries(cost)
   .map(([id, n]) => `<span class="${(materials[id] ?? 0) >= n ? 'have' : 'lack'}">${MATERIALS[id].name} ${materials[id] ?? 0}/${n}</span>`).join(' ');
 
-const itemName = (item) => `${recipeOf(item).name}${item.level ? ` +${item.level}` : ''}`;
-/** 강화 단계 막대: 한눈에 +몇인지 */
-const levelPips = (item) => `<span class="lv-pips" title="강화 ${item.level}/${ENHANCE.maxLevel}">${Array.from({ length: ENHANCE.maxLevel }, (_, i) => `<i class="${i < item.level ? 'on' : ''}"></i>`).join('')}</span>`;
-/** 소켓 그림: 박힌 룬은 채운 보석, 빈 소켓은 빈 테두리 */
-const socketGems = (item) => (item.sockets ? `<span class="socket-gems">${item.sockets.map((r) => (r ? `<i class="on" title="${MATERIALS[r].name}: ${formatRuneEffect(r, item.level)}">${MATERIALS[r].name[0]}</i>` : '<i title="빈 소켓"></i>')).join('')}</span>` : '');
 /** 탭 머리의 낮은 그림 배너 */
 const banner = (key, title, sub, extra = '') => `<header class="banner" style="--bg:${uiCss(key)}"><div><h2>${title}</h2><p>${sub}</p></div>${extra}</header>`;
 /**
@@ -86,8 +72,6 @@ const banner = (key, title, sub, extra = '') => `<header class="banner" style="-
  */
 const pane = ({ key, title = '', body, foot = '', cls = '', style = '' }) => `<section class="card pane ${cls}" ${style ? `style="${style}"` : ''}>${title ? `<h2>${title}</h2>` : ''}<div class="scroll" data-scroll="${key}">${body}</div>${foot ? `<div class="pane-foot">${foot}</div>` : ''}</section>`;
 const segments = (action, entries, current) => `<div class="subtabs" role="group">${entries.map(([id, label]) => `<button type="button" data-action="${action}" data-view="${id}" class="${current === id ? 'on' : ''}" aria-pressed="${current === id}">${label}</button>`).join('')}</div>`;
-/** 5속성을 나란히 놓고 지금 속성을 켠다 */
-const elementRow = (id) => `<div class="el-row"><ul>${ELEMENT_IDS.map((e) => `<li class="${e === id ? 'on' : ''}" style="--el:${ELEMENTS[e].color}" title="${ELEMENTS[e].name}: ${ELEMENTS[e].desc}">${elementIcon(e)}<small>${ELEMENTS[e].name}</small></li>`).join('')}</ul><p class="small"><b style="color:${ELEMENTS[id].color}">${ELEMENTS[id].name}·${ELEMENTS[id].theme}</b> ${ELEMENTS[id].desc}</p></div>`;
 
 /**
  * 베이스캠프 로비 화면 (HTML). 상태를 읽어 그리고, 버튼은 콜백으로 명령만 보낸다.
@@ -96,13 +80,24 @@ const elementRow = (id) => `<div class="el-row"><ul>${ELEMENT_IDS.map((e) => `<l
  */
 export class LobbyView {
   constructor({
-    onSortie, onRaid, onForge, onSfx, onToggleMute, onExportSave, onImportSave, onSlot, onToggleDamage, onAbyss, onAbyssSortie, onQuality,
+    onSortie, onRaid, onForge, onSfx, onToggleMute, onExportSave, onImportSave, onSlot, onToggleDamage, onAbyss, onAbyssSortie, onQuality, onAimMode,
   }) {
     this.onAbyss = onAbyss; // 심연 거점 명령 → { ok, reason? }
     this.onAbyssSortie = onAbyssSortie;
     this.onQuality = onQuality;
+    this.onAimMode = onAimMode;
     this.abyssAct = null; // 고른 출격 Act
     this.abyssView = 'go'; // 심연 탭 안의 작은 탭
+    // 6F PC 한 화면: 넓은 화면이면 대장간·심연을 3단으로 그린다. 폭이 바뀌면 다시 그린다
+    this.wideQuery = window.matchMedia(`(min-width: ${UI_VIEW.wideMinPx}px)`);
+    this.wideQuery.onchange = () => {
+      if (!this.model || this.root.hidden) return;
+      if (!this.wide) this._closeModal();
+      this.render(this.model);
+    };
+    this.abyssPick = null; // 심연 가방에서 펼친 장비 uid
+    this.abyssModal = null; // 열린 심연 창: 'grow' | 'class'
+    this.rune = { item: null, index: 0, id: null }; // 대장간 소켓 고르기
     this.scrolls = {}; // 판 안쪽 스크롤 위치 (data-scroll 이름 → [위, 왼쪽])
     this.sortieView = 'stage';
     this.selectedRaid = null;
@@ -150,9 +145,16 @@ export class LobbyView {
       this._readFile(e.target.files?.[0]);
       e.target.value = '';
     };
+    $('lobby-modal').onkeydown = (e) => {
+      if (e.key === 'Escape') this._closeModal();
+    };
     $('lobby-settings').onkeydown = (e) => {
       if (e.key === 'Escape') $('lobby-settings').hidden = true;
     };
+  }
+
+  get wide() {
+    return this.wideQuery.matches;
   }
 
   open(model) {
@@ -169,6 +171,8 @@ export class LobbyView {
     this.root.hidden = true;
     this.fx.stop();
     this.ritual.close();
+    this._closeModal();
+    this.wideQuery.onchange = null;
     $('lobby-settings').hidden = true;
     $('lobby-confirm').hidden = true;
     $('lobby-res-all').hidden = true;
@@ -202,13 +206,20 @@ export class LobbyView {
     }
     for (const panel of this.root.querySelectorAll('[data-panel]')) panel.hidden = panel.dataset.panel !== this.tab;
     const panel = this.root.querySelector(`[data-panel="${this.tab}"]`);
-    for (const el of this.root.querySelectorAll('[data-scroll]')) this.scrolls[el.dataset.scroll] = [el.scrollTop, el.scrollLeft];
+    for (const el of this.root.querySelectorAll('[data-scroll]')) if (el.offsetParent) this.scrolls[el.dataset.scroll] = [el.scrollTop, el.scrollLeft];
+    // 6F: 지금 보이는 수치를 기억해 두었다가, 다시 그린 뒤 바뀐 칸만 짧게 반짝인다
+    const before = new Map([...panel.querySelectorAll('[data-live]')].map((el) => [el.dataset.live, el.textContent]));
     for (const other of this.root.querySelectorAll('[data-panel]')) if (other !== panel) other.replaceChildren();
     const draw = { sortie: () => this._sortie(), forge: () => this._forge(), gear: () => this._gearTab(), codex: () => this._codex(), abyss: () => this._abyss() };
     panel.innerHTML = draw[this.tab]();
     const board = panel.querySelector('.sb-host');
     if (board) this.skillBoard.mount(board, model.abyss);
-    for (const el of panel.querySelectorAll('[data-scroll]')) this._restoreScroll(el);
+    for (const el of panel.querySelectorAll('[data-live]')) {
+      const old = before.get(el.dataset.live);
+      if (old !== undefined && old !== el.textContent) el.classList.add('sb-flash');
+    }
+    this._renderModal();
+    for (const el of this.root.querySelectorAll('[data-scroll]')) this._restoreScroll(el);
     if (event) this._announce(event);
   }
 
@@ -218,7 +229,7 @@ export class LobbyView {
     if (at) [el.scrollTop, el.scrollLeft] = at;
     else {
       const on = el.querySelector('button.on');
-      if (on) el.scrollTop = Math.max(0, on.offsetTop - el.offsetTop - el.clientHeight / 2 + on.offsetHeight / 2);
+      if (on && !el.closest('.detail')) el.scrollTop = Math.max(0, on.offsetTop - el.offsetTop - el.clientHeight / 2 + on.offsetHeight / 2);
     }
   }
 
@@ -328,11 +339,53 @@ export class LobbyView {
   // ── 2) 대장간 ────────────────────────────────────────
 
   _forge() {
+    if (this.wide) return this._forgeWide();
     return `${segments('forge-view', [['craft', '제작'], ['items', `강화·분해 (${this.model.forge.items.length})`]], this.forgeView)}
       <div class="split forge">${this.forgeView === 'craft' ? this._craftPanel() : this._itemsPanel()}</div>`;
   }
 
+  /** 6F PC 3단: 도면·보유 장비 | 병종 4종 장착과 최종 스탯 | 고른 장비 */
+  _forgeWide() {
+    const craft = this.forgeView === 'craft';
+    const tabs = segments('forge-view', [['craft', '도면 제작'], ['items', `보유 장비 (${this.model.forge.items.length})`]], this.forgeView);
+    const { list, detail, focus } = craft ? this._craftParts() : this._itemParts();
+    return `<div class="split forge forge3"><section class="col">${tabs}${list}</section>
+      ${pane({ key: 'forge-units', cls: 'units', title: `<b>병종 장착 현황</b><span>${focus ? `<i class="up">▲</i> ${recipeOf(focus).name} ${craft ? '제작·장착 시' : '장착 시'}` : ''}</span>`, body: CLASSES.map((id) => this._unitCard(id, focus)).join('') })}
+      ${detail}</div>`;
+  }
+
+  /** 병종 한 칸: 지금 장착과 최종 스탯. focus 장비를 낄 수 있으면 바뀔 값을 화살표로 보인다 */
+  _unitCard(id, focus) {
+    const { forge, mastery } = this.model;
+    const worn = forge.equipped[id];
+    const owned = focus && !!findItem(forge, focus.id);
+    const slotKey = focus && recipeOf(focus).slot;
+    const fits = focus && canEquip(focus, id, slotKey) && worn[slotKey] !== focus.id;
+    const items = focus && !owned ? [...forge.items, focus] : forge.items;
+    const stats = (equipped) => calcUnitStats({
+      weapon: WEAPONS[id], masteryLevel: mastery.info(id).level, equipment: buildEquipment({ ...forge, items, equipped: { ...forge.equipped, [id]: equipped } }),
+    });
+    const now = stats(worn);
+    const next = fits ? stats({ ...worn, [slotKey]: focus.id }) : now;
+    const cell = (key, name, a, b, lowerBetter = false) => `<li><small>${name}</small><b data-live="${id}-${key}">${fmt(a)}</b>${a === b ? '' : `<em class="${(b > a) !== lowerBetter ? 'up' : 'down'}">${(b > a) !== lowerBetter ? '▲' : '▼'} ${fmt(b)}</em>`}</li>`;
+    const slot = (key, label) => {
+      const it = findItem(forge, worn[key]);
+      return it ? `<button type="button" class="slot-chip${it.id === focus?.id ? ' on' : ''}" data-action="forge-slot" data-item="${it.id}" title="${itemName(it)}">${itemTitle(it)}</button>` : `<span class="slot-chip empty">${label} 없음</span>`;
+    };
+    return `<article class="unit-card${fits ? ' fits' : ''}" style="--weapon:${weaponColor(id)}">
+      <header>${spriteIcon('unit', id, 'big')}<div><b>${WEAPONS[id].name}</b> <small>숙련 Lv.${mastery.info(id).level}</small> ${elementBadge(now.element)}</div>
+        ${fits && owned ? `<button type="button" class="aux" data-action="forge-on" data-class="${id}" data-item="${focus.id}">장착</button>` : ''}</header>
+      <div class="slot-chips">${slot('weapon', '무기')}${slot('charm', '부적')}</div>
+      <ul class="unit-stats">${cell('hp', '체력', now.maxHp, next.maxHp)}${cell('block', '블록', now.blockDamage, next.blockDamage)}${cell('mon', '몬스터', now.monsterDamage, next.monsterDamage)}${cell('int', '간격', now.attackIntervalSec, next.attackIntervalSec, true)}</ul></article>`;
+  }
+
   _craftPanel() {
+    const { list, detail } = this._craftParts();
+    return list + detail;
+  }
+
+  /** 도면 고르기(list)와 고른 조합(detail). focus는 만들면 생길 +0 장비 (비교용) */
+  _craftParts() {
     const { materials, forge } = this.model;
     const c = this.craft;
     const pick = (group, entries, current) => `<div class="pick" role="group">${entries.map(([id, label, extra = '']) => `<button type="button" data-action="craft-pick" data-group="${group}" data-id="${id}" class="${id === current ? 'on' : ''}">${label}${extra}</button>`).join('')}</div>`;
@@ -351,63 +404,81 @@ export class LobbyView {
     const known = !!forge.codex[recipe.id];
     const affordable = canAfford(materials, recipe.cost);
     const odds = recipe.kind === 'weapon' ? (recipe.boss ? SOCKET_CHANCES.boss : SOCKET_CHANCES.normal) : null;
-    const preview = itemMods({ recipe: recipe.id, level: 0, sockets: [], spent: {} });
-    return pane({ key: `craft-${c.kind}`, cls: 'list craft-picks', body: `${kinds}${body}` })
-      + pane({
+    const focus = { id: -1, recipe: recipe.id, level: 0, sockets: [], spent: {} };
+    const list = pane({ key: `craft-${c.kind}`, cls: 'list craft-picks', body: `${kinds}${body}` });
+    const detail = pane({
         key: `recipe-${recipe.id}`, cls: `detail recipe ${known ? 'known' : 'unknown'}`, title: known ? recipe.name : '[ ? ] 미발견 조합',
-        body: `${recipe.kind === 'weapon' ? elementRow(forgeWeaponElement(recipe)) : ''}
+        body: `${gearPreview(recipe, { unknown: !known, masteryLevel: recipe.kind === 'weapon' ? this.model.mastery.info(recipe.frame).level : null })}
           ${known ? '' : `<p class="hint">${hintUnlocked(recipe, materials) ? `힌트: ${recipe.hint}` : '관련 재료를 모으면 힌트가 열립니다'}</p>`}
-          <p class="mods">${modsText(preview)}</p>
+          ${growthTable(focus)}
           ${odds ? `<p class="muted">소켓 뽑기: 1개 ${pct(odds[0])} · 2개 ${pct(odds[1])} · 3개 ${pct(odds[2])}${recipe.boss ? ' (보스 무기)' : ''}</p>` : '<p class="muted">소켓 없음 · 강화 가능</p>'}`,
         foot: `<p class="cost">${costText(recipe.cost, materials)}</p>
           <button type="button" class="primary big" data-action="craft" data-recipe="${recipe.id}" ${affordable ? '' : 'disabled'}>화로에 넣고 제작</button>`,
       });
+    return { list, detail, focus };
   }
 
   _itemsPanel() {
+    const { list, detail } = this._itemParts();
+    return list + detail;
+  }
+
+  _itemParts() {
     const { forge } = this.model;
-    if (!forge.items.length) return pane({ key: 'no-items', cls: 'detail wide', body: '<p class="muted">아직 만든 장비가 없습니다. [제작]에서 무기나 부적을 만들어 보세요</p>' });
-    if (this.selectedItem === null) this.selectedItem = [...forge.items].sort((a, b) => b.level - a.level || b.id - a.id)[0].id;
-    const list = [...forge.items].sort((a, b) => b.level - a.level || b.id - a.id).map((item) => {
-      const recipe = recipeOf(item);
+    if (!forge.items.length) {
+      const empty = '<p class="muted">아직 만든 장비가 없습니다. [제작]에서 무기나 부적을 만들어 보세요</p>';
+      return this.wide
+        ? { list: pane({ key: 'no-items', cls: 'list', body: empty }), detail: pane({ key: 'no-item', cls: 'detail', body: '<p class="muted">장비를 고르면 여기에 나옵니다</p>' }), focus: null }
+        : { list: '', detail: pane({ key: 'no-items', cls: 'detail wide', body: empty }), focus: null };
+    }
+    const sorted = [...forge.items].sort((a, b) => b.level - a.level || b.id - a.id);
+    this.selectedItem ??= sorted[0].id;
+    const list = sorted.map((item) => {
       const at = equippedAt(forge, item.id);
-      const owner = recipe.kind === 'weapon' ? recipe.frame : at?.classId;
-      return `<button type="button" data-action="select-item" data-item="${item.id}" class="${item.id === this.selectedItem ? 'on' : ''}${recipe.boss ? ' boss' : ''}" style="--weapon:${owner ? weaponColor(owner) : '#a9bfb3'}">
-        <b>${itemName(item)} ${elementBadge(forgeWeaponElement(recipe))}</b><span class="item-marks">${levelPips(item)}${socketGems(item)}</span><small>${recipe.kind === 'weapon' ? `${WEAPONS[recipe.frame].name} 무기` : '부적'}${at ? ` · ${WEAPONS[at.classId].name} 장착 중` : ''}</small></button>`;
+      return itemCard(item, { action: 'select-item', on: item.id === this.selectedItem, note: at ? `<em class="tag-on">${WEAPONS[at.classId].name} 장착</em>` : '' });
     }).join('');
-    const item = findItem(forge, this.selectedItem);
-    return pane({ key: 'items', cls: 'list', body: `<div class="rows item-list">${list}</div>` }) + this._itemDetail(item);
+    const focus = findItem(forge, this.selectedItem);
+    return { list: pane({ key: 'items', cls: 'list', body: `<div class="rows item-list">${list}</div>` }), detail: this._itemDetail(focus), focus };
+  }
+
+  /** 소켓에서 고른 칸과 룬. 다른 장비로 옮기면 첫 빈 소켓, 가진 룬 중 첫 번째로 되돌린다 */
+  _runePick(item) {
+    const { materials } = this.model;
+    const owned = Object.keys(RUNES).filter((r) => (materials[r] ?? 0) > 0);
+    if (this.rune.item !== item.id || this.rune.index >= item.sockets.length) {
+      const empty = item.sockets.findIndex((r) => !r);
+      this.rune = { item: item.id, index: Math.max(0, empty), id: null };
+    }
+    if (!owned.includes(this.rune.id)) this.rune.id = owned[0] ?? null;
+    return { ...this.rune, owned };
   }
 
   _itemDetail(item) {
-    const { materials, forge } = this.model;
+    const { materials, forge, mastery } = this.model;
     const recipe = recipeOf(item);
     const at = equippedAt(forge, item.id);
     const maxed = item.level >= ENHANCE.maxLevel;
     const cost = maxed ? null : enhanceCost(item);
-    const tier = itemVfxTier(item);
-    const sockets = item.sockets ? item.sockets.map((runeId, i) => {
-      if (runeId) {
-        return `<li class="filled"><b>${i + 1}. ${MATERIALS[runeId].name}</b><small>${formatRuneEffect(runeId, item.level)}</small>${maxed ? '' : `<small class="rune-next">강화 +${item.level + 1} ▶ ${formatRuneEffect(runeId, item.level + 1)}</small>`}
-          <button type="button" data-action="extract" data-item="${item.id}" data-index="${i}" ${canAfford(materials, RUNE_EXTRACT_COST) ? '' : 'disabled'}>추출 (추출석 1)</button></li>`;
-      }
-      const owned = Object.keys(RUNES).filter((r) => (materials[r] ?? 0) > 0);
-      return `<li><b>${i + 1}. 빈 소켓</b>${owned.length
-        ? `<span class="rune-picks">${owned.map((r) => `<button type="button" data-action="socket" data-item="${item.id}" data-index="${i}" data-rune="${r}" title="${formatRuneEffect(r, item.level)}">${MATERIALS[r].name} ${materials[r]}</button>`).join('')}</span>`
-        : '<small>박을 룬이 없습니다</small>'}</li>`;
-    }).join('') : '';
+    const pick = item.sockets ? this._runePick(item) : null;
+    const now = pick && item.sockets[pick.index]; // 고른 소켓에 이미 박힌 룬
+    const sockets = pick && item.sockets.map((runeId, i) => `<button type="button" class="gem-slot${runeId ? ' filled' : ''}${i === pick.index ? ' on' : ''}" data-action="socket-pick" data-item="${item.id}" data-index="${i}" aria-pressed="${i === pick.index}" ${runeId ? `style="--gem:${runeColor(runeId)}"` : ''} aria-label="${i + 1}번 소켓 ${runeId ? MATERIALS[runeId].name : '비어 있음'}"><i></i><small>${runeId ? MATERIALS[runeId].name : '빈 소켓'}</small></button>`).join('');
+    const runeInfo = pick && (now
+      ? `<div class="rune-info"><p><b>${MATERIALS[now].name}</b> ${formatRuneEffect(now, item.level)}${maxed ? '' : `<small class="rune-next">강화 +${item.level + 1} ▶ ${formatRuneEffect(now, item.level + 1)}</small>`}</p>
+        <button type="button" data-action="extract" data-item="${item.id}" data-index="${pick.index}" ${canAfford(materials, RUNE_EXTRACT_COST) ? '' : 'disabled'}>추출 (추출석 1)</button></div>`
+      : pick.owned.length
+        ? `<div class="rune-picks">${pick.owned.map((r) => `<button type="button" class="${r === pick.id ? 'on' : ''}" style="--gem:${runeColor(r)}" data-action="rune-pick" data-rune="${r}" aria-pressed="${r === pick.id}"><i></i>${MATERIALS[r].name} ${materials[r]}</button>`).join('')}</div><p class="muted">${formatRuneEffect(pick.id, item.level)}</p>`
+        : '<p class="muted">박을 룬이 없습니다. 스테이지를 깨면 나옵니다</p>');
+    const canSocket = pick && !now && pick.id;
     return pane({
-      key: `item-${item.id}`, cls: 'detail item-detail', title: `<b>${itemName(item)}</b>${levelPips(item)}`,
-      body: `<p class="muted">${recipe.kind === 'weapon' ? `${WEAPONS[recipe.frame].name} 전용 무기${recipe.boss ? ' · 보스 무기' : ''}` : '부적·인챈트 (어느 병종이든)'}${tier ? ` · 이펙트 Tier ${tier}` : ''}${at ? ` · ${WEAPONS[at.classId].name}에 장착 중` : ''}</p>
-        <p class="mods">${modsText(itemMods(item))}</p>
-        ${maxed ? '' : `<p class="next-mods">강화 +${item.level + 1} ▶ ${modsText(itemMods({ ...item, level: item.level + 1 }))}</p>`}
-        ${recipe.kind === 'weapon' ? elementRow(forgeWeaponElement(recipe)) : ''}
-        ${item.sockets ? `<h3>룬 소켓 <small>박기 무료 · 꺼내기는 룬 추출석 1개 (보유 ${materials.runeExtractor ?? 0})</small></h3>
-          <p class="muted">강화 1단계마다 룬 효과 +${pct(ENHANCE.runePerLevel)} · 지금 +${item.level} <b class="gold">룬 효과 ×${runeScale(item.level).toFixed(2)}</b></p><ul class="sockets">${sockets}</ul>` : ''}
-        <p class="muted small">분해하면 돌려받는 재료: ${refundText(dismantleRefund(item))}</p>`,
+      key: `item-${item.id}`, cls: 'detail item-detail', title: `<b>${itemTitle(item)}</b>${levelPips(item)}`,
+      body: `${itemPreview(item, recipe.kind === 'weapon' ? mastery.info(recipe.frame).level : null)}
+        ${pick ? `<div class="gem-slots">${sockets}</div>${runeInfo}` : ''}
+        <h3>능력치 <small>${maxed ? '최대 강화' : `강화 +${item.level + 1}이 되면`}</small></h3>${growthTable(item)}
+        <p class="muted small">${pick ? `룬 효과 ×${runeScale(item.level).toFixed(2)} (강화마다 +${pct(ENHANCE.runePerLevel)}) · 추출석 ${materials.runeExtractor ?? 0}개 · ` : ''}${at ? `${WEAPONS[at.classId].name}에 장착 중 · ` : ''}분해하면: ${refundText(dismantleRefund(item))}</p>`,
       foot: `${maxed ? '<p class="gold">최대 강화</p>' : `<p>성공률 <b>${pct(enhanceChance(item))}</b>${item.failBonus ? ` <small>(실패 보정 +${pct(item.failBonus)}p)</small>` : ''} · 대성공(+2) ${pct(greatChance(item))} · 실패해도 부서지지 않음</p>
         <p class="cost">${costText(cost, materials)}</p>`}
-        <div class="btn-row">${maxed ? '' : `<button type="button" class="primary big" data-action="enhance" data-item="${item.id}" ${canAfford(materials, cost) ? '' : 'disabled'}>모루에서 강화 +${item.level} → +${item.level + 1}</button>`}
+        <div class="btn-row">${maxed ? '' : `<button type="button" class="primary big" data-action="enhance" data-item="${item.id}" ${canAfford(materials, cost) ? '' : 'disabled'}>강화 +${item.level + 1}</button>`}
+        ${pick ? `<button type="button" class="aux big" data-action="socket" data-item="${item.id}" data-index="${pick.index}" data-rune="${pick.id ?? ''}" ${canSocket ? '' : 'disabled'}>룬 장착${canSocket ? `<small>${MATERIALS[pick.id].name}</small>` : ''}</button>` : ''}
         <button type="button" class="danger-btn" data-action="dismantle" data-item="${item.id}">분해</button></div>`,
     });
   }
@@ -428,11 +499,9 @@ export class LobbyView {
     const classes = `<div class="subtabs classes" role="group">${CLASSES.map((c) => `<button type="button" data-action="gear-class" data-id="${c}" class="${c === id ? 'on' : ''}" aria-pressed="${c === id}" style="--weapon:${weaponColor(c)}">${spriteIcon('unit', c)}<span>${WEAPONS[c].name}<small>Lv.${mastery.info(c).level}</small></span></button>`).join('')}</div>`;
     const filters = `<div class="chips" role="group">${[['all', '전체'], ['weapon', '무기'], ['charm', '부적']].map(([k, n]) => `<button type="button" data-action="gear-slot" data-id="${k}" class="${this.gear.slot === k ? 'on' : ''}" aria-pressed="${this.gear.slot === k}">${n}</button>`).join('')}</div>`;
     const rows = bag.map((it) => {
-      const recipe = recipeOf(it);
       const at = equippedAt(forge, it.id);
-      const where = at ? (at.classId === id ? '<em class="tag-on">장착 중</em>' : `<em>${WEAPONS[at.classId].name} 장착 중</em>`) : '';
-      return `<button type="button" data-action="gear-pick" data-item="${it.id}" class="${pick?.id === it.id ? 'on' : ''}${recipe.boss ? ' boss' : ''}" style="--weapon:${recipe.kind === 'weapon' ? weaponColor(recipe.frame) : '#a9bfb3'}">
-        <b>${itemName(it)} ${elementBadge(forgeWeaponElement(recipe))}</b><span class="item-marks">${levelPips(it)}${socketGems(it)}${where}</span><small>${modsText(itemMods(it))}</small></button>`;
+      const note = at ? `<em class="${at.classId === id ? 'tag-on' : 'tag-off'}">${at.classId === id ? '' : `${WEAPONS[at.classId].name} `}장착${at.classId === id ? ' 중' : ''}</em>` : '';
+      return itemCard(it, { action: 'gear-pick', on: pick?.id === it.id, note });
     }).join('');
 
     const stats = (equipped) => calcUnitStats({ weapon, masteryLevel: info.level, equipment: buildEquipment({ ...forge, equipped: { ...forge.equipped, [id]: equipped } }) });
@@ -448,7 +517,7 @@ export class LobbyView {
     const slot = (key, label) => {
       const it = findItem(forge, worn[key]);
       const change = pick && recipeOf(pick).slot === key;
-      return `<li class="${it ? 'filled' : ''}${change ? ' change' : ''}"><small>${label}</small><b>${it ? itemName(it) : '비어 있음'}</b>${it ? `<span class="item-marks">${levelPips(it)}${socketGems(it)}</span>` : ''}
+      return `<li class="${it ? 'filled' : ''}${change ? ' change' : ''}"><small>${label}</small><b>${it ? itemTitle(it) : '비어 있음'}</b>${it ? `<span class="item-marks">${levelPips(it)}${socketGems(it)}</span>` : ''}
         ${change ? `<b class="up">▶ ${itemName(pick)}</b>` : it ? `<button type="button" data-action="gear-off" data-slot="${key}">해제</button>` : ''}</li>`;
     };
     const from2 = pick ? equippedAt(forge, pick.id) : null;
@@ -536,10 +605,11 @@ export class LobbyView {
   // ── 심연 탐사 거점 (MVP 5A) ─────────────────────────────
 
   _abyss() {
+    if (this.wide) return this._abyssWide();
     const a = this.model.abyss;
     const cls = ABYSS_CLASSES[a.currentClass];
     const need = expRequired(a.level);
-    const act = Math.min(a.checkpointAct, this.abyssAct ?? a.checkpointAct);
+    const act = this._chosenAct();
     const acts = Array.from({ length: a.checkpointAct }, (_, i) => i + 1).map((n) => {
       const info = actInfo(n);
       return `<button type="button" data-action="abyss-act" data-act="${n}" class="${n === act ? 'on' : ''}"><b>Act ${n}</b><small>${info.name} · ${actStartDepth(n)}m~</small></button>`;
@@ -555,16 +625,69 @@ export class LobbyView {
           <div class="stage-grid acts">${acts}</div>
           <p class="boss-line">${spriteIcon('abyssBoss', chosen.boss, 'big')}<span>${chosen.from}m에서 시작 · ${chosen.to}m 보스방<br /><b class="danger">${ABYSS_BOSSES[chosen.boss].name}</b></span></p>
           <p class="muted small">죽으면 쌓이는 재료·정수 10%와 현재 레벨 경험치 15%를 잃습니다 (젬·장비·레벨은 지킴). [귀환]하면 모두 가져갑니다</p>
-          <p class="muted small">PC: WASD 이동, 마우스 채굴, Q/E 스킬, Space 대시, F 상호작용, M 지도 · 모바일: 왼쪽 조이스틱, 오른쪽 버튼${a.rebirthCount < 1 ? ' · 차원 포탈은 환생 1회 뒤 25m부터' : ''}</p>`,
+          <p class="muted small">왼쪽 조이스틱으로 이동, 오른쪽 버튼으로 공격·스킬·대시 · 벽으로 밀면 캡니다${a.rebirthCount < 1 ? ' · 차원 포탈은 환생 1회 뒤 25m부터' : ''}</p>`,
         foot: `<button type="button" class="primary big" data-action="abyss-sortie" data-act="${act}">Act ${act} ${chosen.name} 출격</button>`,
       }) + pane({ key: 'abyss-grow', cls: 'detail abyss-stats', title: '스탯 · 정수 특성', body: `${statsHtml(a)}<h3>정수 특성 <small>◆${a.essence}</small></h3>${this._abyssUpgrades(a)}` }),
       board: () => '<section class="card pane full board-pane"><div class="sb-host"></div></section>',
       equip: () => `<section class="card pane full abyss-equip">${equipmentHtml(a)}</section>`,
-      pets: () => `<section class="card pane full abyss-pets" data-scroll="abyss-pets">${petsHtml(a, { icons: petIcons() })}</section>`,
+      pets: () => pane({ key: 'abyss-pets', cls: 'full abyss-pets', body: petsHtml(a, { icons: petIcons() }) }),
       class: () => `${this._abyssClasses(a)}${this._abyssRebirth(a)}`,
     };
-    return `<div class="subtabs abyss-tabs" role="group">${tabs}</div>
+    return `${miniStatsHtml(a)}<div class="subtabs abyss-tabs" role="group">${tabs}</div>
       <div class="split abyss-hub" data-view="${this.abyssView}">${views[this.abyssView]()}</div>`;
+  }
+
+  _chosenAct() {
+    const a = this.model.abyss;
+    return Math.min(a.checkpointAct, this.abyssAct ?? a.checkpointAct);
+  }
+
+  /** 6F PC 한 화면: 영웅·스탯·출격 | 장착 3칸·가방 | 6소켓 보드·젬. 전직·환생과 정수 특성·펫은 창으로 연다 */
+  _abyssWide() {
+    const a = this.model.abyss;
+    const cls = ABYSS_CLASSES[a.currentClass];
+    const need = expRequired(a.level);
+    const act = this._chosenAct();
+    const chosen = actInfo(act);
+    const acts = Array.from({ length: a.checkpointAct }, (_, i) => i + 1).map((n) => `<button type="button" data-action="abyss-act" data-act="${n}" class="${n === act ? 'on' : ''}" title="${actInfo(n).name}">Act ${n}<small>${actStartDepth(n)}m</small></button>`).join('');
+    const gear = equipmentCompact(a, { selected: this.abyssPick });
+    const buttons = Object.entries(ABYSS_MODALS).map(([id, name]) => `<button type="button" class="aux" data-action="abyss-modal" data-id="${id}">${name}</button>`).join('');
+    return `<header class="abyss-head"><h2>심연 탐사</h2><p>최고 ${Math.max(a.classProgress.maxDepth, a.bestDepth)}m · 환생 ${a.rebirthCount}회 · 정수 <b class="gold">◆${formatDamage(a.essence)}</b></p>${buttons}</header>
+      <div class="split abyss3">
+      ${pane({
+        key: 'abyss-hero', cls: 'list abyss-hero', style: `--bg:${uiCss('banner_abyss')}`,
+        title: `<span class="hero-face">${spriteIcon('abyssClass', cls.id, 'huge')}</span><span class="hero-name"><b>${cls.name}</b><small>Lv.${a.level} · EXP ${a.exp}/${need}</small><span class="bar exp"><i style="width:${(a.exp / need) * 100}%"></i></span></span>`,
+        body: `${statsHtml(a, { note: false })}<h3>속성 배율 <small>스킬 피해 · 밝은 칸이 지금 무기</small></h3>${elementMulHtml(a)}<h3>동행 펫</h3>${petMiniHtml(a, { icons: petIcons() })}`,
+        foot: `<div class="act-chips" role="group" aria-label="출발 지점">${acts}</div>
+          <button type="button" class="primary big" data-action="abyss-sortie" data-act="${act}">심연 출격<small>Act ${act} ${chosen.name} · 보스 ${ABYSS_BOSSES[chosen.boss].name}</small></button>`,
+      })}
+      <section class="col">${pane({ key: 'abyss-worn', cls: 'detail worn3', title: '<b>장착</b><span>무기 · 부적 · 인챈트</span>', body: gear.slots })}
+        ${pane({ key: 'abyss-bag', cls: 'list bag3', title: `<b>가방</b><span>${gear.count}</span>`, body: gear.bag })}</section>
+      <section class="card pane board-pane"><div class="sb-host"></div></section></div>`;
+  }
+
+  /** 심연 창(전직·환생 / 정수 특성·펫·유물). 열려 있으면 상태가 바뀔 때마다 다시 그린다 */
+  _renderModal() {
+    const box = $('lobby-modal');
+    if (!this.abyssModal || this.tab !== 'abyss') {
+      box.hidden = true;
+      return;
+    }
+    const a = this.model.abyss;
+    $('lobby-modal-title').textContent = ABYSS_MODALS[this.abyssModal];
+    $('lobby-modal-body').className = `split modal-${this.abyssModal}`;
+    $('lobby-modal-body').innerHTML = this.abyssModal === 'class'
+      ? `${this._abyssClasses(a)}${this._abyssRebirth(a)}`
+      : `${pane({ key: 'modal-up', cls: 'list', title: `<b>정수 특성</b><span>◆${a.essence}</span>`, body: this._abyssUpgrades(a) })}${pane({ key: 'modal-pets', cls: 'detail abyss-pets', title: '펫 · 유물', body: petsHtml(a, { icons: petIcons() }) })}`;
+    if (box.hidden) {
+      box.hidden = false;
+      box.querySelector('[data-action="abyss-modal-close"]').focus({ preventScroll: true });
+    }
+  }
+
+  _closeModal() {
+    this.abyssModal = null;
+    $('lobby-modal').hidden = true;
   }
 
   /** 전직소: 직업 카드와 조건 진행도. 숨은 직업은 조건을 채우기 전까지 이름을 가린다 */
@@ -695,11 +818,40 @@ export class LobbyView {
       case 'gfx':
         this.onQuality(d.id);
         return this._renderQuality();
+      case 'aim-mode':
+        this.onAimMode(d.id);
+        return this._renderAim();
       case 'codex-filter':
         this.codexFilter[d.group] = d.id;
         return this.render(this.model);
       case 'abyss-view':
         this.abyssView = d.view;
+        return this.render(this.model);
+      case 'abyss-modal':
+        if (!this.wide) {
+          this.abyssView = d.id === 'grow' ? 'pets' : 'class';
+          return this.render(this.model);
+        }
+        this.abyssModal = d.id;
+        return this._renderModal();
+      case 'abyss-modal-close':
+        return this._closeModal();
+      case 'abyss-pick': {
+        const uid = Number(d.uid);
+        this.abyssPick = this.abyssPick === uid ? null : uid;
+        return this.render(this.model);
+      }
+      case 'forge-slot':
+        this.forgeView = 'items';
+        this.selectedItem = item;
+        return this.render(this.model);
+      case 'forge-on':
+        return this._send(equipItem(d.class, item));
+      case 'socket-pick':
+        this.rune = { item, index: Number(d.index), id: this.rune.id };
+        return this.render(this.model);
+      case 'rune-pick':
+        this.rune.id = d.rune;
         return this.render(this.model);
       case 'forge-view':
         this.forgeView = d.view;
@@ -883,6 +1035,7 @@ export class LobbyView {
     $('lobby-dmg').checked = this.model.showDamageNumbers;
     this._renderSlots();
     this._renderQuality();
+    this._renderAim();
     $('lobby-settings').hidden = false;
     if (slots) {
       $('lobby-settings').scrollTop = $('slots-box').offsetTop - 60;
@@ -897,6 +1050,13 @@ export class LobbyView {
     const now = this.model.graphicsQuality;
     $('lobby-gfx').innerHTML = Object.entries(GRAPHICS).map(([id, g]) => `<button type="button" data-action="gfx" data-id="${id}" class="${id === now ? 'on' : ''}" aria-pressed="${id === now}">${g.name}</button>`).join('');
     $('lobby-gfx-desc').textContent = GFX_DESC[now];
+  }
+
+  /** 6F 심연 PC 조준 방식 */
+  _renderAim() {
+    const now = this.model.pcAimMode;
+    $('lobby-aim').innerHTML = PC_AIM_MODES.map((id) => `<button type="button" data-action="aim-mode" data-id="${id}" class="${id === now ? 'on' : ''}" aria-pressed="${id === now}">${AIM_TEXT[id].name}</button>`).join('');
+    $('lobby-aim-desc').textContent = AIM_TEXT[now].desc;
   }
 
   // ── 저장 슬롯 3개와 파일 저장 (MVP 4.5A) ─────────────────

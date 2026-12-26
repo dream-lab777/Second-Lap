@@ -1,6 +1,7 @@
 import { ABYSS_VIEW, cssColor } from './theme.js';
 import { MATERIALS } from '../data/materials.js';
 import { ABYSS_GEMS } from '../data/abyssSkills.js';
+import { ABYSS_KEY_LABELS as KEY } from '../data/abyssControls.js';
 import { ABYSS_MAP } from '../data/abyssBalance.js';
 import { expRequired, actInfo } from '../core/abyss/abyssProfile.js';
 import { TILE_CODES as T, FOG } from '../core/abyss/AbyssMap.js';
@@ -135,7 +136,7 @@ export class AbyssHudView {
 
   /**
    * 행동 하나를 발동한다. source가 다른 경로(키보드·버튼 click·버튼 pointerdown)에서 같은 동작이
-   * actionDedupMs 안에 또 오면 무시한다. AbyssScene의 키보드 Q·E·Space·F도 이 문을 지난다
+   * actionDedupMs 안에 또 오면 무시한다. AbyssScene의 키보드 단축키(data/abyssControls.js)도 이 문을 지난다
    */
   fireAction(key, source) {
     if (!this.gate.fire(key, source, performance.now())) return false;
@@ -549,16 +550,16 @@ const TEMPLATE = `
   <div class="ab-boss" hidden><b></b><div class="ab-bar boss"><i></i></div></div>
   <div class="ab-toasts" role="status" aria-live="polite"></div>
   <div class="ab-skills">
-    <button type="button" data-ab="q"><b>Q</b><span></span><i></i><u class="ab-el"></u><em></em></button>
-    <button type="button" data-ab="e"><b>E</b><span></span><i></i><u class="ab-el"></u><em></em></button>
-    <button type="button" data-ab="dash"><b>Space</b><span></span><i></i><em></em></button>
+    <button type="button" data-ab="q"><b data-touch="Q">${KEY.q}</b><span></span><i></i><u class="ab-el"></u><em></em></button>
+    <button type="button" data-ab="e"><b data-touch="E">${KEY.e}</b><span></span><i></i><u class="ab-el"></u><em></em></button>
+    <button type="button" data-ab="dash"><b data-touch="대시">${KEY.dash}</b><span></span><i></i><em></em></button>
   </div>
   <div class="ab-stick-zone" aria-hidden="true"><div class="ab-stick"><i></i></div></div>
   <div class="ab-touch-buttons">
     <button type="button" data-ab="attack" class="big"><u class="ab-el"></u>공격</button>
   </div>
   <button type="button" class="ab-interact" data-ab="interact" hidden><b>F</b><span></span></button>
-  <p class="ab-help">WASD·방향키 이동 · 벽으로 밀거나 마우스를 누르면 채굴 · Q/E 스킬 · Space 대시 · F 상호작용 · M 지도</p>
+  <p class="ab-help">WASD·방향키 이동 · ${KEY.attack} 공격·채굴 (마우스 누르기도 됨) · ${KEY.q} ${KEY.e} 스킬 · ${KEY.dash} 대시 · F 상호작용 · M 지도 · Tab 스탯</p>
   <section class="ab-modal" data-modal="panel" role="dialog" aria-label="스탯과 스킬" hidden>
     <h2>스탯 / 스킬</h2><div class="ab-panel-body"></div>
     <div class="foot"><button type="button" data-ab="close">닫기</button></div>

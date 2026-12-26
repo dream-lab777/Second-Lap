@@ -54,6 +54,10 @@ export function createAbyssTextures(scene) {
   // 원거리 탄
   bake('abyss-shot', 6, 6, (a) => a.disc(3, 3, 2.8, WHITE).disc(3, 3, 1.4, WHITE));
   createAbyss5bArt(bake);
+  // 6F 바라보는 방향 화살표: 오른쪽을 가리키는 갈매기 (어두운 테두리, 금색 끝, 청록 날개)
+  const A = ABYSS_VIEW.aimMarker;
+  bake('aim-chevron', 8, 9, (a) => a.grid(['xx......', 'xcxx....', 'xcccxx..', '.xcccgx.', '..xcgggx', '.xcccgx.', 'xcccxx..', 'xcxx....', 'xx......'],
+    { x: A.shadow, c: A.wing, g: A.tip }));
 }
 
 /** 5B 도트: Act 보스 3종, 히든 보스 3종과 반사 수정, 상자 3등급(닫힘/열림), 상인, 포탈 */

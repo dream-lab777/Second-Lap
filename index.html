@@ -137,6 +137,9 @@
           <h4 id="gfx-title">그래픽 품질</h4>
           <div id="lobby-gfx" class="segments" role="group" aria-labelledby="gfx-title"></div>
           <p id="lobby-gfx-desc"></p>
+          <h4 id="aim-title">심연 PC 조준</h4>
+          <div id="lobby-aim" class="segments" role="group" aria-labelledby="aim-title"></div>
+          <p id="lobby-aim-desc"></p>
         </section>
         <section class="save-box" id="slots-box">
           <h3>저장 슬롯</h3>
@@ -159,6 +162,12 @@
           <p id="lobby-save-status" role="status"></p>
         </section>
         <div class="foot"><button type="button" class="primary" data-action="settings-close">닫기</button></div>
+      </section>
+      <section id="lobby-modal" class="overlay" role="dialog" aria-modal="true" aria-labelledby="lobby-modal-title" hidden>
+        <div class="modal-box">
+          <header><h2 id="lobby-modal-title"></h2><button type="button" data-action="abyss-modal-close" aria-label="닫기">✕</button></header>
+          <div id="lobby-modal-body" class="split"></div>
+        </div>
       </section>
       <section id="lobby-confirm" class="overlay" role="alertdialog" aria-modal="true" aria-labelledby="lobby-confirm-title" hidden>
         <h2 id="lobby-confirm-title"></h2>

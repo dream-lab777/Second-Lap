@@ -6,6 +6,8 @@ import {
   interact, enterPortal, buyItem, closeShop, equipInRun, unequipInRun, dismantleInRun,
   toggleLockInRun, equipPetInRun, unequipPetInRun, holdAutoCast,
 } from '../core/abyss/abyssCommands.js';
+import { moveVector, attackKeyHeld, HoldSet, HELD_KEYS, CAPTURED_KEYS } from '../core/abyss/keyInput.js';
+import { ABYSS_ACTION_KEYS } from '../data/abyssControls.js';
 import { cleanMaterials } from '../core/metaProgress.js';
 import { TILE_CODES as T } from '../core/abyss/AbyssMap.js';
 import { getSave } from './sharedSave.js';
@@ -20,7 +22,7 @@ import { EffectsView } from '../view/EffectsView.js';
 import { VfxManager } from '../view/VfxManager.js';
 import { SoundManager } from '../view/SoundManager.js';
 import { DamageNumberView } from '../view/DamageNumberView.js';
-import { showsDamageNumbers } from '../core/saveStorage.js';
+import { showsDamageNumbers, pcAimModeOf } from '../core/saveStorage.js';
 import { preloadSheets, preloadTiles, smoothTiles, tileKey } from '../view/assetLoader.js';
 
 const MAX_FRAME_MS = 250;
@@ -55,8 +57,9 @@ export class AbyssScene extends Phaser.Scene {
     this.levelBefore = profile.level;
     // 정산 기준 재료: 판을 시작할 때의 원정 재료. 정산을 몇 번 해도 같은 결과가 나오게 (임시 정산 → 최종 정산 덮어쓰기)
     this.baseMaterials = cleanMaterials(this.save.get('materials'));
+    this.aimMode = pcAimModeOf(this.save.get('settings')); // 6F PC 조준: 'facing' | 'mouse'
     // 새 판의 지형 시드 (Math.random 예외)
-    this.state = new AbyssState({ profile, seed: Math.floor(Math.random() * 2 ** 32), startAct: data?.act ?? 1 });
+    this.state = new AbyssState({ profile, seed: Math.floor(Math.random() * 2 ** 32), startAct: data?.act ?? 1, aimMode: this.aimMode });
     this._setBackground();
 
     this.world = new AbyssWorldView(this, this.state);
@@ -70,9 +73,10 @@ export class AbyssScene extends Phaser.Scene {
     this.stick = { x: 0, y: 0 };
     this.sent = { mx: null, my: null };
     this.mouse = false;
+    this.holds = new HoldSet(); // 공격을 누르고 있는 곳: mouse·key·touch
 
     this.hud = new AbyssHudView({
-      onAttack: (held) => this.state.applyCommand(holdAttack(held)),
+      onAttack: (held) => this._hold('touch', held),
       onStick: (x, y) => {
         this.stick = { x, y };
         if (x || y) this.state.applyCommand(aimHero(x, y));
@@ -87,8 +91,9 @@ export class AbyssScene extends Phaser.Scene {
       onPause: (on) => {
         this.paused = on;
         if (on) {
-          this.mouseHeld = false;
-          this.state.applyCommand(holdAttack(false));
+          this._releaseAttack();
+          this.sent = { mx: 0, my: 0 };
+          this.state.applyCommand(moveHero(0, 0));
         }
         this.state.applyCommand(holdAutoCast(on)); // 6A: 창이 열려 있으면 자동 영창도 쉰다
       },
@@ -164,20 +169,30 @@ export class AbyssScene extends Phaser.Scene {
 
   _bindInput() {
     const kb = this.input.keyboard;
-    this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT');
-    kb.addCapture('SPACE,TAB,UP,DOWN,LEFT,RIGHT');
-    const when = (key, fn) => kb.on(`keydown-${key}`, (e) => {
-      if (e.repeat && key !== 'SPACE') return;
-      fn();
-    });
+    this.keys = kb.addKeys(HELD_KEYS.join(','), false);
+    this.keyDown = (name) => this.keys[name].isDown;
+    kb.addCapture(CAPTURED_KEYS.join(','));
     // 6B: 키보드도 HUD의 같은 문(fireAction)을 지나 버튼 접근성 click과 두 번 나가지 않는다
-    when('Q', () => !this.paused && this.hud.fireAction('q', 'key'));
-    when('E', () => !this.paused && this.hud.fireAction('e', 'key'));
-    when('SPACE', () => !this.paused && this.hud.fireAction('dash', 'key'));
-    when('M', () => this.hud.toggleModal('map'));
-    when('TAB', () => this.hud.toggleModal('panel'));
-    when('ESC', () => this.hud.closeModal());
-    when('F', () => !this.paused && this.hud.fireAction('interact', 'key'));
+    const run = {
+      q: () => this.hud.fireAction('q', 'key'),
+      e: () => this.hud.fireAction('e', 'key'),
+      dash: () => this.hud.fireAction('dash', 'key'),
+      interact: () => this.hud.fireAction('interact', 'key'),
+    };
+    const windows = { map: () => this.hud.toggleModal('map'), panel: () => this.hud.toggleModal('panel'), close: () => this.hud.closeModal() };
+    for (const [action, names] of Object.entries(ABYSS_ACTION_KEYS)) {
+      for (const name of names) {
+        kb.on(`keydown-${name}`, (e) => {
+          if (e.ctrlKey || e.metaKey || e.altKey || (e.repeat && action !== 'dash')) return;
+          if (windows[action]) windows[action]();
+          else if (!this.paused) run[action]();
+        });
+      }
+    }
+    // Space는 공격이다. 방금 누른 HUD 버튼에 초점이 남아 있으면 그 버튼이 또 눌리므로 초점을 뗀다
+    kb.on('keydown-SPACE', () => {
+      if (!this.paused && !this.state.outcome) document.activeElement?.blur?.();
+    });
     // 마우스 조준·채굴은 캔버스 위 마우스 포인터만 따른다 (6B: 손가락·HUD 버튼 이벤트가 덮어쓰지 않게)
     const onCanvas = (p) => !p.wasTouch && p === this.input.mousePointer && p.event?.target === this.game.canvas;
     this.input.on('pointermove', (p) => {
@@ -186,35 +201,48 @@ export class AbyssScene extends Phaser.Scene {
     this.input.on('pointerdown', (p) => {
       if (!onCanvas(p) || this.paused || !p.leftButtonDown()) return;
       this.mouse = true;
-      this.mouseHeld = true;
-      this.state.applyCommand(holdAttack(true));
+      this._aimAtCursor();
+      this._hold('mouse', true);
     });
     this.input.on('pointerup', (p) => {
-      if (p.wasTouch || p !== this.input.mousePointer || !this.mouseHeld || p.leftButtonDown()) return;
-      this.mouseHeld = false;
-      this.state.applyCommand(holdAttack(false));
+      if (p.wasTouch || p !== this.input.mousePointer || !this.holds.has('mouse') || p.leftButtonDown()) return;
+      this._hold('mouse', false);
+      // 6F 이동 방향 조준: 붓질 채굴이 끝나면 커서 조준을 버리고 바라보던 쪽으로 돌아온다
+      if (this.aimMode === 'facing') this.state.applyCommand(aimHero(...this.state.facingDir));
     });
+  }
+
+  /** 마우스·키보드·터치 [공격] 중 하나라도 누르고 있으면 공격 */
+  _hold(source, on) {
+    if (this.holds.set(source, on)) this.state.applyCommand(holdAttack(this.holds.held));
+  }
+
+  _releaseAttack() {
+    this.holds.clear();
+    this.state.applyCommand(holdAttack(false));
+  }
+
+  _aimAtCursor() {
+    const p = this.input.mousePointer; // activePointer는 여러 손가락 중 마지막 것일 수 있다
+    const { x, y } = this.cameras.main.getWorldPoint(p.x, p.y);
+    const h = this.state.hero;
+    this.state.applyCommand(aimHero(toCell(x) - h.x, toCell(y) - h.y, true));
   }
 
   /** 키보드가 눌려 있으면 키보드, 아니면 가상 조이스틱으로 이동 */
   _sendMove() {
-    const k = this.keys;
-    let mx = (k.D.isDown || k.RIGHT.isDown ? 1 : 0) - (k.A.isDown || k.LEFT.isDown ? 1 : 0);
-    let my = (k.S.isDown || k.DOWN.isDown ? 1 : 0) - (k.W.isDown || k.UP.isDown ? 1 : 0);
+    let [mx, my] = moveVector(this.keyDown);
     if (!mx && !my) [mx, my] = [this.stick.x, this.stick.y];
-    if (this.paused) [mx, my] = [0, 0];
+    const cursor = this.aimMode === 'mouse' ? this.mouse : this.holds.has('mouse');
     if (mx !== this.sent.mx || my !== this.sent.my) {
       this.sent = { mx, my };
       this.state.applyCommand(moveHero(mx, my));
-      // 마우스를 쓰지 않으면 가는 쪽을 조준한다
-      if (!this.mouse && (mx || my)) this.state.applyCommand(aimHero(mx, my));
+      // 마우스 조준인데 아직 마우스를 쓰지 않았으면 가는 쪽을 조준한다 (이동 방향 조준은 core의 facingDir가 맡는다)
+      if (this.aimMode === 'mouse' && !cursor && (mx || my)) this.state.applyCommand(aimHero(mx, my));
     }
-    if (this.mouse) {
-      const p = this.input.mousePointer; // activePointer는 여러 손가락 중 마지막 것일 수 있다
-      const { x, y } = this.cameras.main.getWorldPoint(p.x, p.y);
-      const h = this.state.hero;
-      this.state.applyCommand(aimHero(toCell(x) - h.x, toCell(y) - h.y, true));
-    }
+    if (cursor) this._aimAtCursor();
+    const key = attackKeyHeld(this.keyDown);
+    if (key !== this.holds.has('key')) this._hold('key', key);
   }
 
   // ── 프레임 ───────────────────────────────────────────
@@ -278,7 +306,7 @@ export class AbyssScene extends Phaser.Scene {
     const near = this.state.nearbyInteractable();
     const r = this.state.applyCommand(interact());
     if (r.ok && r.needConfirm) {
-      this.state.applyCommand(holdAttack(false));
+      this._releaseAttack();
       this.hud.askPortal(near?.depth ?? this.state.depth);
     }
   }

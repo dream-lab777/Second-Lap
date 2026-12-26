@@ -58,8 +58,9 @@ export class AbyssState {
    * @param profile 세이브의 abyss 기록 (복사해서 쓴다. 판 동안 경험치·기록이 여기에 쌓인다)
    * @param seed 지형 시드
    * @param startAct 출격 체크포인트 Act (1부터, profile.checkpointAct 이하)
+   * @param aimMode PC 조준 방식 'facing'(마지막 이동 방향) | 'mouse'(AIM 명령 방향) (6F)
    */
-  constructor({ profile, seed, startAct = 1 }) {
+  constructor({ profile, seed, startAct = 1, aimMode = 'mouse' }) {
     this.profile = structuredClone(profile);
     this.seed = seed >>> 0;
     this.rng = createRng((this.seed ^ 0x5bd1e995) >>> 0);
@@ -111,6 +112,10 @@ export class AbyssState {
     this.warpMs = 0;
 
     this.input = { mx: 0, my: 0, ax: 0, ay: 1, aimDist: 0, attack: false, skills: [], dash: false };
+    // 6F: 'facing'이면 스킬·대시·공격이 마지막 이동 방향(facingDir)으로, 'mouse'면 조준 명령 방향으로 나간다
+    this.aimMode = aimMode;
+    this.facingDir = [0, 1];
+    this.facingNext = null; // 대각선에서 한 키만 뗀 직후 { dir, ms }: 잠깐 기다렸다가 바꾼다
     /** 5B 핫픽스: 지금 스냅된 채굴 대상 칸 { tx, ty } | null (뷰가 조준 브래킷으로 그린다) */
     this.miningTarget = null;
     this._refreshStats();
@@ -183,6 +188,7 @@ export class AbyssState {
         const k = l > 1 ? 1 / l : 1;
         inp.mx = (cmd.dx || 0) * k;
         inp.my = (cmd.dy || 0) * k;
+        this._turnTo(inp.mx, inp.my);
         return { ok: true };
       }
       case AbyssCommandType.AIM: {
@@ -190,6 +196,7 @@ export class AbyssState {
         if (ax || ay) [inp.ax, inp.ay] = [ax, ay];
         // 6B: 마우스 조준은 커서까지 거리도 받아 커서가 가리키는 인접 블록을 먼저 캔다 (이동 방향 조준은 0)
         inp.aimDist = cmd.cursor ? len(cmd.dx || 0, cmd.dy || 0) : 0;
+        if (!cmd.cursor && (ax || ay)) this._turnTo(ax, ay);
         return { ok: true };
       }
       case AbyssCommandType.ATTACK:
@@ -318,14 +325,40 @@ export class AbyssState {
     }
   }
 
+  /** 6F: 바라보는 방향을 바꾼다. 대각선 → 그 한쪽 축으로 바뀔 때는 키를 떼는 중일 수 있어 facingGraceMs만큼 기다린다 */
+  _turnTo(mx, my) {
+    this.facingNext = null;
+    const [x, y] = norm(mx, my);
+    if (!x && !y) return;
+    const [fx, fy] = this.facingDir;
+    const letGo = fx && fy && ((!x && Math.sign(y) === Math.sign(fy)) || (!y && Math.sign(x) === Math.sign(fx)));
+    if (letGo) this.facingNext = { dir: [x, y], ms: ABYSS_CONTROL.facingGraceMs };
+    else this.facingDir = [x, y];
+  }
+
+  /** 스킬·대시·바닥 화살표가 따르는 방향 */
+  get aimDir() {
+    return this.aimMode === 'facing' ? this.facingDir : [this.input.ax, this.input.ay];
+  }
+
+  /** 채굴·펫이 따르는 방향. 마우스로 직접 누르고 있으면 조준 방식과 상관없이 커서 쪽 (붓질 채굴) */
+  get workDir() {
+    const inp = this.input;
+    return inp.attack && inp.aimDist > 0 ? [inp.ax, inp.ay] : this.aimDir;
+  }
+
   _moveHero() {
     const h = this.hero;
     const inp = this.input;
+    if (this.facingNext && (this.facingNext.ms -= TICK_MS) <= 0) {
+      this.facingDir = this.facingNext.dir;
+      this.facingNext = null;
+    }
     if (inp.dash) {
       inp.dash = false;
       if (h.dashCdMs <= 0) {
         let [dx, dy] = norm(inp.mx, inp.my);
-        if (!dx && !dy) [dx, dy] = [inp.ax, inp.ay];
+        if (!dx && !dy) [dx, dy] = this.aimDir;
         const D = ABYSS_HERO.dash;
         const v = D.distance / (D.durationMs / 1000);
         h.dashVx = dx * v;
@@ -353,7 +386,7 @@ export class AbyssState {
     const blocked = this._moveCircle(h, vx * DT, vy * DT, false);
     h.blocked = blocked;
     if (inp.mx) h.facing = inp.mx > 0 ? 1 : -1;
-    else if (inp.ax) h.facing = inp.ax > 0 ? 1 : -1;
+    else if (this.workDir[0]) h.facing = this.workDir[0] > 0 ? 1 : -1;
   }
 
   /**
@@ -442,7 +475,7 @@ export class AbyssState {
   _mineIntent() {
     const h = this.hero;
     const inp = this.input;
-    if (inp.attack) return { dir: [inp.ax, inp.ay], aimed: true };
+    if (inp.attack) return { dir: this.workDir, aimed: true };
     // 6B: 벽에 밀고 있는지는 '막힘' 대신 정면 칸과 몸 사이 틈(mineContact)으로 본다 (자유 이동이라 살짝 미끄러져도 놓치지 않게)
     if (inp.mx || inp.my) return { dir: norm(inp.mx, inp.my), aimed: false };
     return null;
@@ -944,7 +977,7 @@ export class AbyssState {
 
   _doCast(skill, mul, echo = false) {
     const h = this.hero;
-    const angle = Math.atan2(this.input.ay, this.input.ax);
+    const angle = Math.atan2(this.aimDir[1], this.aimDir[0]);
     // 6A 연쇄 도약: 근접 스킬은 2칸 앞으로 돌진하며 시전 (벽에서 멈춘다)
     if (skill.lunge && !echo) {
       const fromX = h.x;

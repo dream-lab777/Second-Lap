@@ -14,7 +14,7 @@
 export const ABYSS_CLASSES = {
   novice: {
     id: 'novice', name: '견습 굴착꾼', tier: 0,
-    desc: '빠른 곡괭이 근접 공격. [Space] 대시',
+    desc: '빠른 곡괭이 근접 공격. [Shift] 대시',
     basic: { kind: 'melee', reach: 1.25, arc: 110, intervalMul: 0.85, damageMul: 1, element: 'weapon' },
     passive: [],
     requires: {},

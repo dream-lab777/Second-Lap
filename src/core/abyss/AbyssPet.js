@@ -93,7 +93,7 @@ function pickTile(state, pet) {
   const busy = h.moving || inp.attack;
   const ok = (t) => t && state.map.isBreakable(t.x, t.y) && len(t.x - pet.x, t.y - pet.y) <= ABYSS_PET_AI.mineReach;
   const [mx, my] = norm(inp.mx, inp.my);
-  const dir = mx || my ? [mx, my] : [inp.ax, inp.ay];
+  const dir = mx || my ? [mx, my] : state.workDir;
   const ahead = { x: Math.round(h.x + dir[0]), y: Math.round(h.y + dir[1]) };
   const below = { x: Math.round(h.x), y: Math.round(h.y) + 1 };
   const t = state.miningTarget;

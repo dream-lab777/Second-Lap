@@ -2,7 +2,7 @@ import { migrateMasteryV1 } from './MasteryTracker.js';
 import { cleanProgress, cleanMaterials, cleanRaids, defaultRaids } from './metaProgress.js';
 import { defaultForge, cleanForge } from './forgeLogic.js';
 import { defaultAbyss, cleanAbyss } from './abyss/abyssProfile.js';
-import { SAVE_SLOTS, GAME_SPEEDS, GRAPHICS_QUALITIES } from '../data/balance.js';
+import { SAVE_SLOTS, GAME_SPEEDS, GRAPHICS_QUALITIES, PC_AIM_MODES } from '../data/balance.js';
 
 const KEY = 'tiny-breakers-save';
 const SLOT_KEY = 'tiny-breakers-slot-'; // 수동 저장 슬롯 1~SAVE_SLOTS
@@ -35,6 +35,7 @@ const MAX_IMPORT_CHARS = 200_000;
  * 버전을 올리지 않은 선택 항목:
  * - settings.gameSpeed: 전투 배속 (GAME_SPEEDS 중 하나, 없거나 이상하면 1)
  * - settings.graphicsQuality: 그래픽 품질 'high' | 'medium' | 'low' (없거나 이상하면 'high', MVP 6C)
+ * - settings.pcAimMode: 심연 PC 조준 'facing' | 'mouse' (없거나 이상하면 'facing', MVP 6F)
  */
 export const SAVE_VERSION = 5;
 
@@ -61,6 +62,9 @@ export const nextGameSpeed = (speed) => GAME_SPEEDS[(GAME_SPEEDS.indexOf(speed) 
 
 /** 저장된 그래픽 품질 (없거나 모르는 값이면 'high') */
 export const graphicsQualityOf = (settings) => (GRAPHICS_QUALITIES.includes(settings?.graphicsQuality) ? settings.graphicsQuality : GRAPHICS_QUALITIES[0]);
+
+/** 저장된 심연 PC 조준 방식 (없거나 모르는 값이면 'facing') */
+export const pcAimModeOf = (settings) => (PC_AIM_MODES.includes(settings?.pcAimMode) ? settings.pcAimMode : PC_AIM_MODES[0]);
 
 /** 피해 숫자 표시 여부 (설정이 없으면 켬) */
 export const showsDamageNumbers = (settings) => settings?.showDamageNumbers !== false;

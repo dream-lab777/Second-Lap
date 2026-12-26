@@ -1,9 +1,11 @@
 // 6소켓 스킬 보드 HTML. 로비 심연 탭과 탐사 중 [스탯/스킬] 창이 같이 쓴다 (MVP 5A)
 import { ABYSS_GEMS } from '../data/abyssSkills.js';
-import { elementBadge } from './elementBadge.js';
+import { elementBadge, elementIcon } from './elementBadge.js';
 import { spriteIcon } from './assetLoader.js';
 import { abyssEquipElement } from '../core/elementEffects.js';
-import { ELEMENTS } from '../data/elements.js';
+import { ELEMENTS, ELEMENT_IDS } from '../data/elements.js';
+import { flatDamageMul } from '../core/elementEffects.js';
+import { abyssGearIcon } from './gearArt.js';
 import { ABYSS_STATS, ABYSS_STAT_IDS } from '../data/abyssBalance.js';
 import { heroStats } from '../core/abyss/abyssProfile.js';
 import { ABYSS_EQUIP_SLOTS, ABYSS_EQUIP_SLOT_IDS, ABYSS_EQUIP_RULES, ABYSS_AFFIXES } from '../data/abyssEquipment.js';
@@ -20,17 +22,17 @@ export const gemKindClass = (id) => {
 };
 
 /** 6스탯 줄. canAdd면 +1·+5 버튼 */
-export function statsHtml(profile, { canAdd = true, action = 'abyss-stat' } = {}) {
+export function statsHtml(profile, { canAdd = true, action = 'abyss-stat', note = true } = {}) {
   const s = heroStats(profile);
   const value = {
     atk: s.atk.toFixed(1), mining: s.mining.toFixed(1), moveSpeed: `${s.moveSpeed.toFixed(2)}칸/초`,
     atkSpeed: `${(s.attackIntervalMs / 1000).toFixed(2)}초`, hp: s.maxHp, captureRate: `+${s.captureStat}%`,
   };
-  const rows = ABYSS_STAT_IDS.map((id) => `<li><span>${ABYSS_STATS[id].name}</span><b>${profile.stats[id]}</b><em>${value[id]}</em>
+  const rows = ABYSS_STAT_IDS.map((id) => `<li><span>${ABYSS_STATS[id].name}</span><b>${profile.stats[id]}</b><em data-live="stat-${id}">${value[id]}</em>
     ${canAdd ? `<button type="button" data-action="${action}" data-stat="${id}" data-amount="1" ${profile.statPoints < 1 ? 'disabled' : ''}>+1</button>
     <button type="button" data-action="${action}" data-stat="${id}" data-amount="5" ${profile.statPoints < 5 ? 'disabled' : ''}>+5</button>` : ''}</li>`).join('');
   return `<p>남은 스탯 포인트 <b class="gold">${profile.statPoints}</b></p><ul class="stat-list">${rows}</ul>
-    <p class="muted small">포획 확률 = min(95%, 기본 확률 × (1 + 포획 스탯/100)) · 일반 몬스터 8종을 쓰러뜨리면 판정 ([펫 &amp; 아티팩트])</p>`;
+    ${note ? '<p class="muted small">포획 확률 = min(95%, 기본 확률 × (1 + 포획 스탯/100)) · 일반 몬스터 8종을 쓰러뜨리면 판정 ([펫 &amp; 아티팩트])</p>' : ''}`;
 }
 
 // ── 심연 장비 3칸과 가방 (MVP 5B). 로비 심연 탭과 탐사 중 창이 같이 쓴다 ──
@@ -93,6 +95,59 @@ export function equipmentHtml(profile, { action = 'abyss' } = {}) {
   return `<ul class="equip-slots">${slots}</ul>
     <p class="muted small">가방 ${bagCount(eq)} / ${ABYSS_EQUIP_RULES.bagMax} · 가득 차면 잠그지 않은 가장 낮은 등급·깊이의 장비가 자동으로 정수로 분해됩니다 · 장비 스탯은 스탯 포인트와 같은 값어치</p>
     <ul class="equip-bag">${rows || '<li class="muted">가방이 비어 있습니다. 심연의 상자·상인·보스에게서 얻습니다</li>'}</ul>`;
+}
+
+// ── 6F PC 한 화면(3단)과 휴대폰 요약 바 ──────────────────
+
+/** 휴대폰 심연 탭 맨 위에 늘 보이는 핵심 스탯 한 줄 */
+export function miniStatsHtml(profile) {
+  const s = heroStats(profile);
+  const cell = (key, name, v) => `<li><small>${name}</small><b data-live="mini-${key}">${v}</b></li>`;
+  return `<ul class="mini-stats" aria-label="핵심 스탯">${cell('atk', '공격', s.atk.toFixed(1))}${cell('mining', '채굴', s.mining.toFixed(1))}${cell('hp', '체력', s.maxHp)}${profile.statPoints ? `<li class="pts"><small>포인트</small><b>${profile.statPoints}</b></li>` : ''}</ul>`;
+}
+
+/** 속성별 스킬 피해 배율 (장비 접사 × 속성 기본 배율). 장착 무기 속성을 밝힌다. 나머지 특징은 title로 */
+export function elementMulHtml(profile) {
+  const s = heroStats(profile);
+  return `<ul class="el-mul" aria-label="속성별 스킬 피해 배율">${ELEMENT_IDS.map((id) => `<li class="${id === s.weaponElement ? 'on' : ''}" style="--el:${ELEMENTS[id].color}" title="${ELEMENTS[id].name}·${ELEMENTS[id].theme}: ${ELEMENTS[id].desc}">${elementIcon(id)}<b data-live="el-${id}">×${(s.skillDamageMul * flatDamageMul(id)).toFixed(2)}</b></li>`).join('')}</ul>`;
+}
+
+/** 동행 펫 미니 칸 3개. 누르면 펫 창이 열린다 */
+export function petMiniHtml(profile, { icons = {} } = {}) {
+  const { captured, activeSlots } = profile.pets;
+  const open = petSlotCount(profile);
+  return `<div class="pet-mini" role="group" aria-label="동행 펫">${activeSlots.map((id, i) => {
+    const locked = i >= open;
+    const face = locked ? '<i>잠김</i>' : id ? spriteIcon('abyssMonster', id, 'pet') || `<img class="pet-icon" src="${icons[id] ?? ''}" alt="" />` : '<i>+</i>';
+    return `<button type="button" data-action="abyss-modal" data-id="grow" class="${locked ? 'locked' : id ? 'filled' : 'empty'}" title="${locked ? '[정수 특성]에서 열립니다' : id ? `${ABYSS_MONSTERS[id].name} Lv.${captured[id].level}: ${ABYSS_PETS[id].utilDesc}` : '비어 있음'}">${face}${!locked && id ? `<small>Lv.${captured[id].level}</small>` : ''}</button>`;
+  }).join('')}</div>`;
+}
+
+/**
+ * 장착 3칸과 가방의 좁은 판. 가방의 장비를 누르면 그 자리에서 비교와 장착·잠금·분해가 펼쳐진다
+ * @param selected 펼친 장비 uid
+ * @returns { slots, bag, count }
+ */
+export function equipmentCompact(profile, { selected = null } = {}) {
+  const eq = profile.equipment;
+  const byUid = new Map(eq.inventory.map((it) => [it.uid, it]));
+  const face = (it) => `<span class="thumb">${abyssGearIcon(it.base, ELEMENTS)}</span><span class="item-main"><b>${elementIcon(abyssEquipElement(it.base))}<span class="nm" style="color:${tierColor(it.tier)}">${equipmentName(it)}</span>${it.locked ? '<i class="lock-mark">🔒</i>' : ''}</b><small>${equipmentStatsText(it)}</small></span>`;
+  const slots = ABYSS_EQUIP_SLOT_IDS.map((slot) => {
+    const it = byUid.get(eq[slot]);
+    return it
+      ? `<li class="wear tier-${it.tier}">${face(it)}<button type="button" data-action="abyss-unequip" data-slot="${slot}" aria-label="${ABYSS_EQUIP_SLOTS[slot].name} 해제">해제</button></li>`
+      : `<li class="wear empty"><span class="thumb"></span><span class="item-main"><b>${ABYSS_EQUIP_SLOTS[slot].name}</b><small>비어 있음</small></span></li>`;
+  }).join('');
+  const equipped = new Set(ABYSS_EQUIP_SLOT_IDS.map((slot) => eq[slot]));
+  const order = (it) => ABYSS_EQUIP_SLOT_IDS.indexOf(it.slot) * 10 - it.tier;
+  const bag = eq.inventory.filter((it) => !equipped.has(it.uid)).sort((a, b) => order(a) - order(b) || b.depth - a.depth).map((it) => {
+    const on = it.uid === selected;
+    return `<li class="bag-item tier-${it.tier}${on ? ' on' : ''}"><button type="button" class="item-card${on ? ' on' : ''}" data-action="abyss-pick" data-uid="${it.uid}" aria-expanded="${on}">${face(it)}</button>
+      ${on ? `<div class="bag-more"><p class="delta">${deltaText(profile, it)}</p><div class="btn-row"><button type="button" class="primary" data-action="abyss-equip" data-uid="${it.uid}">장착</button>
+        <button type="button" class="aux" data-action="abyss-lock" data-uid="${it.uid}">${it.locked ? '잠금 풀기' : '잠금'}</button>
+        <button type="button" class="danger-btn" data-action="abyss-dismantle" data-uid="${it.uid}" ${it.locked ? 'disabled title="잠금을 풀어야 분해할 수 있습니다"' : ''}>분해 ◆${dismantleValue(it)}</button></div></div>` : ''}</li>`;
+  }).join('');
+  return { slots: `<ul class="wears">${slots}</ul>`, bag: `<ul class="bag-list">${bag || '<li class="muted">가방이 비어 있습니다. 심연의 상자·상인·보스에게서 얻습니다</li>'}</ul>`, count: `${bagCount(eq)} / ${ABYSS_EQUIP_RULES.bagMax}` };
 }
 
 // ── 5C 펫 & 아티팩트. 로비 심연 탭과 탐사 중 창이 같이 쓴다 ──

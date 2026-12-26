@@ -51,12 +51,16 @@ export const DAMAGE_TEXT = {
   heavy: { size: 18, color: '#ff9a3d' },
 };
 
+/** 로비를 PC 3단(대장간·심연 한 화면)으로 그리는 최소 폭. lobby.css의 미디어 쿼리와 같은 값 (6F) */
+export const UI_VIEW = { wideMinPx: 1024 };
+
 /** 재료 아이콘 색 (data/materials.js의 id). 없으면 kind 색 */
 export const MATERIAL_VIEW = {
   kinds: { region: 0xc9a66b, byproduct: 0xe2557a, rune: 0xb57bff, special: 0x5fe8ff },
   ids: {
     rockShard: 0xc9a66b, iceCrystal: 0x9fe0ff, ancientGear: 0x7fe3b0, obsidian: 0xff6a3d,
-    golemCore: 0xffb347, guardianHeart: 0xff4fd8, runeAbyss: 0x8a3bff, runeExtractor: 0x5fe8ff,
+    golemCore: 0xffb347, guardianHeart: 0xff4fd8, runeStone: 0xe0b070, runeIron: 0x9fb8d8, runeWind: 0x7fe3b0, runeFlame: 0xff7840, runeFang: 0xff5a7a,
+    runeAbyss: 0xa45bff, runeExtractor: 0x5fe8ff,
   },
   popMs: 500, // 떨어진 자리에서 튀어 오른 뒤 날아가기까지
   flyMs: 650,
@@ -330,6 +334,8 @@ export const ABYSS_VIEW = {
   // 5B 핫픽스: 채굴 대상 4모서리 조준 브래킷 (맥동), 가상 조이스틱 데드존(반경 비율)
   // 6B: 얇은 반투명 픽셀 코너 가이드. 대상 칸이 바뀌면 followMs 동안 미끄러지듯 따라간다
   mineBracket: { color: 0xfff0b0, shadow: 0x000000, arm: 5, thick: 1, pulseMs: 640, pulsePx: 1, alpha: 0.6, followMs: 70, fadeMs: 90 },
+  // 6F 영웅 발밑의 바라보는 방향 화살표: radius 몸 중심에서 거리(px), squash 세로 납작하게(바닥에 누운 느낌), turnMs 방향이 따라 도는 시간
+  aimMarker: { tip: 0xffd23f, wing: 0x5fe8ff, shadow: 0x10141f, alpha: 0.78, radius: 26, footY: 5, squash: 0.82, turnMs: 60, pulseMs: 520, pulsePx: 1.5 },
   stickDeadzone: 0.1,
   actionDedupMs: 180, // 6B: 같은 동작이 다른 입력 경로(키보드·버튼 접근성 click)로 이 시간 안에 또 오면 무시
   board: { dragPx: 6, shakeMs: 420 }, // 6소켓 보드: 이만큼 끌면 드래그, 거부 흔들기 길이

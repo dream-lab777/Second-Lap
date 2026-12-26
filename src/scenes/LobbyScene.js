@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { cleanProgress, chooseStage, cleanMaterials, cleanRaids } from '../core/metaProgress.js';
-import { showsDamageNumbers, graphicsQualityOf } from '../core/saveStorage.js';
+import { showsDamageNumbers, graphicsQualityOf, pcAimModeOf } from '../core/saveStorage.js';
 import { cleanForge, applyForgeCommand } from '../core/forgeLogic.js';
 import { MasteryTracker } from '../core/MasteryTracker.js';
 import { createRng } from '../core/rng.js';
@@ -41,6 +41,10 @@ export class LobbyScene extends Phaser.Scene {
       onQuality: (id) => {
         this.save.set('settings', { ...this.save.get('settings', {}), graphicsQuality: id });
         this._applyQuality();
+        this.view.render(this._model());
+      },
+      onAimMode: (id) => {
+        this.save.set('settings', { ...this.save.get('settings', {}), pcAimMode: id });
         this.view.render(this._model());
       },
       onToggleDamage: () => {
@@ -131,6 +135,7 @@ export class LobbyScene extends Phaser.Scene {
       raids: cleanRaids(this.save.get('raids')),
       showDamageNumbers: showsDamageNumbers(this.save.get('settings')),
       graphicsQuality: graphicsQualityOf(this.save.get('settings')),
+      pcAimMode: pcAimModeOf(this.save.get('settings')),
       abyss: cleanAbyss(this.save.get('abyss')),
     };
   }

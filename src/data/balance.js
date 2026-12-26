@@ -81,3 +81,6 @@ export const COMBAT = {
 
 /** 그래픽 품질 단계 (MVP 6C). 단계별 연출 수치는 view/theme.js의 GRAPHICS */
 export const GRAPHICS_QUALITIES = ['high', 'medium', 'low'];
+
+/** 심연 PC 조준 방식 (MVP 6F). facing: 가는 쪽(기본), mouse: 마우스 커서 쪽 */
+export const PC_AIM_MODES = ['facing', 'mouse'];
