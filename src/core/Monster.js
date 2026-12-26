@@ -22,6 +22,12 @@ export class Monster extends Mover {
     this.stunLeft = 0; // [충격파 강화] 기절 남은 시간
     this.stunGuard = 0; // 다시 기절하지 않는 남은 시간
     this.groggyLeft = 0; // 토벌전 그로기 남은 시간 (동력 수정을 모두 부쉈을 때)
+    // 6G 보스 고유 패턴 (core/bossSkills.js): 다음 패턴까지 남은 초, 순서, 예고 중인 패턴, 암석 껍질
+    this.skillLeft = def.skills?.firstSec ?? 0;
+    this.skillIndex = 0;
+    this.cast = null;
+    this.shell = 0;
+    this.shellMax = 0;
     this._field = null;
   }
 

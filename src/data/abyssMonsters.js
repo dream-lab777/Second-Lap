@@ -48,30 +48,63 @@ export const ABYSS_MONSTER_IDS = Object.keys(ABYSS_MONSTERS);
 export const ABYSS_SPAWN = { base: 4, perMeter: 0.04, max: 11, minDistanceFromStart: 6 };
 
 /**
+ * 6G 보스 공통 규칙 (core/abyss/abyssBosses.js)
+ * phase2At: 체력이 이 비율 이하로 처음 내려가면 2페이즈. roarMs: 포효하며 멈춰 있는 시간, phase2CooldownMul: 공격 쿨타임 배율
+ * nearDist·farDist: 패턴 가중치가 near에서 far로 바뀌는 영웅 거리(칸). firstDelay: 첫 패턴까지 = patternGapMs × 이 값
+ */
+export const ABYSS_BOSS_RULES = {
+  phase2At: 0.5, roarMs: 600, phase2CooldownMul: 0.85, phase2FirstDelay: 0.3,
+  nearDist: 2.5, farDist: 6, firstDelay: 0.6, webLingerMs: 150,
+};
+
+/**
  * Act 보스. 처치하면 관문이 열리고 큰 경험치, 정수, 희귀 보조 룬, 원정 대장간 재료를 준다
- * slam: 텔레그래프 뒤 원형 강타 (radius, damageMul, everyMs)
- * summon: everyMs마다 adds 중 count마리 소환
+ * attackMs: 몸이 닿을 때 치는 간격, patternGapMs: 패턴이 끝난 뒤 다음 패턴까지
+ * patterns: 쓸 수 있는 패턴 id → 거리별 가중치 { near, far, phase2Only? }. 같은 이름의 항목이 그 패턴의 수치이고,
+ *   그 안의 phase2는 2페이즈에서 덮어쓰는 값이다. telegraphMs 예고 시간, damageMul 보스 피해 배율, radius 반경(칸)
+ * - slam: 영웅 자리 예고 원 강타 / leapSlam: 예고 원으로 뛰어올라 강타 (count번 연속, airMs 공중 시간)
+ * - webField: 영웅 둘레 거미줄 장판 count곳, 안에서 이동 속도 ×slowMul / venomFan: 부채꼴 독탄 count발
+ * - crystalCross: 십자 관통 광선, diagonal이면 diagonalMs 뒤 X자 한 번 더 / homingShards: 완만히 휘는 수정 창
+ * - frostRing: 보스 둘레 도넛 폭발 (inner 안쪽은 안전) + 둔화
+ * - quakeWave: 영웅 쪽으로 가까운 곳부터 steps번 / gravityPull: pullMs 동안 speed칸/초로 끌어당긴 뒤 폭발
+ * - rockfall: 영웅 둘레 count[최소, 최대]곳 낙석을 waves번
+ * summon: 패턴과 별도로 everyMs마다 adds 중 count마리 소환
  * rareRune: 처음 잡을 때 주는 희귀 보조 룬 (이후에는 RARE 목록에서 무작위)
  * materials: 원정 대장간 재료 (data/materials.js id)
  */
 export const ABYSS_BOSSES = {
   caveLord: {
     id: 'caveLord', name: '동굴 군주', act: 1, hp: 1500, damage: 18, speed: 1.4, radius: 0.9, exp: 400, essence: 25,
-    slam: { radius: 2.6, damageMul: 1.6, everyMs: 4200 },
+    attackMs: 2200, patternGapMs: 2600,
+    patterns: { slam: { near: 3, far: 1 }, leapSlam: { near: 1, far: 3 }, webField: { near: 1.5, far: 2 }, venomFan: { near: 1, far: 3 } },
+    slam: { radius: 2.6, damageMul: 1.6, telegraphMs: 900 },
+    leapSlam: { radius: 2.2, damageMul: 1.5, telegraphMs: 850, airMs: 350, maxDistance: 8, count: 1, phase2: { count: 2 } },
+    webField: { count: 2, radius: 1.5, spread: [0.8, 2.4], telegraphMs: 500, durationMs: 4500, slowMul: 0.65 },
+    venomFan: { count: 3, spreadDeg: 16, speed: 6.5, range: 9, damageMul: 0.8, telegraphMs: 450, id: 'venom', phase2: { count: 5 } },
     summon: { adds: ['oreSlime', 'sonicBat'], count: 2, everyMs: 9000 },
     rareRune: 'multiProjectile',
     materials: [{ id: 'rockShard', count: 6 }, { id: 'runeStone', count: 1 }, { id: 'runeExtractor', count: 1 }],
   },
   crystalQueen: {
     id: 'crystalQueen', name: '수정 여왕', act: 2, hp: 3600, damage: 26, speed: 1.6, radius: 0.95, exp: 1100, essence: 60,
-    slam: { radius: 2.9, damageMul: 1.6, everyMs: 3800 },
+    attackMs: 2200, patternGapMs: 2400,
+    patterns: { slam: { near: 3, far: 1 }, crystalCross: { near: 1, far: 3 }, homingShards: { near: 1, far: 3 }, frostRing: { near: 3, far: 1 } },
+    slam: { radius: 2.9, damageMul: 1.6, telegraphMs: 900 },
+    crystalCross: { length: 13, width: 1.1, damageMul: 1.4, telegraphMs: 850, diagonalMs: 500, diagonal: false, phase2: { diagonal: true } },
+    homingShards: { count: 3, spreadDeg: 40, speed: 4.2, range: 13, damageMul: 0.75, turnDegPerSec: 75, homingMs: 2200, telegraphMs: 350, id: 'crystalQueen' },
+    frostRing: { inner: 1.8, outer: 4.6, damageMul: 1.3, telegraphMs: 950, slow: { mul: 0.6, ms: 1500 } },
     summon: { adds: ['crystalSpider', 'frostSpirit'], count: 2, everyMs: 8500 },
     rareRune: 'chainBounce',
     materials: [{ id: 'iceCrystal', count: 6 }, { id: 'runeWind', count: 1 }, { id: 'runeIron', count: 1 }],
   },
   abyssColossus: {
     id: 'abyssColossus', name: '심연의 거신', act: 3, hp: 7800, damage: 36, speed: 1.2, radius: 1.1, exp: 2600, essence: 120,
-    slam: { radius: 3.2, damageMul: 1.7, everyMs: 3500 },
+    attackMs: 2200, patternGapMs: 2200,
+    patterns: { slam: { near: 3, far: 1 }, quakeWave: { near: 1.5, far: 3 }, gravityPull: { near: 3, far: 1.5 }, rockfall: { near: 1, far: 3 } },
+    slam: { radius: 3.2, damageMul: 1.7, telegraphMs: 900 },
+    quakeWave: { steps: 3, firstDistance: 1.9, stepDistance: 2.1, radius: 1.45, damageMul: 1.3, telegraphMs: 750, stepMs: 280 },
+    gravityPull: { pullMs: 1000, pullRadius: 8, speed: 2.4, radius: 2.6, damageMul: 1.8, phase2: { speed: 2.4 * 1.3 } },
+    rockfall: { count: [5, 6], spread: 4.2, radius: 1.15, minGap: 1.5, damageMul: 1.1, telegraphMs: 900, waves: 1, waveGapMs: 550, phase2: { waves: 2 } },
     summon: { adds: ['lavaImp', 'fossilGolem'], count: 2, everyMs: 8000 },
     rareRune: 'blastWave',
     materials: [{ id: 'obsidian', count: 6 }, { id: 'runeFlame', count: 1 }, { id: 'runeAbyss', count: 1 }],
@@ -82,27 +115,45 @@ export const ABYSS_BOSSES = {
  * MVP 5B 차원 포탈 너머 히든 보스 3종. 포탈 깊이와 환생 횟수로 하나가 고른다
  * (순서 = (floor(깊이 / 50) + 환생 횟수 - 1) % 3)
  * hp·damage는 0m·환생 1회 기준. 깊이는 ABYSS_SCALING(체력·피해), 환생 1회마다 rebirthMul만큼 더 강해진다
- * - slam: 예고 원 강타 / volley: 공허탄 count발을 spreadDeg 간격으로 산개
- * - barrage: 회전 수정 탄막 count발을 everyMs마다, 한 번에 turnDeg씩 돌린다 / mirrors: 부술 수 있는 반사 수정 소환
- *   (수정이 살아 있으면 보스가 받는 피해 ×shieldMul, 수정은 영웅에게 탄을 되쏜다)
- * - charge: 직선 돌진 예고(폭 width칸) 뒤 length칸 돌진 / lava: 영웅 둘레 3×3 용암 균열 예고 뒤 durationMs 장판
+ * 패턴 수치는 위 ABYSS_BOSSES와 같은 규칙. 히든 보스만 쓰는 패턴:
+ * - volley: 공허탄 count발을 spreadDeg 간격으로 산개 / shadowBlink(2페이즈): 영웅 등 뒤 빈칸으로 순간이동한 뒤 예고 강타
+ * - barrage: 회전 수정 탄막 count발씩 waves번, 한 번에 turnDeg씩 돌린다 (alternate면 쓸 때마다 도는 방향이 바뀐다)
+ * - linkBeam(2페이즈): 살아 있는 반사 수정 두 개를 잇는 위험 광선. 수정이 깨지면 끊긴다
+ * - mirrors: 패턴과 별도로 everyMs마다 부술 수 있는 반사 수정을 채운다 (살아 있으면 보스가 받는 피해 ×shieldMul, 영웅에게 탄을 되쏜다)
+ * - charge: 직선 돌진 예고(폭 width칸) 뒤 length칸 돌진. count번 이어서, zigzagDeg씩 엇갈린다. trail이 있으면 지나온 길에 불길이 남는다
+ * - lava: 영웅 둘레 size×size 용암 균열 예고 뒤 durationMs 장판
  * rewards: 경험치·정수, 원정 대장간 보스 재료(bossMaterial 중 하나 + fixed), 아레나 중앙 심연 상자
  */
 export const ABYSS_HIDDEN_BOSSES = {
   voidDevourer: {
     id: 'voidDevourer', name: '공허의 포식자', hp: 2600, damage: 22, speed: 1.5, radius: 1, exp: 900, essence: 70,
-    slam: { radius: 2.8, damageMul: 1.5, everyMs: 4000 },
-    volley: { count: 3, spreadDeg: 22, speed: 6, range: 11, damageMul: 0.8, everyMs: 2600 },
+    attackMs: 2200, patternGapMs: 1700,
+    patterns: { slam: { near: 3, far: 1 }, volley: { near: 1, far: 3 }, gravityPull: { near: 2, far: 1 }, shadowBlink: { near: 1, far: 3, phase2Only: true } },
+    slam: { radius: 2.8, damageMul: 1.5, telegraphMs: 900 },
+    volley: { count: 3, spreadDeg: 22, speed: 6, range: 11, damageMul: 0.8, phase2: { count: 5 } },
+    gravityPull: { pullMs: 1000, pullRadius: 7, speed: 2, radius: 2.4, damageMul: 1.4, phase2: { speed: 2 * 1.3 } },
+    shadowBlink: { behind: 1.7, radius: 2.3, damageMul: 1.5, telegraphMs: 650 },
   },
   crystalMirror: {
     id: 'crystalMirror', name: '수정 거울 군주', hp: 2300, damage: 20, speed: 1.1, radius: 0.95, exp: 900, essence: 70,
-    barrage: { count: 8, speed: 4.5, range: 10, damageMul: 0.7, everyMs: 2200, turnDeg: 17 },
+    attackMs: 2200, patternGapMs: 1700,
+    patterns: { slam: { near: 3, far: 1 }, barrage: { near: 1.5, far: 3 }, homingShards: { near: 1, far: 2 }, linkBeam: { near: 3, far: 3, phase2Only: true } },
+    slam: { radius: 2.5, damageMul: 1.5, telegraphMs: 900 },
+    barrage: { count: 8, speed: 4.5, range: 10, damageMul: 0.7, turnDeg: 17, waves: 1, waveMs: 280, alternate: false, phase2: { waves: 3, alternate: true } },
+    homingShards: { count: 2, spreadDeg: 60, speed: 4, range: 12, damageMul: 0.7, turnDegPerSec: 65, homingMs: 2000, telegraphMs: 350, id: 'crystalMirror' },
+    linkBeam: { width: 0.8, damageMul: 0.9, telegraphMs: 800, durationMs: 1800, tickMs: 450 },
     mirrors: { count: 2, hp: 160, everyMs: 12000, shieldMul: 0.4, shotMs: 2400, distance: 4 },
   },
   abyssalSmith: {
     id: 'abyssalSmith', name: '심연의 대장장이', hp: 3000, damage: 26, speed: 1.3, radius: 1.05, exp: 900, essence: 70,
-    charge: { length: 7, width: 1.6, telegraphMs: 800, damageMul: 1.6, everyMs: 4600 },
-    lava: { size: 3, telegraphMs: 900, durationMs: 3500, tickMs: 500, damageMul: 0.35, everyMs: 5200 },
+    attackMs: 2200, patternGapMs: 2000,
+    patterns: { slam: { near: 3, far: 1 }, charge: { near: 1, far: 3 }, lava: { near: 2, far: 2 } },
+    slam: { radius: 2.6, damageMul: 1.5, telegraphMs: 900 },
+    charge: {
+      length: 7, width: 1.6, telegraphMs: 800, damageMul: 1.6, count: 1, zigzagDeg: 0, trail: null,
+      phase2: { count: 2, zigzagDeg: 14, trail: { width: 1.2, durationMs: 2500, tickMs: 500, damageMul: 0.35 } },
+    },
+    lava: { size: 3, telegraphMs: 900, durationMs: 3500, tickMs: 500, damageMul: 0.35 },
   },
 };
 export const ABYSS_HIDDEN_BOSS_IDS = Object.keys(ABYSS_HIDDEN_BOSSES);

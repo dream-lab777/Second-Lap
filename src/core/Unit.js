@@ -15,6 +15,8 @@ export class Unit extends Mover {
     this.foe = null; // 싸우는 몬스터
     this.hits = 0; // 지금까지 공격 횟수 ([고속 연타]·[대지 강타] 주기)
     this.shield = 0; // [회전 베기] 보호막. 체력보다 먼저 깎인다
+    this.stunLeft = 0; // 6G 골렘 지진에 맞아 굳은 남은 시간
+    this.evading = null; // 6G 집결 핑으로 대피 중인 보스 예고
     this.counterLeft = 0; // [지휘관 오라] 검기 반격 재사용 대기
   }
 

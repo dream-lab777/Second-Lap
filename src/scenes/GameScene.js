@@ -10,7 +10,7 @@ import { unlockedRaids } from '../core/stageProgress.js';
 import { showsDamageNumbers, gameSpeedOf, nextGameSpeed } from '../core/saveStorage.js';
 import { getSave } from './sharedSave.js';
 import { MATERIALS } from '../data/materials.js';
-import { TILE, COLORS, RARITY_VIEW, THEME_VIEW, EXP_TILE_VIEW, CAMERA_VIEW, RAID_VIEW, ABYSS_HERO_VIEW, toCell } from '../view/theme.js';
+import { TILE, COLORS, RARITY_VIEW, THEME_VIEW, EXP_TILE_VIEW, CAMERA_VIEW, RAID_VIEW, BOSS_VIEW, ABYSS_HERO_VIEW, toCell } from '../view/theme.js';
 import { CameraControl } from '../view/CameraControl.js';
 import { createTextures } from '../view/textures.js';
 import { LumpView } from '../view/LumpView.js';
@@ -26,6 +26,7 @@ import { SoundManager } from '../view/SoundManager.js';
 import { DamageNumberView } from '../view/DamageNumberView.js';
 import { LootView } from '../view/LootView.js';
 import { RaidView } from '../view/RaidView.js';
+import { BossPatternView } from '../view/BossPatternView.js';
 import { preloadSheets, preloadTiles, smoothShrink, smoothTiles, tileKey } from '../view/assetLoader.js';
 
 const MAX_FRAME_MS = 250; // 탭 전환 등으로 프레임이 크게 밀렸을 때 상한
@@ -98,6 +99,7 @@ export class GameScene extends Phaser.Scene {
     this.speed = gameSpeedOf(this.save.get('settings')); // 배속: core 시간만 빨라진다 (연출 시간은 그대로)
     this.loot = new LootView(this);
     this.raidView = new RaidView(this);
+    this.bossPatterns = new BossPatternView(this);
     this.hud = new HudView({
       onSummon: (count) => this.state.applyCommand(summon(count)),
       onBuyRelic: () => this.state.applyCommand(buyRelic()),
@@ -186,6 +188,7 @@ export class GameScene extends Phaser.Scene {
     const { units, monsters, projectiles, tickAlpha, isOver, rally, result } = this.state;
     this.unitView.update(units, tickAlpha, time, delta, result === 'clear');
     this.monsterView.update(monsters, tickAlpha, time, delta);
+    this.bossPatterns.update(isOver ? [] : monsters, tickAlpha, time, delta);
     this.vfx.drawStatus(statusList(monsters, tickAlpha));
     this.projectileView.update(isOver ? [] : projectiles, tickAlpha, delta);
     this.healthBars.update(units, result === 'clear' ? [] : monsters, tickAlpha, (id) => this.unitView.barLift(id));
@@ -386,6 +389,49 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'monsterStunned':
           this.vfx.stunned(e.monster);
+          break;
+        // ── 6G 원정 보스 고유 패턴 (예고와 껍질 그림은 BossPatternView가 상태를 읽어 그린다) ──
+        case 'bossCast':
+          this.sfx.play('ventWarn');
+          if (e.cast.shape === 'cone' && !this.toldSweep) {
+            this.toldSweep = true;
+            this.hud.toastRaid('#ff8ac0', '부채꼴 레이저!', '예고 범위 밖에 집결 핑을 찍으면 소인들이 대피한다');
+          }
+          break;
+        case 'bossQuake':
+          this.monsterView.strike(e.monsterId);
+          this.effects.shockwave(e.x, e.y, TILE * e.radius * 2.2, 380, COLORS.danger);
+          this.effects.pop('rock', e.x, e.y, 18);
+          this.effects.shake(260, 0.009);
+          this.sfx.play('thud');
+          break;
+        case 'bossShell':
+          this.effects.shockwave(e.x, e.y, TILE * 4, 420, BOSS_VIEW.shellLight);
+          if (!this.toldShell) {
+            this.toldShell = true;
+            this.hud.toastRaid('#c4b8a2', '암석 껍질!', '곡괭이와 망치가 1.8배로 깎는다. 깨면 보너스 파편');
+          }
+          this.sfx.play('crystalRise');
+          break;
+        case 'bossShellHit':
+          this.bossPatterns.shellHit();
+          break;
+        case 'bossShellBroken':
+          this.effects.pop('rock', e.x, e.y, 40);
+          this.effects.shockwave(e.x, e.y, TILE * 4.5, 420, BOSS_VIEW.shellLight);
+          this.effects.shake(200, 0.007);
+          this.loot.shardBurst(e.x, e.y, e.shards);
+          this.sfx.play('coreBreak');
+          break;
+        case 'bossSweep':
+          this.monsterView.strike(e.monsterId);
+          this.bossPatterns.sweep(e);
+          this.effects.shake(180, 0.007);
+          this.sfx.play('laser');
+          break;
+        case 'bossReinforce':
+          this.effects.shockwave(e.x, e.y, TILE * 3, 360, COLORS.danger);
+          this.sfx.play('roar');
           break;
         // ── 보스 토벌전 (MVP 4.5C) ──
         case 'bossPhase':

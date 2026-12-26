@@ -8,10 +8,16 @@ export const MONSTERS = {
   golem: {
     id: 'golem', name: '암반 파수꾼 골렘', boss: 'mid', hp: 900, damage: 20, attackIntervalSec: 2.2, speed: 1.5,
     shards: 60, splash: 1.3, bodyRadius: 0.45,
+    skills: { firstSec: 3, everySec: 6, order: ['quake', 'shell'] },
+    quake: { telegraphSec: 0.9, radius: 2.2, damageMul: 0.9, knockback: 0.8, stunSec: 0.5 },
+    shell: { hpRatio: 0.12, breakShards: 30 },
   },
   guardian: {
     id: 'guardian', name: '심연의 코어 수호자', boss: 'final', hp: 2200, damage: 30, attackIntervalSec: 1.9, speed: 1.7,
     shards: 150, splash: 0.6, bodyRadius: 0.6,
+    skills: { firstSec: 3, everySec: 6, order: ['sweep', 'reinforce'] },
+    sweep: { telegraphSec: 0.95, angleDeg: 60, range: 5, damageMul: 0.9 },
+    reinforce: { monster: 'mite', count: 2, maxAlive: 4 },
   },
 };
 

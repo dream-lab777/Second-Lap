@@ -11,6 +11,7 @@ import {
 import { buildSkills } from '../../../src/core/abyss/abyssSkillEngine.js';
 import { AbyssState } from '../../../src/core/abyss/AbyssState.js';
 import { AbyssMap, TILE_CODES as T, rollChestTier } from '../../../src/core/abyss/AbyssMap.js';
+import { stepBoss } from '../../../src/core/abyss/abyssBosses.js';
 import { DimensionArena } from '../../../src/core/abyss/DimensionArena.js';
 import {
   interact, enterPortal, buyItem, closeShop, equipInRun, dismantleInRun,
@@ -469,10 +470,10 @@ describe('차원 포탈', () => {
     s._hiddenBossId = () => id;
     s.applyCommand(enterPortal());
     expect(s.boss.id).toBe(id);
-    // 공격 패턴이 한 번씩 나온다
+    // 공격 패턴이 한 번씩 나온다 (6G: 순서는 난수라 넉넉히 돌린다)
     for (const k of Object.keys(s.boss.timers)) s.boss.timers[k] = 0;
     s.hero.hp = s.hero.maxHp = 1e6;
-    for (let i = 0; i < 40; i++) s.tick();
+    for (let i = 0; i < 1200; i++) s.tick();
     const types = new Set(s.drainEvents().map((e) => e.type));
     const expected = { voidDevourer: ['bossTelegraph', 'bossVolley'], crystalMirror: ['bossVolley', 'summon'], abyssalSmith: ['chargeTelegraph', 'bossCharge', 'lavaTelegraph', 'lavaZone'] }[id];
     for (const t of expected) expect(types).toContain(t);
@@ -514,7 +515,7 @@ describe('차원 포탈', () => {
     const plain = boss.maxHp - boss.hp;
     boss.hp = boss.maxHp;
     boss.timers.mirrors = 0;
-    s._hiddenBossActions(boss);
+    stepBoss(s, boss, 5);
     expect(s.monsters.filter((m) => m.def.stationary).length).toBeGreaterThan(0);
     s._hitMonster(boss, 100, s.hero.x, s.hero.y);
     expect(boss.maxHp - boss.hp).toBeLessThan(plain);

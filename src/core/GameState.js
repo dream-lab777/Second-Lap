@@ -10,6 +10,7 @@ import { generateStage, generateRaid, shuffle } from './stageGenerator.js';
 import { calcUnitStats, calcGlobalStats, relicStarChances, EMPTY_EQUIPMENT } from './statCalculator.js';
 import { stageInfo, raidInfo } from './stageProgress.js';
 import { createRng, pickWeighted } from './rng.js';
+import { stepBossSkill, cancelCast, absorbShell, evadeCast } from './bossSkills.js';
 import {
   strongTargetMul, rockMineMul, pierceShield, countHit, burnOf, chillOf, iceShieldOf, FIRE_BURST, ICE_SHIELD, LIGHTNING_ARC,
 } from './elementEffects.js';
@@ -265,11 +266,19 @@ export class GameState {
 
   _stepUnit(unit, dtSec) {
     if (!unit.alive || this.isOver) return;
+    if (unit.stunLeft > 0) {
+      unit.stunLeft = Math.max(0, unit.stunLeft - dtSec);
+      unit.attacking = false;
+      return;
+    }
     if (unit.abyssSkills) this._stepAbyssHeroSkills(unit, dtSec);
     // 틱보다 잘게 줄어든 공격 간격도 반영되도록 남은 시간을 다음 공격으로 넘긴다
     unit.cooldown = Math.max(-dtSec, unit.cooldown - dtSec);
     unit.repathLeft -= dtSec;
     unit.counterLeft = Math.max(0, unit.counterLeft - dtSec);
+
+    // 6G 보스 예고 범위 안이고 집결 핑이 바깥에 있으면 하던 일을 놓고 핑 쪽으로 대피한다
+    if (evadeCast(this, unit, dtSec)) return;
 
     // 토벌전 동력 수정: 집결 핑이 수정에 있거나 공격이 닿는 곳에 수정이 있으면 보스보다 먼저 친다
     if (this.crystals.length && this._focusCrystal(unit, dtSec)) return;
@@ -675,15 +684,17 @@ export class GameState {
     const bossMul = monster.isBoss ? this.globals.bossDamageMul * (attacker.stats.bossDamageMul ?? 1) * this._raidGuardMul(monster, element) : 1;
     // 6B 심연: 보스·정예에게 +12% (상성 배율이 아니라 공격 속성의 특징. 몬스터 종류·테마와 무관)
     const strongMul = strongTargetMul(element, monster.isBoss || monster.elite);
-    const dealt = Math.min(monster.hp, amount * bossMul * strongMul);
+    // 6G 암석 껍질: 껍질이 먼저 닳고, 깨고 남은 피해만 체력으로 간다
+    const { through, absorbed } = absorbShell(this, monster, amount * bossMul * strongMul, attacker);
+    const dealt = Math.min(monster.hp, through);
     monster.hp = Math.max(0, monster.hp - dealt);
     if (this.isRaid && monster.isBoss && monster.alive) this._checkRaidPhase(monster);
     this._events.push({ type: 'monsterHit', monster });
-    this._damageNumber(monster, dealt, attacker, monster.isBoss, `m${monster.id}`);
+    this._damageNumber(monster, dealt + absorbed, attacker, monster.isBoss, `m${monster.id}`);
     if (attacker.stats.slow) monster.slow(attacker.stats.slow);
     if (attacker.stats.stun) this._stun(monster, attacker);
     this._elementStatus(monster, element, amount, attacker);
-    this._trainBy(attacker, 'monsterDamage', dealt);
+    this._trainBy(attacker, 'monsterDamage', dealt + absorbed);
     if (monster.alive) return;
 
     this.monstersKilled++;
@@ -692,7 +703,8 @@ export class GameState {
     this._gainShards(monster.def.shards);
     this._trainBy(attacker, 'kills');
     // 토벌전 보스는 처치 드롭 대신 클리어 보상(RAIDS.drops)을 준다
-    if (!(this.isRaid && monster.isBoss)) this._rollDrops(DROPS.monsters[monster.def.id] ?? [], monster);
+    // 6G 수호자가 부른 증원은 재료를 떨어뜨리지 않는다 (보스를 살려 두고 모으는 것 방지)
+    if (!(this.isRaid && monster.isBoss) && !monster.reinforcement) this._rollDrops(DROPS.monsters[monster.def.id] ?? [], monster);
     if (attacker instanceof Unit) attacker.heal(attacker.stats.healOnKill);
     const chance = this.globals.spawnOnKillChance;
     const free = Math.floor(chance) + (this.rng() < chance % 1 ? 1 : 0);
@@ -770,6 +782,7 @@ export class GameState {
     const { groggyShards } = this.stage.raid.phase;
     for (const boss of this.bosses) {
       boss.groggyLeft = groggySec;
+      cancelCast(this, boss);
       boss.attacking = false;
       boss.path = [];
       this.shards += groggyShards;
@@ -942,6 +955,7 @@ export class GameState {
       monster.attacking = false;
       return;
     }
+    if (monster.def.skills && stepBossSkill(this, monster, dtSec)) return; // 6G 예고 중에는 멈춰 선다
     monster.cooldown = Math.max(0, monster.cooldown - dtSec);
     monster.repathLeft -= dtSec;
     if (monster.repathLeft <= 0 || !monster.prey?.alive) {

@@ -7,7 +7,7 @@ import {
 } from '../../data/abyssBalance.js';
 import { ABYSS_CLASSES } from '../../data/abyssClasses.js';
 import {
-  ABYSS_MONSTERS, ABYSS_SPAWN, ABYSS_BOSSES, ABYSS_HIDDEN_BOSSES, ABYSS_HIDDEN_BOSS_IDS, ABYSS_HIDDEN_BOSS_RULES, ABYSS_MIRROR_CRYSTAL,
+  ABYSS_MONSTERS, ABYSS_SPAWN, ABYSS_BOSSES, ABYSS_HIDDEN_BOSSES, ABYSS_HIDDEN_BOSS_IDS, ABYSS_HIDDEN_BOSS_RULES,
 } from '../../data/abyssMonsters.js';
 import {
   ACTIVE_GEM_IDS, COMMON_SUPPORT_IDS, RARE_SUPPORT_IDS, SKILL_BOARD, ABYSS_SKILL_LIMITS,
@@ -16,6 +16,7 @@ import {
 import { ABYSS_CONSUMABLES, ABYSS_EQUIP_SLOT_IDS } from '../../data/abyssEquipment.js';
 import { AbyssMap, TILE_CODES as T, tileDef, isGateRow, arenaOf, FOG } from './AbyssMap.js';
 import { DimensionArena } from './DimensionArena.js';
+import { bossFields, stepBoss, stepHazards, cooldownMul } from './abyssBosses.js';
 import { buildSkills } from './abyssSkillEngine.js';
 import {
   castClone, castOrbit, stepSummons, castFlicker, castLightning, castMeteor, stepFields, pullAround, shatterAt,
@@ -103,7 +104,7 @@ export class AbyssState {
     // 상점 결제 장부: 이번 판 정수(loot.essence)를 먼저 쓰고 모자라면 보유 정수(profile.essence)를 쓴다
     this.ledger = { spentRunEssence: 0, spentProfileEssence: 0, purchases: [] };
     this.dimension = null;
-    this.hazards = []; // 용암 균열 장판 { x, y, size, leftMs, tickMs, nextMs, damage }
+    this.hazards = []; // 보스 장판 { kind: lava|web|trail|beam, x, y, leftMs, … } (6G: abyssBosses.js stepHazards)
     this.portalCdMs = 0;
     // 6A: 소환물(분신·톱날), 영웅 쪽 장판(운석 화염), 자동 영창 멈춤(창이 열렸을 때)과 차원 이동 직후 대기
     this.summons = [];
@@ -316,7 +317,7 @@ export class AbyssState {
     this._updateMonsters();
     this._updateProjectiles();
     this._runPending();
-    this._updateHazards();
+    stepHazards(this);
     stepFields(this);
     if (h.hp <= 0 && !this.outcome) {
       this.outcome = 'dead';
@@ -836,9 +837,9 @@ export class AbyssState {
     return m.slowMul * (m.chillMs > 0 ? m.chillMove : 1);
   }
 
-  /** 몬스터 공격 간격: 빙결이면 ÷0.85 (보스 ÷0.925) */
+  /** 몬스터 공격 간격: 빙결이면 ÷0.85 (보스 ÷0.925), 2페이즈 보스는 ×0.85 */
   _attackMs(m) {
-    return m.def.attackMs / (m.chillMs > 0 ? m.chillAtk : 1);
+    return (m.def.attackMs * cooldownMul(m)) / (m.chillMs > 0 ? m.chillAtk : 1);
   }
 
   _killMonster(m) {
@@ -885,6 +886,7 @@ export class AbyssState {
     const def = m.def;
     const act = m.act;
     this.boss = null;
+    this.hazards = [];
     this.map.openGate(m.gateY);
     recordActCleared(this.profile, act);
     this._dropEssence(def.essence, m.x, m.y);
@@ -1160,7 +1162,7 @@ export class AbyssState {
           if (p.owner === 'hero') {
             alive = this._steerHeroProjectile(p);
             if (!alive) break;
-          }
+          } else if (p.turnMs > 0) this._steerMonsterProjectile(p, DT / steps);
           p.x += (p.vx * DT) / steps;
           p.y += (p.vy * DT) / steps;
           p.left -= (len(p.vx, p.vy) * DT) / steps;
@@ -1331,6 +1333,18 @@ export class AbyssState {
     return true;
   }
 
+  /** 6G 유도 탄: 남은 유도 시간 동안 초당 turn 라디안까지만 영웅 쪽으로 휜다 */
+  _steerMonsterProjectile(p, dt) {
+    p.turnMs -= dt * 1000;
+    const now = Math.atan2(p.vy, p.vx);
+    const to = Math.atan2(this.hero.y - p.y, this.hero.x - p.x);
+    const diff = Math.atan2(Math.sin(to - now), Math.cos(to - now));
+    const angle = now + Math.max(-p.turn * dt, Math.min(p.turn * dt, diff));
+    const speed = len(p.vx, p.vy);
+    p.vx = Math.cos(angle) * speed;
+    p.vy = Math.sin(angle) * speed;
+  }
+
   _stepMonsterProjectile(p) {
     if (this.map.isSolid(Math.round(p.x), Math.round(p.y))) return false;
     const h = this.hero;
@@ -1402,7 +1416,7 @@ export class AbyssState {
     this.boss = this._addMonster(def, Math.floor(this.map.width / 2), by, {
       boss: true, act, gateY: gate, radius: def.radius, awake: true,
       hp: Math.round(def.hp * mul), maxHp: Math.round(def.hp * mul), damage: def.damage * mul, exp: def.exp * mul,
-      slamMs: def.slam.everyMs, summonMs: def.summon.everyMs,
+      ...bossFields(def),
     });
     this.events.push({ type: 'bossSpawn', id: def.id, name: def.name, act, x: this.boss.x, y: this.boss.y });
   }
@@ -1422,8 +1436,8 @@ export class AbyssState {
       const dist = len(dx, dy);
       if (!m.awake && dist <= ABYSS_COMBAT.monsterAggro && this.map.fogAt(Math.round(m.x), Math.round(m.y)) === FOG.VISIBLE) m.awake = true;
       if (!m.awake) continue;
-      if (m.boss) this._bossActions(m, dist);
-      if (m.dead || m.charging > 0) continue; // 돌진 예고 중에는 멈춰 선다
+      if (m.boss && m.timers) stepBoss(this, m, dist);
+      if (m.dead || m.busyMs > 0) continue; // 6G: 예고·도약·포효 중에는 멈춰 선다
       const def = m.def;
       const [nx, ny] = norm(dx, dy);
       if (nx) m.facing = nx > 0 ? 1 : -1;
@@ -1490,44 +1504,6 @@ export class AbyssState {
             this.events.push({ type: 'monsterDig', x: tx, y: ty });
           }
         }
-      }
-    }
-  }
-
-  _bossActions(m, dist) {
-    if (m.hidden) {
-      this._hiddenBossActions(m);
-      return;
-    }
-    const def = m.def;
-    m.slamMs -= TICK_MS;
-    m.summonMs -= TICK_MS;
-    if (m.slamMs <= 0) {
-      m.slamMs = def.slam.everyMs;
-      const x = this.hero.x;
-      const y = this.hero.y;
-      const radius = def.slam.radius;
-      const ms = ABYSS_COMBAT.bossTelegraphMs;
-      this.events.push({ type: 'bossTelegraph', x, y, radius, ms });
-      this.pending.push({
-        atMs: this.timeMs + ms,
-        run: () => {
-          if (m.dead) return;
-          this.events.push({ type: 'bossSlam', x, y, radius });
-          if (len(this.hero.x - x, this.hero.y - y) <= radius) this._hurtHero(m.damage * def.slam.damageMul, x, y);
-        },
-      });
-    }
-    if (m.summonMs <= 0) {
-      m.summonMs = def.summon.everyMs;
-      for (let i = 0; i < def.summon.count; i++) {
-        const addDef = ABYSS_MONSTERS[pick(def.summon.adds, this.rng)];
-        const a = (i / def.summon.count) * Math.PI * 2 + this.rng();
-        const x = Math.round(m.x + Math.cos(a) * 2);
-        const y = Math.round(m.y + Math.sin(a) * 2);
-        if (this.map.isSolid(x, y)) continue;
-        const add = this._addMonster(addDef, x, y, { awake: true });
-        this.events.push({ type: 'summon', uid: add.uid, x, y });
       }
     }
   }
@@ -1821,8 +1797,7 @@ export class AbyssState {
       boss: true, hidden: true, radius: def.radius, awake: true, hp, maxHp: hp,
       damage: def.damage * depthScale(ABYSS_SCALING.monsterDamagePerMeter, depth) * rb,
       exp: def.exp * depthScale(ABYSS_SCALING.monsterExpPerMeter, depth) * rb, essenceMul: rb,
-      timers: Object.fromEntries(['slam', 'volley', 'barrage', 'mirrors', 'charge', 'lava'].filter((k) => def[k]).map((k) => [k, def[k].everyMs * 0.6])),
-      barrageAngle: 0,
+      ...bossFields(def),
     });
     this.events.push({ type: 'bossSpawn', id, name: def.name, act: this.act, hidden: true, x: arena.cx, y: arena.cy });
   }
@@ -1831,117 +1806,8 @@ export class AbyssState {
     this.projectiles.push({
       uid: this.nextUid++, owner: 'monster', id: o.id ?? m.id, x: m.x, y: m.y, prevX: m.x, prevY: m.y,
       vx: Math.cos(angle) * o.speed, vy: Math.sin(angle) * o.speed, left: o.range, damage: o.damage, radius: 0.25,
-      slow: null, element: o.element ?? 'void',
+      slow: null, element: o.element ?? 'void', turn: o.turn ?? 0, turnMs: o.turnMs ?? 0,
     });
-  }
-
-  _hiddenBossActions(m) {
-    const def = m.def;
-    const h = this.hero;
-    const t = m.timers;
-    for (const k of Object.keys(t)) t[k] -= TICK_MS;
-    const aim = Math.atan2(h.y - m.y, h.x - m.x);
-    if (def.slam && t.slam <= 0) {
-      t.slam = def.slam.everyMs;
-      const { x, y } = h;
-      const radius = def.slam.radius;
-      const ms = ABYSS_COMBAT.bossTelegraphMs;
-      this.events.push({ type: 'bossTelegraph', x, y, radius, ms });
-      this.pending.push({
-        atMs: this.timeMs + ms,
-        run: () => {
-          if (m.dead) return;
-          this.events.push({ type: 'bossSlam', x, y, radius });
-          if (len(this.hero.x - x, this.hero.y - y) <= radius) this._hurtHero(m.damage * def.slam.damageMul, x, y);
-        },
-      });
-    }
-    if (def.volley && t.volley <= 0) {
-      t.volley = def.volley.everyMs;
-      const V = def.volley;
-      const step = (V.spreadDeg * Math.PI) / 180;
-      for (let i = 0; i < V.count; i++) this._monsterShot(m, aim + (i - (V.count - 1) / 2) * step, { speed: V.speed, range: V.range, damage: m.damage * V.damageMul, element: 'void' });
-      this.events.push({ type: 'bossVolley', id: def.id, x: m.x, y: m.y });
-    }
-    if (def.barrage && t.barrage <= 0) {
-      t.barrage = def.barrage.everyMs;
-      const B = def.barrage;
-      m.barrageAngle += (B.turnDeg * Math.PI) / 180;
-      for (let i = 0; i < B.count; i++) this._monsterShot(m, m.barrageAngle + (i / B.count) * Math.PI * 2, { speed: B.speed, range: B.range, damage: m.damage * B.damageMul, element: 'crystal' });
-      this.events.push({ type: 'bossVolley', id: def.id, x: m.x, y: m.y });
-    }
-    if (def.mirrors && t.mirrors <= 0) {
-      t.mirrors = def.mirrors.everyMs;
-      const alive = this.monsters.filter((o) => o.def.stationary).length;
-      for (let i = alive; i < def.mirrors.count; i++) {
-        const a = this.rng() * Math.PI * 2;
-        const x = Math.round(m.x + Math.cos(a) * def.mirrors.distance);
-        const y = Math.round(m.y + Math.sin(a) * def.mirrors.distance);
-        if (this.map.isSolid(x, y)) continue;
-        const mc = ABYSS_MIRROR_CRYSTAL;
-        const add = this._addMonster(mc, x, y, { awake: true, hp: def.mirrors.hp, maxHp: def.mirrors.hp, damage: m.damage * mc.damageMul, exp: mc.exp, attackCdMs: 1200 });
-        this.events.push({ type: 'summon', uid: add.uid, x, y, mirror: true });
-      }
-    }
-    if (def.charge && t.charge <= 0) {
-      t.charge = def.charge.everyMs;
-      const C = def.charge;
-      const [dx, dy] = norm(h.x - m.x, h.y - m.y);
-      const fromX = m.x;
-      const fromY = m.y;
-      const tx = fromX + dx * C.length;
-      const ty = fromY + dy * C.length;
-      this.events.push({ type: 'chargeTelegraph', x: fromX, y: fromY, tx, ty, width: C.width, ms: C.telegraphMs });
-      m.charging = C.telegraphMs;
-      this.pending.push({
-        atMs: this.timeMs + C.telegraphMs,
-        run: () => {
-          m.charging = 0;
-          if (m.dead) return;
-          const sx = m.x;
-          const sy = m.y;
-          this._moveCircle(m, dx * C.length, dy * C.length, false);
-          this.events.push({ type: 'bossCharge', x: sx, y: sy, tx: m.x, ty: m.y });
-          // 돌진한 선분에서 폭 절반 안에 있으면 맞는다
-          const segLen = len(m.x - sx, m.y - sy) || 1;
-          const u = Math.max(0, Math.min(1, ((this.hero.x - sx) * (m.x - sx) + (this.hero.y - sy) * (m.y - sy)) / (segLen * segLen)));
-          const px = sx + (m.x - sx) * u;
-          const py = sy + (m.y - sy) * u;
-          if (len(this.hero.x - px, this.hero.y - py) <= C.width / 2 + this.hero.radius) this._hurtHero(m.damage * C.damageMul, sx, sy);
-        },
-      });
-    }
-    if (def.lava && t.lava <= 0) {
-      t.lava = def.lava.everyMs;
-      const L = def.lava;
-      const x = Math.round(h.x);
-      const y = Math.round(h.y);
-      this.events.push({ type: 'lavaTelegraph', x, y, size: L.size, ms: L.telegraphMs });
-      this.pending.push({
-        atMs: this.timeMs + L.telegraphMs,
-        run: () => {
-          if (m.dead) return;
-          this.hazards.push({ x, y, size: L.size, leftMs: L.durationMs, tickMs: L.tickMs, nextMs: 0, damage: m.damage * L.damageMul });
-          this.events.push({ type: 'lavaZone', x, y, size: L.size, ms: L.durationMs });
-        },
-      });
-    }
-  }
-
-  /** 용암 장판: 안에 서 있으면 tickMs마다 피해 */
-  _updateHazards() {
-    if (!this.hazards.length) return;
-    const h = this.hero;
-    for (const z of this.hazards) {
-      z.leftMs -= TICK_MS;
-      z.nextMs -= TICK_MS;
-      const half = z.size / 2;
-      if (z.nextMs <= 0 && Math.abs(h.x - z.x) <= half && Math.abs(h.y - z.y) <= half) {
-        z.nextMs = z.tickMs;
-        this._hurtHero(z.damage, z.x, z.y);
-      }
-    }
-    this.hazards = this.hazards.filter((z) => z.leftMs > 0);
   }
 
   /** 히든 보스 처치: 정수·원정 보스 재료 확정, 아레나 가운데 심연 상자, 복귀 포탈 활성화 */

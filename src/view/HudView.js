@@ -229,7 +229,7 @@ export class HudView {
 
   // ── 보스 체력 바 ─────────────────────────────────────
 
-  /** @param crystals 살아 있는 동력 수정 수 (토벌전). 있으면 [보호막], 보스가 그로기면 [GROGGY] 표시 */
+  /** @param crystals 살아 있는 동력 수정 수 (토벌전). 있으면 [보호막], 보스가 그로기면 [GROGGY], 6G 껍질이 남았으면 [암석 껍질] 표시 */
   _showBosses(bosses, crystals = 0) {
     const key = bosses.map((b) => b.id).join();
     if (key !== this.shownBosses) {
@@ -248,10 +248,11 @@ export class HudView {
       if (fill && fill.style.width !== width) fill.style.width = width;
       const bar = $('boss-bars').querySelector(`[data-id="${b.id}"]`);
       if (!bar) continue;
-      const mode = b.groggyLeft > 0 ? 'groggy' : crystals > 0 ? 'shield' : '';
+      const mode = b.groggyLeft > 0 ? 'groggy' : crystals > 0 ? 'shield' : b.shell > 0 ? 'shell' : '';
       const text = {
         groggy: `GROGGY · 받는 피해 +${Math.round((RAID_PHASES.groggyDamageMul - 1) * 100)}%`,
         shield: `동력 수정 ${crystals} · 받는 피해 -${Math.round((1 - RAID_PHASES.shieldMul) * 100)}%`,
+        shell: `암석 껍질 ${Math.ceil((b.shell / b.shellMax) * 100)}%`,
         '': '',
       }[mode];
       bar.dataset.state = mode;

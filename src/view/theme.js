@@ -246,6 +246,16 @@ export const RAID_VIEW = {
 };
 
 /**
+ * 6G 보스 패턴 그림 (view/bossShapes.js, BossPatternView.js).
+ * safe 도넛 안전지대, pullLines 중력 흡인선 수, laserMs·sweepMs·ringMs 섬광 시간, leapPx 도약 높이, phase2 2페이즈 오라 색
+ */
+export const BOSS_VIEW = {
+  laser: 0xff4fa3, frost: 0x8fd8ff, safe: 0x7dff9a, web: 0xe8e4d8, gravity: 0xb57bff, link: 0x8fe8ff,
+  shell: 0x8d8474, shellLight: 0xc4b8a2, shellHit: 0xa99f8b, shellDark: 0x3f3930, shellPlates: 12, shellFlashMs: 70,
+  pullLines: 20, laserMs: 260, sweepMs: 320, ringMs: 320, leapPx: 54, phase2: 0xff3b3b,
+};
+
+/**
  * 심연 탐사 화면 (MVP 5A).
  * biomes: Act별 땅 색 (1 석회 동굴, 2 수정 심층, 3 화산 심연과 그 너머)
  * fogExplored: 지나온 곳(안개 1)의 어둡기, zoomCells: 화면 짧은 변에 보이는 칸 수
@@ -325,7 +335,7 @@ export const ABYSS_VIEW = {
   charge: 0xff3b1f,
   mirrorShield: 0x8fe8ff,
   // 원거리 탄 색 (일반 몬스터 색이 없을 때): 히든 보스·반사 수정
-  shots: { voidDevourer: 0xb57bff, crystalMirror: 0x8fe8ff, mirrorCrystal: 0xe8ffff, abyssalSmith: 0xff7a3d },
+  shots: { voidDevourer: 0xb57bff, crystalMirror: 0x8fe8ff, mirrorCrystal: 0xe8ffff, venom: 0x9be04a, crystalQueen: 0x8fe8ff, abyssalSmith: 0xff7a3d },
   // 지도 창 아이콘 색
   minimapObjects: { chest: '#ffd23f', chestOpened: '#6b6254', merchant: '#7fe3b0', portal: '#d28cff', portalUsed: '#4a3a5a' },
   // 5C 동행 펫: 몬스터 도트를 작게 쓰고 아군 오라(청록)를 깐다. downAlpha: 골렘이 쓰러져 부활을 기다릴 때

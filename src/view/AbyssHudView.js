@@ -515,6 +515,8 @@ export class AbyssHudView {
     this._set('.ab-boss', 'hidden', !boss);
     if (boss) {
       this._set('.ab-boss b', 'textContent', boss.hidden ? `히든 보스 · ${boss.def.name}` : `Act ${boss.act} 보스 · ${boss.def.name}`);
+      this._set('.ab-boss', 'className', boss.phase2 ? 'ab-boss phase2' : 'ab-boss');
+      this._set('.ab-boss em', 'hidden', !boss.phase2);
       this._set('.ab-boss i', 'style.width', `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`);
     }
   }
@@ -547,7 +549,7 @@ const TEMPLATE = `
     <button type="button" data-ab="map" title="전체 지도 (M)">지도</button>
     <button type="button" data-ab="mute" title="효과음 끄기/켜기">🔊</button>
   </nav>
-  <div class="ab-boss" hidden><b></b><div class="ab-bar boss"><i></i></div></div>
+  <div class="ab-boss" hidden><span class="ab-boss-name"><b></b><em hidden>2페이즈</em></span><div class="ab-bar boss"><i></i></div></div>
   <div class="ab-toasts" role="status" aria-live="polite"></div>
   <div class="ab-skills">
     <button type="button" data-ab="q"><b data-touch="Q">${KEY.q}</b><span></span><i></i><u class="ab-el"></u><em></em></button>

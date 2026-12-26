@@ -133,7 +133,6 @@ export const ABYSS_COMBAT = {
   monsterAggro: 7,
   monsterMeleeReach: 0.85,
   projectileHitRadius: 0.45,
-  bossTelegraphMs: 900,
 };
 
 /** 5B 핫픽스: 이동·채굴 조작 보정 */

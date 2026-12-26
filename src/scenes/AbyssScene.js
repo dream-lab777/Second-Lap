@@ -13,7 +13,7 @@ import { TILE_CODES as T } from '../core/abyss/AbyssMap.js';
 import { getSave } from './sharedSave.js';
 import { ABYSS_GEMS } from '../data/abyssSkills.js';
 import { MATERIALS } from '../data/materials.js';
-import { TILE, ABYSS_VIEW, COLORS, toCell } from '../view/theme.js';
+import { TILE, ABYSS_VIEW, BOSS_VIEW, COLORS, toCell } from '../view/theme.js';
 import { createTextures } from '../view/textures.js';
 import { createAbyssTextures } from '../view/abyssTextures.js';
 import { AbyssWorldView } from '../view/AbyssWorldView.js';
@@ -475,7 +475,7 @@ export class AbyssScene extends Phaser.Scene {
           this.effects.shake(300, 0.008);
           break;
         case 'bossTelegraph':
-          this.world.telegraph(e);
+          this.world.warn('circle', e);
           this.sfx.play('ventWarn');
           break;
         case 'bossSlam':
@@ -489,6 +489,7 @@ export class AbyssScene extends Phaser.Scene {
           this.effects.shockwave(e.x, e.y, TILE * 1.5, 260, COLORS.danger);
           break;
         case 'bossDown':
+          this.world.clearWarnings();
           this.hud.toast(`${e.name} 처치! 다음 Act 체크포인트가 열렸습니다`, 'gold');
           this.sfx.play('bossDown');
           this.effects.shake(500, 0.012);
@@ -565,6 +566,7 @@ export class AbyssScene extends Phaser.Scene {
         case 'shopClose':
           break;
         case 'portalEnter':
+          this.world.clearWarnings();
           this.sfx.play('warp');
           this.effects.shockwave(e.x, e.y, TILE * 5, 500, ABYSS_VIEW.portals.portal);
           this.effects.shake(250, 0.006);
@@ -573,6 +575,7 @@ export class AbyssScene extends Phaser.Scene {
           this._follow(1);
           break;
         case 'portalExit':
+          this.world.clearWarnings();
           this.sfx.play('warp');
           this.effects.shockwave(e.x, e.y, TILE * 3, 400, ABYSS_VIEW.portals.retreat);
           this.hud.toast(e.cleared ? '차원 석실에서 돌아왔습니다' : '차원 석실에서 후퇴했습니다 (포탈은 닫혔습니다)');
@@ -580,7 +583,7 @@ export class AbyssScene extends Phaser.Scene {
           this._follow(1);
           break;
         case 'chargeTelegraph':
-          this.world.chargeTelegraph(e);
+          this.world.warn('charge', e);
           this.sfx.play('ventWarn');
           break;
         case 'bossCharge':
@@ -590,7 +593,7 @@ export class AbyssScene extends Phaser.Scene {
           this.sfx.play('thud');
           break;
         case 'lavaTelegraph':
-          this.world.lavaTelegraph(e);
+          this.world.warn('square', e);
           this.sfx.play('ventWarn');
           break;
         case 'lavaZone':
@@ -598,11 +601,51 @@ export class AbyssScene extends Phaser.Scene {
           this.effects.shockwave(e.x, e.y, TILE * e.size, 300, ABYSS_VIEW.lava);
           this.sfx.play('vent');
           break;
+        // ── 6G 보스 패턴·2페이즈 ──
+        case 'bossPhase2':
+          this.hud.toast(`${e.name} 2페이즈! 공격이 거세집니다`, 'danger');
+          this.world.bossAct(e.ms);
+          this.effects.shockwave(e.x, e.y, TILE * 7, 600, BOSS_VIEW.phase2);
+          this.effects.shockwave(e.x, e.y, TILE * 4, 420, 0xffffff);
+          this.effects.shake(e.ms, 0.01);
+          this.sfx.play('roar');
+          break;
+        case 'bossWarn':
+          this.world.warn(e.shape, e);
+          this.sfx.play(e.shape === 'pull' ? 'gravity' : 'ventWarn');
+          break;
+        case 'bossLaser':
+          this.world.bossLaser(e);
+          this.world.bossAct();
+          this.effects.shake(140, 0.006);
+          this.sfx.play('laser');
+          break;
+        case 'linkBeam':
+          this.sfx.play('laser');
+          break;
+        case 'ringBlast':
+          this.world.ringBlast(e);
+          this.world.bossAct();
+          this.effects.shake(160, 0.007);
+          this.sfx.play('frost');
+          break;
+        case 'bossBlink':
+          this.effects.shockwave(e.fromX, e.fromY, TILE * 2.4, 260, ABYSS_VIEW.shots.voidDevourer);
+          this.effects.shockwave(e.x, e.y, TILE * 3, 320, ABYSS_VIEW.shots.voidDevourer);
+          this.sfx.play('flicker');
+          break;
+        case 'webZone':
+          this.sfx.play('whirl');
+          break;
+        case 'fireTrail':
+          this.sfx.play('vent');
+          break;
         case 'bossVolley':
           this.world.bossAct();
           this.sfx.play('hitMage');
           break;
         case 'hiddenBossDown':
+          this.world.clearWarnings();
           this.hud.toast(`${e.name} 처치! 심연 상자와 복귀 포탈이 열렸습니다`, 'gold');
           this.sfx.play('bossDown');
           this.effects.shake(500, 0.012);

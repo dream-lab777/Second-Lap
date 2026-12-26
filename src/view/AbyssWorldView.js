@@ -1,6 +1,7 @@
-import { TILE, MOTION, COLORS, ABYSS_VIEW, RARITY_VIEW, SPRITE_VIEW, toWorld } from './theme.js';
+import { TILE, MOTION, COLORS, ABYSS_VIEW, BOSS_VIEW, RARITY_VIEW, SPRITE_VIEW, toWorld } from './theme.js';
 import { sheetPose, tileKey } from './assetLoader.js';
 import { quality } from './quality.js';
+import { drawHazard, drawLaser, drawRingBlast, drawWarning } from './bossShapes.js';
 import { ABYSS_TILE_VARIANTS } from './abyssTextures.js';
 import { CRACK_STAGES } from './textures.js';
 import { TILE_CODES as T, FOG, isGateRow } from '../core/abyss/AbyssMap.js';
@@ -47,8 +48,9 @@ export class AbyssWorldView {
     this.fog = scene.add.graphics().setDepth(7);
     this.bars = scene.add.graphics().setDepth(7.5);
     this.telegraphs = scene.add.graphics().setDepth(2.5);
-    this.warnings = []; // { x, y, radius, leftMs, ms } 원 / { line, x, y, tx, ty, width } 돌진 / { square, size } 용암 예고
+    this.warnings = []; // 예고 { shape, leftMs, ms, … } (view/bossShapes.js)
     this.hazardGfx = scene.add.graphics().setDepth(1.5);
+    this.auraGfx = scene.add.graphics().setDepth(1.4); // 6G 2페이즈 보스 발밑 기운
     this.objects = new Map(); // 오브젝트 객체 → 그림
 
     this.bounces = new Map(); // 6C 망치·지진 충격으로 들썩이는 암반 "x,y" → { x, y, leftMs, px }
@@ -110,7 +112,7 @@ export class AbyssWorldView {
 
   /** 운석 예고: 주황 원이 delayMs 동안 차오른다 */
   meteorWarn(e) {
-    this.warnings.push({ x: e.x, y: e.y, radius: e.radius, leftMs: e.delayMs, ms: e.delayMs, color: ABYSS_VIEW.skills6a.meteorWarn });
+    this.warn('circle', { x: e.x, y: e.y, radius: e.radius, ms: e.delayMs, color: ABYSS_VIEW.skills6a.meteorWarn });
   }
 
   /** 소환물 (분신·톱날): 장착 무기 도트를 따른다. 분신은 푸른 잔영 오라, 톱날은 빠르게 돈다 */
@@ -180,7 +182,11 @@ export class AbyssWorldView {
     this.fx = this.fx.filter((f) => (f.leftMs -= deltaMs) > 0);
     for (const f of this.fx) {
       const t = f.leftMs / f.ms;
-      if (f.kind === 'bolt') {
+      if (f.kind === 'laser') {
+        for (const l of f.lines) drawLaser(g, l, f.width, t);
+      } else if (f.kind === 'ring') {
+        drawRingBlast(g, f.ring, t);
+      } else if (f.kind === 'bolt') {
         for (let i = 1; i < f.points.length; i++) {
           const a = f.points[i - 1];
           const b = f.points[i];
@@ -330,18 +336,23 @@ export class AbyssWorldView {
     }
   }
 
-  telegraph(e) {
-    this.warnings.push({ x: e.x, y: e.y, radius: e.radius, leftMs: e.ms, ms: e.ms });
+  /** 보스 예고 추가. shape는 bossShapes.js의 모양 이름 (6G) */
+  warn(shape, e) {
+    this.warnings.push({ ...e, shape, leftMs: e.ms, ms: e.ms });
   }
 
-  /** 돌진 예고: 보스에서 돌진 끝까지 붉은 띠 */
-  chargeTelegraph(e) {
-    this.warnings.push({ line: true, x: e.x, y: e.y, tx: e.tx, ty: e.ty, width: e.width, leftMs: e.ms, ms: e.ms });
+  /** 보스가 쓰러지거나 장소가 바뀌면 남은 예고를 지운다 */
+  clearWarnings() {
+    this.warnings = [];
   }
 
-  /** 용암 균열 예고: 3×3 사각형이 차오른다 */
-  lavaTelegraph(e) {
-    this.warnings.push({ square: true, x: e.x, y: e.y, size: e.size, leftMs: e.ms, ms: e.ms });
+  /** 6G 터지는 광선(여러 줄)과 도넛 폭발 섬광 */
+  bossLaser(e) {
+    this.fx.push({ kind: 'laser', lines: e.lines, width: e.width, leftMs: BOSS_VIEW.laserMs, ms: BOSS_VIEW.laserMs });
+  }
+
+  ringBlast(e) {
+    this.fx.push({ kind: 'ring', ring: e, leftMs: BOSS_VIEW.ringMs, ms: BOSS_VIEW.ringMs });
   }
 
   /** 상자가 열리면 잠깐 커졌다 돌아온다 */
@@ -469,18 +480,11 @@ export class AbyssWorldView {
     }
   }
 
-  /** 용암 균열 장판 (state.hazards를 읽어 그린다) */
+  /** 보스 장판: 용암·거미줄·불길·연결 빔 (state.hazards를 읽어 그린다) */
   _drawHazards(time) {
     const g = this.hazardGfx;
     g.clear();
-    for (const z of this.state.hazards) {
-      const half = (z.size / 2) * TILE;
-      const x = toWorld(z.x) - half;
-      const y = toWorld(z.y) - half;
-      g.fillStyle(ABYSS_VIEW.lava, 0.35 + Math.sin(time / 120) * 0.1).fillRect(x, y, half * 2, half * 2);
-      g.lineStyle(2, 0xffd23f, 0.8).strokeRect(x, y, half * 2, half * 2);
-      for (let i = 0; i < 3; i++) g.lineBetween(x + half * (0.4 + i * 0.6), y + 4, x + half * (0.2 + i * 0.7), y + half * 2 - 4);
-    }
+    for (const z of this.state.hazards) drawHazard(g, z, time);
   }
 
   _grow(rows) {
@@ -623,6 +627,7 @@ export class AbyssWorldView {
     const seen = new Set();
     const bars = this.bars;
     bars.clear();
+    this.auraGfx.clear();
     for (const m of this.state.monsters) {
       seen.add(m.uid);
       let item = this.monsters.get(m.uid);
@@ -642,7 +647,8 @@ export class AbyssWorldView {
       item.lungeLeft = Math.max(0, item.lungeLeft - deltaMs / 200);
       item.actLeft = Math.max(0, item.actLeft - deltaMs);
       const motion = m.boss ? MOTION.boss : MOTION.monster;
-      const moving = !m.def.stationary && (m.x !== m.prevX || m.y !== m.prevY);
+      const jump = m.leap?.t > 0 ? Math.sin(m.leap.t * Math.PI) * BOSS_VIEW.leapPx : 0; // 6G 도약 강타
+      const moving = !m.def.stationary && !jump && (m.x !== m.prevX || m.y !== m.prevY);
       const step = moving ? Math.abs(Math.sin(time / motion.stepMs + item.phase)) : 1;
       const hover = m.def.flies || m.def.phase ? Math.sin(time / 260 + item.phase) * 3 : 0;
       const dx = this.state.hero.x - m.x;
@@ -651,13 +657,19 @@ export class AbyssWorldView {
       const lunge = item.lungeLeft > 0 ? Math.sin(item.lungeLeft * Math.PI) * 6 : 0;
       const scale = m.boss ? ABYSS_VIEW.bossTextureScale * m.radius : ABYSS_VIEW.monsterScale;
       const sx = x + (dx / len) * lunge;
-      const sy = y + (dy / len) * lunge - (moving ? step * motion.bouncePx : 0) + hover;
+      const sy = y + (dy / len) * lunge - (moving ? step * motion.bouncePx : 0) + hover - jump;
       const land = moving ? (1 - step) * motion.squash : 0;
       item.sprite.setAlpha(m.def.phase ? 0.8 : 1);
       if (item.pose) {
         const breath = moving ? 0 : Math.sin(time / SPRITE_VIEW.breatheMs + item.phase) * SPRITE_VIEW.breathe;
         item.pose.apply(item.sprite, sx, sy, m.facing < 0 ? -1 : 1, item.actLeft > 0, 1 + land, 1 - land + breath);
       } else item.sprite.setPosition(sx, sy).setFlipX(m.facing < 0).setScale(scale * (1 + land), scale * (1 - land));
+      if (m.phase2) {
+        // 6G 2페이즈: 발밑에서 붉은 기운이 맥동한다
+        const pulse = 0.5 + Math.sin(time / 160) * 0.5;
+        // 위험 예고(테두리 있는 원)와 헷갈리지 않게 테두리 없는 타원만 몸 아래에 깐다
+        for (const k of [1, 0.65]) this.auraGfx.fillStyle(BOSS_VIEW.phase2, 0.16 + pulse * 0.14).fillEllipse(x, y + m.radius * TILE * 0.7, m.radius * TILE * (2.6 + pulse * 0.4) * k, m.radius * TILE * (1.2 + pulse * 0.2) * k);
+      }
       // 맞은 일반 몬스터만 머리 위 체력 막대 (보스는 HUD 막대)
       if (!m.boss && m.hp < m.maxHp) {
         const w = TILE * 0.9;
@@ -813,38 +825,12 @@ export class AbyssWorldView {
     }
   }
 
-  /** 보스 강타 예고: 붉은 원이 차오르고, 다 차면 내려친다 */
+  /** 보스·운석 예고: 차오르다가 다 차면 터진다 */
   _drawTelegraphs(deltaMs) {
     const g = this.telegraphs;
     g.clear();
     this.warnings = this.warnings.filter((w) => (w.leftMs -= deltaMs) > 0);
-    for (const w of this.warnings) {
-      const t = 1 - w.leftMs / w.ms;
-      if (w.line) {
-        // 돌진 띠: 보스 → 끝점, 폭 width칸
-        const ang = Math.atan2(w.ty - w.y, w.tx - w.x);
-        const nx = -Math.sin(ang) * (w.width / 2) * TILE;
-        const ny = Math.cos(ang) * (w.width / 2) * TILE;
-        const ax = toWorld(w.x);
-        const ay = toWorld(w.y);
-        const bx = toWorld(w.tx);
-        const by = toWorld(w.ty);
-        const pts = [{ x: ax + nx, y: ay + ny }, { x: bx + nx, y: by + ny }, { x: bx - nx, y: by - ny }, { x: ax - nx, y: ay - ny }];
-        g.fillStyle(ABYSS_VIEW.charge, 0.15 + t * 0.3).fillPoints(pts, true);
-        g.lineStyle(2, ABYSS_VIEW.charge, 0.9).strokePoints(pts, true);
-        continue;
-      }
-      if (w.square) {
-        const half = (w.size / 2) * TILE;
-        g.lineStyle(3, ABYSS_VIEW.lava, 0.9).strokeRect(toWorld(w.x) - half, toWorld(w.y) - half, half * 2, half * 2);
-        g.fillStyle(ABYSS_VIEW.lava, 0.15 + t * 0.3).fillRect(toWorld(w.x) - half * t, toWorld(w.y) - half * t, half * 2 * t, half * 2 * t);
-        continue;
-      }
-      const r = w.radius * TILE;
-      const c = w.color ?? ABYSS_VIEW.telegraph;
-      g.lineStyle(3, c, 0.9).strokeCircle(toWorld(w.x), toWorld(w.y), r);
-      g.fillStyle(c, 0.18 + t * 0.25).fillCircle(toWorld(w.x), toWorld(w.y), r * t);
-    }
+    for (const w of this.warnings) drawWarning(g, w);
   }
 }
 

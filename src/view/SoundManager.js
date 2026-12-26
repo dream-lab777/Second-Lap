@@ -186,6 +186,30 @@ const RECIPES = {
     s.hiss(t, { ms: 220, freq: 420, slide: 120, gain: 0.32 });
     s.tone(t + 0.12, { freq: 196, slide: 98, ms: 300, type: 'sawtooth', gain: 0.06 });
   } },
+  // ── 6G 보스 패턴 ──
+  // 포효: 낮게 갈라지며 솟았다 가라앉는 울음
+  roar: { ms: 900, make: (s, t) => {
+    s.tone(t, { freq: 70, slide: 150, ms: 320, type: 'sawtooth', gain: 0.26, attack: 0.05 });
+    s.tone(t + 0.28, { freq: 150, slide: 42, ms: 560, type: 'sawtooth', gain: 0.26 });
+    s.tone(t + 0.05, { freq: 103, slide: 50, ms: 760, type: 'square', gain: 0.07 });
+    s.hiss(t, { ms: 820, filter: 'bandpass', freq: 420, slide: 180, q: 1.2, gain: 0.4 });
+  } },
+  // 레이저: 쨍하게 내려꽂히는 톱니음
+  laser: { ms: 300, make: (s, t) => {
+    s.tone(t, { freq: 2100, slide: 260, ms: 260, type: 'sawtooth', gain: 0.09 });
+    s.hiss(t, { ms: 240, filter: 'highpass', freq: 2600, slide: 900, gain: 0.16 });
+  } },
+  // 서리 폭발: 얼음이 갈라지는 고음 두 겹
+  frost: { ms: 420, make: (s, t) => {
+    s.hiss(t, { ms: 340, filter: 'highpass', freq: 4200, slide: 1500, gain: 0.26 });
+    s.tone(t, { freq: 1500, slide: 700, ms: 320, type: 'triangle', gain: 0.1 });
+    s.tone(t, { freq: 120, slide: 50, ms: 260, gain: 0.28 });
+  } },
+  // 중력 흡인: 1초 동안 빨려 드는 낮은 상승음
+  gravity: { ms: 1000, make: (s, t) => {
+    s.tone(t, { freq: 48, slide: 210, ms: 980, type: 'sawtooth', gain: 0.13, attack: 0.1 });
+    s.hiss(t, { ms: 980, filter: 'bandpass', freq: 200, slide: 1500, q: 1.5, gain: 0.24 });
+  } },
   // ── 보스 토벌전 (MVP 4.5C) ──
   // 페이즈: 보스가 움찔하며 파편이 쏟아지는 낮은 울림과 반짝이
   bossPhase: { ms: 700, make: (s, t) => {
