@@ -15,7 +15,7 @@ import { SAVE_SLOTS } from '../data/balance.js';
 import { calcUnitStats } from '../core/statCalculator.js';
 import {
   recipeOf, findItem, equippedAt, canAfford, enhanceChance, greatChance, enhanceCost, dismantleRefund,
-  itemVfxTier, itemMods, buildEquipment, hintUnlocked, canEquip,
+  itemVfxTier, itemMods, formatRuneEffect, runeScale, buildEquipment, hintUnlocked, canEquip,
 } from '../core/forgeLogic.js';
 import {
   socketRune, extractRune, dismantleItem, equipItem, unequipItem,
@@ -77,7 +77,7 @@ const itemName = (item) => `${recipeOf(item).name}${item.level ? ` +${item.level
 /** 강화 단계 막대: 한눈에 +몇인지 */
 const levelPips = (item) => `<span class="lv-pips" title="강화 ${item.level}/${ENHANCE.maxLevel}">${Array.from({ length: ENHANCE.maxLevel }, (_, i) => `<i class="${i < item.level ? 'on' : ''}"></i>`).join('')}</span>`;
 /** 소켓 그림: 박힌 룬은 채운 보석, 빈 소켓은 빈 테두리 */
-const socketGems = (item) => (item.sockets ? `<span class="socket-gems">${item.sockets.map((r) => (r ? `<i class="on" title="${MATERIALS[r].name}: ${RUNES[r].desc}">${MATERIALS[r].name[0]}</i>` : '<i title="빈 소켓"></i>')).join('')}</span>` : '');
+const socketGems = (item) => (item.sockets ? `<span class="socket-gems">${item.sockets.map((r) => (r ? `<i class="on" title="${MATERIALS[r].name}: ${formatRuneEffect(r, item.level)}">${MATERIALS[r].name[0]}</i>` : '<i title="빈 소켓"></i>')).join('')}</span>` : '');
 /** 탭 머리의 그림 배너 */
 const banner = (key, title, sub, extra = '') => `<header class="banner" style="--bg:${uiCss(key)}"><div><h2>${title}</h2><p>${sub}</p></div>${extra}</header>`;
 const socketText = (item) => (item.sockets ? item.sockets.map((r) => (r ? MATERIALS[r].name.replace(' 룬', '') : '○')).join(' · ') : '');
@@ -347,12 +347,12 @@ export class LobbyView {
     const tier = itemVfxTier(item);
     const sockets = item.sockets ? item.sockets.map((runeId, i) => {
       if (runeId) {
-        return `<li class="filled"><b>${i + 1}. ${MATERIALS[runeId].name}</b><small>${RUNES[runeId].desc}</small>
+        return `<li class="filled"><b>${i + 1}. ${MATERIALS[runeId].name}</b><small>${formatRuneEffect(runeId, item.level)}</small>${maxed ? '' : `<small class="rune-next">강화 +${item.level + 1} ▶ ${formatRuneEffect(runeId, item.level + 1)}</small>`}
           <button type="button" data-action="extract" data-item="${item.id}" data-index="${i}" ${canAfford(materials, RUNE_EXTRACT_COST) ? '' : 'disabled'}>추출 (추출석 1)</button></li>`;
       }
       const owned = Object.keys(RUNES).filter((r) => (materials[r] ?? 0) > 0);
       return `<li><b>${i + 1}. 빈 소켓</b>${owned.length
-        ? `<span class="rune-picks">${owned.map((r) => `<button type="button" data-action="socket" data-item="${item.id}" data-index="${i}" data-rune="${r}" title="${RUNES[r].desc}">${MATERIALS[r].name} ${materials[r]}</button>`).join('')}</span>`
+        ? `<span class="rune-picks">${owned.map((r) => `<button type="button" data-action="socket" data-item="${item.id}" data-index="${i}" data-rune="${r}" title="${formatRuneEffect(r, item.level)}">${MATERIALS[r].name} ${materials[r]}</button>`).join('')}</span>`
         : '<small>박을 룬이 없습니다</small>'}</li>`;
     }).join('') : '';
     return `<section class="card item-detail">
@@ -364,7 +364,8 @@ export class LobbyView {
       ${maxed ? '<p class="gold">최대 강화</p>' : `<p>성공률 <b>${pct(enhanceChance(item))}</b>${item.failBonus ? ` <small>(실패 보정 +${pct(item.failBonus)}p)</small>` : ''} · 대성공(+2) ${pct(greatChance(item))} · 실패해도 부서지지 않음</p>
         <p class="cost">${costText(cost, materials)}</p>
         <button type="button" class="primary" data-action="enhance" data-item="${item.id}" ${canAfford(materials, cost) ? '' : 'disabled'}>강화 +${item.level} → +${item.level + 1}</button>`}
-      ${item.sockets ? `<h3>룬 소켓 <small>빈 소켓에 박기 무료 · 꺼내기는 룬 추출석 1개 (보유 ${materials.runeExtractor ?? 0})</small></h3><ul class="sockets">${sockets}</ul>` : ''}
+      ${item.sockets ? `<h3>룬 소켓 <small>빈 소켓에 박기 무료 · 꺼내기는 룬 추출석 1개 (보유 ${materials.runeExtractor ?? 0})</small></h3>
+        <p class="muted">강화 1단계마다 룬 효과 +${pct(ENHANCE.runePerLevel)} · 지금 +${item.level} <b class="gold">룬 효과 ×${runeScale(item.level).toFixed(2)}</b></p><ul class="sockets">${sockets}</ul>` : ''}
       <h3>분해</h3>
       <p class="muted">돌려받는 재료: ${refundText(dismantleRefund(item))}</p>
       <button type="button" class="danger-btn" data-action="dismantle" data-item="${item.id}">분해</button>

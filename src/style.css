@@ -608,7 +608,6 @@ body.in-abyss #top, body.in-abyss #hud, body.in-abyss #loot-hud, body.in-abyss #
 .ab-map { width: min(420px, 94vw); }
 .ab-map-scroll { height: min(60vh, 520px); overflow: auto; border: 2px solid var(--a-line); background: #0b0a0e; cursor: grab; touch-action: none; }
 .ab-map canvas { display: block; margin: 0 auto; image-rendering: pixelated; }
-.skill-sum { margin: 6px 0 0; padding-left: 18px; }
 
 /* 스킬 보드·스탯 (로비와 HUD 공용) */
 .stat-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
@@ -768,6 +767,18 @@ span.pet-icon.unknown { display: grid; place-items: center; border: 2px dashed #
 .sb-detail.rare { border-color: #9b6bff; }
 .sb-detail p { margin: 2px 0 0; }
 .sb-detail-btns { display: flex; gap: 6px; }
+.sb-effect { color: #fff4d8; }
+.sb-detail .sb-bonus { display: inline-block; padding: 2px 6px; border: 1px solid #a07a3a; background: #2a2012; color: #ffd23f; font-size: 12px; }
+.sb-next { margin-top: 6px; }
+.sb-next small, .sb-sum small { color: #a39ab3; }
+.sb-next ul, .sb-sum ul { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 2px 0 0; padding: 0; list-style: none; font-size: 12px; }
+.sb .up { color: #7dff9a; }
+.sb-sum { display: grid; gap: 6px; }
+.sb-sum-row { padding: 6px 10px; border-left: 3px solid var(--q2); background: #17131f; font-size: 13px; }
+.sb-sum-row.e { border-color: var(--e1); }
+.sb-sum .sb-inert { margin: 4px 0 0; color: #ffb37a; }
+.sb .sb-flash { animation: sb-flash-num 0.7s ease-out; }
+.sockets .rune-next { color: #7dff9a; }
 .sb-bag-title { margin: 0; font-size: 13px; }
 .sb-bag { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; padding: 6px; min-height: 60px; border: 2px dashed #3d3450; background: #100d15; }
 .sb.from-socket .sb-bag { border-color: #6f6684; }
@@ -815,9 +826,10 @@ span.pet-icon.unknown { display: grid; place-items: center; border: 2px dashed #
 
 @keyframes sb-flow { from { background-position: 0 0; } to { background-position: 200% 0; } }
 @keyframes sb-flash { 0%, 30% { filter: brightness(3); box-shadow: 0 0 22px #fff, 0 0 30px #ffd23f; } 100% { filter: none; } }
+@keyframes sb-flash-num { 0%, 25% { color: #fff; background: #3f8f55; text-shadow: 0 0 8px #7dff9a; } 100% { background: transparent; text-shadow: none; } }
 @keyframes sb-awaken { 0% { transform: scale(1.25); box-shadow: 0 0 24px #ffd23f; } 100% { transform: none; } }
 @keyframes sb-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-5px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
-@media (prefers-reduced-motion: reduce) { .sb-link.q, .sb-link.e { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sb-link.q, .sb-link.e, .sb .sb-flash { animation: none; } }
 
 /* ── 6B 모바일 멀티터치: 조작 영역은 브라우저 스크롤·확대·길게 누르기 메뉴·글자 선택을 끈다 ── */
 #game, #game canvas,

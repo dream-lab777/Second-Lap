@@ -8,7 +8,7 @@ import { WEAPONS } from '../../src/data/weapons.js';
 import { STAGES, DEFAULT_STAGE } from '../../src/data/stages.js';
 import {
   defaultForge, cleanForge, applyForgeCommand, enhanceChance, enhanceCost, dismantleRefund,
-  itemVfxTier, itemMods, buildEquipment, hintUnlocked, findItem,
+  itemVfxTier, itemMods, runeMods, formatRuneEffect, buildEquipment, hintUnlocked, findItem,
 } from '../../src/core/forgeLogic.js';
 import {
   craftItem, enhanceItem, socketRune, extractRune, dismantleItem, equipItem, unequipItem,
@@ -166,7 +166,7 @@ describe('강화', () => {
     expect(enhanceCost({ ...normal, recipe: BOSS })).toEqual({ obsidian: 2, miteJaw: 1 });
   });
 
-  it('강화 1단계마다 장비 기본 스탯이 15% 커진다 (룬은 그대로)', () => {
+  it('강화 1단계마다 장비 기본 스탯이 15% 커진다', () => {
     const base = itemMods({ recipe: NORMAL, level: 0, sockets: [], spent: {} });
     const plus2 = itemMods({ recipe: NORMAL, level: 2, sockets: [], spent: {} });
     expect(plus2.hpPctAdd).toBeCloseTo(base.hpPctAdd * 1.3);
@@ -200,6 +200,29 @@ describe('룬 장착과 추출', () => {
     const plain = itemMods({ recipe: NORMAL, level: 0, sockets: [null], spent: {} });
     const withRune = itemMods({ recipe: NORMAL, level: 0, sockets: ['runeStone', 'runeStone'], spent: {} });
     expect(withRune.blockDamageMul / (plain.blockDamageMul ?? 1)).toBeCloseTo(1.12 ** 2);
+  });
+
+  it('무기 강화 1단계마다 룬 효과가 5%씩 커진다 (+10이면 1.5배)', () => {
+    expect(runeMods('runeStone', 0)).toEqual(RUNES.runeStone.mods);
+    expect(runeMods('runeStone', 10).blockDamageMul).toBeCloseTo(1.18);
+    expect(runeMods('runeIron', 10)).toEqual({ hpPctAdd: expect.closeTo(0.18), damageTakenMul: expect.closeTo(0.925) });
+    expect(runeMods('runeFang', 5).healOnKillAdd).toBeCloseTo(5);
+    for (const level of [0, 4, 10]) {
+      const plain = itemMods({ recipe: NORMAL, level, sockets: [null], spent: {} });
+      const runed = itemMods({ recipe: NORMAL, level, sockets: ['runeStone', 'runeAbyss'], spent: {} });
+      expect(runed.blockDamageMul / (plain.blockDamageMul ?? 1)).toBeCloseTo(1 + 0.12 * (1 + 0.05 * level));
+      expect(runed.bossHitPctAdd - (plain.bossHitPctAdd ?? 0)).toBeCloseTo(0.15 * (1 + 0.05 * level));
+    }
+  });
+
+  it('룬 설명은 +0에서 기본 문장과 같고, 강화할 때마다 실제 수치로 바뀐다', () => {
+    for (const id of Object.keys(RUNES)) {
+      expect(formatRuneEffect(id, 0)).toBe(RUNES[id].desc);
+      const texts = Array.from({ length: 11 }, (_, level) => formatRuneEffect(id, level));
+      expect(new Set(texts).size).toBe(11);
+    }
+    expect(formatRuneEffect('runeStone', 10)).toBe('블록 피해 +18%');
+    expect(formatRuneEffect('runeIron', 10)).toBe('최대 체력 +18%, 받는 피해 7.5% 감소');
   });
 });
 

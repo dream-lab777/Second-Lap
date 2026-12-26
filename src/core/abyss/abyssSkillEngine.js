@@ -87,15 +87,37 @@ export function findRuneword(activeId, supportIds) {
 }
 
 /**
- * mods 하나를 누적 보정에 더한다. 이름이 Mul이면 곱(power만큼 강해짐), Add면 더하고,
- * 그 밖의 이름(echo, 6A 기능 값)은 큰 값을 쓴다
+ * mods 하나를 누적 보정에 더한다. 이름이 Mul이면 곱, Add면 더하고,
+ * 그 밖의 이름(echo, 6A 기능 값)은 큰 값을 쓴다 (둔화 pullSlow는 작을수록 세므로 작은 값)
  */
-function applyMods(acc, mods, power = 1) {
+function applyMods(acc, mods) {
   for (const [key, value] of Object.entries(mods)) {
-    if (key.endsWith('Mul')) acc[key] = (acc[key] ?? 1) * (1 + (value - 1) * power);
+    if (key.endsWith('Mul')) acc[key] = (acc[key] ?? 1) * value;
     else if (key.endsWith('Add')) acc[key] = (acc[key] ?? 0) + value;
+    else if (key === 'pullSlow') acc[key] = Math.min(acc[key] ?? 1, value);
     else acc[key] = Math.max(acc[key] ?? 0, value);
   }
+}
+
+/** 액티브 젬 레벨의 피해·채굴 배율 */
+const activeLevelMul = (level) => 1 + ABYSS_GEM_LEVEL.activeDamagePerLevel * (level - 1);
+/** linkDamage 보조 룬이 이 레벨에서 더하는 링크 스킬 피해 (0.15 = +15%) */
+const linkBonus = (level) => ABYSS_SKILL_LIMITS.flagSupportDamagePerLevel * (level - 1);
+
+/**
+ * 보조 룬이 이 레벨에서 실제로 주는 mods. 스킬 계산과 설명 문장이 모두 이 값을 쓴다
+ * 배율(1이 기준인 값)은 1에서 벌어진 만큼, 나머지 grow 값은 값 자체가 레벨마다 +10%
+ */
+export function supportMods(gemId, level = 1) {
+  const sd = ABYSS_GEMS[gemId];
+  const power = 1 + ABYSS_GEM_LEVEL.supportPowerPerLevel * (level - 1);
+  const out = {};
+  for (const [key, value] of Object.entries(sd.mods)) {
+    if (key.endsWith('Mul') || (key === 'pullSlow' && sd.grow?.includes(key))) out[key] = 1 + (value - 1) * power;
+    else out[key] = sd.grow?.includes(key) ? value * power : value;
+  }
+  if (sd.linkDamage) out.damageMul = (out.damageMul ?? 1) * (1 + linkBonus(level));
+  return out;
 }
 
 const tagMatch = (passiveTags, skillTags) => passiveTags.includes('*') || passiveTags.some((t) => skillTags.includes(t));
@@ -107,9 +129,6 @@ export function supportApplies(supportId, activeId) {
   if (!sd?.appliesTo || !ad) return !!ad;
   return tagMatch(sd.appliesTo, ad.tags);
 }
-
-/** 6A 보조 룬 중 Mul·Add 없이 기능 값만 가진 것: 레벨 효과는 링크 스킬 피해로 준다 */
-const isFlagSupport = (sd) => !!sd.since && !Object.keys(sd.mods).some((k) => k.endsWith('Mul') || k.endsWith('Add'));
 
 /**
  * 링크 하나를 실제 스킬 수치로 바꾼다
@@ -123,13 +142,11 @@ export function buildSkill(link, classDef, stats) {
   const acc = {};
   const inert = []; // 이 링크에서 효과가 없는 보조 룬 uid (룬워드 조합에는 센다)
   for (const s of link.supports) {
-    const sd = ABYSS_GEMS[s.id];
     if (!supportApplies(s.id, def.id)) {
       inert.push(s.uid);
       continue;
     }
-    applyMods(acc, sd.mods, 1 + ABYSS_GEM_LEVEL.supportPowerPerLevel * (s.level - 1));
-    if (isFlagSupport(sd)) applyMods(acc, { damageMul: 1 + ABYSS_SKILL_LIMITS.flagSupportDamagePerLevel * (s.level - 1) });
+    applyMods(acc, supportMods(s.id, s.level));
   }
   const runeword = findRuneword(def.id, link.supports.map((s) => s.id));
   if (runeword) applyMods(acc, runeword.mods);
@@ -141,7 +158,8 @@ export function buildSkill(link, classDef, stats) {
     applyMods(acc, mods);
   }
   // 젬 레벨과 심연 장비 접사 '스킬 피해'(5B)
-  const levelMul = 1 + ABYSS_GEM_LEVEL.activeDamagePerLevel * (link.active.level - 1);
+  const levelMul = activeLevelMul(link.active.level);
+  const chainAdd = Math.floor((acc.chainAdd ?? 0) + 1e-9); // 튕김 횟수는 정수
   const gearMul = stats.skillDamageMul ?? 1;
   const radiusMul = acc.radiusMul ?? 1;
   const L = ABYSS_SKILL_LIMITS;
@@ -162,7 +180,8 @@ export function buildSkill(link, classDef, stats) {
     projectiles: (def.projectiles ?? 1) + (acc.projectilesAdd ?? 0),
     pierce: def.pierce ?? 0,
     explodeRadius: ((def.explodeRadius ?? 0) + (acc.explodeRadiusAdd ?? 0)) * (def.explodeRadius ? radiusMul : 1),
-    chain: acc.chainAdd ?? 0,
+    chain: chainAdd,
+    chainPower: acc.chainPower ?? 1, // 튕긴 타격 위력 배율 (연쇄 튕김 레벨)
     echo: acc.echo ?? 0,
     hits: (def.hits ?? 1) + (acc.hitsAdd ?? 0),
     hitGapMs: def.hitGapMs ?? 0,
@@ -181,7 +200,7 @@ export function buildSkill(link, classDef, stats) {
     knockback: acc.knockback ?? 0,
     // 점멸 난타: 연쇄 수(1회 시전당 상한), 연쇄 간격
     chains: def.shape === 'flicker' ? Math.min(L.maxFlickerChain, (def.chains ?? 0) + (acc.flickerChainAdd ?? 0))
-      : def.shape === 'lightning' ? (def.chains ?? 0) + (acc.chainAdd ?? 0) : 0,
+      : def.shape === 'lightning' ? (def.chains ?? 0) + chainAdd : 0,
     chainGapMs: def.chainGapMs ?? 0,
     hopRange: def.hopRange ?? 0,
     lunge: def.shape !== 'flicker' ? acc.lunge ?? 0 : 0,
@@ -219,4 +238,90 @@ export function buildSkill(link, classDef, stats) {
 export function buildSkills(sockets, gems, classDef, stats) {
   const links = resolveLinks(sockets, gems);
   return { q: buildSkill(links.q, classDef, stats), e: buildSkill(links.e, classDef, stats), links };
+}
+
+// ── 레벨을 반영한 설명과 미리보기 (화면 글, 순수 함수) ──────────────
+
+const num = (v, d = 1) => String(Math.round(v * 10 ** d) / 10 ** d);
+const pct = (v) => `${num(v * 100)}%`;
+
+/**
+ * 젬 설명 조각
+ * @returns {{ main: string, bonus: string }} main: 현재 레벨의 실제 수치 문장, bonus: 링크 피해 보너스 (없으면 '')
+ */
+export function gemEffectParts(gemId, level = 1) {
+  const def = ABYSS_GEMS[gemId];
+  if (def.kind === 'active') {
+    const k = activeLevelMul(level);
+    return { main: `공격 ×${Math.round(def.damage * k * 100)}% · 채굴 ×${Math.round(def.blockDamage * k * 100)}%`, bonus: '' };
+  }
+  const main = def.text ? def.text(supportMods(gemId, level)) : def.desc;
+  if (!def.linkDamage) return { main, bonus: '' };
+  const per = `링크 스킬 피해 +${pct(ABYSS_SKILL_LIMITS.flagSupportDamagePerLevel)}/Lv`;
+  return { main, bonus: level > 1 ? `${per} · Lv.${level} 추가 효과: 링크 피해 +${pct(linkBonus(level))}` : `${per} (Lv.2부터)` };
+}
+
+/** 젬 설명 한 줄: 'Lv.3: 공격 ×273% · 채굴 ×322%' */
+export function formatGemEffect(gemId, level = 1) {
+  const { main, bonus } = gemEffectParts(gemId, level);
+  return `Lv.${level}: ${main}${bonus ? ` · ${bonus}` : ''}`;
+}
+
+/** 미리보기 줄 이름과 값 쓰는 법 (보조 룬 mods 이름 기준) */
+const MOD_ROWS = {
+  blockMul: ['타일 피해', (v) => `+${pct(v - 1)}`],
+  radiusMul: ['범위', (v) => `+${pct(v - 1)}`],
+  cooldownMul: ['재사용 대기', (v) => `-${pct(1 - v)}`],
+  explodeRadiusAdd: ['폭발 반경', (v) => `${num(v)}칸`],
+  chainAdd: ['튕김 횟수', (v) => `${Math.floor(v + 1e-9)}번`],
+  chainPower: ['튕긴 타격 위력', (v) => `×${num(v, 2)}`],
+  echo: ['메아리 위력', pct],
+  pullRadius: ['끌어당김 반경', (v) => `${num(v)}칸`],
+  pullSlow: ['둔화', (v) => pct(1 - v)],
+  shatterDamage: ['파쇄 피해', pct],
+  shatterMine: ['파쇄 채굴', pct],
+  summonDurationMul: ['지속 시간', (v) => `+${pct(v - 1)}`],
+  damageMul: ['링크 피해', (v) => `+${pct(v - 1)}`],
+};
+
+/** 레벨업하면 바뀌는 수치 [{ label, from, to }]. 최대 레벨이면 빈 목록 */
+export function gemLevelPreview(gemId, level) {
+  if (level >= ABYSS_GEM_LEVEL.max) return [];
+  const def = ABYSS_GEMS[gemId];
+  if (def.kind === 'active') {
+    const row = (label, base) => ({
+      label, from: `×${Math.round(base * activeLevelMul(level) * 100)}%`, to: `×${Math.round(base * activeLevelMul(level + 1) * 100)}%`,
+    });
+    return [row('공격', def.damage), row('채굴', def.blockDamage)];
+  }
+  const now = supportMods(gemId, level);
+  const next = supportMods(gemId, level + 1);
+  return Object.keys(now).filter((key) => MOD_ROWS[key])
+    .map((key) => ({ label: MOD_ROWS[key][0], from: MOD_ROWS[key][1](now[key]), to: MOD_ROWS[key][1](next[key]) }))
+    .filter((r) => r.from !== r.to);
+}
+
+/**
+ * Q/E 최종 수치 요약 [{ label, text }]. 그 모양의 스킬이 실제로 쓰는 값만 넣는다
+ * @param cooldownMul 스킬 밖의 재사용 대기 배율 (서리 정령 동행)
+ */
+export function skillSummary(skill, { cooldownMul = 1 } = {}) {
+  const shot = skill.shape === 'projectile' || skill.shape === 'throw';
+  const rows = [
+    ['피해', num(skill.damage)],
+    ['채굴', num(skill.blockDamage)],
+    ['쿨타임', `${num((skill.cooldownMs * cooldownMul) / 1000, 2)}초`],
+    ['타격', skill.hits > 1 ? `${skill.hits}번` : null],
+    ['투사체', (shot || skill.shape === 'meteor' || skill.shape === 'lightning') && skill.projectiles > 1 ? `${skill.projectiles}개` : null],
+    ['소환', skill.count ? `${skill.count}개 · ${num(skill.durationMs / 1000)}초` : null],
+    ['범위', skill.shape === 'cone' ? `${num(skill.range, 2)}칸` : skill.radius || skill.orbitRadius ? `${num(skill.radius || skill.orbitRadius, 2)}칸` : null],
+    ['폭발', (shot || skill.shape === 'meteor') && skill.explodeRadius ? `${num(skill.explodeRadius, 2)}칸` : null],
+    ['연쇄', skill.chains ? `${skill.chains}번` : null],
+    ['튕김', skill.chain && (shot || ['cone', 'circle', 'spin'].includes(skill.shape)) ? `${skill.chain}번` : null],
+    ['튕김 위력', skill.chain && skill.chainPower > 1 && (shot || ['cone', 'circle', 'spin', 'lightning'].includes(skill.shape)) ? `×${num(skill.chainPower, 2)}` : null],
+    ['메아리', skill.echo ? pct(skill.echo) : null],
+    ['흡인', skill.pull ? `${num(skill.pull.radius)}칸 · 둔화 ${pct(1 - skill.pull.slowMul)}` : null],
+    ['파쇄', skill.shatter ? `피해 ${pct(skill.shatter.damage)} · 채굴 ${pct(skill.shatter.mine)}` : null],
+  ];
+  return rows.filter(([, text]) => text != null).map(([label, text]) => ({ label, text }));
 }

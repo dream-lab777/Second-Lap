@@ -408,7 +408,7 @@ export function castLightning(state, skill, mul, angle) {
       points.push({ x: cur.x, y: cur.y });
       if (cur.monster) {
         hitSet.add(cur.monster);
-        state._hitMonster(cur.monster, dmg * (c ? 0.9 : 1), points[points.length - 2].x, points[points.length - 2].y, { element: skill.element, src: skill, shock: skill.shock });
+        state._hitMonster(cur.monster, dmg * (c ? 0.9 * skill.chainPower : 1), points[points.length - 2].x, points[points.length - 2].y, { element: skill.element, src: skill, shock: skill.shock });
       } else {
         tileSet.add(`${cur.x},${cur.y}`);
         state._hitTile(cur.x, cur.y, mine, skill);

@@ -20,7 +20,13 @@
 //       summonAdd·summonDurationMul, flickerChainAdd·flickerRadiusAdd·lunge, autoCast·autoCooldown, shatterRadius·shatterDamage·shatterMine
 // appliesTo: 이 태그가 있는 액티브에만 효과가 있다 ('*'나 없음이면 모두). 효과가 없어도 룬워드 조합에는 센다
 // rare: 희귀 보조 룬. 보스가 먼저 주고, 깊은 광맥에서도 드물게 나온다
+// 보조 룬 레벨 (수치는 abyssBalance.js의 ABYSS_GEM_LEVEL, 계산은 abyssSkillEngine.supportMods 한 곳)
+//   이름이 Mul인 값과 grow에 적은 값은 레벨마다 효과 +10%, linkDamage: true면 링크 스킬 피해 +5%/레벨
+//   text(m)은 레벨을 반영한 mods를 받아 설명 문장을 만든다. desc는 Lv.1 기준 짧은 설명
 // id는 세이브에 그대로 저장되므로 바꾸지 않는다
+const num = (v) => String(Math.round(v * 10) / 10);
+const pct = (v) => `${num(v * 100)}%`;
+
 export const ABYSS_GEMS = {
   heavyStrike: {
     id: 'heavyStrike', kind: 'active', name: '강타 채굴', tags: ['melee', 'area'],
@@ -47,10 +53,10 @@ export const ABYSS_GEMS = {
     element: 'physical', sound: 'hitSword',
   },
 
-  miningFocus: { id: 'miningFocus', kind: 'support', name: '채굴 특화', desc: '타일 피해 +80%', mods: { blockMul: 1.8 } },
-  widerArea: { id: 'widerArea', kind: 'support', name: '범위 확대', desc: '범위 +35%', mods: { radiusMul: 1.35 } },
-  quickCast: { id: 'quickCast', kind: 'support', name: '신속 시전', desc: '재사용 대기 -20%', mods: { cooldownMul: 0.8 } },
-  heavyPower: { id: 'heavyPower', kind: 'support', name: '강력한 위력', desc: '피해 +35%', mods: { damageMul: 1.35 } },
+  miningFocus: { id: 'miningFocus', kind: 'support', name: '채굴 특화', desc: '타일 피해 +80%', text: (m) => `타일 피해 +${pct(m.blockMul - 1)}`, mods: { blockMul: 1.8 } },
+  widerArea: { id: 'widerArea', kind: 'support', name: '범위 확대', desc: '범위 +35%', text: (m) => `범위 +${pct(m.radiusMul - 1)}`, mods: { radiusMul: 1.35 } },
+  quickCast: { id: 'quickCast', kind: 'support', name: '신속 시전', desc: '재사용 대기 -20%', text: (m) => `재사용 대기 -${pct(1 - m.cooldownMul)}`, mods: { cooldownMul: 0.8 } },
+  heavyPower: { id: 'heavyPower', kind: 'support', name: '강력한 위력', desc: '피해 +35%', text: (m) => `피해 +${pct(m.damageMul - 1)}`, mods: { damageMul: 1.35 } },
 
   // ── 6A 액티브 6종 ([무기] 4종은 장착 무기 도트를 쓴다) ──
   weaponClone: {
@@ -90,43 +96,48 @@ export const ABYSS_GEMS = {
     damage: 3.4, blockDamage: 3.8, cooldownMs: 6500, blockRadius: 0, element: 'fire', sound: 'meteor',
   },
 
-  multiProjectile: { id: 'multiProjectile', kind: 'support', rare: true, name: '다중 투사체', desc: '투사체 +2', mods: { projectilesAdd: 2 } },
-  blastWave: { id: 'blastWave', kind: 'support', rare: true, name: '광역 폭발', desc: '맞은 자리 1칸 폭발', mods: { explodeRadiusAdd: 1 } },
-  chainBounce: { id: 'chainBounce', kind: 'support', rare: true, name: '연쇄 튕김', desc: '가까운 적에게 2번 튕김', mods: { chainAdd: 2 } },
-  echo: { id: 'echo', kind: 'support', rare: true, name: '메아리', desc: '한 번 더 시전 (65% 위력)', mods: { echo: 0.65 } },
+  multiProjectile: { id: 'multiProjectile', kind: 'support', rare: true, name: '다중 투사체', desc: '투사체 +2', text: (m) => `투사체 +${m.projectilesAdd}`, linkDamage: true, mods: { projectilesAdd: 2 } },
+  blastWave: { id: 'blastWave', kind: 'support', rare: true, name: '광역 폭발', desc: '맞은 자리 1칸 폭발', text: (m) => `맞은 자리 ${num(m.explodeRadiusAdd)}칸 폭발`, grow: ['explodeRadiusAdd'], mods: { explodeRadiusAdd: 1 } },
+  chainBounce: { id: 'chainBounce', kind: 'support', rare: true, name: '연쇄 튕김', desc: '가까운 적에게 2번 튕김', text: (m) => `가까운 적에게 ${Math.floor(m.chainAdd + 1e-9)}번 튕김 (튕긴 타격 위력 ×${(Math.round(m.chainPower * 100) / 100)})`, grow: ['chainAdd', 'chainPower'], mods: { chainAdd: 2, chainPower: 1 } },
+  echo: { id: 'echo', kind: 'support', rare: true, name: '메아리', desc: '한 번 더 시전 (65% 위력)', text: (m) => `한 번 더 시전 (${pct(m.echo)} 위력)`, grow: ['echo'], mods: { echo: 0.65 } },
 
   // ── 6A 보조 룬 8종 (일반 2 · 희귀 6) ──
   novaCast: {
     id: 'novaCast', since: 6, kind: 'support', name: '노바 발사', appliesTo: ['projectile', 'chain'],
-    desc: '앞 대신 360° 6방향으로 방사 (피해 ×0.85, 다중 투사체와 합산)', mods: { nova: 6, novaDamage: 0.85 },
+    desc: '앞 대신 360° 6방향으로 방사 (피해 ×0.85, 다중 투사체와 합산)', linkDamage: true, mods: { nova: 6, novaDamage: 0.85 },
   },
   vortexPull: {
     id: 'vortexPull', since: 6, kind: 'support', name: '흡인 소용돌이', appliesTo: ['area', 'quake', 'summon'],
-    desc: '맞은 자리 3칸 안 몬스터를 가운데로 끌어당기고 1.5초 30% 둔화', mods: { pullRadius: 3, pullSlow: 0.7, pullSlowMs: 1500 },
+    desc: '맞은 자리 3칸 안 몬스터를 가운데로 끌어당기고 1.5초 30% 둔화',
+    text: (m) => `맞은 자리 ${num(m.pullRadius)}칸 안 몬스터를 가운데로 끌어당기고 ${num(m.pullSlowMs / 1000)}초 ${pct(1 - m.pullSlow)} 둔화`,
+    grow: ['pullRadius', 'pullSlow'], linkDamage: true, mods: { pullRadius: 3, pullSlow: 0.7, pullSlowMs: 1500 },
   },
   forkSplit: {
     id: 'forkSplit', since: 6, kind: 'support', rare: true, name: '분리', appliesTo: ['projectile'],
-    desc: '처음 맞히면 좌우 45°로 2갈래 분열 (분열탄 75%, 1발당 1번)', mods: { fork: 2, forkAngleDeg: 45, forkDamage: 0.75 },
+    desc: '처음 맞히면 좌우 45°로 2갈래 분열 (분열탄 75%, 1발당 1번)', linkDamage: true, mods: { fork: 2, forkAngleDeg: 45, forkDamage: 0.75 },
   },
   returnBoomerang: {
     id: 'returnBoomerang', since: 6, kind: 'support', rare: true, name: '귀환', appliesTo: ['projectile'],
-    desc: '끝이나 벽에 닿으면 영웅에게 돌아오며 한 번 더 친다 (80%)', mods: { boomerang: 0.8 },
+    desc: '끝이나 벽에 닿으면 영웅에게 돌아오며 한 번 더 친다 (80%)', linkDamage: true, mods: { boomerang: 0.8 },
   },
   extraSummon: {
     id: 'extraSummon', since: 6, kind: 'support', rare: true, name: '추가 소환', appliesTo: ['summon'],
-    desc: '분신·톱날 +2개, 지속 시간 +25%', mods: { summonAdd: 2, summonDurationMul: 1.25 },
+    desc: '분신·톱날 +2개, 지속 시간 +25%',
+    text: (m) => `분신·톱날 +${m.summonAdd}개, 지속 시간 +${pct(m.summonDurationMul - 1)}`, linkDamage: true, mods: { summonAdd: 2, summonDurationMul: 1.25 },
   },
   chainHop: {
     id: 'chainHop', since: 6, kind: 'support', rare: true, name: '연쇄 도약', appliesTo: ['movement', 'melee'],
-    desc: '점멸 난타 연쇄 +4회, 찾는 반경 +2칸. 다른 근접 스킬은 2칸 앞으로 돌진하며 시전', mods: { flickerChainAdd: 4, flickerRadiusAdd: 2, lunge: 2 },
+    desc: '점멸 난타 연쇄 +4회, 찾는 반경 +2칸. 다른 근접 스킬은 2칸 앞으로 돌진하며 시전', linkDamage: true, mods: { flickerChainAdd: 4, flickerRadiusAdd: 2, lunge: 2 },
   },
   autoTrigger: {
     id: 'autoTrigger', since: 6, kind: 'support', rare: true, name: '자동 영창', appliesTo: ['*'],
-    desc: '연결된 스킬을 재사용 대기마다 저절로 시전 (대기 ×1.15). 상점·지도·창이 열리면 멈춘다', mods: { autoCast: 1, autoCooldown: 1.15 },
+    desc: '연결된 스킬을 재사용 대기마다 저절로 시전 (대기 ×1.15). 상점·지도·창이 열리면 멈춘다', linkDamage: true, mods: { autoCast: 1, autoCooldown: 1.15 },
   },
   shatterBlast: {
     id: 'shatterBlast', since: 6, kind: 'support', rare: true, name: '파쇄 충격', appliesTo: ['*'],
-    desc: '적이나 암반을 한 방에 쓰러뜨리면 둘레 1.5칸 연쇄 폭발 (피해 90% · 채굴 80%)', mods: { shatterRadius: 1.5, shatterDamage: 0.9, shatterMine: 0.8 },
+    desc: '적이나 암반을 한 방에 쓰러뜨리면 둘레 1.5칸 연쇄 폭발 (피해 90% · 채굴 80%)',
+    text: (m) => `적이나 암반을 한 방에 쓰러뜨리면 둘레 ${num(m.shatterRadius)}칸 연쇄 폭발 (피해 ${pct(m.shatterDamage)} · 채굴 ${pct(m.shatterMine)})`,
+    grow: ['shatterDamage', 'shatterMine'], linkDamage: true, mods: { shatterRadius: 1.5, shatterDamage: 0.9, shatterMine: 0.8 },
   },
 };
 
@@ -166,7 +177,7 @@ export const SKILL_BOARD = { sockets: 6, half: 3, maxActives: 2, echoDelayMs: 30
  */
 export const ABYSS_SKILL_LIMITS = {
   maxHeroProjectiles: 48, maxSummons: 8, maxFlickerChain: 12, autoCastAfterWarpMs: 1200,
-  // 새 보조 룬(레벨 효과가 숫자로 안 드러나는 것)은 레벨마다 링크 스킬 피해 +5%
+  // linkDamage 보조 룬(개수·기능이라 레벨 효과가 숫자로 안 드러나는 것)은 레벨마다 링크 스킬 피해 +5%
   flagSupportDamagePerLevel: 0.05,
 };
 

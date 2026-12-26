@@ -976,7 +976,7 @@ export class AbyssState {
     if (skill.shape === 'cone') {
       const half = (skill.arc * Math.PI) / 360;
       const inCone = (x, y, extra = 0) => len(x - h.x, y - h.y) <= skill.range + extra && (len(x - h.x, y - h.y) < 0.5 || angleDiff(Math.atan2(y - h.y, x - h.x), angle) <= half);
-      for (const m of [...this.monsters]) if (inCone(m.x, m.y, m.radius)) this._hitWithChain(m, dmg, hit, skill.chain);
+      for (const m of [...this.monsters]) if (inCone(m.x, m.y, m.radius)) this._hitWithChain(m, dmg, hit, skill.chain, skill.chainPower);
       this._hitTilesWhere(h.x, h.y, skill.range + skill.blockRadius, (x, y) => inCone(x, y, skill.blockRadius), mine, skill);
       if (skill.beamLength) this._beam(angle, skill, mine, dmg);
       if (skill.pull) pullAround(this, h.x + Math.cos(angle) * skill.range * 0.5, h.y + Math.sin(angle) * skill.range * 0.5, skill.pull);
@@ -987,7 +987,7 @@ export class AbyssState {
     for (let i = 0; i < hits; i++) {
       const run = () => {
         for (const m of [...this.monsters]) {
-          if (len(m.x - h.x, m.y - h.y) <= skill.radius + m.radius) this._hitWithChain(m, dmg, hit, skill.chain);
+          if (len(m.x - h.x, m.y - h.y) <= skill.radius + m.radius) this._hitWithChain(m, dmg, hit, skill.chain, skill.chainPower);
         }
         this._hitTilesWhere(h.x, h.y, skill.radius + skill.blockRadius, () => true, mine, skill);
         if (i > 0) this.events.push({ type: 'spinHit', x: h.x, y: h.y, radius: skill.radius, element: skill.element });
@@ -1056,8 +1056,8 @@ export class AbyssState {
     }
   }
 
-  /** 맞히고 연쇄 튕김. 이미 맞은 적은 건너뛴다 */
-  _hitWithChain(first, dmg, hit, chain) {
+  /** 맞히고 연쇄 튕김 (튕긴 피해 80% × power). 이미 맞은 적은 건너뛴다 */
+  _hitWithChain(first, dmg, hit, chain, power = 1) {
     const hitSet = new Set([first]);
     this._hitMonster(first, dmg, this.hero.x, this.hero.y, hit);
     let from = first;
@@ -1068,7 +1068,7 @@ export class AbyssState {
       if (!next) break;
       hitSet.add(next);
       this.events.push({ type: 'chain', fromX: from.x, fromY: from.y, x: next.x, y: next.y, element: hit.element });
-      this._hitMonster(next, dmg * 0.8, from.x, from.y, hit);
+      this._hitMonster(next, dmg * 0.8 * power, from.x, from.y, hit);
       from = next;
     }
   }
@@ -1232,7 +1232,7 @@ export class AbyssState {
     for (const m of this.monsters) {
       if (p.hitSet.has(m) || len(m.x - p.x, m.y - p.y) > m.radius + p.radius) continue;
       p.hitSet.add(m);
-      this._hitWithChain(m, p.damage, { element: p.element, slow: p.slow, src: p.src }, p.chain);
+      this._hitWithChain(m, p.damage, { element: p.element, slow: p.slow, src: p.src }, p.chain, p.src?.chainPower);
       if (p.fork > 0 && !p.forked && !returning) this._forkProjectile(p, m);
       if (p.pierce > 0) {
         p.pierce -= 1;

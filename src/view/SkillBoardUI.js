@@ -3,8 +3,11 @@
 // 드래그는 HTML5 drag 대신 Pointer Events로 만들어 마우스와 터치가 똑같이 동작한다
 import { ABYSS_GEMS, SKILL_BOARD, SKILL_RUNEWORDS, SKILL_TAG_NAMES } from '../data/abyssSkills.js';
 import { ABYSS_GEM_LEVEL } from '../data/abyssBalance.js';
-import { resolveLinks, findRuneword } from '../core/abyss/abyssSkillEngine.js';
-import { gemLevelCost } from '../core/abyss/abyssProfile.js';
+import {
+  resolveLinks, findRuneword, buildSkills, skillSummary, supportApplies, gemEffectParts, gemLevelPreview,
+} from '../core/abyss/abyssSkillEngine.js';
+import { ABYSS_CLASSES } from '../data/abyssClasses.js';
+import { gemLevelCost, heroStats } from '../core/abyss/abyssProfile.js';
 import { ABYSS_VIEW } from './theme.js';
 import { elementBadge } from './elementBadge.js';
 import { skillElement, abyssWeaponElement } from '../core/elementEffects.js';
@@ -38,14 +41,16 @@ export class SkillBoardUI {
     this.selected = null; // 보관함에서 고른 젬 uid
     this.lastWords = null; // 링크별 발동 중인 룬워드 이름 (각성 순간을 알아내려고)
     this.drag = null;
+    this.flash = null; // 방금 레벨업한 젬 { uid, before: 레벨업 전 요약 글 }
   }
 
-  /** host가 그린 빈 칸(el)에 보드를 그리고 입력을 붙인다. host가 다시 그릴 때마다 부른다 */
-  mount(el, profile) {
+  /** host가 그린 빈 칸(el)에 보드를 그리고 입력을 붙인다. host가 다시 그릴 때마다 부른다. stats는 탐사 중 소모품까지 든 최종 스탯 (없으면 프로필로 계산) */
+  mount(el, profile, stats = null) {
     if (!el) return;
     this._endDrag();
     this.el = el;
     this.profile = profile;
+    this.stats = stats ?? heroStats(profile);
     if (this.selected != null && !profile.gems.some((g) => g.uid === this.selected)) this.selected = null;
     const words = this._words();
     const fresh = this.lastWords
@@ -66,7 +71,7 @@ export class SkillBoardUI {
     };
     el.onclick = (e) => {
       const b = e.target.closest('[data-sb-level]');
-      if (b && !b.disabled) this._run(this.commands.level(Number(b.dataset.sbLevel)), null, 'anvil', '젬 레벨이 올랐습니다');
+      if (b && !b.disabled) this._level(Number(b.dataset.sbLevel));
       if (e.target.closest('[data-sb-clear]')) this._select(null);
     };
   }
@@ -108,7 +113,7 @@ export class SkillBoardUI {
     const gemFace = (g, { small = false } = {}) => {
       const def = ABYSS_GEMS[g.id];
       const k = kindOf(g.id);
-      return `<span class="sb-gem ${k}${small ? ' small' : ''}"><i class="sb-gem-icon"></i><b>${def.name}</b><small>Lv.${g.level}</small>${elOf(def)}${small ? tagBadges(def, 2) : ''}</span>`;
+      return `<span class="sb-gem ${k}${small ? ' small' : ''}"><i class="sb-gem-icon"></i><b>${def.name}</b><small${this.flash?.uid === g.uid ? ' class="sb-flash"' : ''}>Lv.${g.level}</small>${elOf(def)}${small ? tagBadges(def, 2) : ''}</span>`;
     };
     const socket = (i) => {
       const g = this._gemAt(i);
@@ -150,6 +155,7 @@ export class SkillBoardUI {
       <div class="sb-board"><div class="sb-row">${row(0)}</div>${line(SKILL_BOARD.half - 1)}<div class="sb-row">${row(SKILL_BOARD.half)}</div></div>
       <p class="muted small sb-help">젬을 소켓으로 끌어 놓거나, 눌러 고른 뒤 소켓을 누르세요 · 소켓끼리 끌면 자리 바꾸기 · 꽂힌 젬을 보관함으로 끌거나 소켓을 누르면(PC 우클릭) 해제 · 액티브는 2개까지 (2개면 1~3번 Q, 4~6번 E)</p>
       ${this._detail(sel, placed)}
+      ${this._summary(sel)}
       <h4 class="sb-bag-title">젬 보관함 ${p.gems.length}개</h4>
       <div class="sb-bag">${bag || '<p class="muted small">젬이 없습니다</p>'}</div>
       ${this._codex(words)}
@@ -189,16 +195,60 @@ export class SkillBoardUI {
     const def = ABYSS_GEMS[g.id];
     const max = g.level >= ABYSS_GEM_LEVEL.max;
     const cost = gemLevelCost(g.level);
+    const { main, bonus } = gemEffectParts(g.id, g.level);
+    const lit = this.flash?.uid === g.uid ? ' sb-flash' : '';
+    const rows = gemLevelPreview(g.id, g.level);
+    const preview = max ? '<p class="small gold">최대 레벨입니다</p>' : `<div class="sb-next"><small>현재 (Lv.${g.level}) → 다음 (Lv.${g.level + 1})</small>
+      <ul>${rows.map((r) => `<li>${r.label} ${r.from} <b class="up">▶ ${r.to}</b></li>`).join('')}</ul></div>`;
     const at = placed.get(g.uid);
     return `<div class="sb-detail ${kindOf(g.id)}">
       <div><b>${def.name}</b> <small>${KIND_NAME[kindOf(g.id)]} · Lv.${g.level}${at != null ? ` · ${at + 1}번 소켓` : ''}</small>
       ${def.kind === 'active' ? elementBadge(skillElement(def.id, abyssWeaponElement(this.profile.equipment)), { withDesc: true }) : ''}${def.weapon ? '<small class="muted"> [무기] 스킬은 장착 무기 속성을 따른다</small>' : ''}
       ${tagsOf(def).length ? `<div class="sb-detail-tags">${def.kind === 'active' ? '' : '<small>효과가 듣는 스킬</small>'}${tagBadges(def, 9)}</div>` : ''}
-      <p class="small">${def.desc}</p><p class="muted small">이제 끼울 소켓을 누르세요</p></div>
+      ${def.kind === 'active' ? `<p class="small">${def.desc}</p>` : ''}
+      <p class="sb-effect${lit}"><b>Lv.${g.level}:</b> ${main}</p>${bonus ? `<p class="sb-bonus${lit}">${bonus}</p>` : ''}
+      ${preview}
+      <p class="muted small">${at != null ? '다른 소켓을 누르면 자리를 옮깁니다' : '이제 끼울 소켓을 누르세요'}</p></div>
       <div class="sb-detail-btns">
         <button type="button" class="primary" data-sb-level="${g.uid}" ${max || this.profile.essence < cost ? 'disabled' : ''}>${max ? '최대 레벨' : `레벨업 ◆${cost}`}</button>
         <button type="button" data-sb-clear>선택 해제</button>
       </div></div>`;
+  }
+
+  /** 레벨 하나 올린 프로필로 만든 Q/E와 지금 Q/E. uid가 없으면 지금 것만 */
+  _built(uid = null) {
+    const p = this.profile;
+    const gems = uid == null ? p.gems : p.gems.map((g) => (g.uid === uid ? { ...g, level: g.level + 1 } : g));
+    return buildSkills(p.skillBoard.sockets, gems, ABYSS_CLASSES[p.currentClass], this.stats);
+  }
+
+  /** 스킬 요약을 { 이름: 글 }로 */
+  _texts(skill) {
+    return skill ? Object.fromEntries(skillSummary(skill, { cooldownMul: this.stats.skillCooldownMul ?? 1 }).map((r) => [r.label, r.text])) : {};
+  }
+
+  /** Q/E 최종 수치. 고른 젬이 꽂혀 있으면 레벨업했을 때 바뀔 값을 초록 화살표로 함께 보여 준다 */
+  _summary(sel) {
+    const now = this._built();
+    if (!now.q && !now.e) return '';
+    const next = sel && sel.level < ABYSS_GEM_LEVEL.max ? this._built(sel.uid) : null;
+    const rows = ['q', 'e'].filter((slot) => now[slot]).map((slot) => {
+      const cur = this._texts(now[slot]);
+      const up = next ? this._texts(next[slot]) : cur;
+      const before = this.flash?.before[slot];
+      const cells = Object.keys({ ...cur, ...up }).map((label) => {
+        const lit = before && before[label] !== cur[label] ? ' class="sb-flash"' : '';
+        const arrow = up[label] !== cur[label] ? ` <b class="up">▶ ${up[label]}</b>` : '';
+        return `<li><small>${label}</small> <span${lit}>${cur[label] ?? '-'}</span>${arrow}</li>`;
+      }).join('');
+      const linked = sel && this.links[slot].supports.some((g) => g.uid === sel.uid);
+      // 적용 태그가 안 맞거나, 이 모양의 스킬이 쓰지 않는 값만 오르면(예: 강타 채굴 + 광역 폭발) 정수를 쓰기 전에 알린다
+      const idle = linked && next && !Object.keys(up).some((label) => up[label] !== cur[label]);
+      const note = linked && (idle || !supportApplies(sel.id, now[slot].gemId))
+        ? `<p class="small sb-inert">⚠ [${ABYSS_GEMS[sel.id].name}] 레벨을 올려도 이 스킬의 수치는 오르지 않습니다 (룬워드 조합에는 셉니다)</p>` : '';
+      return `<div class="sb-sum-row ${slot}"><b>${slot.toUpperCase()} ${now[slot].name}</b><ul>${cells}</ul>${note}</div>`;
+    }).join('');
+    return `<div class="sb-sum">${rows}</div>`;
   }
 
   _select(uid) {
@@ -220,6 +270,18 @@ export class SkillBoardUI {
     if (okSound) this.sound(okSound);
     if (okText) this.notify(okText, 'craft');
     return r;
+  }
+
+  /** 정수 레벨업. 바뀐 숫자를 다음 그리기에서 한 번 반짝이게 한다 */
+  _level(uid) {
+    const g = this.profile.gems.find((x) => x.uid === uid);
+    if (!g) return;
+    const built = this._built();
+    const rows = gemLevelPreview(g.id, g.level);
+    this.flash = { uid, before: { q: this._texts(built.q), e: this._texts(built.e) } };
+    const text = `${ABYSS_GEMS[g.id].name} Lv.${g.level + 1} · ${rows.map((r) => `${r.label} ${r.from} → ${r.to}`).join(' · ')}`;
+    this._run(this.commands.level(uid), null, 'anvil', text); // host가 이 안에서 다시 그린다
+    this.flash = null;
   }
 
   _shake(i) {

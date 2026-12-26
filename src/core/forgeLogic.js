@@ -150,11 +150,23 @@ export function itemVfxTier(item) {
   return rules.filter((r) => item.level >= r.minLevel).at(-1).tier;
 }
 
-/** 장비 하나가 주는 보정치: 기본 스탯 × (1 + 강화 15%/단계) + 룬 효과 + 이펙트 등급 */
+/** 무기 강화 단계의 룬 효과 배율: 단계마다 +5% (+10이면 1.5배) */
+export const runeScale = (level) => 1 + ENHANCE.runePerLevel * level;
+
+/** 강화를 반영한 룬 효과. Add는 값에, Mul은 1에서 벌어진 만큼에 배율을 곱한다 (+12% → +10에서 +18%) */
+export function runeMods(runeId, level = 0) {
+  const k = runeScale(level);
+  return Object.fromEntries(Object.entries(RUNES[runeId].mods).map(([key, v]) => [key, key.endsWith('Mul') ? 1 + (v - 1) * k : v * k]));
+}
+
+/** 강화를 반영한 룬 설명 문장 */
+export const formatRuneEffect = (runeId, level = 0) => RUNES[runeId].text(runeMods(runeId, level));
+
+/** 장비 하나가 주는 보정치: 기본 스탯 × (1 + 강화 15%/단계) + 룬 효과 × (1 + 강화 5%/단계) + 이펙트 등급 */
 export function itemMods(item) {
   const recipe = recipeOf(item);
   const base = scaleMods(mergeMods(recipe.mods), 1 + ENHANCE.statPerLevel * item.level);
-  const runes = (item.sockets ?? []).filter(Boolean).map((r) => RUNES[r].mods);
+  const runes = (item.sockets ?? []).filter(Boolean).map((r) => runeMods(r, item.level));
   const tier = itemVfxTier(item);
   return mergeMods([base, ...runes, ...(tier ? [{ vfxTier: tier }] : [])]);
 }

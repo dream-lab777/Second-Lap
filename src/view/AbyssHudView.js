@@ -5,6 +5,7 @@ import { ABYSS_MAP } from '../data/abyssBalance.js';
 import { expRequired, actInfo } from '../core/abyss/abyssProfile.js';
 import { TILE_CODES as T, FOG } from '../core/abyss/AbyssMap.js';
 import { statsHtml, gemKindClass, equipmentHtml, equipmentStatsText, petsHtml } from './abyssBoardHtml.js';
+import { formatGemEffect } from '../core/abyss/abyssSkillEngine.js';
 import { SkillBoardUI } from './SkillBoardUI.js';
 import { socketInRun, unsocketInRun, swapSocketsInRun, levelGemInRun } from '../core/abyss/abyssCommands.js';
 import { petIcons } from './petArt.js';
@@ -303,7 +304,7 @@ export class AbyssHudView {
       } else if (e.kind === 'gem') {
         const g = ABYSS_GEMS[e.id];
         name = `<b class="gem ${gemKindClass(e.id)}">${g.rare ? '희귀 룬 ' : '젬 '}${g.name}</b>`;
-        desc = g.desc ?? '';
+        desc = `${g.kind === 'active' ? `${g.desc} · ` : ''}${formatGemEffect(e.id, 1)}`;
       } else {
         const c = ABYSS_CONSUMABLES[e.id];
         name = `<b>${c.name}</b>`;
@@ -320,16 +321,12 @@ export class AbyssHudView {
     const state = this.state;
     if (!state) return;
     const p = state.profile;
-    const slots = state.skillSlots().slice(0, 2).map((s) => {
-      const sk = state.skills[s.key];
-      return sk ? `<li><b>${s.key.toUpperCase()}</b> ${sk.name} · 피해 ${Math.round(sk.damage)} · 대기 ${(sk.cooldownMs / 1000).toFixed(1)}초</li>` : `<li><b>${s.key.toUpperCase()}</b> <i>비어 있음</i></li>`;
-    }).join('');
     this.q('.ab-panel-body').innerHTML = `<section><h3>스탯 (Lv ${p.level} ${state.classDef.name})</h3>${statsHtml(p, { action: 'run-stat' })}</section>
       <section class="abyss-pets"><h3>펫 & 아티팩트</h3>${petsHtml(p, { action: 'run', icons: petIcons() })}</section>
       <section class="abyss-equip"><h3>심연 장비</h3>${equipmentHtml(p, { action: 'run' })}</section>
-      <section><h3>스킬 보드</h3><div class="sb-host"></div><ul class="skill-sum">${slots}</ul>
+      <section><h3>스킬 보드</h3><div class="sb-host"></div>
       <p class="muted small">젬 레벨업은 거점에 모아 둔 심연의 정수로 냅니다 (이번 판 정수는 귀환 뒤에 들어옵니다)</p></section>`;
-    this.skillBoard.mount(this.q('.ab-panel-body .sb-host'), p);
+    this.skillBoard.mount(this.q('.ab-panel-body .sb-host'), p, state.stats);
   }
 
   /** 전체 지도: 탐사한 칸만 색으로, 영웅·광맥·보스방 표시 */

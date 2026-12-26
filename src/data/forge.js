@@ -145,7 +145,8 @@ export const RECIPES = { ...WEAPON_RECIPES, ...CHARM_RECIPES };
  */
 export const ENHANCE = {
   maxLevel: 10,
-  statPerLevel: 0.15, // +1마다 장비 기본 스탯 +15% (룬 효과는 제외)
+  statPerLevel: 0.15, // +1마다 장비 기본 스탯 +15%
+  runePerLevel: 0.05, // +1마다 소켓 룬 효과 +5% (+10이면 1.5배)
   failBonusStep: 0.1,
   greatJump: 2,
   steps: [
