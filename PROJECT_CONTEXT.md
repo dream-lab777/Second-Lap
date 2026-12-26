@@ -93,7 +93,7 @@ Second-Lap/
 │                            petArt(5C 몬스터 도트 → 도감 아이콘 이미지), numberFormat(5C 피해 숫자 k/M 축약)
 └─ tests/core/               BlockGrid, GameState, combat, statCalculator, summonShop, saveStorage, stage3, forge, stage45a, forgeRitual, stage45c, stage6c(그래픽 품질·세이브 왕복·manifest 폴백·커밋한 그림·시트 자르기) 단위 테스트
    └─ abyss/                 abyssSave(v4 → v5·슬롯·파일), skillBoard(링크·룬워드·수치), abyssProgress(포획·경험치·보스·죽음·환생·지도·안개·스킬), abyss5b(장비·세이브 호환·상자·상인 장부·포탈·히든 보스·BFS ㄱ자 굴),
-                             abyss5c(포획·펫 레벨·세이브 정리·펫 명령·동행 AI·펄스·소환권·아티팩트·영웅 소환·보정 5건), abyssHotfix(즉시 정지·6B 자유 이동·코너 슬립·채굴 ±10° 히스테리시스·마우스 붓질 채굴·소켓 맞바꾸기·탐사 중 보드),
+                             abyss5c(포획·펫 레벨·세이브 정리·펫 명령·동행 AI·펄스·소환권·아티팩트·영웅 소환·보정 5건), gemLevel(젬·보조 룬 레벨 수치·설명·미리보기), abyssHotfix(즉시 정지·6B 자유 이동·코너 슬립·채굴 ±10° 히스테리시스·마우스 붓질 채굴·소켓 맞바꾸기·탐사 중 보드),
                              abyss6a(데이터·세이브 v5 호환·룬워드 12종·Q/E 동시 각성·직업 태그·액티브 6종·보조 8종·상한 48/8·드롭·룬워드 고유 효과·원정 영웅 호환),
                              abyss6b(손가락 독점·이중 발동 막기·무기 64종/장비 21종/스킬 속성 배정·[무기] 계승·상성 0·5속성 특징·세이브 v5 무손실). 모두 합쳐 438개
 ```
