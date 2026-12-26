@@ -96,9 +96,11 @@ function pickTile(state, pet) {
   const dir = mx || my ? [mx, my] : [inp.ax, inp.ay];
   const ahead = { x: Math.round(h.x + dir[0]), y: Math.round(h.y + dir[1]) };
   const below = { x: Math.round(h.x), y: Math.round(h.y) + 1 };
+  const t = state.miningTarget;
+  const heroTile = t ? { x: t.tx, y: t.ty } : null; // 영웅이 지금 캐는 칸 (조준 브래킷과 같은 칸)
   let order;
-  if (pet.def.kind === 'miner') order = busy ? [ahead, below, state._mineTarget()] : [below];
-  else order = busy ? [state._mineTarget(), ahead] : [];
+  if (pet.def.kind === 'miner') order = busy ? [ahead, below, heroTile] : [below];
+  else order = busy ? [heroTile, ahead] : [];
   return order.find(ok) ?? null;
 }
 

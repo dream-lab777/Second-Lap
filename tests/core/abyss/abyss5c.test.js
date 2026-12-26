@@ -11,7 +11,7 @@ import {
 import { rollAbyssEquipment, addEquipment } from '../../../src/core/abyss/abyssEquipment.js';
 import { AbyssState } from '../../../src/core/abyss/AbyssState.js';
 import { TILE_CODES as T } from '../../../src/core/abyss/AbyssMap.js';
-import { equipPetInRun } from '../../../src/core/abyss/abyssCommands.js';
+import { equipPetInRun, moveHero, aimHero, holdAttack } from '../../../src/core/abyss/abyssCommands.js';
 import { buildAbyssHero } from '../../../src/core/abyssHero.js';
 import { GameState } from '../../../src/core/GameState.js';
 import { summonAbyssHero, summon } from '../../../src/core/commands.js';
@@ -165,6 +165,31 @@ describe('탐사 중 포획과 동행 펫', () => {
     run(80);
     expect(m.hp).toBeLessThan(1e6);
     expect(types).toContain('petAttack');
+  });
+
+  it.each(PET_IDS)('%s: 영웅이 움직이거나 캐는 동안에도 멈추지 않고 함께 캔다', (id) => {
+    // 6C 배포 뒤 멈춤 신고: 적이 없을 때 영웅이 움직이거나 공격하면 펫이 없어진 함수를 불러 게임이 멈췄다
+    const s = freshState(withPets({ [id]: { count: 1 } }, [id]));
+    const hx = Math.round(s.hero.x);
+    const hy = Math.round(s.hero.y);
+    s.hero.hp = s.hero.maxHp = 1e6;
+    s.stats.mining = 0.001; // 블록이 남아 있게
+    const mined = new Set();
+    const run = (n) => {
+      for (let i = 0; i < n; i++) {
+        s.map.set(hx, hy + 1, T.rock);
+        s.tick();
+        for (const e of s.drainEvents()) if (e.type === 'petMine') mined.add(`${e.tx},${e.ty}`);
+      }
+    };
+    s.applyCommand(aimHero(0, 1));
+    s.applyCommand(holdAttack(true));
+    run(60);
+    expect(s.miningTarget).toEqual({ tx: hx, ty: hy + 1 });
+    expect(mined).toContain(`${hx},${hy + 1}`); // 영웅이 캐는 칸을 거든다
+    s.applyCommand(holdAttack(false));
+    s.applyCommand(moveHero(0, 1));
+    expect(() => run(60)).not.toThrow();
   });
 
   it('탐사 중 펫 장착 명령, 박쥐 펄스가 상자 위치를 드러낸다', () => {
