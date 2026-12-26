@@ -290,7 +290,7 @@ export const ABYSS_VIEW = {
   chestGlow: { normal: 0xffe08a, golden: 0xffd23f, abyss: 0xb57bff },
   merchant: { robe: 0x3f7a5a, robeLight: 0x5fa87a, hood: 0x2a4a3a, skin: 0xf2c79a, pack: 0x8a5a32, lamp: 0xffd23f },
   // 포탈: 들어가는 차원 포탈(보라), 아레나 후퇴(파랑), 처치 뒤 복귀(금)
-  portals: { portal: 0xb57bff, retreat: 0x5fb8ff, exit: 0xffd23f, spinMs: 2400, pulseMs: 700, scale: 1.6 },
+  portals: { portal: 0xb57bff, retreat: 0x5fb8ff, exit: 0xffd23f, spinMs: 2400, pulseMs: 700, scale: 1.6, sheetTint: { retreat: 0x9fd4ff, exit: 0xffe08a } },
   lava: 0xff5a1f,
   charge: 0xff3b1f,
   mirrorShield: 0x8fe8ff,
@@ -336,6 +336,11 @@ export const SPRITE_VIEW = {
   hero: 46,
   boss: { golem: 104, guardian: 124 },
   abyssBoss: 92, // radius 1 기준
+  // 6D 심연 일반 몬스터와 오브젝트. 펫은 몬스터 높이 × petMul
+  abyssMonster: { oreSlime: 26, sonicBat: 26, caveMole: 31, crystalSpider: 27, frostSpirit: 38, lavaImp: 38, fossilGolem: 44, abyssWraith: 42 },
+  petMul: 0.74,
+  abyssObject: { 'chest-normal': 28, 'chest-golden': 32, 'chest-abyss': 32, merchant: 46, portal: 58 },
+  portalFrameMs: 420, waveMs: 700, waveEveryMs: 2600,
   footRatio: 0.42, actUntil: 0.2, bossActMs: 380, breathe: 0.018, breatheMs: 520,
 };
 

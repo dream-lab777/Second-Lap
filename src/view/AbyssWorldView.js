@@ -402,10 +402,14 @@ export class AbyssWorldView {
       let item = this.objects.get(o);
       if (!item) {
         const key = o.kind === 'chest' ? `abyss-chest-${o.tier}` : o.kind === 'merchant' ? 'abyss-merchant' : 'abyss-portal';
-        const sprite = this.scene.add.image(toWorld(o.x), toWorld(o.y), key).setDepth(o.kind === 'merchant' ? 4 : 2.8);
-        if (P[o.kind]) sprite.setTint(P[o.kind]).setBlendMode('ADD');
+        // 6D: 정식 2프레임 그림 (없으면 코드 도트). 후퇴·복귀 포탈은 같은 그림에 색만 입힌다
+        const look = o.kind === 'chest' ? `chest-${o.tier}` : o.kind === 'merchant' ? 'merchant' : 'portal';
+        const pose = sheetPose(this.scene, 'abyssObject', look, SPRITE_VIEW.abyssObject[look]);
+        const sprite = this.scene.add.image(toWorld(o.x), toWorld(o.y), pose ? pose.sheet.key : key).setDepth(o.kind === 'merchant' ? 4 : 2.8);
+        if (P[o.kind] && !pose) sprite.setTint(P[o.kind]).setBlendMode('ADD');
+        else if (pose && P.sheetTint[o.kind]) sprite.setTint(P.sheetTint[o.kind]);
         const glow = o.kind === 'chest' ? this.scene.add.image(toWorld(o.x), toWorld(o.y), 'orb').setDepth(2.7).setBlendMode('ADD').setTint(ABYSS_VIEW.chestGlow[o.tier]) : null;
-        item = { sprite, glow, popLeft: 0, phase: (o.x * 3 + o.y) % 7 };
+        item = { sprite, pose, glow, popLeft: 0, phase: (o.x * 3 + o.y) % 7 };
         this.objects.set(o, item);
       }
       const { sprite, glow } = item;
@@ -415,12 +419,12 @@ export class AbyssWorldView {
       if (fog === FOG.UNSEEN) continue;
       item.popLeft = Math.max(0, item.popLeft - deltaMs / 300);
       const pop = 1 + Math.sin(item.popLeft * Math.PI) * 0.35;
-      if (o.kind === 'chest') {
+      if (item.pose) this._poseObject(o, item, time, pop);
+      else if (o.kind === 'chest') {
         const key = `abyss-chest-${o.tier}${o.opened ? '-open' : ''}`;
         if (sprite.texture.key !== key) sprite.setTexture(key);
         const big = o.tier === 'normal' ? 1.4 : 1.6;
         sprite.setScale(big * pop).setY(toWorld(o.y) - (o.opened ? 0 : Math.abs(Math.sin(time / 500 + item.phase)) * 2));
-        glow?.setScale(1.6 + (quality.glow ? Math.sin(time / 300 + item.phase) * 0.3 : 0)).setAlpha(o.tier === 'normal' ? 0.25 : 0.45);
       } else if (o.kind === 'merchant') {
         sprite.setScale(1.5).setY(toWorld(o.y) - Math.abs(Math.sin(time / 600)) * 2).setFlipX(this.state.hero.x < o.x);
       } else {
@@ -430,12 +434,32 @@ export class AbyssWorldView {
         sprite.setVisible(!(o.kind === 'exit' && !o.active));
         sprite.setRotation(off ? sprite.rotation : (time / P.spinMs) * Math.PI * 2).setScale(P.scale * (off ? 0.8 : pulse)).setAlpha(off ? 0.3 : 1);
       }
+      glow?.setScale(1.6 + (quality.glow ? Math.sin(time / 300 + item.phase) * 0.3 : 0)).setAlpha(o.tier === 'normal' ? 0.25 : 0.45);
     }
     for (const [o, item] of this.objects) {
       if (seen.has(o)) continue;
       item.sprite.destroy();
       item.glow?.destroy();
       this.objects.delete(o);
+    }
+  }
+
+  /** 6D 정식 그림 오브젝트: 상자는 열면 프레임 1, 상인은 가끔 손을 흔들고, 포탈은 0↔1로 소용돌이가 돈다 */
+  _poseObject(o, { sprite, pose, phase }, time, pop) {
+    const x = toWorld(o.x);
+    const y = toWorld(o.y);
+    const S = SPRITE_VIEW;
+    if (o.kind === 'chest') {
+      const bob = o.opened ? 0 : Math.abs(Math.sin(time / 500 + phase)) * 2;
+      pose.apply(sprite, x, y - bob, 1, o.opened, pop, pop);
+    } else if (o.kind === 'merchant') {
+      const near = Math.hypot(this.state.hero.x - o.x, this.state.hero.y - o.y) < 3;
+      const wave = near ? Math.floor(time / S.waveMs) % 2 === 1 : (time + phase * 300) % S.waveEveryMs < S.waveMs;
+      pose.apply(sprite, x, y, this.state.hero.x < o.x ? -1 : 1, wave, 1, 1 + Math.sin(time / S.breatheMs) * S.breathe);
+    } else {
+      const off = (o.kind === 'portal' && o.used) || (o.kind === 'exit' && !o.active);
+      sprite.setVisible(!(o.kind === 'exit' && !o.active)).setAlpha(off ? 0.45 : 1);
+      pose.apply(sprite, x, y, 1, !off && Math.floor(time / S.portalFrameMs) % 2 === 1);
     }
   }
 
@@ -543,8 +567,8 @@ export class AbyssWorldView {
       seen.add(m.uid);
       let item = this.monsters.get(m.uid);
       if (!item) {
-        // 6C: 보스는 2프레임 그림 (없으면 코드 도트). 일반 몬스터 8종은 코드 도트
-        const pose = m.boss ? sheetPose(this.scene, 'abyssBoss', m.id, SPRITE_VIEW.abyssBoss * m.radius) : null;
+        // 6C 보스, 6D 일반 몬스터 8종: 2프레임 그림 (없으면 코드 도트)
+        const pose = m.boss ? sheetPose(this.scene, 'abyssBoss', m.id, SPRITE_VIEW.abyssBoss * m.radius) : sheetPose(this.scene, 'abyssMonster', m.id, SPRITE_VIEW.abyssMonster[m.id]);
         const sprite = this.scene.add.image(0, 0, pose ? pose.sheet.key : m.boss ? `abyss-boss-${m.id}` : `abyss-${m.id}`).setDepth(m.boss ? 4.2 : 4);
         item = { sprite, pose, boss: !!m.boss, actLeft: 0, flashLeft: 0, lungeLeft: 0, phase: m.uid * 1.3 };
         this.monsters.set(m.uid, item);
@@ -629,9 +653,10 @@ export class AbyssWorldView {
       seen.add(p.uid);
       let item = this.pets.get(p.uid);
       if (!item) {
+        const pose = sheetPose(this.scene, 'abyssMonster', p.id, SPRITE_VIEW.abyssMonster[p.id] * SPRITE_VIEW.petMul);
         const aura = this.scene.add.image(0, 0, 'orb').setDepth(3.9).setTint(V.aura).setBlendMode('ADD');
-        const sprite = this.scene.add.image(0, 0, `abyss-${p.id}`).setDepth(4.6);
-        item = { sprite, aura, flashLeft: 0, lungeLeft: 0, aimX: 1, aimY: 0, phase: p.uid * 0.9 };
+        const sprite = this.scene.add.image(0, 0, pose ? pose.sheet.key : `abyss-${p.id}`).setDepth(4.6);
+        item = { sprite, pose, aura, flashLeft: 0, lungeLeft: 0, aimX: 1, aimY: 0, phase: p.uid * 0.9 };
         this.pets.set(p.uid, item);
       }
       const x = toWorld(p.prevX + (p.x - p.prevX) * alpha);
@@ -648,9 +673,11 @@ export class AbyssWorldView {
       const lunge = item.lungeLeft > 0 ? Math.sin(item.lungeLeft * Math.PI) * 5 : 0;
       const squash = moving ? (1 - step) * MOTION.monster.squash : 0;
       const down = p.downMs > 0;
-      item.sprite.setPosition(x + item.aimX * lunge, y + item.aimY * lunge - (moving ? step * MOTION.monster.bouncePx : 0) + hover)
-        .setFlipX(p.facing < 0).setScale(V.scale * (1 + squash), V.scale * (1 - squash))
-        .setAlpha(down ? V.downAlpha : p.def.phase ? 0.85 : 1);
+      const px = x + item.aimX * lunge;
+      const py = y + item.aimY * lunge - (moving ? step * MOTION.monster.bouncePx : 0) + hover;
+      if (item.pose) item.pose.apply(item.sprite, px, py, p.facing < 0 ? -1 : 1, item.lungeLeft > 0, 1 + squash, 1 - squash);
+      else item.sprite.setPosition(px, py).setFlipX(p.facing < 0).setScale(V.scale * (1 + squash), V.scale * (1 - squash));
+      item.sprite.setAlpha(down ? V.downAlpha : p.def.phase ? 0.85 : 1);
       item.aura.setPosition(x, y + 4).setScale(V.auraScale + (quality.glow ? Math.sin(time / 300 + item.phase) * 0.12 : 0)).setAlpha(down ? 0.08 : V.auraAlpha);
       if (p.maxHp > 0 && (p.hp < p.maxHp || down)) {
         const w = TILE * 0.8;

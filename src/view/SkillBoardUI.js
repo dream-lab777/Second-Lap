@@ -150,16 +150,18 @@ export class SkillBoardUI {
         ${gemFace(g, { small: true })}${at != null ? `<em class="sb-at">${at + 1}번</em>` : ''}</div>`;
     }).join('');
 
+    // 6D: 보드·상세·보관함 세 덩어리. 로비는 한 화면에 나눠 놓고(lobby.css) 탐사 중 창은 차례로 쌓는다
+    const keep = ['.sb-side', '.sb-bag'].map((q) => [q, this.el.querySelector(q)?.scrollTop ?? 0, this.el.querySelector(q)?.scrollLeft ?? 0]);
+    const sameGem = this.shownGem === this.selected;
+    this.shownGem = this.selected;
     this.el.innerHTML = `<div class="sb mode-${mode}">
-      <div class="sb-badges">${badges.join('')}</div>
-      <div class="sb-board"><div class="sb-row">${row(0)}</div>${line(SKILL_BOARD.half - 1)}<div class="sb-row">${row(SKILL_BOARD.half)}</div></div>
-      <p class="muted small sb-help">젬을 소켓으로 끌어 놓거나, 눌러 고른 뒤 소켓을 누르세요 · 소켓끼리 끌면 자리 바꾸기 · 꽂힌 젬을 보관함으로 끌거나 소켓을 누르면(PC 우클릭) 해제 · 액티브는 2개까지 (2개면 1~3번 Q, 4~6번 E)</p>
-      ${this._detail(sel, placed)}
-      ${this._summary(sel)}
-      <h4 class="sb-bag-title">젬 보관함 ${p.gems.length}개</h4>
-      <div class="sb-bag">${bag || '<p class="muted small">젬이 없습니다</p>'}</div>
-      ${this._codex(words)}
+      <div class="sb-main"><div class="sb-badges">${badges.join('')}</div>
+        <div class="sb-board"><div class="sb-row">${row(0)}</div>${line(SKILL_BOARD.half - 1)}<div class="sb-row">${row(SKILL_BOARD.half)}</div></div></div>
+      <div class="sb-side">${this._detail(sel, placed)}${this._summary(sel)}${this._codex(words)}</div>
+      <div class="sb-store"><h4 class="sb-bag-title">젬 보관함 ${p.gems.length}개</h4>
+        <div class="sb-bag">${bag || '<p class="muted small">젬이 없습니다</p>'}</div></div>
     </div>`;
+    for (const [q, top, left] of keep) if (q === '.sb-bag' || sameGem) this.el.querySelector(q).scrollTo(left, top);
     const codex = this.el.querySelector('.sb-codex');
     if (codex) codex.ontoggle = () => { this.codexOpen = codex.open; };
   }
@@ -191,7 +193,8 @@ export class SkillBoardUI {
 
   /** 고른 젬의 상세와 정수 레벨업 */
   _detail(g, placed) {
-    if (!g) return '<div class="sb-detail empty"><p class="muted small">보관함의 젬을 누르면 설명과 레벨업(심연의 정수)이 여기에 나옵니다</p></div>';
+    if (!g) return `<div class="sb-detail empty"><p class="small"><b>보관함의 젬을 누르면</b> 설명과 레벨업(정수 ◆${this.profile.essence})이 여기에 나옵니다</p>
+      <p class="muted small">젬을 소켓으로 끌어 놓거나, 눌러 고른 뒤 소켓을 누르세요 · 소켓끼리 끌면 자리 바꾸기 · 꽂힌 젬을 보관함으로 끌거나 소켓을 누르면(PC 우클릭) 해제 · 액티브는 2개까지 (2개면 1~3번 Q, 4~6번 E)</p></div>`;
     const def = ABYSS_GEMS[g.id];
     const max = g.level >= ABYSS_GEM_LEVEL.max;
     const cost = gemLevelCost(g.level);
@@ -202,17 +205,17 @@ export class SkillBoardUI {
       <ul>${rows.map((r) => `<li>${r.label} ${r.from} <b class="up">▶ ${r.to}</b></li>`).join('')}</ul></div>`;
     const at = placed.get(g.uid);
     return `<div class="sb-detail ${kindOf(g.id)}">
-      <div><b>${def.name}</b> <small>${KIND_NAME[kindOf(g.id)]} · Lv.${g.level}${at != null ? ` · ${at + 1}번 소켓` : ''}</small>
+      <div class="sb-detail-head"><div><b>${def.name}</b> <small>${KIND_NAME[kindOf(g.id)]} · Lv.${g.level}${at != null ? ` · ${at + 1}번 소켓` : ''}</small></div>
+        <div class="sb-detail-btns">
+          <button type="button" class="primary" data-sb-level="${g.uid}" ${max || this.profile.essence < cost ? 'disabled' : ''}>${max ? '최대 레벨' : `레벨업 ◆${cost}`}</button>
+          <button type="button" data-sb-clear aria-label="선택 해제">✕</button>
+        </div></div>
+      <p class="sb-effect${lit}"><b>Lv.${g.level}:</b> ${main}</p>${bonus ? `<p class="sb-bonus${lit}">${bonus}</p>` : ''}
+      ${preview}
       ${def.kind === 'active' ? elementBadge(skillElement(def.id, abyssWeaponElement(this.profile.equipment)), { withDesc: true }) : ''}${def.weapon ? '<small class="muted"> [무기] 스킬은 장착 무기 속성을 따른다</small>' : ''}
       ${tagsOf(def).length ? `<div class="sb-detail-tags">${def.kind === 'active' ? '' : '<small>효과가 듣는 스킬</small>'}${tagBadges(def, 9)}</div>` : ''}
       ${def.kind === 'active' ? `<p class="small">${def.desc}</p>` : ''}
-      <p class="sb-effect${lit}"><b>Lv.${g.level}:</b> ${main}</p>${bonus ? `<p class="sb-bonus${lit}">${bonus}</p>` : ''}
-      ${preview}
-      <p class="muted small">${at != null ? '다른 소켓을 누르면 자리를 옮깁니다' : '이제 끼울 소켓을 누르세요'}</p></div>
-      <div class="sb-detail-btns">
-        <button type="button" class="primary" data-sb-level="${g.uid}" ${max || this.profile.essence < cost ? 'disabled' : ''}>${max ? '최대 레벨' : `레벨업 ◆${cost}`}</button>
-        <button type="button" data-sb-clear>선택 해제</button>
-      </div></div>`;
+      <p class="muted small">${at != null ? '다른 소켓을 누르면 자리를 옮깁니다' : '이제 끼울 소켓을 누르세요'}</p></div>`;
   }
 
   /** 레벨 하나 올린 프로필로 만든 Q/E와 지금 Q/E. uid가 없으면 지금 것만 */

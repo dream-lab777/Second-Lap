@@ -5,6 +5,8 @@ import { MATERIALS } from '../data/materials.js';
 import { RARITIES, SUMMON } from '../data/balance.js';
 import { RAID_PHASES } from '../data/stages.js';
 import { relicMods, abilitiesOf } from '../core/statCalculator.js';
+import { elementIcon } from './elementBadge.js';
+import { ELEMENTS } from '../data/elements.js';
 import { RARITY_VIEW, WEAPON_COLORS, STAR_COLORS, THEME_VIEW, cssColor } from './theme.js';
 
 const TOAST_MS = 3000;
@@ -93,9 +95,9 @@ export class HudView {
       const chip = document.createElement('span');
       chip.className = 'chip';
       chip.style.setProperty('--weapon', weaponColor(id));
-      chip.innerHTML = `<b>${name}</b><span class="count"></span><small></small><span class="bar"><i></i></span>`;
+      chip.innerHTML = `<b><span class="el"></span>${name}</b><span class="count"></span><small></small><span class="bar"><i></i></span>`;
       const part = (selector) => chip.querySelector(selector);
-      return { id, chip, count: part('.count'), level: part('small'), fill: part('i') };
+      return { id, chip, el: part('.el'), element: null, count: part('.count'), level: part('small'), fill: part('i') };
     });
     $('mastery-open').replaceChildren(...this.chips.map((c) => c.chip));
   }
@@ -149,7 +151,15 @@ export class HudView {
 
     const crowd = {};
     for (const u of state.units) crowd[u.weapon.id] = (crowd[u.weapon.id] ?? 0) + 1;
-    for (const { id, count, level, fill } of this.chips) {
+    for (const chip of this.chips) {
+      const { id, count, level, fill } = chip;
+      // 6D: 이 병종이 때리는 속성 (장착 무기에서 온다)
+      const element = state.equipment[`${id}:weapon`]?.mods.element ?? 'physical';
+      if (chip.element !== element) {
+        chip.element = element;
+        chip.el.innerHTML = elementIcon(element);
+        chip.chip.title = `${ELEMENTS[element].name} · ${ELEMENTS[element].desc}`;
+      }
       const info = state.mastery.info(id);
       setText(count, `${crowd[id] ?? 0}명`);
       setText(level, `숙련 Lv.${info.level}`);

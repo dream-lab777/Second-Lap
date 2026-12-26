@@ -1,4 +1,4 @@
-// 정식 도트 에셋 변환 (MVP 6C): assets-raw/*.png → public/assets/ + manifest.json
+// 정식 도트 에셋 변환 (MVP 6C, 6D Re:END 굵은 도트 v2): assets-raw/*.png → public/assets/ + manifest.json
 // 사용법: 원본 PNG를 assets-raw/에 넣고 npm run assets:build. 여러 번 돌려도 결과가 같다.
 // 일부 파일만 있으면 그것만 다시 만들고, 원본이 없는 항목은 이미 만들어 둔 결과를 그대로 둔다
 import { mkdir, readFile, writeFile, access } from 'node:fs/promises';
@@ -22,27 +22,52 @@ const UI = [
 /**
  * 2프레임 시트. 행 = 개체, 왼쪽 칸 = 대기(0), 오른쪽 칸 = 행동(1)
  * rows: [출력 이름, 게임 id, 좌우 반전할 프레임]. 게임은 오른쪽을 보는 그림이 기준이라 왼쪽을 보는 그림은 뒤집는다
+ * dot: 원본에서 도트 한 칸의 크기(px). 있으면 한 칸을 픽셀 하나로 되돌려 원래 도트 그대로 담는다. 격자가 고르지 않은 시트는 뺀다
  */
 const SHEETS = [
-  { file: 'sheet_units_expedition', role: 'unit', size: 64, rows: [['unit_pickaxe', 'pickaxe'], ['unit_sword', 'sword'], ['unit_mage', 'mage'], ['unit_hammer', 'hammer']] },
+  { file: 'sheet_units_expedition', role: 'unit', size: 64, dot: 3.6, rows: [['unit_pickaxe', 'pickaxe'], ['unit_sword', 'sword'], ['unit_mage', 'mage'], ['unit_hammer', 'hammer']] },
   {
     file: 'sheet_abyss_classes', role: 'abyssClass', size: 64,
-    rows: [['abyss_knight', 'knight'], ['abyss_archmage', 'archmage'], ['abyss_earthbreaker', 'earthshaker', [1]], ['abyss_voidbreaker', 'voidbreaker', [1]], ['abyss_apprentice', 'novice']],
+    rows: [['abyss_knight', 'knight'], ['abyss_archmage', 'archmage'], ['abyss_earthbreaker', 'earthshaker'], ['abyss_voidbreaker', 'voidbreaker'], ['abyss_apprentice', 'novice']],
   },
   { file: 'sheet_bosses_expedition', role: 'boss', size: 128, rows: [['boss_golem', 'golem'], ['boss_guardian', 'guardian']] },
   {
-    file: 'sheet_bosses_abyss_act', role: 'abyssBoss', size: 128,
-    rows: [['abyss_boss_caveLord', 'caveLord', [0, 1]], ['abyss_boss_crystalQueen', 'crystalQueen', [0, 1]], ['abyss_boss_abyssColossus', 'abyssColossus', [0, 1]]],
+    file: 'sheet_bosses_abyss_act', role: 'abyssBoss', size: 128, dot: 4,
+    rows: [['abyss_boss_caveLord', 'caveLord'], ['abyss_boss_crystalQueen', 'crystalQueen'], ['abyss_boss_abyssColossus', 'abyssColossus']],
   },
   {
-    file: 'sheet_bosses_abyss_hidden', role: 'abyssBoss', size: 128,
-    rows: [['abyss_boss_crystalMirror', 'crystalMirror', [0, 1]], ['abyss_boss_voidDevourer', 'voidDevourer', [0]], ['abyss_boss_abyssalSmith', 'abyssalSmith', [0]]],
+    file: 'sheet_bosses_abyss_hidden', role: 'abyssBoss', size: 128, dot: 4,
+    rows: [['abyss_boss_crystalMirror', 'crystalMirror'], ['abyss_boss_voidDevourer', 'voidDevourer'], ['abyss_boss_abyssalSmith', 'abyssalSmith']],
+  },
+  {
+    file: 'sheet_monsters_abyss_1', role: 'abyssMonster', size: 64, dot: 8,
+    rows: [['monster_oreSlime', 'oreSlime'], ['monster_sonicBat', 'sonicBat'], ['monster_caveMole', 'caveMole'], ['monster_crystalSpider', 'crystalSpider']],
+  },
+  {
+    file: 'sheet_monsters_abyss_2', role: 'abyssMonster', size: 64, dot: 4,
+    rows: [['monster_frostSpirit', 'frostSpirit'], ['monster_lavaImp', 'lavaImp'], ['monster_fossilGolem', 'fossilGolem'], ['monster_abyssWraith', 'abyssWraith']],
+  },
+  {
+    // 상자는 [닫힘, 열림], 상인은 [대기, 손인사], 포탈은 [프레임1, 프레임2]
+    file: 'sheet_objects_abyss', role: 'abyssObject', size: 64,
+    rows: [['object_chest_normal', 'chest-normal'], ['object_chest_golden', 'chest-golden'], ['object_chest_abyss', 'chest-abyss'], ['object_merchant', 'merchant', [1]], ['object_portal', 'portal']],
   },
 ];
+
+/** 아이콘 시트: 칸마다 따로 48×48 그림으로 나눈다 */
+const ICONS = {
+  file: 'sheet_ui_icons', size: 48, dot: 5.25,
+  rows: [
+    ['icon_nav_expedition', 'icon_nav_forge', 'icon_nav_gear', 'icon_nav_codex', 'icon_nav_abyss'],
+    ['icon_elem_physical', 'icon_elem_fire', 'icon_elem_ice', 'icon_elem_lightning', 'icon_elem_abyss'],
+  ],
+};
 
 const SEE = 24; // 이보다 옅은 픽셀은 빈 칸으로 본다 (알파)
 const SOLID = 128; // 몸통 판정 (글로우·연기 제외)
 const WHITE = 236; // 불투명 흰 배경 판정
+const HOLE_AREA = 90; // 이보다 작은 흰 덩어리는 눈·반짝임으로 본다 (px)
+const PURE = 249; // 그림 안쪽에 갇힌 흰 배경 판정 (흰 수염보다 밝다)
 
 // ── 순수 픽셀 처리 (tests/core/stage6c.test.js) ─────────────────────
 // 이미지 = { data: Uint8 RGBA, w, h }
@@ -68,6 +93,44 @@ export function clearWhiteBackground({ data, w, h }) {
   return true;
 }
 
+/** 팔과 몸, 낫 궤적처럼 그림에 둘러싸여 바깥과 이어지지 않은 흰 배경을 지운다. 거의 순백이고 minArea보다 넓은 덩어리만 (수염·눈은 남는다) */
+export function clearEnclosedWhite({ data, w, h }, minArea) {
+  const n = w * h;
+  const seen = new Uint8Array(n);
+  const white = (i) => data[i * 4 + 3] > 250 && Math.min(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]) >= PURE;
+  for (let s = 0; s < n; s++) {
+    if (seen[s] || !white(s)) continue;
+    const list = [s];
+    seen[s] = 1;
+    for (let k = 0; k < list.length; k++) {
+      const i = list[k];
+      const x = i % w;
+      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+        if (j < 0 || j >= n || seen[j] || !white(j)) continue;
+        seen[j] = 1;
+        list.push(j);
+      }
+    }
+    if (list.length >= minArea) for (const i of list) data[i * 4 + 3] = 0;
+  }
+}
+
+/** 배경과 외곽선이 섞여 생긴 옅은 테두리 도트를 지운다: 빈 칸에 닿은, 색이 거의 없는 밝은 도트 */
+export function clearPaleRim({ data, w, h }, passes = 2) {
+  for (let p = 0; p < passes; p++) {
+    const drop = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const hi = Math.max(data[i], data[i + 1], data[i + 2]);
+      const lo = Math.min(data[i], data[i + 1], data[i + 2]);
+      if (!data[i + 3] || lo < 190 || hi - lo > 22) continue;
+      const open = (dx, dy) => x + dx < 0 || y + dy < 0 || x + dx >= w || y + dy >= h || !data[i + (dy * w + dx) * 4 + 3];
+      if (open(-1, 0) || open(1, 0) || open(0, -1) || open(0, 1)) drop.push(i);
+    }
+    for (const i of drop) data[i + 3] = 0;
+  }
+}
+
 /** 시트 오른쪽 아래(가장자리에서 96px)의 48px 생성 도구 표시는 캐릭터가 아니므로 프레임 상자 계산에서 뺀다. 무채색 밝은 픽셀만 지운다 */
 export function clearCornerMark({ data, w, h }) {
   for (let y = Math.max(0, h - 146); y < h - 94; y++) {
@@ -78,6 +141,31 @@ export function clearCornerMark({ data, w, h }) {
       if (lo > 170 && hi - lo < 30) data[i + 3] = 0;
     }
   }
+}
+
+/**
+ * w×h 도트로 줄인다. 한 칸 안의 픽셀 중 절반 넘게 비면 빈 칸, 아니면 채널별 가운데 값을 쓴다.
+ * 평균을 내지 않아 외곽선·색 경계가 번지지 않고, 원본 격자와 맞으면 원래 도트가 그대로 나온다
+ */
+export function shrinkDots(img, w, h) {
+  const data = Buffer.alloc(w * h * 4);
+  const mid = (list) => list.sort((a, b) => a - b)[list.length >> 1];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const x0 = Math.floor((x * img.w) / w);
+    const x1 = Math.max(x0 + 1, Math.floor(((x + 1) * img.w) / w));
+    const y0 = Math.floor((y * img.h) / h);
+    const y1 = Math.max(y0 + 1, Math.floor(((y + 1) * img.h) / h));
+    const rgb = [[], [], []];
+    for (let sy = y0; sy < y1; sy++) for (let sx = x0; sx < x1; sx++) {
+      const i = (sy * img.w + sx) * 4;
+      if (img.data[i + 3] >= SOLID) for (let c = 0; c < 3; c++) rgb[c].push(img.data[i + c]);
+    }
+    if (rgb[0].length * 2 < (x1 - x0) * (y1 - y0)) continue;
+    const o = (y * w + x) * 4;
+    for (let c = 0; c < 3; c++) data[o + c] = mid(rgb[c]);
+    data[o + 3] = 255;
+  }
+  return { data, w, h };
 }
 
 /** 0~length를 parts로 나누는 경계. 고른 간격 근처에서 그림이 가장 적은 줄(이어진 빈 줄이면 그 가운데)을 고른다 */
@@ -187,14 +275,15 @@ function alignFootX(a, ma, b, mb) {
   return best.x;
 }
 
-/** 두 프레임을 발 기준점에 맞춰 같은 크기 정사각 칸에 놓는다 (배율은 아직 원본) */
-export function alignFrames([a, b]) {
+/** 두 프레임을 발 기준점에 맞춰 같은 크기 정사각 칸에 놓는다 (배율은 아직 원본). minSide: 칸이 이보다 작으면 이 크기로 넓힌다 */
+export function alignFrames([a, b], minSide = 0) {
   const ma = measureFrame(a);
   const mb = measureFrame(b);
   const foot = [[Math.round(ma.footX), ma.footY], [alignFootX(a, ma, b, mb), mb.footY]];
   const rel = [ma.box, mb.box].map((bx, i) => [bx[0] - foot[i][0], bx[1] - foot[i][0], bx[2] - foot[i][1], bx[3] - foot[i][1]]);
   const u = [Math.min(rel[0][0], rel[1][0]), Math.max(rel[0][1], rel[1][1]), Math.min(rel[0][2], rel[1][2]), Math.max(rel[0][3], rel[1][3])];
-  const side = Math.ceil(Math.max(u[1] - u[0], u[3] - u[2]) * 1.03) + 2;
+  const long = Math.max(u[1] - u[0], u[3] - u[2]);
+  const side = long + 2 <= minSide ? minSide : Math.ceil(long * 1.03) + 2;
   // 발 기준점의 칸 안 위치. 두 프레임이 똑같다
   const ox = Math.round(-u[0] + (side - (u[1] - u[0])) / 2);
   const oy = Math.round(side - 1 - u[3]);
@@ -219,9 +308,10 @@ const round = (v) => +v.toFixed(4);
 async function main() {
   const { default: sharp } = await import('sharp');
   const old = await readFile(path.join(OUT, 'manifest.json'), 'utf8').then(JSON.parse, () => ({}));
-  const manifest = { version: 1, ui: { ...old.ui }, sprites: { ...old.sprites } };
+  const manifest = { version: 1, ui: { ...old.ui }, icons: { ...old.icons }, sprites: { ...old.sprites } };
   await mkdir(path.join(OUT, 'ui'), { recursive: true });
   await mkdir(path.join(OUT, 'sprites'), { recursive: true });
+  await mkdir(path.join(OUT, 'icons'), { recursive: true });
   const missing = [];
   let total = 0;
   const save = async (rel, buf) => {
@@ -234,6 +324,17 @@ async function main() {
   const readRaw = async (file) => {
     const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
     return { data, w: info.width, h: info.height };
+  };
+  /** 배경을 지우고, 도트 크기를 알면 도트 한 칸 = 픽셀 하나로 되돌린다 */
+  const readSheet = async (file, dot) => {
+    const img = await readRaw(file);
+    clearWhiteBackground(img);
+    clearCornerMark(img);
+    clearEnclosedWhite(img, HOLE_AREA);
+    if (!dot) return img;
+    const dots = shrinkDots(img, Math.round(img.w / dot), Math.round(img.h / dot));
+    clearPaleRim(dots);
+    return dots;
   };
   const toSharp = (img) => sharp(img.data, { raw: { width: img.w, height: img.h, channels: 4 } });
 
@@ -254,16 +355,16 @@ async function main() {
   for (const s of SHEETS) {
     const file = path.join(RAW, `${s.file}.png`);
     if (!(await exists(file))) { missing.push(`${s.file}.png`); continue; }
-    const img = await readRaw(file);
-    clearWhiteBackground(img);
-    clearCornerMark(img);
+    const img = await readSheet(file, s.dot);
     const xs = findCuts(weightsOf(img, 'x', [0, img.w, 0, img.h]), 2);
     // 행 경계는 칸마다 따로 찾는다 (두 프레임의 높이가 다르다)
     const ys = [0, 1].map((c) => findCuts(weightsOf(img, 'y', [xs[c], xs[c + 1], 0, img.h]), s.rows.length));
     for (const [r, [name, id, flips = []]] of s.rows.entries()) {
       const frames = [0, 1].map((c) => crop(img, [xs[c], xs[c + 1], ys[c][r], ys[c][r + 1]], flips.includes(c)));
-      const { cells, anchor, bodyRatio } = alignFrames(frames);
-      const small = await Promise.all(cells.map((c) => toSharp(c).resize(s.size, s.size, { kernel: 'lanczos3' }).png().toBuffer()));
+      const { cells, anchor, bodyRatio } = alignFrames(frames, s.dot ? s.size : 0);
+      const dots = cells.map((c) => (c.w === s.size ? c : shrinkDots(c, s.size, s.size)));
+      if (!s.dot) dots.forEach((d) => clearPaleRim(d));
+      const small = await Promise.all(dots.map((d) => toSharp(d).png().toBuffer()));
       const strip = await sharp({ create: { width: s.size * 2, height: s.size, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
         .composite(small.map((input, i) => ({ input, left: i * s.size, top: 0 }))).webp({ lossless: true, effort: 6 }).toBuffer();
       manifest.sprites[name] = {
@@ -273,8 +374,25 @@ async function main() {
     }
   }
 
+  const iconFile = path.join(RAW, `${ICONS.file}.png`);
+  if (await exists(iconFile)) {
+    const img = await readSheet(iconFile, ICONS.dot);
+    const { size, rows } = ICONS;
+    const cw = img.w / rows[0].length;
+    const ch = img.h / rows.length;
+    for (const [r, names] of rows.entries()) for (const [c, name] of names.entries()) {
+      const cell = crop(img, [Math.round(c * cw), Math.round((c + 1) * cw), Math.round(r * ch), Math.round((r + 1) * ch)]);
+      const icon = crop(cell, boxOf(cell, (i) => cell.data[i * 4 + 3] > SEE));
+      const fit = Math.max(icon.w, icon.h) / size;
+      const dots = fit > 1 ? shrinkDots(icon, Math.round(icon.w / fit), Math.round(icon.h / fit)) : icon;
+      const buf = await sharp({ create: { width: size, height: size, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+        .composite([{ input: await toSharp(dots).png().toBuffer(), left: (size - dots.w) >> 1, top: (size - dots.h) >> 1 }]).webp({ lossless: true, effort: 6 }).toBuffer();
+      manifest.icons[name] = { url: await save(`icons/${name}.webp`, buf), width: size, height: size };
+    }
+  } else missing.push(`${ICONS.file}.png`);
+
   await writeFile(path.join(OUT, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
-  console.log(`합계 ${(total / 1024).toFixed(0)} KB · UI ${Object.keys(manifest.ui).length}종, 스프라이트 ${Object.keys(manifest.sprites).length}종`);
+  console.log(`합계 ${(total / 1024).toFixed(0)} KB · UI ${Object.keys(manifest.ui).length}종, 아이콘 ${Object.keys(manifest.icons).length}종, 스프라이트 ${Object.keys(manifest.sprites).length}종`);
   if (missing.length) console.log(`원본이 없어 건너뜀 (게임은 예전 결과나 코드 도트를 쓴다): ${missing.join(', ')}`);
 }
 

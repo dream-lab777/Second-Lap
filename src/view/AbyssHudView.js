@@ -9,6 +9,8 @@ import { formatGemEffect } from '../core/abyss/abyssSkillEngine.js';
 import { SkillBoardUI } from './SkillBoardUI.js';
 import { socketInRun, unsocketInRun, swapSocketsInRun, levelGemInRun } from '../core/abyss/abyssCommands.js';
 import { petIcons } from './petArt.js';
+import { elementIcon } from './elementBadge.js';
+import { iconHtml } from './assetLoader.js';
 import { ABYSS_CONSUMABLES } from '../data/abyssEquipment.js';
 import { equipmentName } from '../core/abyss/abyssEquipment.js';
 import { PointerOwner, ActionGate, acceptsClick } from '../core/inputGate.js';
@@ -491,6 +493,7 @@ export class AbyssHudView {
         this.cache[`el-${s.key}`] = color;
         el.style.setProperty('--el', color);
       }
+      if (s.key !== 'dash') this._set(`[data-ab="${s.key}"] .ab-el`, 'innerHTML', element ? iconHtml(`icon_elem_${element}`) : '');
       this._set(`[data-ab="${s.key}"] em`, 'textContent', ready ? '' : s.cdMs >= 1000 ? String(Math.ceil(s.cdMs / 1000)) : (s.cdMs / 1000).toFixed(1));
       el.classList.toggle('cooling', !ready);
       el.classList.toggle('ready', ready && !!s.name);
@@ -501,6 +504,7 @@ export class AbyssHudView {
       this.cache.basic = basic;
       this.q('[data-ab="attack"]').style.setProperty('--el', basic);
     }
+    this._set('[data-ab="attack"] .ab-el', 'innerHTML', elementIcon(state.stats.basicElement));
     // [F] 안내 버튼: 가까이 쓸 수 있는 것이 있을 때만
     const near = state.nearbyInteractable();
     this._set('[data-ab="interact"]', 'hidden', !near);
@@ -545,13 +549,13 @@ const TEMPLATE = `
   <div class="ab-boss" hidden><b></b><div class="ab-bar boss"><i></i></div></div>
   <div class="ab-toasts" role="status" aria-live="polite"></div>
   <div class="ab-skills">
-    <button type="button" data-ab="q"><b>Q</b><span></span><i></i><em></em></button>
-    <button type="button" data-ab="e"><b>E</b><span></span><i></i><em></em></button>
+    <button type="button" data-ab="q"><b>Q</b><span></span><i></i><u class="ab-el"></u><em></em></button>
+    <button type="button" data-ab="e"><b>E</b><span></span><i></i><u class="ab-el"></u><em></em></button>
     <button type="button" data-ab="dash"><b>Space</b><span></span><i></i><em></em></button>
   </div>
   <div class="ab-stick-zone" aria-hidden="true"><div class="ab-stick"><i></i></div></div>
   <div class="ab-touch-buttons">
-    <button type="button" data-ab="attack" class="big">공격</button>
+    <button type="button" data-ab="attack" class="big"><u class="ab-el"></u>공격</button>
   </div>
   <button type="button" class="ab-interact" data-ab="interact" hidden><b>F</b><span></span></button>
   <p class="ab-help">WASD·방향키 이동 · 벽으로 밀거나 마우스를 누르면 채굴 · Q/E 스킬 · Space 대시 · F 상호작용 · M 지도</p>

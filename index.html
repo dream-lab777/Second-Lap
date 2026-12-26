@@ -6,6 +6,7 @@
     <title>소인국 해체단</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/lobby.css" />
   </head>
   <body>
     <main id="game"></main>
@@ -81,23 +82,14 @@
     <section id="lobby" aria-label="베이스캠프" hidden>
       <div id="lobby-bg" aria-hidden="true"><canvas id="lobby-fx"></canvas></div>
       <header class="lobby-bar">
-        <div class="camp">
-          <h1>베이스캠프</h1>
-          <p>최고 도달 <b id="lobby-best"></b></p>
-        </div>
-        <ul id="lobby-res" aria-label="보유 재료"></ul>
+        <h1 class="sr-only">베이스캠프</h1>
+        <ul id="lobby-res" aria-label="핵심 자원"></ul>
         <div class="bar-buttons">
-          <button type="button" data-action="settings" title="설정"><span aria-hidden="true">⚙</span><b> 설정</b></button>
+          <button type="button" data-action="settings" title="설정" aria-label="설정">⚙</button>
           <button id="lobby-mute" type="button" aria-pressed="false" title="효과음 끄기/켜기">🔊</button>
         </div>
       </header>
-      <nav id="lobby-tabs" role="tablist">
-        <button type="button" role="tab" data-tab="sortie"><i aria-hidden="true">⚔</i>원정 출격</button>
-        <button type="button" role="tab" data-tab="forge"><i aria-hidden="true">⚒</i>대장간</button>
-        <button type="button" role="tab" data-tab="gear"><i aria-hidden="true">⛨</i>장비·숙련도</button>
-        <button type="button" role="tab" data-tab="codex"><i aria-hidden="true">▤</i>도감</button>
-        <button type="button" role="tab" data-tab="abyss"><i aria-hidden="true">◈</i>심연 탐사</button>
-      </nav>
+      <ul id="lobby-res-all" aria-label="재료와 룬 전체" hidden></ul>
       <div id="lobby-body">
         <section data-panel="sortie" role="tabpanel"></section>
         <section data-panel="forge" role="tabpanel" hidden></section>
@@ -105,6 +97,13 @@
         <section data-panel="codex" role="tabpanel" hidden></section>
         <section data-panel="abyss" role="tabpanel" hidden></section>
       </div>
+      <nav id="lobby-tabs" role="tablist" aria-label="로비 메뉴">
+        <button type="button" role="tab" data-tab="sortie" data-icon="icon_nav_expedition"><i aria-hidden="true">⚔</i><b>원정</b></button>
+        <button type="button" role="tab" data-tab="forge" data-icon="icon_nav_forge"><i aria-hidden="true">⚒</i><b>대장간</b></button>
+        <button type="button" role="tab" data-tab="gear" data-icon="icon_nav_gear"><i aria-hidden="true">⛨</i><b>장비</b></button>
+        <button type="button" role="tab" data-tab="codex" data-icon="icon_nav_codex"><i aria-hidden="true">▤</i><b>도감</b></button>
+        <button type="button" role="tab" data-tab="abyss" data-icon="icon_nav_abyss"><i aria-hidden="true">◈</i><b>심연</b></button>
+      </nav>
       <div id="lobby-notice" role="status" aria-live="polite"></div>
       <section id="forge-ritual" class="overlay" role="dialog" aria-modal="true" aria-labelledby="ritual-title" hidden>
         <h2 id="ritual-title"></h2>

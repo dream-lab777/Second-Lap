@@ -1,12 +1,12 @@
 import { SPRITE_VIEW } from './theme.js';
 
 /**
- * 정식 그림 로더 (MVP 6C). public/assets/manifest.json에 적힌 것만 읽는다.
+ * 정식 그림 로더 (MVP 6C, 6D 몬스터·오브젝트·아이콘). public/assets/manifest.json에 적힌 것만 읽는다.
  * - 목록에 없거나 못 읽은 그림은 null이 되고, 부르는 쪽이 코드 도트(textures.js)·그라데이션으로 대신한다
  * - manifest는 scripts/build-assets.mjs가 만든다
  */
-const EMPTY = Object.freeze({ ui: {}, sprites: {} });
-const ROLES = ['unit', 'abyssClass', 'boss', 'abyssBoss'];
+const EMPTY = Object.freeze({ ui: {}, icons: {}, sprites: {} });
+const ROLES = ['unit', 'abyssClass', 'boss', 'abyssBoss', 'abyssMonster', 'abyssObject'];
 let assets = EMPTY;
 
 const isRecord = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -16,11 +16,9 @@ const positive = (n) => Number.isFinite(n) && n > 0;
 
 /** manifest JSON을 검사해 쓸 수 있는 항목만 남긴다. 모양이 이상한 항목은 하나씩 버린다 (순수 함수) */
 export function parseManifest(json) {
-  if (!isRecord(json) || json.version !== 1) return { ui: {}, sprites: {} };
-  const ui = {};
-  for (const [key, u] of Object.entries(isRecord(json.ui) ? json.ui : {})) {
-    if (isRecord(u) && safeUrl(u.url)) ui[key] = { url: u.url, width: u.width, height: u.height };
-  }
+  if (!isRecord(json) || json.version !== 1) return { ui: {}, icons: {}, sprites: {} };
+  const images = (group) => Object.fromEntries(Object.entries(isRecord(group) ? group : {})
+    .filter(([, u]) => isRecord(u) && safeUrl(u.url)).map(([key, u]) => [key, { url: u.url, width: u.width, height: u.height }]));
   const sprites = {};
   for (const [name, s] of Object.entries(isRecord(json.sprites) ? json.sprites : {})) {
     if (!isRecord(s) || !safeUrl(s.url) || !ROLES.includes(s.role) || typeof s.id !== 'string') continue;
@@ -28,7 +26,7 @@ export function parseManifest(json) {
     const anchor = Array.isArray(s.anchor) && s.anchor.length === 2 && s.anchor.every((n) => n >= 0 && n <= 1) ? s.anchor : [0.5, 1];
     sprites[name] = { name, key: `sheet-${name}`, url: s.url, role: s.role, id: s.id, frameWidth: s.frameWidth, frameHeight: s.frameHeight, bodyHeight: s.bodyHeight, anchor };
   }
-  return { ui, sprites };
+  return { ui: images(json.ui), icons: images(json.icons), sprites };
 }
 
 /** 역할과 게임 id로 시트 찾기. 없으면 null (코드 도트를 쓴다) */
@@ -52,20 +50,30 @@ export const uiUrl = (key) => (assets.ui[key] ? assetUrl(assets.ui[key].url) : n
 /** 배경 그림 CSS 값. 없으면 none이라 아래 깔린 그라데이션이 보인다 */
 export const uiCss = (key) => (uiUrl(key) ? `url('${uiUrl(key)}')` : 'none');
 
-/** HTML에 넣는 대기 프레임 초상화. 그림이 없으면 빈 문자열 */
-export function spriteIcon(role, id, cls = '') {
-  const s = findSprite(assets, role, id);
-  return s ? `<i class="sprite-icon ${cls}" style="background-image:url('${assetUrl(s.url)}')" aria-hidden="true"></i>` : '';
+/** 48×48 도트 아이콘 (6D). 그림이 없으면 fallback 글자를 그대로 쓴다 */
+export function iconHtml(name, fallback = '', cls = '') {
+  const icon = assets.icons[name];
+  return icon ? `<i class="px-icon ${cls}" style="background-image:url('${assetUrl(icon.url)}')" aria-hidden="true"></i>` : fallback;
 }
 
-/** 장면 preload(): 등록된 시트만, 아직 안 읽은 것만 읽는다 */
+/** 아이콘 주소. 없으면 null */
+export const iconUrl = (name) => (assets.icons[name] ? assetUrl(assets.icons[name].url) : null);
+
+const ICON_FILL = 0.8; // 초상화에서 몸이 칸 높이를 채우는 정도
+
+/** HTML에 넣는 대기 프레임 초상화. 칸보다 작게 그려진 몬스터는 몸이 칸을 채우게 키운다. 그림이 없으면 빈 문자열 */
+export function spriteIcon(role, id, cls = '') {
+  const s = findSprite(assets, role, id);
+  if (!s) return '';
+  const z = Math.max(1, Math.min(2, (s.frameHeight * ICON_FILL) / s.bodyHeight));
+  const crop = z > 1 ? `;background-size:${200 * z}% ${100 * z}%;background-position:${((z * s.anchor[0] - 0.5) / (2 * z - 1)) * 100}% 100%` : '';
+  return `<i class="sprite-icon ${cls}" style="background-image:url('${assetUrl(s.url)}')${crop}" aria-hidden="true"></i>`;
+}
+
+/** 장면 preload(): 등록된 시트만, 아직 안 읽은 것만 읽는다. 필터는 pixelArt 설정(가장 가까운 점)을 그대로 써 도트가 번지지 않는다 */
 export function preloadSheets(scene, roles) {
   const list = Object.values(assets.sprites).filter((s) => roles.includes(s.role) && !scene.textures.exists(s.key));
   for (const s of list) scene.load.spritesheet(s.key, assetUrl(s.url), { frameWidth: s.frameWidth, frameHeight: s.frameHeight });
-  // 64·128px 그림을 작게 줄여 그리므로 이 시트만 부드럽게 줄인다 (가장 가까운 점이면 걸을 때 픽셀이 깜빡인다)
-  scene.load.once('complete', () => {
-    for (const s of list) if (scene.textures.exists(s.key)) scene.textures.get(s.key).setFilter(0);
-  });
 }
 
 /**

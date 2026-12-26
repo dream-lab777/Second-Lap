@@ -27,227 +27,448 @@
       "height": 629
     }
   },
+  "icons": {
+    "icon_nav_expedition": {
+      "url": "icons/icon_nav_expedition.webp?v=50773c74",
+      "width": 48,
+      "height": 48
+    },
+    "icon_nav_forge": {
+      "url": "icons/icon_nav_forge.webp?v=e1078bdb",
+      "width": 48,
+      "height": 48
+    },
+    "icon_nav_gear": {
+      "url": "icons/icon_nav_gear.webp?v=1620df5c",
+      "width": 48,
+      "height": 48
+    },
+    "icon_nav_codex": {
+      "url": "icons/icon_nav_codex.webp?v=e39ae037",
+      "width": 48,
+      "height": 48
+    },
+    "icon_nav_abyss": {
+      "url": "icons/icon_nav_abyss.webp?v=ba105747",
+      "width": 48,
+      "height": 48
+    },
+    "icon_elem_physical": {
+      "url": "icons/icon_elem_physical.webp?v=95d1c818",
+      "width": 48,
+      "height": 48
+    },
+    "icon_elem_fire": {
+      "url": "icons/icon_elem_fire.webp?v=aa90ec82",
+      "width": 48,
+      "height": 48
+    },
+    "icon_elem_ice": {
+      "url": "icons/icon_elem_ice.webp?v=b50b5b14",
+      "width": 48,
+      "height": 48
+    },
+    "icon_elem_lightning": {
+      "url": "icons/icon_elem_lightning.webp?v=3c02c46a",
+      "width": 48,
+      "height": 48
+    },
+    "icon_elem_abyss": {
+      "url": "icons/icon_elem_abyss.webp?v=520bbe1b",
+      "width": 48,
+      "height": 48
+    }
+  },
   "sprites": {
     "unit_pickaxe": {
-      "url": "sprites/unit_pickaxe.webp?v=9f64f68b",
+      "url": "sprites/unit_pickaxe.webp?v=cd481e5a",
       "role": "unit",
       "id": "pickaxe",
       "frameWidth": 64,
       "frameHeight": 64,
       "frames": 2,
       "anchor": [
-        0.4129,
-        0.995
+        0.3594,
+        0.9844
       ],
-      "bodyHeight": 50.9453
+      "bodyHeight": 53
     },
     "unit_sword": {
-      "url": "sprites/unit_sword.webp?v=57d8ac49",
+      "url": "sprites/unit_sword.webp?v=ba82f62e",
       "role": "unit",
       "id": "sword",
       "frameWidth": 64,
       "frameHeight": 64,
       "frames": 2,
       "anchor": [
-        0.3636,
-        0.9899
+        0.3731,
+        0.9851
       ],
-      "bodyHeight": 51.7172
+      "bodyHeight": 50.6269
     },
     "unit_mage": {
-      "url": "sprites/unit_mage.webp?v=a0251fb4",
+      "url": "sprites/unit_mage.webp?v=73eab26d",
       "role": "unit",
       "id": "mage",
       "frameWidth": 64,
       "frameHeight": 64,
       "frames": 2,
       "anchor": [
-        0.4635,
-        0.9896
+        0.4028,
+        0.9861
       ],
-      "bodyHeight": 51.3333
+      "bodyHeight": 47.1111
     },
     "unit_hammer": {
-      "url": "sprites/unit_hammer.webp?v=f1d6a1cd",
+      "url": "sprites/unit_hammer.webp?v=d3b1a121",
       "role": "unit",
       "id": "hammer",
       "frameWidth": 64,
       "frameHeight": 64,
       "frames": 2,
       "anchor": [
-        0.3883,
-        0.9894
+        0.4203,
+        0.9855
       ],
-      "bodyHeight": 54.1277
+      "bodyHeight": 49.1594
     },
     "abyss_knight": {
-      "url": "sprites/abyss_knight.webp?v=c48443a5",
+      "url": "sprites/abyss_knight.webp?v=88aa09b3",
       "role": "abyssClass",
       "id": "knight",
       "frameWidth": 64,
       "frameHeight": 64,
       "frames": 2,
       "anchor": [
-        0.5817,
-        0.9869
+        0.5331,
+        0.9959
       ],
-      "bodyHeight": 59.3987
+      "bodyHeight": 47.8678
     },
     "abyss_archmage": {
-      "url": "sprites/abyss_archmage.webp?v=cd8c5caa",
+      "url": "sprites/abyss_archmage.webp?v=afa0e1e5",
       "role": "abyssClass",
       "id": "archmage",
       "frameWidth": 64,
       "frameHeight": 64,
       "frames": 2,
       "anchor": [
-        0.4481,
-        0.987
+        0.4026,
+        0.9957
       ],
-      "bodyHeight": 55.2727
+      "bodyHeight": 48.4848
     },
     "abyss_earthbreaker": {
-      "url": "sprites/abyss_earthbreaker.webp?v=e19c471c",
+      "url": "sprites/abyss_earthbreaker.webp?v=03c328ef",
       "role": "abyssClass",
       "id": "earthshaker",
       "frameWidth": 64,
       "frameHeight": 64,
       "frames": 2,
       "anchor": [
-        0.5756,
-        0.9942
+        0.387,
+        0.9957
       ],
-      "bodyHeight": 51.3488
+      "bodyHeight": 49.5304
     },
     "abyss_voidbreaker": {
-      "url": "sprites/abyss_voidbreaker.webp?v=6fd32005",
+      "url": "sprites/abyss_voidbreaker.webp?v=31da31c8",
       "role": "abyssClass",
       "id": "voidbreaker",
       "frameWidth": 64,
       "frameHeight": 64,
       "frames": 2,
       "anchor": [
-        0.4059,
-        0.9882
+        0.3937,
+        0.9955
       ],
-      "bodyHeight": 52.3294
+      "bodyHeight": 51.8371
     },
     "abyss_apprentice": {
-      "url": "sprites/abyss_apprentice.webp?v=46efe135",
+      "url": "sprites/abyss_apprentice.webp?v=3a8649bb",
       "role": "abyssClass",
       "id": "novice",
       "frameWidth": 64,
       "frameHeight": 64,
       "frames": 2,
       "anchor": [
-        0.4691,
-        0.9877
+        0.3553,
+        0.9949
       ],
-      "bodyHeight": 50.5679
+      "bodyHeight": 57.5025
     },
     "boss_golem": {
-      "url": "sprites/boss_golem.webp?v=2e852802",
+      "url": "sprites/boss_golem.webp?v=91245d2a",
       "role": "boss",
       "id": "golem",
       "frameWidth": 128,
       "frameHeight": 128,
       "frames": 2,
       "anchor": [
-        0.4959,
-        0.998
+        0.4759,
+        0.9977
       ],
-      "bodyHeight": 90.5366
+      "bodyHeight": 100.9287
     },
     "boss_guardian": {
-      "url": "sprites/boss_guardian.webp?v=84001079",
+      "url": "sprites/boss_guardian.webp?v=2d20dc25",
       "role": "boss",
       "id": "guardian",
       "frameWidth": 128,
       "frameHeight": 128,
       "frames": 2,
       "anchor": [
-        0.3647,
-        0.9966
+        0.5197,
+        0.9978
       ],
-      "bodyHeight": 76.3697
+      "bodyHeight": 100.8908
     },
     "abyss_boss_caveLord": {
-      "url": "sprites/abyss_boss_caveLord.webp?v=9439a1a2",
+      "url": "sprites/abyss_boss_caveLord.webp?v=1c2e9acc",
       "role": "abyssBoss",
       "id": "caveLord",
       "frameWidth": 128,
       "frameHeight": 128,
       "frames": 2,
       "anchor": [
-        0.4912,
-        0.9942
+        0.5,
+        0.9922
       ],
-      "bodyHeight": 79.7193
+      "bodyHeight": 62
     },
     "abyss_boss_crystalQueen": {
-      "url": "sprites/abyss_boss_crystalQueen.webp?v=27e5f365",
+      "url": "sprites/abyss_boss_crystalQueen.webp?v=9dfaf419",
       "role": "abyssBoss",
       "id": "crystalQueen",
       "frameWidth": 128,
       "frameHeight": 128,
       "frames": 2,
       "anchor": [
-        0.5828,
-        0.9931
+        0.4688,
+        0.9922
       ],
-      "bodyHeight": 102.4
+      "bodyHeight": 66
     },
     "abyss_boss_abyssColossus": {
-      "url": "sprites/abyss_boss_abyssColossus.webp?v=71a58c68",
+      "url": "sprites/abyss_boss_abyssColossus.webp?v=da0cebbc",
       "role": "abyssBoss",
       "id": "abyssColossus",
       "frameWidth": 128,
       "frameHeight": 128,
       "frames": 2,
       "anchor": [
-        0.4866,
-        0.994
+        0.4922,
+        0.9688
       ],
-      "bodyHeight": 85.9701
+      "bodyHeight": 69
     },
     "abyss_boss_crystalMirror": {
-      "url": "sprites/abyss_boss_crystalMirror.webp?v=3e2db228",
+      "url": "sprites/abyss_boss_crystalMirror.webp?v=2a3e8503",
       "role": "abyssBoss",
       "id": "crystalMirror",
       "frameWidth": 128,
       "frameHeight": 128,
       "frames": 2,
       "anchor": [
-        0.5936,
-        0.9929
+        0.4688,
+        0.9922
       ],
-      "bodyHeight": 106.742
+      "bodyHeight": 71
     },
     "abyss_boss_voidDevourer": {
-      "url": "sprites/abyss_boss_voidDevourer.webp?v=788579cb",
+      "url": "sprites/abyss_boss_voidDevourer.webp?v=994ca1a4",
       "role": "abyssBoss",
       "id": "voidDevourer",
       "frameWidth": 128,
       "frameHeight": 128,
       "frames": 2,
       "anchor": [
-        0.5316,
-        0.9777
+        0.4297,
+        0.9844
       ],
-      "bodyHeight": 109.9182
+      "bodyHeight": 62
     },
     "abyss_boss_abyssalSmith": {
-      "url": "sprites/abyss_boss_abyssalSmith.webp?v=ff3fa258",
+      "url": "sprites/abyss_boss_abyssalSmith.webp?v=f8104ee4",
       "role": "abyssBoss",
       "id": "abyssalSmith",
       "frameWidth": 128,
       "frameHeight": 128,
       "frames": 2,
       "anchor": [
-        0.5538,
-        0.9938
+        0.5313,
+        0.9922
       ],
-      "bodyHeight": 92.5538
+      "bodyHeight": 69
+    },
+    "monster_oreSlime": {
+      "url": "sprites/monster_oreSlime.webp?v=b6bb085f",
+      "role": "abyssMonster",
+      "id": "oreSlime",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.5156,
+        0.9844
+      ],
+      "bodyHeight": 21
+    },
+    "monster_sonicBat": {
+      "url": "sprites/monster_sonicBat.webp?v=09c81b9e",
+      "role": "abyssMonster",
+      "id": "sonicBat",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4688,
+        0.9844
+      ],
+      "bodyHeight": 20
+    },
+    "monster_caveMole": {
+      "url": "sprites/monster_caveMole.webp?v=b1a5396c",
+      "role": "abyssMonster",
+      "id": "caveMole",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.5,
+        0.9844
+      ],
+      "bodyHeight": 24
+    },
+    "monster_crystalSpider": {
+      "url": "sprites/monster_crystalSpider.webp?v=ba61d55f",
+      "role": "abyssMonster",
+      "id": "crystalSpider",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4219,
+        0.9844
+      ],
+      "bodyHeight": 21
+    },
+    "monster_frostSpirit": {
+      "url": "sprites/monster_frostSpirit.webp?v=0ca0514f",
+      "role": "abyssMonster",
+      "id": "frostSpirit",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.375,
+        0.9844
+      ],
+      "bodyHeight": 50
+    },
+    "monster_lavaImp": {
+      "url": "sprites/monster_lavaImp.webp?v=5a388f6f",
+      "role": "abyssMonster",
+      "id": "lavaImp",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4531,
+        0.9844
+      ],
+      "bodyHeight": 50
+    },
+    "monster_fossilGolem": {
+      "url": "sprites/monster_fossilGolem.webp?v=0fe17c94",
+      "role": "abyssMonster",
+      "id": "fossilGolem",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.3906,
+        0.9844
+      ],
+      "bodyHeight": 48
+    },
+    "monster_abyssWraith": {
+      "url": "sprites/monster_abyssWraith.webp?v=77102a89",
+      "role": "abyssMonster",
+      "id": "abyssWraith",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4688,
+        0.9844
+      ],
+      "bodyHeight": 50
+    },
+    "object_chest_abyss": {
+      "url": "sprites/object_chest_abyss.webp?v=9a727d8d",
+      "role": "abyssObject",
+      "id": "chest-abyss",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4718,
+        0.9949
+      ],
+      "bodyHeight": 49.559
+    },
+    "object_merchant": {
+      "url": "sprites/object_merchant.webp?v=63a6af36",
+      "role": "abyssObject",
+      "id": "merchant",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.5128,
+        0.9949
+      ],
+      "bodyHeight": 59.4051
+    },
+    "object_portal": {
+      "url": "sprites/object_portal.webp?v=fe75ac3b",
+      "role": "abyssObject",
+      "id": "portal",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.495,
+        0.995
+      ],
+      "bodyHeight": 58.297
+    },
+    "object_chest_normal": {
+      "url": "sprites/object_chest_normal.webp?v=88b3f6e4",
+      "role": "abyssObject",
+      "id": "chest-normal",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4718,
+        0.9949
+      ],
+      "bodyHeight": 49.559
+    },
+    "object_chest_golden": {
+      "url": "sprites/object_chest_golden.webp?v=923ae7d3",
+      "role": "abyssObject",
+      "id": "chest-golden",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4796,
+        0.9949
+      ],
+      "bodyHeight": 49.6327
     }
   }
 }

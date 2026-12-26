@@ -1,6 +1,7 @@
 // 6소켓 스킬 보드 HTML. 로비 심연 탭과 탐사 중 [스탯/스킬] 창이 같이 쓴다 (MVP 5A)
 import { ABYSS_GEMS } from '../data/abyssSkills.js';
 import { elementBadge } from './elementBadge.js';
+import { spriteIcon } from './assetLoader.js';
 import { abyssEquipElement } from '../core/elementEffects.js';
 import { ELEMENTS } from '../data/elements.js';
 import { ABYSS_STATS, ABYSS_STAT_IDS } from '../data/abyssBalance.js';
@@ -107,7 +108,7 @@ export function petsHtml(profile, { action = 'abyss', icons = {} } = {}) {
   const { captured, activeSlots } = profile.pets;
   const open = petSlotCount(profile);
   const R = ABYSS_PET_RULES;
-  const icon = (id, cls = '') => `<img class="pet-icon ${cls}" src="${icons[id] ?? ''}" alt="" draggable="false" />`;
+  const icon = (id) => spriteIcon('abyssMonster', id, 'pet') || `<img class="pet-icon" src="${icons[id] ?? ''}" alt="" draggable="false" />`;
   const slots = activeSlots.map((id, i) => {
     if (i >= open) return `<li class="pet-slot locked"><span class="slot-name">${i + 1}번 칸</span><small class="muted">잠김 · [정수 특성] 동행 펫 슬롯</small></li>`;
     if (!id) return `<li class="pet-slot empty"><span class="slot-name">${i + 1}번 칸</span><small class="muted">비어 있음 · 아래 도감에서 [동행]</small></li>`;

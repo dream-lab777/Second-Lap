@@ -39,7 +39,7 @@ export class AbyssScene extends Phaser.Scene {
 
   /** 6C: 목록에 있는 정식 그림만 읽는다. 없으면 코드 도트 */
   preload() {
-    preloadSheets(this, ['abyssClass', 'abyssBoss']);
+    preloadSheets(this, ['abyssClass', 'abyssBoss', 'abyssMonster', 'abyssObject']);
   }
 
   /** @param data 로비 심연 탭 출격 { act } */
