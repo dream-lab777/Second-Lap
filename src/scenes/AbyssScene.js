@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { AbyssState } from '../core/abyss/AbyssState.js';
-import { cleanAbyss, settleRun, actInfo } from '../core/abyss/abyssProfile.js';
+import { cleanAbyss, settleRun, actInfo, actOfDepth } from '../core/abyss/abyssProfile.js';
 import {
   moveHero, aimHero, holdAttack, castSkill, dash, returnToHub, allocateInRun,
   interact, enterPortal, buyItem, closeShop, equipInRun, unequipInRun, dismantleInRun,
@@ -21,7 +21,7 @@ import { VfxManager } from '../view/VfxManager.js';
 import { SoundManager } from '../view/SoundManager.js';
 import { DamageNumberView } from '../view/DamageNumberView.js';
 import { showsDamageNumbers } from '../core/saveStorage.js';
-import { preloadSheets } from '../view/assetLoader.js';
+import { preloadSheets, preloadTiles, smoothTiles, tileKey } from '../view/assetLoader.js';
 
 const MAX_FRAME_MS = 250;
 const HIT_SOUND = { pickaxe: 'hitPickaxe', sword: 'hitSword', mage: 'hitMage', hammer: 'hitHammer' };
@@ -40,12 +40,14 @@ export class AbyssScene extends Phaser.Scene {
   /** 6C: 목록에 있는 정식 그림만 읽는다. 없으면 코드 도트 */
   preload() {
     preloadSheets(this, ['abyssClass', 'abyssBoss', 'abyssMonster', 'abyssObject']);
+    preloadTiles(this, 'tile_abyss_');
   }
 
   /** @param data 로비 심연 탭 출격 { act } */
   create(data) {
     createTextures(this);
     createAbyssTextures(this);
+    smoothTiles(this, 'tile_abyss_');
     this.save = getSave();
     this.settled = false;
     this.paused = false;
@@ -58,7 +60,9 @@ export class AbyssScene extends Phaser.Scene {
     this._setBackground();
 
     this.world = new AbyssWorldView(this, this.state);
-    this.effects = new EffectsView(this);
+    // 6D: 지형 타일이 있으면 암석 파편도 Act 색을 따른다 (rock1~3)
+    this.tiled = !!tileKey(this, 'tile_abyss_rock');
+    this.effects = new EffectsView(this, Object.fromEntries(Object.entries(ABYSS_VIEW.tiles.debris).map(([biome, c]) => [`rock${biome}`, c])));
     this.vfx = new VfxManager(this, { lumpView: this.world, effects: this.effects });
     this.sfx = new SoundManager({ muted: !!this.save.get('settings', {}).muted });
     this.damageNumbers = new DamageNumberView(this);
@@ -265,6 +269,10 @@ export class AbyssScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(ABYSS_VIEW.biomes[biome].bg);
   }
 
+  _rockChips(y) {
+    return this.tiled ? `rock${actInfo(actOfDepth(y)).biome}` : 'rock';
+  }
+
   /** [F] 또는 안내 버튼: 상자 열기 / 상인 거래 / 포탈은 확인 창 / 아레나 포탈은 바로 이동 */
   _interact() {
     const near = this.state.nearbyInteractable();
@@ -307,7 +315,7 @@ export class AbyssScene extends Phaser.Scene {
           this.vfx.elementShield(e);
           break;
         case 'tileBroken':
-          this.effects.pop(TILE_POP[e.code] ?? 'rock', e.x, e.y, TILE_POP[e.code] ? 18 : 9);
+          this.effects.pop(TILE_POP[e.code] ?? this._rockChips(e.y), e.x, e.y, TILE_POP[e.code] ? 18 : 9);
           this.sfx.play(TILE_POP[e.code] ? 'ding' : 'blockBreak');
           break;
         case 'monsterHit':

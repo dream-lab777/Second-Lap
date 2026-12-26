@@ -83,6 +83,24 @@ export const THEME_VIEW = {
   volcano: { tint: 0xd89a86, ground: 0x3a2424, accent: 0xff6a3d },
 };
 
+/**
+ * 6D 원정 지형 타일 (그림이 있을 때만). kinds: 블록 종류 → 타일 이름 끝, floorTint: 바닥을 어둡게 눌러 블록·소인이 도드라지게,
+ * pit: 블록이 사라진 자리의 어둠, buriedTint: 아직 드러나지 않은 안쪽 블록, debris: 테마 타일 색에 맞춘 파편 [기본, 밝은, 어두운]
+ */
+export const EXP_TILE_VIEW = {
+  kinds: { shell: 'outer', rock: 'inner', relic: 'relic', nest: 'nest', eliteNest: 'nest', core: 'core', turret: 'inner' },
+  floorTint: { rock: 0x8c8c94, ice: 0x8a929c, machine: 0x7c7c86, volcano: 0xb0a4a4 },
+  pit: { color: 0x0c0a12, alpha: 0.5 },
+  buriedTint: 0xa9a9b8,
+  hintGlow: { relic: 0xffd23f, nest: 0xff3b4a, eliteNest: 0xff2bd0, turret: 0xff3b3b },
+  debris: {
+    rock: { shell: [0x8a7663, 0xb39c84, 0x5a4a3c], rock: [0x565d66, 0x7a838c, 0x33383f] },
+    ice: { shell: [0xa8d8ea, 0xe6f8ff, 0x5f9dbd], rock: [0x3f7fb4, 0x8fd0ee, 0x1f4a78] },
+    machine: { shell: [0xa3917a, 0xc9b89e, 0x5e5140], rock: [0x7d6336, 0xc29a52, 0x3e3120] },
+    volcano: { shell: [0x4a4750, 0x6c6872, 0x232127], rock: [0x3c3a42, 0xff7a2e, 0x232127] },
+  },
+};
+
 /** 유물 등급 ★1~★5 테두리 색: 회색, 초록, 파랑, 보라, 황금 */
 export const STAR_COLORS = [0xb7bcc2, 0x5fd16b, 0x4aa3ff, 0xb06bff, 0xffc93c];
 
@@ -234,6 +252,14 @@ export const ABYSS_VIEW = {
     2: { bg: 0x141a2a, floor: 0x1c2438, rock: { base: 0x5a6f9a, light: 0x87a0cc, dark: 0x3a4a6c }, hard: { base: 0x3f4d72, light: 0x5d6d96, dark: 0x262f4a } },
     3: { bg: 0x1f1012, floor: 0x2c1416, rock: { base: 0x7a4a3e, light: 0xa36652, dark: 0x4f2c26 }, hard: { base: 0x4a2b2e, light: 0x6b3d40, dark: 0x2a1618 } },
   },
+  // 6D 지형 타일 (그림이 있을 때만). 바닥은 어둡게 눌러 영웅·몬스터가 도드라지게, 암석은 Act 색을 옅게 입힌다
+  tiles: {
+    floorTint: { 1: 0x8e8c98, 2: 0x9a9ab0, 3: 0xb09aa4, dimension: 0x8c8c98 },
+    bossFloorTint: 0xb07482, // 보스방 바닥: 같은 바닥에 붉은 기운
+    rockTint: { 1: 0xffffff, 2: 0xb4c8f4, 3: 0xf0ac9c },
+    debris: { 1: [0x66707a, 0x8e99a2, 0x3c434b], 2: [0x4a5a86, 0x7a90c4, 0x2b3757], 3: [0x6a4a48, 0x96706a, 0x3a2626] },
+  },
+  sparkle: { everyMs: 1900, ms: 420, gold: 0xfff0b0, crystal: 0xe8ffff },
   gold: { base: 0xe0a93a, light: 0xffe08a, dark: 0x9a6a1c },
   crystal: { base: 0x5fe8ff, light: 0xe8ffff, dark: 0x2a8fa8 },
   gate: { base: 0x8a2be2, light: 0xd28cff, dark: 0x4a1680 },
@@ -337,9 +363,13 @@ export const SPRITE_VIEW = {
   boss: { golem: 104, guardian: 124 },
   abyssBoss: 92, // radius 1 기준
   // 6D 심연 일반 몬스터와 오브젝트. 펫은 몬스터 높이 × petMul
-  abyssMonster: { oreSlime: 26, sonicBat: 26, caveMole: 31, crystalSpider: 27, frostSpirit: 38, lavaImp: 38, fossilGolem: 44, abyssWraith: 42 },
+  abyssMonster: { oreSlime: 26, sonicBat: 26, caveMole: 31, crystalSpider: 27, frostSpirit: 38, lavaImp: 38, fossilGolem: 44, abyssWraith: 42, mirrorCrystal: 44 },
   petMul: 0.74,
   abyssObject: { 'chest-normal': 28, 'chest-golden': 32, 'chest-abyss': 32, merchant: 46, portal: 58 },
+  // 6D 원정 잡몹과 포탑·동력 수정·집결 깃발
+  mob: { mite: 24, beetle: 31 },
+  expObject: { turret: 38, powerCrystal: 42, rallyFlag: 44 },
+  crystalFrameMs: 520, flagFrameMs: 260, turretFireMs: 220,
   portalFrameMs: 420, waveMs: 700, waveEveryMs: 2600,
   footRatio: 0.42, actUntil: 0.2, bossActMs: 380, breathe: 0.018, breatheMs: 520,
 };

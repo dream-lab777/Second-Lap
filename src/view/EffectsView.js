@@ -6,7 +6,8 @@ const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** 블록·유닛·몬스터 파편, 사건용 충격파, 화면 흔들림. 무기 타격 연출은 VfxManager가 맡는다 */
 export class EffectsView {
-  constructor(scene) {
+  /** @param palettesOver 파편 색을 바꿀 종류 { 종류: [색…] } (6D 지형 타일 색에 맞춤) */
+  constructor(scene, palettesOver = {}) {
     this.scene = scene;
     this.emitters = {};
     const palettes = {
@@ -16,6 +17,7 @@ export class EffectsView {
       spark: [COLORS.elite, 0xffffff],
       vent: [VENT_VIEW.erupt, VENT_VIEW.warn, 0xffe08a],
       repair: [0x7fe3b0, 0xd9fff0],
+      ...palettesOver,
     };
     for (const [key, tint] of Object.entries(palettes)) {
       this.emitters[key] = scene.add

@@ -18,8 +18,8 @@ export class MonsterView {
   add(monster) {
     const { id } = monster.def;
     const look = MONSTER_VIEW[id];
-    // 6C: 골렘·수호자는 2프레임 그림 (없으면 코드 도트). 나머지 몬스터는 코드 도트
-    const pose = sheetPose(this.scene, 'boss', id, SPRITE_VIEW.boss[id]);
+    // 6C 골렘·수호자, 6D 진드기·딱정벌레: 2프레임 그림 (없으면 코드 도트)
+    const pose = sheetPose(this.scene, 'boss', id, SPRITE_VIEW.boss[id]) ?? sheetPose(this.scene, 'mob', id, SPRITE_VIEW.mob[id]);
     const image = this.scene.add.image(0, 0, pose ? pose.sheet.key : id).setDepth(3.5).setScale(0.1);
     const grow = { k: 0.1 }; // 등장할 때 커지는 정도
     this.scene.tweens.add({ targets: grow, k: 1, duration: monster.isBoss ? 600 : 260, ease: 'Back.Out' });

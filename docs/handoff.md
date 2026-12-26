@@ -11,6 +11,14 @@
 
 ---
 
+## 2026-12-26 MVP 6E단계 완료 (블록 · 타워 · 지형 도트 v2)
+- 작성 / 받는 쪽: Claude(클라우드 세션) / Claude(집 PC), Gemini
+- 내용:
+  - 시트 3장(`sheet_expedition_mobs_towers`, `sheet_tiles_expedition`, `sheet_tiles_abyss`)을 변환해 원정·심연 지형과 잡몹·포탑·수정·깃발에 넣었다
+  - 정한 것은 PROJECT_CONTEXT "6E에서 정한 것"
+  - 검토 요청: 바닥 밝기, Act 2·3 암석에 색을 입힌 것(전용 그림이 있으면 바꿀 수 있음), 차원 석실 바닥 무늬가 복잡하지 않은지
+- 상태: 요청
+
 ## 2026-12-26 MVP 6D단계 완료 (도트 v2 그림 · 한 화면 로비 · HUD 톤)
 - 작성 / 받는 쪽: Claude(클라우드 세션) / Claude(집 PC), Gemini
 - 내용:

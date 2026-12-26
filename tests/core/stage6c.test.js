@@ -62,7 +62,7 @@ describe('6C 에셋 목록 읽기', () => {
   const make = (over) => parseManifest({ version: 1, ui: {}, sprites: { a: { ...sprite, ...over } } });
 
   it('목록이 없거나 깨졌으면 비어 있다 (코드 도트로 시작)', () => {
-    for (const bad of [null, 'x', [], {}, { version: 2 }, { version: 1, ui: 3, sprites: null }]) expect(parseManifest(bad)).toEqual({ ui: {}, icons: {}, sprites: {} });
+    for (const bad of [null, 'x', [], {}, { version: 2 }, { version: 1, ui: 3, sprites: null }]) expect(parseManifest(bad)).toEqual({ ui: {}, icons: {}, sprites: {}, tiles: {} });
     expect(findSprite(parseManifest(null), 'unit', 'sword')).toBeNull();
   });
 
@@ -95,8 +95,8 @@ describe('6C 커밋한 에셋', () => {
   const list = parseManifest(JSON.parse(readFileSync(new URL('assets/manifest.json', PUBLIC), 'utf8')));
 
   it('목록의 모든 파일이 실제로 있다 (404 없음)', () => {
-    const urls = [...Object.values(list.ui), ...Object.values(list.icons), ...Object.values(list.sprites)].map((a) => a.url.split('?')[0]);
-    expect(urls).toHaveLength(45);
+    const urls = [...Object.values(list.ui), ...Object.values(list.tiles), ...Object.values(list.icons), ...Object.values(list.sprites)].map((a) => a.url.split('?')[0]);
+    expect(urls).toHaveLength(87);
     for (const url of urls) expect(existsSync(new URL(`assets/${url}`, PUBLIC)), url).toBe(true);
   });
 

@@ -40,6 +40,12 @@ export function createTextures(scene) {
     bake(`crack-${s}`, T, T, (a) => {
       for (const [x1, y1, x2, y2] of cracks.slice(0, s).flat()) a.line(x1, y1, x2, y2, O, 0.8);
     });
+    // 6D 그림 타일용: 어두운 화산암 위에서도 보이게 금 아래에 밝은 단면을 붙인다
+    bake(`crack-lit-${s}`, T, T, (a) => {
+      const lines = cracks.slice(0, s).flat();
+      for (const [x1, y1, x2, y2] of lines) a.line(x1 + 1, y1 + 1, x2 + 1, y2 + 1, 0xd8dce6, 0.5);
+      for (const [x1, y1, x2, y2] of lines) a.line(x1, y1, x2, y2, 0x0a080e, 1);
+    });
   }
 
   // 소인 몸통: 위에서 본 머리 12×12. 모자는 병종 색, 오른쪽에 눈 두 개 (바라보는 쪽, 왼쪽은 flipX)

@@ -469,6 +469,266 @@
         0.9949
       ],
       "bodyHeight": 49.6327
+    },
+    "mob_mite": {
+      "url": "sprites/mob_mite.webp?v=308e2ffe",
+      "role": "mob",
+      "id": "mite",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.3281,
+        0.9844
+      ],
+      "bodyHeight": 38
+    },
+    "mob_beetle": {
+      "url": "sprites/mob_beetle.webp?v=eceb6e4e",
+      "role": "mob",
+      "id": "beetle",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.5132,
+        0.9868
+      ],
+      "bodyHeight": 32
+    },
+    "tower_laser": {
+      "url": "sprites/tower_laser.webp?v=ad72d73b",
+      "role": "expObject",
+      "id": "turret",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.3836,
+        0.9863
+      ],
+      "bodyHeight": 43.8356
+    },
+    "obj_power_crystal": {
+      "url": "sprites/obj_power_crystal.webp?v=23f4b5ea",
+      "role": "expObject",
+      "id": "powerCrystal",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.5,
+        0.9844
+      ],
+      "bodyHeight": 52
+    },
+    "obj_mirror_crystal": {
+      "url": "sprites/obj_mirror_crystal.webp?v=72648f50",
+      "role": "abyssMonster",
+      "id": "mirrorCrystal",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.5,
+        0.9844
+      ],
+      "bodyHeight": 51
+    },
+    "obj_rally_flag": {
+      "url": "sprites/obj_rally_flag.webp?v=6c4d01a0",
+      "role": "expObject",
+      "id": "rallyFlag",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.3438,
+        0.9844
+      ],
+      "bodyHeight": 50
+    }
+  },
+  "tiles": {
+    "tile_exp_rock_outer": {
+      "url": "tiles/tile_exp_rock_outer.webp?v=4bd8fff9",
+      "width": 64,
+      "height": 64
+    },
+    "tile_exp_rock_inner": {
+      "url": "tiles/tile_exp_rock_inner.webp?v=59ac63c0",
+      "width": 64,
+      "height": 64
+    },
+    "tile_exp_rock_relic": {
+      "url": "tiles/tile_exp_rock_relic.webp?v=55cb8a14",
+      "width": 64,
+      "height": 64
+    },
+    "tile_exp_rock_nest": {
+      "url": "tiles/tile_exp_rock_nest.webp?v=b0c3ba17",
+      "width": 64,
+      "height": 64
+    },
+    "tile_exp_rock_core": {
+      "url": "tiles/tile_exp_rock_core.webp?v=8f89829f",
+      "width": 64,
+      "height": 64
+    },
+    "tile_exp_rock_floor": {
+      "url": "tiles/tile_exp_rock_floor.webp?v=26489e02",
+      "width": 64,
+      "height": 64
+    },
+    "tile_exp_ice_outer": {
+      "url": "tiles/tile_exp_ice_outer.webp?v=bdbf4203",
+      "width": 64,
+      "height": 64
+    },
+    "tile_exp_ice_inner": {
+      "url": "tiles/tile_exp_ice_inner.webp?v=146129a6",
+      "width": 64,
+      "height": 64
+    },
+    "tile_exp_ice_relic": {
+      "url": "tiles/tile_exp_ice_relic.webp?v=51419017",
+      "width": 64,
+      "height": 64
+    },
+    "tile_exp_ice_nest": {
+      "url": "tiles/tile_exp_ice_nest.webp?v=ef4b7ba7",
+      "width": 64,
+      "height": 64
+    },
+    "tile_exp_ice_core": {
+      "url": "tiles/tile_exp_ice_core.webp?v=eb3de4db",
+      "width": 64,
+      "height": 64
+    },
+    "tile_exp_ice_floor": {
+      "url": "tiles/tile_exp_ice_floor.webp?v=28c6580c",
+      "width": 64,
+      "height": 64
+    },
+    "tile_exp_machine_outer": {
+      "url": "tiles/tile_exp_machine_outer.webp?v=3b02bb1a",
+      "width": 64,
+      "height": 64
+    },
+    "tile_exp_machine_inner": {
+      "url": "tiles/tile_exp_machine_inner.webp?v=7cfce216",
+      "width": 64,
+      "height": 64
+    },
+    "tile_exp_machine_relic": {
+      "url": "tiles/tile_exp_machine_relic.webp?v=038d00f3",
+      "width": 64,
+      "height": 64
+    },
+    "tile_exp_machine_nest": {
+      "url": "tiles/tile_exp_machine_nest.webp?v=fe24de10",
+      "width": 64,
+      "height": 64
+    },
+    "tile_exp_machine_core": {
+      "url": "tiles/tile_exp_machine_core.webp?v=299418ba",
+      "width": 64,
+      "height": 64
+    },
+    "tile_exp_machine_floor": {
+      "url": "tiles/tile_exp_machine_floor.webp?v=b3ef20ca",
+      "width": 64,
+      "height": 64
+    },
+    "tile_exp_volcano_outer": {
+      "url": "tiles/tile_exp_volcano_outer.webp?v=b36ef0cf",
+      "width": 64,
+      "height": 64
+    },
+    "tile_exp_volcano_inner": {
+      "url": "tiles/tile_exp_volcano_inner.webp?v=de602c77",
+      "width": 64,
+      "height": 64
+    },
+    "tile_exp_volcano_relic": {
+      "url": "tiles/tile_exp_volcano_relic.webp?v=b458133c",
+      "width": 64,
+      "height": 64
+    },
+    "tile_exp_volcano_nest": {
+      "url": "tiles/tile_exp_volcano_nest.webp?v=66fe473c",
+      "width": 64,
+      "height": 64
+    },
+    "tile_exp_volcano_core": {
+      "url": "tiles/tile_exp_volcano_core.webp?v=dd697cdf",
+      "width": 64,
+      "height": 64
+    },
+    "tile_exp_volcano_floor": {
+      "url": "tiles/tile_exp_volcano_floor.webp?v=cfc905ae",
+      "width": 64,
+      "height": 64
+    },
+    "tile_abyss_floor_act1": {
+      "url": "tiles/tile_abyss_floor_act1.webp?v=017d0ddd",
+      "width": 64,
+      "height": 64
+    },
+    "tile_abyss_floor_act2": {
+      "url": "tiles/tile_abyss_floor_act2.webp?v=b4195040",
+      "width": 64,
+      "height": 64
+    },
+    "tile_abyss_floor_act3": {
+      "url": "tiles/tile_abyss_floor_act3.webp?v=24ed569e",
+      "width": 64,
+      "height": 64
+    },
+    "tile_abyss_floor_arena": {
+      "url": "tiles/tile_abyss_floor_arena.webp?v=26c4e8c3",
+      "width": 64,
+      "height": 64
+    },
+    "tile_abyss_rock": {
+      "url": "tiles/tile_abyss_rock.webp?v=0385ed38",
+      "width": 64,
+      "height": 64
+    },
+    "tile_abyss_hard_rock": {
+      "url": "tiles/tile_abyss_hard_rock.webp?v=5ad0642a",
+      "width": 64,
+      "height": 64
+    },
+    "tile_abyss_gold": {
+      "url": "tiles/tile_abyss_gold.webp?v=714ce841",
+      "width": 64,
+      "height": 64
+    },
+    "tile_abyss_crystal": {
+      "url": "tiles/tile_abyss_crystal.webp?v=7f28a838",
+      "width": 64,
+      "height": 64
+    },
+    "tile_abyss_boss_wall": {
+      "url": "tiles/tile_abyss_boss_wall.webp?v=eb1f6edb",
+      "width": 64,
+      "height": 64
+    },
+    "tile_abyss_gate_closed": {
+      "url": "tiles/tile_abyss_gate_closed.webp?v=9953c88d",
+      "width": 64,
+      "height": 64
+    },
+    "tile_abyss_gate_open": {
+      "url": "tiles/tile_abyss_gate_open.webp?v=0e44fccc",
+      "width": 64,
+      "height": 64
+    },
+    "tile_abyss_arena_wall": {
+      "url": "tiles/tile_abyss_arena_wall.webp?v=bce478b2",
+      "width": 64,
+      "height": 64
     }
   }
 }

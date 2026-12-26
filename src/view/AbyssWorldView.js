@@ -1,9 +1,9 @@
 import { TILE, MOTION, COLORS, ABYSS_VIEW, RARITY_VIEW, SPRITE_VIEW, toWorld } from './theme.js';
-import { sheetPose } from './assetLoader.js';
+import { sheetPose, tileKey } from './assetLoader.js';
 import { quality } from './quality.js';
 import { ABYSS_TILE_VARIANTS } from './abyssTextures.js';
 import { CRACK_STAGES } from './textures.js';
-import { TILE_CODES as T, FOG } from '../core/abyss/AbyssMap.js';
+import { TILE_CODES as T, FOG, isGateRow } from '../core/abyss/AbyssMap.js';
 import { actInfo, actOfDepth } from '../core/abyss/abyssProfile.js';
 
 const FLASH_MS = 110;
@@ -37,6 +37,9 @@ export class AbyssWorldView {
     this.rows = 0;
     this.tiles = [];
     this.cracks = [];
+    this.veins = []; // 화면에 보이는 광맥 칸 (반짝임)
+    this.sparkGfx = scene.add.graphics().setDepth(1.2);
+    this.floorCut = new Set(); // 2×2칸으로 잘라 둔 바닥 타일
     this.topRow = null;
     this.drawnVersion = -1;
     this.drawnFog = -1;
@@ -377,6 +380,7 @@ export class AbyssWorldView {
       this._drawFog();
     }
     this._drawBounces(deltaMs);
+    this._drawSparkles(time);
     this._heroTextures();
     const alpha = this.state.tickAlpha;
     this._drawHero(time, deltaMs, alpha);
@@ -488,8 +492,47 @@ export class AbyssWorldView {
     this.rows = rows;
   }
 
+  /** 바닥 타일은 한 장을 2×2칸에 나눠 깐다: 도트 크기가 캐릭터와 맞고 같은 무늬가 덜 반복된다 */
+  _floorFrame(key, x, y) {
+    if (!this.floorCut.has(key)) {
+      const tex = this.scene.textures.get(key);
+      const half = tex.source[0].width / 2;
+      for (let i = 0; i < 4; i++) if (!tex.has(`q${i}`)) tex.add(`q${i}`, 0, (i % 2) * half, (i >> 1) * half, half, half);
+      this.floorCut.add(key);
+    }
+    return `q${(x & 1) + (y & 1) * 2}`;
+  }
+
+  /** 6D 지형 타일을 입힌다. 이 칸의 그림이 없으면 false (코드 도트를 쓴다) */
+  _dressTile(img, code, x, y, biome) {
+    const V = ABYSS_VIEW.tiles;
+    const look = tileLook(code, biome, !!this.map.isDimension, isGateRow(y));
+    const key = look && tileKey(this.scene, look.key);
+    if (!key) return false;
+    img.setTexture(key, look.floor ? this._floorFrame(key, x, y) : undefined).setScale(TILE / img.width);
+    img.setTint(look.floor ? (look.boss ? V.bossFloorTint : V.floorTint[look.floor]) : look.rock ? V.rockTint[biome] : 0xffffff);
+    return true;
+  }
+
+  /** 광맥 반짝임: 칸마다 다른 박자로 십자 빛이 잠깐 켜진다 */
+  _drawSparkles(time) {
+    const g = this.sparkGfx.clear();
+    if (!quality.glow) return;
+    const S = ABYSS_VIEW.sparkle;
+    for (const v of this.veins) {
+      const t = ((time + v.x * 613 + v.y * 397) % S.everyMs) / S.ms;
+      if (t >= 1) continue;
+      const n = Math.floor((time + v.x * 613 + v.y * 397) / S.everyMs) + v.x * 3 + v.y;
+      const px = v.x * TILE + 8 + ((n * 7) % 16);
+      const py = v.y * TILE + 8 + ((n * 5) % 16);
+      const arm = 2 + Math.round(Math.sin(t * Math.PI) * 3);
+      g.fillStyle(v.crystal ? S.crystal : S.gold, Math.sin(t * Math.PI)).fillRect(px - arm, py - 1, arm * 2, 2).fillRect(px - 1, py - arm, 2, arm * 2);
+    }
+  }
+
   _drawTiles() {
     const W = this.map.width;
+    this.veins.length = 0;
     for (let r = 0; r < this.rows; r++) {
       const y = this.topRow + r;
       const biome = actInfo(actOfDepth(y)).biome;
@@ -501,12 +544,14 @@ export class AbyssWorldView {
         const v = (x * 7 + y * 13) % ABYSS_TILE_VARIANTS;
         img.setY(toWorld(y));
         crack.setY(toWorld(y));
-        img.setTexture(tileTexture(code, biome, v));
+        const tiled = this._dressTile(img, code, x, y, biome);
+        if (!tiled) img.setTexture(tileTexture(code, biome, v)).setScale(1).clearTint();
+        if (code === T.goldVein || code === T.crystalVein) this.veins.push({ x, y, crystal: code === T.crystalVein });
         const max = this.map.maxHpOf(code, y);
         const hp = this.map.hpAt(x, y);
         if (max > 0 && hp < max - 0.01) {
           const stage = Math.min(CRACK_STAGES, 1 + Math.floor((1 - hp / max) * CRACK_STAGES));
-          crack.setTexture(`crack-${stage}`).setVisible(true);
+          crack.setTexture(`crack-${tiled ? 'lit-' : ''}${stage}`).setVisible(true);
         } else crack.setVisible(false);
       }
     }
@@ -788,7 +833,24 @@ export class AbyssWorldView {
   }
 }
 
-/** 타일 코드 → 텍스처 이름 */
+/**
+ * 6D 타일 코드 → 지형 그림 { key, floor(바닥 색 이름), boss, rock(Act 색을 입힐 암석) }.
+ * dimension: 차원 석실, gateRow: 관문 줄 (열리면 빈 칸이 되므로 줄 번호로 열린 관문을 안다)
+ */
+export function tileLook(code, biome, dimension, gateRow) {
+  switch (code) {
+    case T.rock: return { key: 'tile_abyss_rock', rock: true };
+    case T.hard: return { key: 'tile_abyss_hard_rock', rock: true };
+    case T.goldVein: return { key: 'tile_abyss_gold' };
+    case T.crystalVein: return { key: 'tile_abyss_crystal' };
+    case T.gate: return { key: 'tile_abyss_gate_closed' };
+    case T.wall: return { key: dimension ? 'tile_abyss_arena_wall' : 'tile_abyss_boss_wall' };
+    case T.arena: return dimension ? { key: 'tile_abyss_floor_arena', floor: 'dimension' } : { key: `tile_abyss_floor_act${biome}`, floor: biome, boss: true };
+    default: return gateRow && !dimension ? { key: 'tile_abyss_gate_open' } : { key: `tile_abyss_floor_act${biome}`, floor: biome };
+  }
+}
+
+/** 타일 코드 → 텍스처 이름 (코드 도트) */
 function tileTexture(code, biome, v) {
   switch (code) {
     case T.rock: return `abyss-rock-${biome}-${v}`;

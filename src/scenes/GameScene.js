@@ -10,7 +10,7 @@ import { unlockedRaids } from '../core/stageProgress.js';
 import { showsDamageNumbers, gameSpeedOf, nextGameSpeed } from '../core/saveStorage.js';
 import { getSave } from './sharedSave.js';
 import { MATERIALS } from '../data/materials.js';
-import { TILE, COLORS, RARITY_VIEW, THEME_VIEW, CAMERA_VIEW, RAID_VIEW, ABYSS_HERO_VIEW, toCell } from '../view/theme.js';
+import { TILE, COLORS, RARITY_VIEW, THEME_VIEW, EXP_TILE_VIEW, CAMERA_VIEW, RAID_VIEW, ABYSS_HERO_VIEW, toCell } from '../view/theme.js';
 import { CameraControl } from '../view/CameraControl.js';
 import { createTextures } from '../view/textures.js';
 import { LumpView } from '../view/LumpView.js';
@@ -26,13 +26,14 @@ import { SoundManager } from '../view/SoundManager.js';
 import { DamageNumberView } from '../view/DamageNumberView.js';
 import { LootView } from '../view/LootView.js';
 import { RaidView } from '../view/RaidView.js';
-import { preloadSheets } from '../view/assetLoader.js';
+import { preloadSheets, preloadTiles, smoothShrink, smoothTiles, tileKey } from '../view/assetLoader.js';
 
 const MAX_FRAME_MS = 250; // 탭 전환 등으로 프레임이 크게 밀렸을 때 상한
 const HINT_MS = 15000;
 const SAVE_GAP_MS = 3000;
 const CLEAR_DELAY_MS = 1900;
 const DEFEAT_DELAY_MS = 900;
+const GROUND_SPAN = 5; // 바닥 타일을 까는 넓이 (맵 크기의 배수)
 const VIEW_PAD = 1.5; // 덩어리 둘레로 남겨 보여 줄 빈 땅(칸)
 const HIT_SOUNDS = { pickaxe: 'hitPickaxe', sword: 'hitSword', mage: 'hitMage', hammer: 'hitHammer' };
 
@@ -51,12 +52,14 @@ export class GameScene extends Phaser.Scene {
 
   /** 6C: 목록에 있는 정식 그림만 읽는다. 없으면 코드 도트 */
   preload() {
-    preloadSheets(this, ['unit', 'boss', 'abyssClass']);
+    preloadSheets(this, ['unit', 'boss', 'abyssClass', 'mob', 'expObject']);
+    preloadTiles(this, 'tile_exp_');
   }
 
   /** @param data 로비 출격이나 restart로 넘긴 { stage } 또는 보스 토벌전 { raid } */
   create(data) {
     createTextures(this);
+    smoothTiles(this, 'tile_exp_');
     this.save = getSave();
     this.runSaved = false;
     this.skipSave = false;
@@ -78,14 +81,15 @@ export class GameScene extends Phaser.Scene {
     const look = THEME_VIEW[this.state.stage.theme.id];
     this.cameras.main.setBackgroundColor(look.ground);
     this.worldSize = this.state.grid.size * TILE;
-    this._drawGround();
+    const themeId = this.state.stage.theme.id;
+    this._drawGround(themeId);
 
-    this.lumpView = new LumpView(this, this.state.grid, look.tint);
+    this.lumpView = new LumpView(this, this.state.grid, look.tint, themeId);
     this.unitView = new UnitView(this);
     this.monsterView = new MonsterView(this);
     this.projectileView = new ProjectileView(this);
     this.healthBars = new HealthBarView(this);
-    this.effects = new EffectsView(this);
+    this.effects = new EffectsView(this, tileKey(this, `tile_exp_${themeId}_inner`) ? EXP_TILE_VIEW.debris[themeId] : {});
     this.vfx = new VfxManager(this, { lumpView: this.lumpView, effects: this.effects });
     this.rallyView = new RallyView(this);
     this.sfx = new SoundManager({ muted: !!this.save.get('settings', {}).muted });
@@ -357,6 +361,7 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'turretFired':
           this.vfx.turretBeam(e);
+          this.lumpView.turretFired(e);
           this.sfx.play('hitMage');
           break;
         case 'turretDestroyed':
@@ -475,7 +480,20 @@ export class GameScene extends Phaser.Scene {
     this.time.delayedCall(CLEAR_DELAY_MS, () => this._showResult());
   }
 
-  _drawGround() {
+  /** 6D: 테마 바닥 타일을 어둡게 깐다. 그림이 없으면 흙 부스러기 점 */
+  _drawGround(themeId) {
+    const floor = tileKey(this, `tile_exp_${themeId}_floor`);
+    if (floor) {
+      // TileSprite는 제 크기만 한 캔버스를 만든다. 작게 만들어 키우면 넓은 땅도 메모리를 거의 쓰지 않는다
+      const zoom = 16;
+      const side = Math.ceil((this.worldSize * GROUND_SPAN) / zoom);
+      const mid = this.worldSize / 2;
+      const ground = this.add.tileSprite(mid, mid, side, side, floor).setScale(zoom).setTileScale(1 / zoom)
+        .setTint(EXP_TILE_VIEW.floorTint[themeId]).setDepth(-1);
+      ground.updateTileTexture?.();
+      smoothShrink(this.renderer.gl, ground.fillPattern);
+      return;
+    }
     const g = this.add.graphics().fillStyle(COLORS.groundDot, 0.6);
     const rnd = new Phaser.Math.RandomDataGenerator(['ground']);
     for (let i = 0; i < 500; i++) {

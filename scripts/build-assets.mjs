@@ -21,7 +21,7 @@ const UI = [
 
 /**
  * 2프레임 시트. 행 = 개체, 왼쪽 칸 = 대기(0), 오른쪽 칸 = 행동(1)
- * rows: [출력 이름, 게임 id, 좌우 반전할 프레임]. 게임은 오른쪽을 보는 그림이 기준이라 왼쪽을 보는 그림은 뒤집는다
+ * rows: [출력 이름, 게임 id, 좌우 반전할 프레임, 역할(시트와 다르면), 몸이 여러 조각인지(떠 있는 수정과 받침)]. 게임은 오른쪽을 보는 그림이 기준이라 왼쪽을 보는 그림은 뒤집는다
  * dot: 원본에서 도트 한 칸의 크기(px). 있으면 한 칸을 픽셀 하나로 되돌려 원래 도트 그대로 담는다. 격자가 고르지 않은 시트는 뺀다
  */
 const SHEETS = [
@@ -51,6 +51,38 @@ const SHEETS = [
     // 상자는 [닫힘, 열림], 상인은 [대기, 손인사], 포탈은 [프레임1, 프레임2]
     file: 'sheet_objects_abyss', role: 'abyssObject', size: 64,
     rows: [['object_chest_normal', 'chest-normal'], ['object_chest_golden', 'chest-golden'], ['object_chest_abyss', 'chest-abyss'], ['object_merchant', 'merchant', [1]], ['object_portal', 'portal']],
+  },
+  {
+    // 원정 잡몹·포탑·깃발. 반사 수정은 심연 히든 보스가 세우는 몬스터라 심연에서 읽는다
+    file: 'sheet_expedition_mobs_towers', size: 64, dot: 3.25, hole: { area: 30, from: 0.82 }, // 깃대와 깃발 사이 좁은 틈 (깃발 줄만. 동력 수정의 흰 반짝임은 남긴다)
+    rows: [
+      ['mob_mite', 'mite', [], 'mob'], ['mob_beetle', 'beetle', [], 'mob'], ['tower_laser', 'turret', [], 'expObject'],
+      ['obj_power_crystal', 'powerCrystal', [], 'expObject'], ['obj_mirror_crystal', 'mirrorCrystal', [], 'abyssMonster', true], ['obj_rally_flag', 'rallyFlag', [], 'expObject'],
+    ],
+  },
+];
+
+const EXP_KINDS = ['outer', 'inner', 'relic', 'nest', 'core', 'floor'];
+/**
+ * 지형 타일 시트: 칸마다 정사각 64×64 그림 하나로 나눈다.
+ * marks: 생성 도구의 별표를 덮는 자리 [x0, y0, x1, y1] (타일 크기에 대한 비율).
+ *   mirror면 좌우 대칭 자리를, 아니면 from [x, y]에서 시작하는 같은 크기 조각을 베껴 온다
+ */
+const TILES = [
+  {
+    file: 'sheet_tiles_expedition', size: 64,
+    rows: ['rock', 'ice', 'machine', 'volcano'].map((theme) => EXP_KINDS.map((kind) => `tile_exp_${theme}_${kind}`)),
+    inset: { tile_exp_ice_floor: 0.17 }, // 모서리 서리를 잘라 낸다. 이어 깔면 별무늬가 줄지어 보인다
+    marks: { tile_exp_volcano_floor: { box: [0.6, 0.44, 1, 0.92], from: [0.02, 0.02] } },
+  },
+  {
+    file: 'sheet_tiles_abyss', size: 64,
+    rows: [
+      ['tile_abyss_floor_act1', 'tile_abyss_floor_act2', 'tile_abyss_floor_act3', 'tile_abyss_floor_arena'],
+      ['tile_abyss_rock', 'tile_abyss_hard_rock', 'tile_abyss_gold', 'tile_abyss_crystal'],
+      ['tile_abyss_boss_wall', 'tile_abyss_gate_closed', 'tile_abyss_gate_open', 'tile_abyss_arena_wall'],
+    ],
+    marks: { tile_abyss_arena_wall: { box: [0.68, 0.66, 0.99, 0.99], mirror: true } },
   },
 ];
 
@@ -93,12 +125,12 @@ export function clearWhiteBackground({ data, w, h }) {
   return true;
 }
 
-/** 팔과 몸, 낫 궤적처럼 그림에 둘러싸여 바깥과 이어지지 않은 흰 배경을 지운다. 거의 순백이고 minArea보다 넓은 덩어리만 (수염·눈은 남는다) */
-export function clearEnclosedWhite({ data, w, h }, minArea) {
+/** 팔과 몸, 낫 궤적처럼 그림에 둘러싸여 바깥과 이어지지 않은 흰 배경을 지운다. 거의 순백이고 minArea보다 넓은 덩어리만 (수염·눈은 남는다). fromY 아래에서만 찾는다 */
+export function clearEnclosedWhite({ data, w, h }, minArea, fromY = 0) {
   const n = w * h;
   const seen = new Uint8Array(n);
   const white = (i) => data[i * 4 + 3] > 250 && Math.min(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]) >= PURE;
-  for (let s = 0; s < n; s++) {
+  for (let s = fromY * w; s < n; s++) {
     if (seen[s] || !white(s)) continue;
     const list = [s];
     seen[s] = 1;
@@ -166,6 +198,38 @@ export function shrinkDots(img, w, h) {
     data[o + 3] = 255;
   }
   return { data, w, h };
+}
+
+/** 블록 타일 테두리: 흰 배경과 섞여 안쪽보다 유난히 밝은 회색 도트를 지운다. 이어 붙이면 이음새에 흰 점으로 보인다 */
+export function clearBrightRim({ data, w, h }, passes = 2) {
+  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h || !data[(y * w + x) * 4 + 3] ? -1 : (y * w + x) * 4);
+  const lum = (i) => (data[i] + data[i + 1] + data[i + 2]) / 3;
+  for (let p = 0; p < passes; p++) {
+    const drop = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = at(x, y);
+      if (i < 0 || (at(x - 1, y) >= 0 && at(x + 1, y) >= 0 && at(x, y - 1) >= 0 && at(x, y + 1) >= 0)) continue;
+      const spread = Math.max(data[i], data[i + 1], data[i + 2]) - Math.min(data[i], data[i + 1], data[i + 2]);
+      // 타일 가운데 쪽으로 2~3도트 들어간 자리와 비교한다
+      const dx = Math.sign(Math.round((w / 2 - x) / (w / 3)));
+      const dy = Math.sign(Math.round((h / 2 - y) / (h / 3)));
+      const inner = [2, 3].map((d) => at(x + dx * d, y + dy * d)).filter((j) => j >= 0);
+      if (!inner.length || spread > 45) continue;
+      if (lum(i) > 100 && lum(i) > 1.35 * (inner.reduce((sum, j) => sum + lum(j), 0) / inner.length)) drop.push(i);
+    }
+    for (const i of drop) data[i + 3] = 0;
+  }
+}
+
+/** 타일의 box 자리를 같은 타일의 다른 자리로 덮는다 (별표 지우기) */
+export function coverMark({ data, w, h }, { box, from, mirror }) {
+  const [x0, y0, x1, y1] = [box[0] * w, box[1] * h, box[2] * w, box[3] * h].map(Math.round);
+  const src = Buffer.from(data);
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const sx = mirror ? w - 1 - x : x - x0 + Math.round(from[0] * w);
+    const sy = mirror ? y : y - y0 + Math.round(from[1] * h);
+    src.copy(data, (y * w + x) * 4, (sy * w + sx) * 4, (sy * w + sx) * 4 + 4);
+  }
 }
 
 /** 0~length를 parts로 나누는 경계. 고른 간격 근처에서 그림이 가장 적은 줄(이어진 빈 줄이면 그 가운데)을 고른다 */
@@ -247,8 +311,8 @@ function bodyMask(img) {
 }
 
 /** 프레임 하나의 그림 상자, 몸통 상자, 발 위치(몸통 맨 아래 12% 띠의 가로 가운데) */
-export function measureFrame(img) {
-  const isBody = bodyMask(img);
+export function measureFrame(img, whole = false) {
+  const isBody = whole ? (i) => img.data[i * 4 + 3] >= SOLID : bodyMask(img);
   const body = boxOf(img, isBody);
   const band = body[3] - (body[3] - body[2]) * 0.12;
   const feet = boxOf(img, (i) => isBody(i) && Math.floor(i / img.w) >= band);
@@ -276,9 +340,9 @@ function alignFootX(a, ma, b, mb) {
 }
 
 /** 두 프레임을 발 기준점에 맞춰 같은 크기 정사각 칸에 놓는다 (배율은 아직 원본). minSide: 칸이 이보다 작으면 이 크기로 넓힌다 */
-export function alignFrames([a, b], minSide = 0) {
-  const ma = measureFrame(a);
-  const mb = measureFrame(b);
+export function alignFrames([a, b], minSide = 0, whole = false) {
+  const ma = measureFrame(a, whole);
+  const mb = measureFrame(b, whole);
   const foot = [[Math.round(ma.footX), ma.footY], [alignFootX(a, ma, b, mb), mb.footY]];
   const rel = [ma.box, mb.box].map((bx, i) => [bx[0] - foot[i][0], bx[1] - foot[i][0], bx[2] - foot[i][1], bx[3] - foot[i][1]]);
   const u = [Math.min(rel[0][0], rel[1][0]), Math.max(rel[0][1], rel[1][1]), Math.min(rel[0][2], rel[1][2]), Math.max(rel[0][3], rel[1][3])];
@@ -308,10 +372,11 @@ const round = (v) => +v.toFixed(4);
 async function main() {
   const { default: sharp } = await import('sharp');
   const old = await readFile(path.join(OUT, 'manifest.json'), 'utf8').then(JSON.parse, () => ({}));
-  const manifest = { version: 1, ui: { ...old.ui }, icons: { ...old.icons }, sprites: { ...old.sprites } };
+  const manifest = { version: 1, ui: { ...old.ui }, icons: { ...old.icons }, sprites: { ...old.sprites }, tiles: { ...old.tiles } };
   await mkdir(path.join(OUT, 'ui'), { recursive: true });
   await mkdir(path.join(OUT, 'sprites'), { recursive: true });
   await mkdir(path.join(OUT, 'icons'), { recursive: true });
+  await mkdir(path.join(OUT, 'tiles'), { recursive: true });
   const missing = [];
   let total = 0;
   const save = async (rel, buf) => {
@@ -326,11 +391,12 @@ async function main() {
     return { data, w: info.width, h: info.height };
   };
   /** 배경을 지우고, 도트 크기를 알면 도트 한 칸 = 픽셀 하나로 되돌린다 */
-  const readSheet = async (file, dot) => {
+  const readSheet = async (file, dot, hole) => {
     const img = await readRaw(file);
     clearWhiteBackground(img);
     clearCornerMark(img);
     clearEnclosedWhite(img, HOLE_AREA);
+    if (hole) clearEnclosedWhite(img, hole.area, Math.round(img.h * hole.from));
     if (!dot) return img;
     const dots = shrinkDots(img, Math.round(img.w / dot), Math.round(img.h / dot));
     clearPaleRim(dots);
@@ -355,20 +421,20 @@ async function main() {
   for (const s of SHEETS) {
     const file = path.join(RAW, `${s.file}.png`);
     if (!(await exists(file))) { missing.push(`${s.file}.png`); continue; }
-    const img = await readSheet(file, s.dot);
+    const img = await readSheet(file, s.dot, s.hole);
     const xs = findCuts(weightsOf(img, 'x', [0, img.w, 0, img.h]), 2);
     // 행 경계는 칸마다 따로 찾는다 (두 프레임의 높이가 다르다)
     const ys = [0, 1].map((c) => findCuts(weightsOf(img, 'y', [xs[c], xs[c + 1], 0, img.h]), s.rows.length));
-    for (const [r, [name, id, flips = []]] of s.rows.entries()) {
+    for (const [r, [name, id, flips = [], role = s.role, whole = false]] of s.rows.entries()) {
       const frames = [0, 1].map((c) => crop(img, [xs[c], xs[c + 1], ys[c][r], ys[c][r + 1]], flips.includes(c)));
-      const { cells, anchor, bodyRatio } = alignFrames(frames, s.dot ? s.size : 0);
+      const { cells, anchor, bodyRatio } = alignFrames(frames, s.dot ? s.size : 0, whole);
       const dots = cells.map((c) => (c.w === s.size ? c : shrinkDots(c, s.size, s.size)));
       if (!s.dot) dots.forEach((d) => clearPaleRim(d));
       const small = await Promise.all(dots.map((d) => toSharp(d).png().toBuffer()));
       const strip = await sharp({ create: { width: s.size * 2, height: s.size, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
         .composite(small.map((input, i) => ({ input, left: i * s.size, top: 0 }))).webp({ lossless: true, effort: 6 }).toBuffer();
       manifest.sprites[name] = {
-        url: await save(`sprites/${name}.webp`, strip), role: s.role, id,
+        url: await save(`sprites/${name}.webp`, strip), role, id,
         frameWidth: s.size, frameHeight: s.size, frames: 2, anchor: anchor.map(round), bodyHeight: round(bodyRatio * s.size),
       };
     }
@@ -391,8 +457,29 @@ async function main() {
     }
   } else missing.push(`${ICONS.file}.png`);
 
+  for (const s of TILES) {
+    const file = path.join(RAW, `${s.file}.png`);
+    if (!(await exists(file))) { missing.push(`${s.file}.png`); continue; }
+    const img = await readRaw(file);
+    clearWhiteBackground(img);
+    const xs = findCuts(weightsOf(img, 'x', [0, img.w, 0, img.h]), s.rows[0].length);
+    const ys = findCuts(weightsOf(img, 'y', [0, img.w, 0, img.h]), s.rows.length);
+    for (const [r, names] of s.rows.entries()) for (const [c, name] of names.entries()) {
+      const cell = crop(img, [xs[c], xs[c + 1], ys[r], ys[r + 1]]);
+      const [x0, x1, y0, y1] = boxOf(cell, bodyMask(cell));
+      const cut = 1 + Math.round((x1 - x0) * (s.inset?.[name] ?? 0));
+      const tile = crop(cell, [x0 + cut, x1 - cut, y0 + cut, y1 - cut]); // 흰 배경과 섞인 가장자리 한 줄은 버린다
+      if (s.marks[name]) coverMark(tile, s.marks[name]);
+      const dots = shrinkDots(tile, s.size, s.size);
+      clearPaleRim(dots);
+      if (!name.includes('floor')) clearBrightRim(dots);
+      const buf = await toSharp(dots).webp({ lossless: true, effort: 6 }).toBuffer();
+      manifest.tiles[name] = { url: await save(`tiles/${name}.webp`, buf), width: s.size, height: s.size };
+    }
+  }
+
   await writeFile(path.join(OUT, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
-  console.log(`합계 ${(total / 1024).toFixed(0)} KB · UI ${Object.keys(manifest.ui).length}종, 아이콘 ${Object.keys(manifest.icons).length}종, 스프라이트 ${Object.keys(manifest.sprites).length}종`);
+  console.log(`합계 ${(total / 1024).toFixed(0)} KB · UI ${Object.keys(manifest.ui).length}종, 아이콘 ${Object.keys(manifest.icons).length}종, 스프라이트 ${Object.keys(manifest.sprites).length}종, 타일 ${Object.keys(manifest.tiles).length}종`);
   if (missing.length) console.log(`원본이 없어 건너뜀 (게임은 예전 결과나 코드 도트를 쓴다): ${missing.join(', ')}`);
 }
 

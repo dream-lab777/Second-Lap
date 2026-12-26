@@ -1,12 +1,12 @@
 import { SPRITE_VIEW } from './theme.js';
 
 /**
- * 정식 그림 로더 (MVP 6C, 6D 몬스터·오브젝트·아이콘). public/assets/manifest.json에 적힌 것만 읽는다.
+ * 정식 그림 로더 (MVP 6C, 6D 몬스터·오브젝트·아이콘·지형 타일). public/assets/manifest.json에 적힌 것만 읽는다.
  * - 목록에 없거나 못 읽은 그림은 null이 되고, 부르는 쪽이 코드 도트(textures.js)·그라데이션으로 대신한다
  * - manifest는 scripts/build-assets.mjs가 만든다
  */
-const EMPTY = Object.freeze({ ui: {}, icons: {}, sprites: {} });
-const ROLES = ['unit', 'abyssClass', 'boss', 'abyssBoss', 'abyssMonster', 'abyssObject'];
+const EMPTY = Object.freeze({ ui: {}, icons: {}, sprites: {}, tiles: {} });
+const ROLES = ['unit', 'abyssClass', 'boss', 'abyssBoss', 'abyssMonster', 'abyssObject', 'mob', 'expObject'];
 let assets = EMPTY;
 
 const isRecord = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -16,7 +16,7 @@ const positive = (n) => Number.isFinite(n) && n > 0;
 
 /** manifest JSON을 검사해 쓸 수 있는 항목만 남긴다. 모양이 이상한 항목은 하나씩 버린다 (순수 함수) */
 export function parseManifest(json) {
-  if (!isRecord(json) || json.version !== 1) return { ui: {}, icons: {}, sprites: {} };
+  if (!isRecord(json) || json.version !== 1) return { ui: {}, icons: {}, sprites: {}, tiles: {} };
   const images = (group) => Object.fromEntries(Object.entries(isRecord(group) ? group : {})
     .filter(([, u]) => isRecord(u) && safeUrl(u.url)).map(([key, u]) => [key, { url: u.url, width: u.width, height: u.height }]));
   const sprites = {};
@@ -26,7 +26,7 @@ export function parseManifest(json) {
     const anchor = Array.isArray(s.anchor) && s.anchor.length === 2 && s.anchor.every((n) => n >= 0 && n <= 1) ? s.anchor : [0.5, 1];
     sprites[name] = { name, key: `sheet-${name}`, url: s.url, role: s.role, id: s.id, frameWidth: s.frameWidth, frameHeight: s.frameHeight, bodyHeight: s.bodyHeight, anchor };
   }
-  return { ui: images(json.ui), icons: images(json.icons), sprites };
+  return { ui: images(json.ui), icons: images(json.icons), sprites, tiles: images(json.tiles) };
 }
 
 /** 역할과 게임 id로 시트 찾기. 없으면 null (코드 도트를 쓴다) */
@@ -74,6 +74,32 @@ export function spriteIcon(role, id, cls = '') {
 export function preloadSheets(scene, roles) {
   const list = Object.values(assets.sprites).filter((s) => roles.includes(s.role) && !scene.textures.exists(s.key));
   for (const s of list) scene.load.spritesheet(s.key, assetUrl(s.url), { frameWidth: s.frameWidth, frameHeight: s.frameHeight });
+}
+
+/** 장면 preload(): 이름이 prefix로 시작하는 지형 타일만 읽는다 */
+export function preloadTiles(scene, prefix) {
+  for (const [name, t] of Object.entries(assets.tiles)) {
+    if (name.startsWith(prefix) && !scene.textures.exists(name)) scene.load.image(name, assetUrl(t.url));
+  }
+}
+
+/** 이 장면에서 쓸 수 있는 타일 텍스처 이름. 못 읽었으면 null (부르는 쪽이 코드 도트를 쓴다) */
+export const tileKey = (scene, name) => (scene.textures.exists(name) ? name : null);
+
+/**
+ * 타일은 화면에서 원본(64px)보다 작게 보일 때가 많다. 그대로 두면 도트가 듬성듬성 빠져 자글거리므로
+ * 줄일 때만 밉맵으로 고르게 줄이고, 키울 때는 도트를 또렷하게 둔다. Canvas 렌더러면 아무 일도 하지 않는다
+ */
+export function smoothShrink(gl, texture) {
+  if (!gl || !texture?.update || texture.minFilter === gl.LINEAR_MIPMAP_NEAREST) return;
+  texture.update(texture.pixels, texture.width, texture.height, texture.flipY, texture.wrapS, texture.wrapT, gl.LINEAR_MIPMAP_NEAREST, texture.magFilter, texture.format);
+}
+
+/** 읽어 둔 타일 전부에 smoothShrink (장면 create에서) */
+export function smoothTiles(scene, prefix) {
+  for (const name of Object.keys(assets.tiles)) {
+    if (name.startsWith(prefix) && scene.textures.exists(name)) smoothShrink(scene.renderer.gl, scene.textures.get(name).source[0].glTexture);
+  }
 }
 
 /**
