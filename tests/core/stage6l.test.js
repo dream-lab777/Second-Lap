@@ -25,7 +25,8 @@ import { handPoint, swingPose } from '../../src/view/heldPose.js';
 import { dropSpriteName, dropTier } from '../../src/view/dropArt.js';
 import { HANDS, HELD, GEAR_GLOW } from '../../src/view/theme.js';
 import { parseManifest } from '../../src/view/assetLoader.js';
-import { statRows, slotItems, compareHtml, runePopup, socketButtons, PARTY, slotsOf } from '../../src/view/partyHtml.js';
+import { statRows, slotItems, runePopup, socketButtons, PARTY, slotsOf } from '../../src/view/partyHtml.js';
+import { statChips } from '../../src/view/itemModal.js';
 import { MasteryTracker } from '../../src/core/MasteryTracker.js';
 import { gridFrom } from './helpers.js';
 
@@ -327,7 +328,7 @@ describe('6L 방어구 8종', () => {
 });
 
 describe('6L [부대 · 장비] 화면 자료', () => {
-  it('5명이 저마다의 칸과 낄 수 있는 장비를 갖고, 비교는 달라지는 수치만 보인다', () => {
+  it('5명이 저마다의 칸과 낄 수 있는 장비를 갖고, 비교 칩은 달라지는 수치에만 ▲▼를 붙인다', () => {
     const forge = defaultForge();
     addGear(forge, { recipe: 'w_pickaxe_iceCrystal_beetleShell', rarity: 2, sockets: 2 });
     addGear(forge, { recipe: 'armor_golem_fortress', rarity: 4 });
@@ -338,10 +339,10 @@ describe('6L [부대 · 장비] 화면 자료', () => {
     expect(slotItems(model, 'sword', 'weapon')).toHaveLength(0);
     for (const who of PARTY) {
       const [armor] = slotItems(model, who, 'armor');
-      const html = compareHtml(statRows(model, who), statRows(model, who, 'armor', armor));
-      expect(html).toMatch(/체력<\/small><b>▲/);
-      expect(html).toMatch(/피해 감소<\/small><b>▲/);
-      expect(html).not.toMatch(/공격력|블록 피해|NaN|undefined/);
+      const html = statChips(statRows(model, who), statRows(model, who, 'armor', armor));
+      expect(html).toMatch(/class="up" title="체력"/);
+      expect(html).toMatch(/class="up" title="피해 감소"/);
+      expect(html).not.toMatch(/title="공격 간격"|class="down"|NaN|undefined/);
     }
   });
 });

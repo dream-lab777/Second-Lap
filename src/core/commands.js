@@ -22,18 +22,20 @@ export const summonAbyssHero = () => ({ type: CommandType.SUMMON_ABYSS_HERO });
 // 로비 대장간 입력. core/forgeLogic.js의 applyForgeCommand()에 전달한다
 export const ForgeCommandType = {
   ENHANCE: 'ENHANCE', SOCKET_RUNE: 'SOCKET_RUNE', EXTRACT_RUNE: 'EXTRACT_RUNE', MERGE_RUNE: 'MERGE_RUNE',
-  DISMANTLE: 'DISMANTLE', BULK_DISMANTLE: 'BULK_DISMANTLE', EQUIP: 'EQUIP', UNEQUIP: 'UNEQUIP',
+  BULK_MERGE_RUNES: 'BULK_MERGE_RUNES', DISMANTLE: 'DISMANTLE', BULK_DISMANTLE: 'BULK_DISMANTLE', EQUIP: 'EQUIP', UNEQUIP: 'UNEQUIP',
 };
 
 export const enhanceItem = (itemId) => ({ type: ForgeCommandType.ENHANCE, itemId });
 /** 가방의 룬(uid)을 빈 소켓에 박는다 (무료) */
 export const socketRune = (itemId, index, runeUid) => ({ type: ForgeCommandType.SOCKET_RUNE, itemId, index, runeUid });
-/** 박힌 룬을 룬 추출석 1개를 써서 꺼낸다 */
 /** 6L 꽂힌 룬을 빼고(추출석 1개) 가방의 다른 룬을 바로 끼운다 */
 export const replaceRune = (itemId, index, runeUid) => ({ type: ForgeCommandType.SOCKET_RUNE, itemId, index, runeUid, replace: true });
+/** 박힌 룬을 룬 추출석 1개를 써서 꺼낸다 */
 export const extractRune = (itemId, index) => ({ type: ForgeCommandType.EXTRACT_RUNE, itemId, index });
 /** 6H 같은 룬·같은 등급 3개 → 다음 등급 1개 */
 export const mergeRune = (runeId, tier) => ({ type: ForgeCommandType.MERGE_RUNE, runeId, tier });
+/** 6P 가방의 룬을 낮은 등급부터 되는 만큼 모두 3합성 */
+export const bulkMergeRunes = () => ({ type: ForgeCommandType.BULK_MERGE_RUNES });
 /** 6H 희귀도 maxRarity 이하 일괄 분해 (장착·강화·룬 박힌 장비는 빼고) */
 export const bulkDismantle = (maxRarity) => ({ type: ForgeCommandType.BULK_DISMANTLE, maxRarity });
 /** destroyRunes: 박힌 룬과 함께 분해해도 된다고 확인받았을 때 true */

@@ -255,6 +255,7 @@ export class AbyssState {
       case AbyssCommandType.UNSOCKET:
       case AbyssCommandType.SWAP_ABYSS_SOCKETS:
       case AbyssCommandType.MERGE_GEM:
+      case AbyssCommandType.BULK_MERGE_GEMS:
       case AbyssCommandType.CHOOSE_PERK: {
         const r = applyAbyssHubCommand(this.profile, { ...cmd, type: AbyssHubCommandType[cmd.type] });
         if (!r.ok) return r;
@@ -264,7 +265,7 @@ export class AbyssState {
           this.map.updateVision(this.hero.x, this.hero.y, this.stats.vision);
         }
         this._announceRunewords(r.discovered);
-        return { ok: true, gained: r.gained, locked: r.locked, gem: r.gem, perk: r.perk, discovered: r.discovered };
+        return { ok: true, gained: r.gained, locked: r.locked, gem: r.gem, merged: r.merged, perk: r.perk, discovered: r.discovered };
       }
       case AbyssCommandType.SEE_PROLOGUE:
         this._remember(PROLOGUE_ID);

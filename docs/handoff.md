@@ -11,6 +11,14 @@
 
 ---
 
+## 2026-12-28 MVP 6P단계 완료 (부대·장비 재배치 · 아이템 팝업 · 일괄 합성)
+- 작성 / 받는 쪽: Claude(클라우드 세션) / Claude(집 PC), Gemini
+- 내용:
+  - 물건을 보여 줄 때는 `view/itemModal.js`의 `gridCell`과 `itemModalHtml`을 쓴다. 새 카드 모양을 만들지 않는다
+  - 안내 글은 `view/helpText.js`의 `HELP`에만 쓰고 화면에는 `helpButton(key)`를 둔다
+  - 팝업 스타일은 `src/itemModal.css`. 로비·심연·전투가 함께 쓰므로 고칠 때 세 곳을 다 본다
+- 상태: 완료
+
 ## 2026-12-28 MVP 6O단계 완료 (흩어진 코어 · 한 줄 상단 바)
 - 작성 / 받는 쪽: Claude(클라우드 세션) / Claude(집 PC), Gemini
 - 내용:

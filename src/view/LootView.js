@@ -8,7 +8,7 @@ import { LOOT_TOAST, MATERIAL_VIEW, RAID_VIEW, toWorld } from './theme.js';
 import { dropIcon, pictureIcon, slotColor } from './dropArt.js';
 
 const $ = (id) => document.getElementById(id);
-const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** 재료·룬·장비·심연 젬 이름 */
 export const lootName = (id) => (MATERIALS[id] ?? RUNES[id] ?? RECIPES[id] ?? ABYSS_GEMS[id])?.name ?? id;
@@ -39,7 +39,7 @@ export class LootView {
   /** @param raw core의 lootGained 이벤트 { id, count, x, y, kind?, rarity?, tier? }. x·y는 날아가기 시작하는 칸. 장비는 희귀도별로 한 칸에 모은다 */
   gain(raw) {
     const e = raw.kind === 'gear' ? { ...raw, id: `gear${raw.rarity}` } : raw;
-    if (e.x === null || calm) {
+    if (e.x === null || calm()) {
       this._add(e.id, e.count);
       return;
     }
@@ -70,7 +70,7 @@ export class LootView {
    */
   shardBurst(x, y, amount) {
     const target = $('shards');
-    if (calm || !target) return;
+    if (calm() || !target) return;
     const from = this._screenOf(x, y);
     const to = target.getBoundingClientRect();
     const tx = to.left + to.width / 2;

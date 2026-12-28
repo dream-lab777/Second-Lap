@@ -45,7 +45,9 @@ const MODS = {
   vfxTier: { name: '이펙트 Tier', num: (v) => v, sign: '', unit: '' },
 };
 const modValue = (m, v, digits = m.digits ?? 0) => `${m.sign ?? '+'}${+m.num(v).toFixed(digits)}${m.unit ?? '%'}`;
-export const modsText = (mods) => Object.entries(mods).filter(([k]) => MODS[k]).map(([k, v]) => `${MODS[k].name} ${modValue(MODS[k], v)}`).join(', ');
+/** 효과를 [이름, 글] 줄로 */
+export const modLines = (mods) => Object.entries(mods).filter(([k]) => MODS[k]).map(([k, v]) => [MODS[k].name, modValue(MODS[k], v)]);
+export const modsText = (mods) => modLines(mods).map(([name, v]) => `${name} ${v}`).join(', ');
 
 export const itemName = (item) => `${recipeOf(item).name}${item.level ? ` +${item.level}` : ''}`;
 

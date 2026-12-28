@@ -1,5 +1,6 @@
 import { WEAPONS } from '../data/weapons.js';
 import { wireOverlayDismiss, wirePopoverDismiss, closeButton } from './overlayDismiss.js';
+import { ItemModal, gridCell, itemGrid, itemModalHtml } from './itemModal.js';
 import { RELICS, RELIC_STARS } from '../data/relics.js';
 import { MASTERY, MASTERY_PER_LEVEL } from '../data/mastery.js';
 import { lootName } from './LootView.js';
@@ -163,17 +164,18 @@ export class HudView {
   }
 
   /** 상단 바 아래 작은 창 하나를 여닫는다 (✕·바깥·ESC). 단추를 다시 누르면 닫힌다 */
-  _popover(pop, opener, title, html) {
+  _popover(pop, opener, title, html, ignore = []) {
     const close = () => { pop.hidden = true; };
     if (!pop.hidden) return close();
     pop.innerHTML = `<header><b>${title}</b>${closeButton('data-close')}</header><div class="pop-body">${html}</div>`;
     pop.hidden = false;
     pop.querySelector('[data-close]').onclick = close;
-    return wirePopoverDismiss(pop, close, { ignore: [opener] });
+    return wirePopoverDismiss(pop, close, { ignore: [opener, ...ignore] });
   }
 
   closePops() {
     for (const id of ['stage-info', 'relic-pop']) $(id).hidden = true;
+    this.relicModal?.close();
   }
 
   /** 배속 버튼 글자와 색 (2배 초록, 3배 주황) */
@@ -410,7 +412,8 @@ export class HudView {
   _openRelics() {
     if (!this.run) return;
     this._popover($('relic-pop'), $('relic-open'), '전투 가방',
-      '<div class="pop-tabs" role="tablist"><button type="button" role="tab" data-tab="relics">보유 유물</button><button type="button" role="tab" data-tab="loot">이번 판 전리품</button></div><div class="pop-list"></div>');
+      '<div class="pop-tabs" role="tablist"><button type="button" role="tab" data-tab="relics">보유 유물</button><button type="button" role="tab" data-tab="loot">이번 판 전리품</button></div><div class="pop-list"></div>',
+      [{ contains: (el) => !!this.relicModal?.el?.contains(el) }]); // 유물 팝업을 누르는 것은 바깥 누름이 아니다
     if ($('relic-pop').hidden) return;
     for (const tab of $('relic-pop').querySelectorAll('[data-tab]')) {
       tab.onclick = () => {
@@ -418,7 +421,14 @@ export class HudView {
         this._renderRelics();
       };
     }
-    bindLootGrid($('relic-pop').querySelector('.pop-list'));
+    const list = $('relic-pop').querySelector('.pop-list');
+    bindLootGrid(list);
+    list.addEventListener('click', (e) => {
+      const cell = e.target.closest('[data-action="relic"]');
+      if (!cell) return;
+      this.relicModal ??= new ItemModal(document.body);
+      this.relicModal.show(relicModalHtml(this.run.relics.filter((x) => x.id === cell.dataset.id)));
+    });
     this._renderRelics();
   }
 
@@ -430,7 +440,7 @@ export class HudView {
     const empty = (text) => `<p class="pop-empty">${text}</p>`;
     pop.querySelector('.pop-list').innerHTML = tab === 'loot'
       ? lootGrid(lootSlots(this.run)) || empty('아직 얻은 전리품이 없습니다')
-      : relicRows(this.run.relics) || empty('아직 유물이 없습니다');
+      : relicGrid(this.run.relics) || empty('아직 유물이 없습니다');
   }
 
   // ── 숙련도 창과 세이브 ────────────────────────────────
@@ -591,19 +601,26 @@ function lootSlots({ loot, gearLoot, runeLoot, gemLoot }, { totals = null, fresh
   return [...gear, ...stackSlots('gem', gemLoot, '심연 젬'), ...stackSlots('rune', runeLoot, '', fresh), ...mats];
 }
 
-/** 보유 유물 목록: 같은 유물은 한 줄로 묶고 가장 높은 등급 색을 쓴다. 등급이 섞이면 등급마다 효과 한 줄 */
-function relicRows(relics) {
+/** 보유 유물 격자: 같은 유물은 한 칸에 겹치고 가장 높은 등급 색을 쓴다. 누르면 relicModalHtml */
+function relicGrid(relics) {
   const groups = new Map();
   for (const r of relics) groups.set(r.id, [...(groups.get(r.id) ?? []), r]);
-  return [...groups].map(([id, list]) => {
+  if (!groups.size) return '';
+  return itemGrid([...groups].map(([id, list]) => {
     const best = Math.max(...list.map((r) => r.star));
-    const byStar = [...new Set(list.map((r) => r.star))].sort((a, b) => b - a);
-    const lines = byStar.map((star) => {
-      const n = list.filter((r) => r.star === star).length;
-      return `<small>${byStar.length > 1 ? `<em>★${star}${n > 1 ? `×${n}` : ''}</em> ` : ''}${emphasize(relicText({ id, star }))}</small>`;
-    });
-    return `<div class="relic-row" style="--star:${starColor(best)}">${pictureIcon(relicIconName(id), starColor(best))}<div><b>${RELICS[id].name}${list.length > 1 ? ` <i>×${list.length}</i>` : ''}</b><em>${stars(best)}</em>${lines.join('')}</div></div>`;
-  }).join('');
+    return gridCell({ data: { action: 'relic', id }, picture: pictureIcon(relicIconName(id), starColor(best)), label: RELICS[id].name, tier: starColor(best), lv: `★${best}`, count: list.length });
+  }));
+}
+
+/** 유물 하나의 팝업. 등급이 섞이면 등급마다 효과 한 줄 */
+function relicModalHtml(list) {
+  const [{ id }] = list;
+  const byStar = [...new Set(list.map((r) => r.star))].sort((a, b) => b - a);
+  const color = starColor(byStar[0]);
+  return itemModalHtml({
+    rank: stars(byStar[0]), name: RELICS[id].name, tier: color, art: pictureIcon(relicIconName(id), color), badge: list.length > 1 ? `×${list.length}` : '', left: '<span class="im-tag">유물</span>',
+    effects: byStar.map((star) => `${byStar.length > 1 ? `<b>★${star}×${list.filter((r) => r.star === star).length}</b> ` : ''}${emphasize(relicText({ id, star }))}`),
+  });
 }
 
 /** 소환 버튼에 마우스를 올렸을 때의 기본 확률 안내 */

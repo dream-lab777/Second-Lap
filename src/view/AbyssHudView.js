@@ -8,25 +8,25 @@ import { expRequired, actInfo, pendingPerks } from '../core/abyss/abyssProfile.j
 import { TILE_CODES as T, FOG } from '../core/abyss/AbyssMap.js';
 import { bindLootGrid, dropIcon, lootGrid, lootSlot, pictureIcon, skillIconName, slotColor, stackSlots } from './dropArt.js';
 import { petSlotCount } from '../core/abyss/abyssPets.js';
-import { statsHtml, perksHtml, gemKindClass, equipmentHtml, equipmentStatsText, petsHtml } from './abyssBoardHtml.js';
+import { statsHtml, perksHtml, gemKindClass, equipmentHtml, equipmentStatsText, petsHtml, abyssItemFace, abyssItemModal } from './abyssBoardHtml.js';
+import { ItemModal, gridCell, helpButton, itemModalHtml, modalButton } from './itemModal.js';
+import { helpHtml } from './helpText.js';
 import { formatGemEffect } from '../core/abyss/abyssSkillEngine.js';
 import { SkillBoardUI } from './SkillBoardUI.js';
-import { socketInRun, unsocketInRun, swapSocketsInRun, mergeGemInRun } from '../core/abyss/abyssCommands.js';
+import { socketInRun, unsocketInRun, swapSocketsInRun, mergeGemInRun, bulkMergeGemsInRun } from '../core/abyss/abyssCommands.js';
 import { petIcons } from './petArt.js';
 import { elementIcon } from './elementBadge.js';
 import { dropUrl, iconHtml, spriteIcon } from './assetLoader.js';
 import { DialogueBox, TALK_ART } from './DialogueBox.js';
-import { modsText } from './forgeHtml.js';
+import { modLines, rarityColor } from './forgeHtml.js';
 import { itemMods } from '../core/forgeLogic.js';
 import { GEAR_RARITIES } from '../data/gearDrops.js';
 import { ABYSS_VILLAGES, SPRING_BLESSINGS } from '../data/abyssVillages.js';
 import { VILLAGE_STORY } from '../data/abyssStory.js';
 import { VILLAGE_SPOTS } from '../core/abyss/AbyssMap.js';
 import { ABYSS_CONSUMABLES } from '../data/abyssEquipment.js';
-import { equipmentName } from '../core/abyss/abyssEquipment.js';
 import { closeButton, wireOverlayDismiss, wirePopoverDismiss } from './overlayDismiss.js';
-import { gemSlot } from './runeArt.js';
-import { abyssGearPicture } from './gearArt.js';
+import { gemPic, tierColorOf } from './runeArt.js';
 import { PointerOwner, ActionGate, acceptsClick } from '../core/inputGate.js';
 
 const TOAST_MS = 2600;
@@ -54,7 +54,7 @@ export class AbyssHudView {
         if (r.ok) this._renderPanel();
         return r;
       },
-      commands: { socket: socketInRun, unsocket: unsocketInRun, swap: swapSocketsInRun, merge: mergeGemInRun },
+      commands: { socket: socketInRun, unsocket: unsocketInRun, swap: swapSocketsInRun, merge: mergeGemInRun, mergeAll: bulkMergeGemsInRun },
       notify: (text, kind) => this.toast(text, { error: 'danger', craft: 'gold' }[kind] ?? kind),
       sound: (name) => this.cb.onSfx?.(name),
     });
@@ -67,6 +67,8 @@ export class AbyssHudView {
     this.q = (sel) => this.root.querySelector(sel);
     this.cache = {};
     this.modal = null;
+    this.itemModal = new ItemModal(this.root, { onClose: () => { this.item = null; } });
+    this.item = null; // 팝업에 띄운 것 { uid } 장비 | { index } 상점 상품
     this.touch = window.matchMedia('(pointer: coarse)').matches;
     this.root.classList.toggle('touch', this.touch);
     this.talk = new DialogueBox(this.q('[data-modal="talk"]'), {
@@ -107,7 +109,7 @@ export class AbyssHudView {
 
   destroy() {
     clearTimeout(this.placeTimer);
-    this.skillBoard.closePicker();
+    this.skillBoard.closeAll();
     window.removeEventListener('touchstart', this.onFirstTouch);
     window.removeEventListener('pointerdown', this.onPress, { capture: true });
     this.root.hidden = true;
@@ -143,13 +145,24 @@ export class AbyssHudView {
     }
     if (['run-equip', 'run-unequip', 'run-dismantle', 'run-lock', 'run-pet-equip', 'run-pet-unequip'].includes(el.dataset.action)) {
       this.cb.onEquipment(el.dataset.action, el.dataset);
+      if (['run-equip', 'run-unequip', 'run-dismantle'].includes(el.dataset.action)) this.itemModal.close();
       this._renderPanel();
       return;
     }
-    if (el.dataset.action === 'shop-buy') {
-      this.cb.onBuy(Number(el.dataset.index));
-      this._renderShop();
-      return;
+    switch (el.dataset.action) {
+      case 'run-item':
+        this.item = { uid: Number(el.dataset.uid) };
+        return void this._renderItem();
+      case 'shop-item':
+        this.item = { index: Number(el.dataset.index) };
+        return void this._renderItem();
+      case 'shop-buy':
+        this.cb.onBuy(Number(el.dataset.index));
+        this.itemModal.close();
+        return void this._renderShop();
+      case 'help':
+        return void this.itemModal.show(helpHtml(el.dataset.key));
+      default:
     }
     if (ACTION_KEYS.includes(el.dataset.ab)) {
       // 손가락·마우스로 누른 버튼은 pointerdown에서 이미 발동했다. 키보드(Enter·Space)·보조 기기 click만 받는다
@@ -347,7 +360,8 @@ export class AbyssHudView {
 
   closeModal() {
     if (!this.modal || this.modal === 'result') return;
-    this.skillBoard.closePicker();
+    this.skillBoard.closeAll();
+    this.itemModal.close();
     this.q('.ab-backdrop').hidden = true;
     const was = this.modal;
     this.q(`[data-modal="${this.modal}"]`).hidden = true;
@@ -392,7 +406,7 @@ export class AbyssHudView {
   askPortal(depth) {
     if (this.modal === 'portal') return;
     this.toggleModal('portal');
-    this.q('.ab-portal-body').textContent = `${depth}m의 차원 석실로 들어갑니다. 안에는 히든 보스가 기다립니다. 위쪽 후퇴 포탈로 언제든 돌아올 수 있고, 이 포탈은 한 번만 쓸 수 있습니다.`;
+    this.q('.ab-portal-body').textContent = `${depth}m의 차원 석실로 들어갑니다. 히든 보스가 기다립니다. 한 번만 들어갈 수 있고, 위쪽 포탈로 나옵니다.`;
   }
 
   _renderShop() {
@@ -404,53 +418,60 @@ export class AbyssHudView {
     const camp = shop.kind === 'keeper';
     this.q('.ab-shop h2').textContent = camp ? `${ABYSS_VILLAGES[shop.village].name} · 캠프 상인` : '떠돌이 상인';
     this.q('.ab-shop-say').textContent = `"${camp ? VILLAGE_STORY[shop.village].keeper : '깊은 곳에서 건진 물건이라네. 정수만 있으면 뭐든 팔지.'}"`;
-    const rows = stock.map((e, i) => {
-      let art = '';
-      let name;
-      let desc;
-      let cls = '';
-      if (e.kind === 'equip') {
-        name = `<b class="tier-${e.item.tier}">${equipmentName(e.item)}</b>`;
-        desc = equipmentStatsText(e.item);
-        art = abyssGearPicture(e.item.base);
-        cls = `tier-${e.item.tier}`;
-      } else if (e.kind === 'gem') {
-        const g = ABYSS_GEMS[e.id];
-        name = `<b class="gem ${gemKindClass(e.id)}">${g.rare ? '희귀 룬 ' : '젬 '}${g.name}</b>`;
-        art = gemSlot(e.id, { tier: e.tier ?? 1 });
-        desc = `${g.kind === 'active' ? `${g.desc} · ` : ''}${formatGemEffect(e.id, 1, e.tier)}`;
-      } else if (e.kind === 'gear') {
-        name = `<b class="tier-${e.rarity}">[${GEAR_RARITIES[e.rarity].name}] ${lootName(e.recipe)}</b>`;
-        desc = `방어구 · ${modsText(itemMods({ recipe: e.recipe, rarity: e.rarity, level: 0, sockets: [] }))}`;
-        art = dropIcon({ kind: 'gear', id: e.recipe, rarity: e.rarity });
-        cls = `tier-${e.rarity}`;
-      } else if (e.kind === 'material') {
-        art = dropIcon({ id: e.id });
-        name = `<b>${lootName(e.id)} ×${e.count}</b>`;
-        desc = '원정 강화 재료';
-      } else {
-        const c = ABYSS_CONSUMABLES[e.id];
-        art = pictureIcon(CONSUMABLE_ART[e.id], '#8fe3ff');
-        name = `<b>${c.name}</b>`;
-        desc = c.desc;
-      }
-      return `<li class="shop-item ${cls} ${e.sold ? 'sold' : ''}"><span class="item-pic">${art}</span><div>${name}<small>${desc}</small></div>
-        <button type="button" class="primary" data-action="shop-buy" data-index="${i}" ${e.sold || e.price > avail ? 'disabled' : ''}>${e.sold ? '판매 완료' : `◆${e.price}`}</button></li>`;
+    const cells = stock.map((e, i) => {
+      const f = this._goods(e);
+      return `<li class="${e.sold ? 'sold' : e.price > avail ? 'poor' : ''}">${gridCell({ data: { action: 'shop-item', index: i }, picture: f.art, label: `${f.name} ◆${e.price}`, tier: f.tier, count: e.count ?? 0 })}<b>${e.sold ? '판매 완료' : `◆${e.price}`}</b></li>`;
     }).join('');
-    this.q('.ab-shop-body').innerHTML = `<p>쓸 수 있는 정수 <b class="gold">◆${avail}</b> <span class="muted small">(이번 판 ${Math.max(0, state.loot.essence)} 먼저 + 보유 ${Math.max(0, state.profile.essence)})</span></p>
-      <ul class="shop-list">${rows}</ul><p class="muted small">산 물건은 바로 거점으로 보내져 쓰러져도 잃지 않습니다. 낸 정수는 돌아오지 않습니다</p>`;
+    this.q('.ab-shop-body').innerHTML = `<p class="shop-purse">보유 <b class="gold">◆${avail}</b>${helpButton('shop')}</p><ul class="shop-grid">${cells}</ul>`;
+    if (this.item?.index !== undefined) this._renderItem();
+  }
+
+  /** 상점 상품을 팝업 내용으로 (itemModalHtml의 값들) */
+  _goods(e) {
+    if (e.kind === 'equip') return abyssItemFace(this.state.profile, e.item);
+    if (e.kind === 'gem') {
+      const g = ABYSS_GEMS[e.id];
+      return { rank: `T${e.tier ?? 1}`, name: g.name, tier: tierColorOf(e.tier ?? 1), art: gemPic(e.id), left: `<span class="im-tag">${g.rare ? '희귀 룬' : g.kind === 'active' ? '액티브' : '보조 룬'}</span>`,
+        main: ['효과', formatGemEffect(e.id, 1, e.tier)], more: g.kind === 'active' ? g.desc : '' };
+    }
+    if (e.kind === 'gear') {
+      const [main, ...rest] = modLines(itemMods({ recipe: e.recipe, rarity: e.rarity, level: 0, sockets: [] }));
+      return { rank: GEAR_RARITIES[e.rarity].name, name: lootName(e.recipe), tier: rarityColor(e.rarity), art: dropIcon({ kind: 'gear', id: e.recipe, rarity: e.rarity }),
+        left: '<span class="im-tag">방어구</span>', main, effects: [rest.map(([n, v]) => `${n} <b>${v}</b>`).join(' · ')] };
+    }
+    if (e.kind === 'material') return { name: lootName(e.id), art: dropIcon({ id: e.id }), badge: `×${e.count}`, effects: ['원정 강화 재료'] };
+    const c = ABYSS_CONSUMABLES[e.id];
+    return { name: c.name, art: pictureIcon(CONSUMABLE_ART[e.id], '#8fe3ff'), effects: [c.desc] };
+  }
+
+  /** 누른 장비·상품의 팝업 */
+  _renderItem() {
+    const { state, item } = this;
+    if (item.index !== undefined) {
+      const e = state.shopStock[item.index];
+      const poor = e.price > state.availableEssence;
+      this.itemModal.show(itemModalHtml({
+        ...this._goods(e), cost: `<span class="${poor ? 'lack' : 'have'}">값 ◆${e.price}</span><span class="have">보유 ◆${state.availableEssence}</span>`,
+        buttons: modalButton('shop-buy', e.sold ? '판매 완료' : '구매', { cls: 'primary', data: { index: item.index }, off: e.sold || poor }),
+      }));
+      return;
+    }
+    const it = state.profile.equipment.inventory.find((x) => x.uid === item.uid);
+    if (it) this.itemModal.show(abyssItemModal(state.profile, it, { action: 'run' }));
+    else this.itemModal.close();
   }
 
   _renderPanel() {
     const state = this.state;
     if (!state) return;
     const p = state.profile;
-    this.q('.ab-panel-body').innerHTML = `<section>${perksHtml(p, { action: 'run-perk' })}<h3>스탯 (Lv ${p.level} ${state.classDef.name})</h3>${statsHtml(p)}</section>
-      <section class="abyss-pets"><h3>펫 & 아티팩트</h3>${petsHtml(p, { action: 'run', icons: petIcons() })}</section>
-      <section class="abyss-equip"><h3>심연 장비</h3>${equipmentHtml(p, { action: 'run' })}</section>
-      <section><h3>스킬 보드</h3><div class="sb-host"></div>
-      <p class="muted small">젬은 쓰면 저절로 레벨이 오릅니다. 3합성은 거점 가방의 젬으로 합니다 (이번 판에 주운 젬은 판이 끝나면 들어옵니다)</p></section>`;
+    const gear = equipmentHtml(p, { action: 'run' });
+    this.q('.ab-panel-body').innerHTML = `<section>${perksHtml(p, { action: 'run-perk' })}<h3>스탯 (Lv ${p.level} ${state.classDef.name})${helpButton('stats')}</h3>${statsHtml(p)}</section>
+      <section class="abyss-equip"><h3>심연 장비 <small>${gear.count}</small>${helpButton('equip')}</h3>${gear.slots}<div class="bag-scroll">${gear.bag}</div></section>
+      <section><h3>스킬 보드</h3><div class="sb-host"></div></section>
+      <section class="abyss-pets"><h3>펫 & 아티팩트</h3>${petsHtml(p, { action: 'run', icons: petIcons() })}</section>`;
     this.skillBoard.mount(this.q('.ab-panel-body .sb-host'), p, state.stats);
+    if (this.item?.uid !== undefined) this._renderItem();
   }
 
   /** 전체 지도: 탐사한 칸만 색으로, 영웅·광맥·보스방 표시 */

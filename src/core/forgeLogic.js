@@ -9,7 +9,7 @@ import { ARMOR_RULES, GEAR_SLOTS } from '../data/armors.js';
 import { RUNE_GROWTH, GROWTH } from '../data/growth.js';
 import { mergeMods, scaleMods } from './statCalculator.js';
 import { cleanMaterials } from './metaProgress.js';
-import { clampTier, clampUseLevel, addUseExp, pickMergeSet, mergeResult, runewordPower, scalePower } from './growth.js';
+import { clampTier, clampUseLevel, addUseExp, pickMergeSet, planBulkMerge, groupMade, mergeResult, runewordPower, scalePower } from './growth.js';
 import { ForgeCommandType } from './commands.js';
 import { forgeWeaponElement } from './elementEffects.js';
 
@@ -341,6 +341,7 @@ const HANDLERS = {
   [ForgeCommandType.SOCKET_RUNE]: socketRune,
   [ForgeCommandType.EXTRACT_RUNE]: extractRune,
   [ForgeCommandType.MERGE_RUNE]: mergeRune,
+  [ForgeCommandType.BULK_MERGE_RUNES]: bulkMergeRunes,
   [ForgeCommandType.DISMANTLE]: dismantle,
   [ForgeCommandType.BULK_DISMANTLE]: bulkDismantle,
   [ForgeCommandType.EQUIP]: equip,
@@ -410,6 +411,16 @@ function mergeRune({ forge }, { runeId, tier }) {
   forge.runes = forge.runes.filter((x) => !parts.includes(x));
   const { rune } = addRune(forge, r.id, r.tier, r.level, r.exp);
   return { type: 'runeMerged', rune };
+}
+
+/** 6P 가방의 룬 일괄 합성 (박힌 룬은 가방에 없으므로 쓰이지 않는다) */
+function bulkMergeRunes({ forge }) {
+  const { merges, used, made } = planBulkMerge(forge.runes);
+  if (!merges) return fail(`같은 룬·같은 등급 ${GROWTH.mergeCount}개가 없습니다`);
+  const gone = new Set(used);
+  forge.runes = forge.runes.filter((r) => !gone.has(r.uid));
+  for (const r of made) addRune(forge, r.id, r.tier, r.level, r.exp);
+  return { type: 'runesBulkMerged', merges, used: used.length, made: groupMade(made) };
 }
 
 const addAll = (materials, refund) => {

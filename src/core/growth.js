@@ -54,6 +54,47 @@ export function mergeResult(parts) {
   return { ok: true, id: a.id, tier: a.tier + 1, level: best.level, exp: best.exp };
 }
 
+/**
+ * 6P 일괄 합성 계획: 낮은 등급부터 되는 만큼 3개씩 합쳐 최고 등급까지 이어 간다. 목록은 바꾸지 않는다.
+ * 묶음마다 3합성과 같은 규칙(mergeResult)으로 가장 많이 키운 것의 레벨·경험치를 물려받는다
+ * @param items [{ uid, id, tier, level, exp }]
+ * @param opts.isLocked (uid) => 재료로 쓰지 않을 것 (소켓에 꽂힌 젬)
+ * @returns {{ merges, used: 사라지는 원래 것들의 uid, made: [{ id, tier, level, exp }] 마지막에 남는 새 것 }}
+ */
+export function planBulkMerge(items, { isLocked = () => false } = {}) {
+  let pool = items.filter((it) => !isLocked(it.uid));
+  const used = [];
+  let merges = 0;
+  for (let tier = 1; tier < GROWTH.maxTier; tier++) {
+    for (const id of new Set(pool.filter((it) => it.tier === tier).map((it) => it.id))) {
+      for (;;) {
+        const parts = pickMergeSet(pool, id, tier);
+        const r = mergeResult(parts);
+        if (!r.ok) break;
+        merges += 1;
+        used.push(...parts.filter((p) => !p.fresh).map((p) => p.uid));
+        pool = pool.filter((it) => !parts.includes(it));
+        pool.push({ uid: -merges, id, tier: r.tier, level: r.level, exp: r.exp, fresh: true });
+      }
+    }
+  }
+  const made = pool.filter((it) => it.fresh).map(({ id, tier, level, exp }) => ({ id, tier, level, exp })).sort((a, b) => b.tier - a.tier || b.level - a.level);
+  return { merges, used, made };
+}
+
+/** 결과 창용: 만든 것을 같은 종류·등급끼리 묶는다 [{ id, tier, level: 그중 최고, count }] */
+export function groupMade(made) {
+  const groups = new Map();
+  for (const { id, tier, level } of made) {
+    const key = `${id}:${tier}`;
+    const g = groups.get(key) ?? { id, tier, level, count: 0 };
+    g.count += 1;
+    g.level = Math.max(g.level, level);
+    groups.set(key, g);
+  }
+  return [...groups.values()];
+}
+
 /** 히든 룬워드 효과 배율: 조합에 쓴 것 중 가장 낮은 등급 */
 export const runewordPower = (tiers) => RUNEWORD_TIER_POWER[Math.min(...tiers) - 1];
 

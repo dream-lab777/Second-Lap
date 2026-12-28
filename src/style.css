@@ -569,27 +569,6 @@ html[data-gfx="low"] .ab-boss em { animation: none; }
 .tier-2 b, b.tier-2 { color: #7fe3a0; }
 .tier-3 b, b.tier-3 { color: #c79bff; }
 .tier-4 b, b.tier-4 { color: #ffd23f; }
-.equip-slots, .equip-bag, .shop-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.equip-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.equip-slot { display: grid; gap: 3px; align-content: start; padding: 8px; border: 2px solid #3d3450; background: #1f1b28; }
-.equip-slot.empty { border-style: dashed; }
-.equip-slot.tier-2 { border-color: #3f8a5a; }
-.equip-slot.tier-3 { border-color: #7a4ab8; }
-.equip-slot.tier-4 { border-color: #c99633; }
-.equip-slot .slot-name, .equip-item .slot-tag { color: #8fe3ff; font-size: 11px; }
-.equip-item .slot-tag { margin-right: 6px; }
-.equip-slot small, .equip-item small, .shop-item small { display: block; color: #a39ab3; font-size: 11px; }
-.equip-bag { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); max-height: 420px; overflow-y: auto; }
-#abyss-hud .equip-bag { grid-template-columns: 1fr; max-height: 260px; }
-.equip-item, .shop-item { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid #3d3450; background: #1f1b28; }
-.equip-item .equip-actions { display: grid; gap: 4px; }
-#lobby .equip-item button, #abyss-hud .equip-item button, #lobby .equip-slot button, #abyss-hud .equip-slot button { padding: 3px 8px; font-size: 12px; }
-.equip-item .delta .up { color: #7fe3b0; }
-.equip-item .delta .down { color: #ff8a7a; }
-.equip-item .delta span { margin-right: 6px; }
-.shop-item.sold { opacity: 0.45; }
-.shop-item .gem.active { color: #ff9a5a; }
-.shop-item .gem.rare { color: #c79bff; }
 .ab-loot li.equip { border-color: #b57bff; }
 .ab-interact { position: absolute; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom)); translate: -50% 0; display: flex; align-items: center; gap: 8px; }
 #abyss-hud .ab-interact { padding: 8px 16px; border-color: var(--a-gold); background: #3a2f1e; color: #ffe08a; font-size: 15px; font-weight: 800; animation: abPulse 1.2s steps(2) infinite; }
@@ -598,7 +577,6 @@ html[data-gfx="low"] .ab-boss em { animation: none; }
 #abyss-hud.touch .ab-interact b { display: none; }
 @media (max-width: 720px) {
   .abyss-hub { grid-template-columns: 1fr; }
-  .equip-slots { grid-template-columns: 1fr; }
   .ab-modal dl { grid-template-columns: repeat(2, 1fr); }
   .ab-top { left: auto; right: 10px; translate: none; flex-direction: column; align-items: stretch; }
   .ab-loot { top: 176px; font-size: 11px; }
@@ -634,7 +612,6 @@ span.pet-icon.unknown { display: grid; place-items: center; border: 2px dashed #
 .pet-card .tag { display: inline-block; padding: 0 4px; border-radius: 4px; background: #24423c; color: #5fffd0; font-size: 10px; }
 .pet-card .tag.gold { background: #3a2d12; color: #ffd23f; }
 #lobby .pet-card button, #abyss-hud .pet-card button, #lobby .pet-slot button, #abyss-hud .pet-slot button { padding: 3px 8px; font-size: 12px; }
-.equip-actions .lock.on { border-color: #ffd23f; color: #ffd23f; }
 .artifact-badge { margin: 8px 0; padding: 6px 8px; border: 1px solid #5fffd0; background: rgb(14 36 34 / 0.6); }
 .artifact-badge h3 { margin: 0 0 4px; }
 .artifact-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
@@ -680,18 +657,8 @@ span.pet-icon.unknown { display: grid; place-items: center; border: 2px dashed #
 .sb-gem.active b { color: #ffb37a; }
 .sb-gem.rare b { color: #d7b8ff; }
 
-.sb-help { margin: 0; }
-.sb-detail { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border: 2px solid #3d3450; background: #17131f; }
-.sb-detail.active { border-color: #e2b65a; }
-.sb-detail.support { border-color: #3fbfae; }
-.sb-detail.rare { border-color: #9b6bff; }
-.sb-detail p { margin: 2px 0 0; }
-.sb-detail-btns { display: flex; gap: 6px; }
-.sb-effect { color: #fff4d8; }
-.sb-detail .sb-bonus { display: inline-block; padding: 2px 6px; border: 1px solid #a07a3a; background: #2a2012; color: #ffd23f; font-size: 12px; }
-.sb-next { margin-top: 6px; }
-.sb-next small, .sb-sum small { color: #a39ab3; }
-.sb-next ul, .sb-sum ul { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 2px 0 0; padding: 0; list-style: none; font-size: 12px; }
+.sb-sum small { color: #a39ab3; }
+.sb-sum ul { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 2px 0 0; padding: 0; list-style: none; font-size: 12px; }
 .sb .up { color: #7dff9a; }
 .sb-sum { display: grid; gap: 6px; }
 .sb-sum-row { padding: 6px 10px; border-left: 3px solid var(--q2); background: #17131f; font-size: 13px; }
@@ -761,7 +728,7 @@ span.pet-icon.unknown { display: grid; place-items: center; border: 2px dashed #
   -webkit-touch-callout: none;
 }
 /* 스크롤하는 창(Tab 보드·상인·장비 가방)은 세로로 밀어 내릴 수 있게 둔다. 지도는 끌기 이동이라 none 그대로 */
-#abyss-hud .ab-modal, #abyss-hud .ab-panel-body, #abyss-hud .ab-shop-body, #abyss-hud .equip-bag { touch-action: pan-y; }
+#abyss-hud .ab-modal, #abyss-hud .ab-panel-body, #abyss-hud .ab-shop-body { touch-action: pan-y; }
 
 /* ── 6B 5속성 배지 ── */
 .el-badge { display: inline-block; padding: 0 5px; border: 1px solid var(--el); color: var(--el); background: rgb(0 0 0 / 0.35); font-size: 11px; line-height: 16px; white-space: nowrap; vertical-align: middle; }
@@ -996,7 +963,7 @@ html[data-gfx="low"] :is(#summon-hero, .runeword, .sb-link, .sb-badge) { box-sha
 .ab-touch-buttons button { position: relative; }
 .ab-touch-buttons .ab-el { top: 8px; right: 0; left: 0; display: grid; place-items: center; }
 #abyss-hud .ab-touch-buttons .big { padding-top: 24px; }
-#abyss-hud :is(.equip-slot, .equip-item, .shop-item, .pet-slot, .pet-card, .sb-detail, .sb-sum-row, .sb-codex) { background: #10141f; }
+#abyss-hud :is(.pet-slot, .pet-card, .sb-sum-row, .sb-codex) { background: #10141f; }
 
 /* 6F: 터치 화면에서는 키 이름 대신 Q·E·대시 */
 #abyss-hud.touch .ab-skills b { font-size: 0; }
@@ -1027,15 +994,15 @@ img.gem-pic.tiny { width: 18px; height: 18px; margin: 0 2px 0 0; vertical-align:
 .sb-socket.inert .gem-slot, .sb-pick-tile.inert .gem-slot { filter: grayscale(0.6) opacity(0.55); }
 .sb-socket.inert .sb-gem > b { color: #8d879c; }
 :is(.sb-socket, .sb-tile) .el-badge { position: absolute; z-index: 1; top: 0; right: 0; }
-.sb-tile { min-height: 0; padding: 3px 2px 2px; align-content: start; }
+.sb-tile { min-height: 0; padding: 0; align-content: start; border: 0; background: none; }
 .sb-tile .sb-gem { padding: 0; gap: 2px; }
-.sb-tile .gem-slot { --slot: 50px; }
-.sb-tile .sb-gem b { max-width: 100%; overflow: hidden; font-size: 11px; line-height: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.sb-tile .gem-slot { --slot: 52px; }
+.sb-store-head { display: flex; align-items: center; gap: 6px; min-height: 34px; }
+.sb-store-head h4 { flex: 1; }
+:is(#lobby, #abyss-hud) .sb-store-head button.aux { min-height: 32px; padding: 2px 10px; font-size: 13px; }
 .sb-tile .sb-at { z-index: 1; left: 2px; right: auto; padding: 0 2px; background: rgb(5 7 12 / 0.86); }
-.sb-bag { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); min-height: 180px; }
+.sb-bag { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); min-height: 180px; }
 #abyss-hud .sb-bag { max-height: 250px; overflow-y: auto; }
-.sb-detail-head .gem-slot { --slot: 48px; }
-.sb-detail-head > div:nth-child(2) { flex: 1; }
 .sb-tabs { display: none; }
 @media (pointer: coarse) { #abyss-hud .sb-tile { touch-action: pan-y; } }
 

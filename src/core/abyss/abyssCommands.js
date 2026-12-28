@@ -7,7 +7,7 @@ export const AbyssCommandType = {
   // 5C
   TOGGLE_LOCK_ABYSS_ITEM: 'TOGGLE_LOCK_ABYSS_ITEM', EQUIP_ABYSS_PET: 'EQUIP_ABYSS_PET', UNEQUIP_ABYSS_PET: 'UNEQUIP_ABYSS_PET',
   // 5B 핫픽스: 탐사 중 Tab 창에서도 스킬 보드를 직접 고친다 (거점 명령과 이름·규칙이 같다)
-  SOCKET: 'SOCKET', UNSOCKET: 'UNSOCKET', SWAP_ABYSS_SOCKETS: 'SWAP_ABYSS_SOCKETS', MERGE_GEM: 'MERGE_GEM',
+  SOCKET: 'SOCKET', UNSOCKET: 'UNSOCKET', SWAP_ABYSS_SOCKETS: 'SWAP_ABYSS_SOCKETS', MERGE_GEM: 'MERGE_GEM', BULK_MERGE_GEMS: 'BULK_MERGE_GEMS',
   // 6H 회차 특성
   CHOOSE_PERK: 'CHOOSE_PERK',
   // 6A: 자동 영창 멈춤 (지도·Tab 창이 열려 있는 동안)
@@ -61,6 +61,9 @@ export const unsocketInRun = (index) => ({ type: AbyssCommandType.UNSOCKET, inde
 export const swapSocketsInRun = (a, b) => ({ type: AbyssCommandType.SWAP_ABYSS_SOCKETS, a, b });
 /** 6H 탐사 중 젬 3합성: 거점 가방의 젬만 쓴다 (이번 판에 주운 젬은 돌아가야 들어온다) */
 export const mergeGemInRun = (gemId, tier) => ({ type: AbyssCommandType.MERGE_GEM, gemId, tier });
+
+/** 6P 탐사 중 젬 일괄 합성 (꽂힌 젬 제외) */
+export const bulkMergeGemsInRun = () => ({ type: AbyssCommandType.BULK_MERGE_GEMS });
 
 /** 6A 자동 영창 멈춤/재개. 지도·Tab 창을 열면 true, 닫으면 false */
 export const holdAutoCast = (held) => ({ type: AbyssCommandType.HOLD_AUTO_CAST, held });

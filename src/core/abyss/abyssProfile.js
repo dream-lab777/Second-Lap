@@ -8,7 +8,7 @@ import { ABYSS_CLASSES, START_CLASS } from '../../data/abyssClasses.js';
 import { ABYSS_GEMS, START_GEMS, SKILL_BOARD, SKILL_RUNEWORDS } from '../../data/abyssSkills.js';
 import { ABYSS_ACTS, ABYSS_ENDLESS_NAME } from '../../data/abyssStages.js';
 import { GEM_GROWTH, GROWTH } from '../../data/growth.js';
-import { clampTier, addUseExp, pickMergeSet, mergeResult } from '../growth.js';
+import { clampTier, addUseExp, pickMergeSet, planBulkMerge, groupMade, mergeResult } from '../growth.js';
 import { canSocketGem, swapSockets, resolveLinks, findRuneword } from './abyssSkillEngine.js';
 import { cleanAbyssEquipment, equipmentBonus, dismantleValue, rerollAffixes } from './abyssEquipment.js';
 import { ABYSS_EQUIP_SLOTS } from '../../data/abyssEquipment.js';
@@ -253,6 +253,12 @@ export function mergeableGems(profile) {
   return [...counts].filter(([, n]) => n >= GROWTH.mergeCount).map(([key, count]) => ({ id: key.split(':')[0], tier: Number(key.split(':')[1]), count }));
 }
 
+/** 6P 일괄 합성 계획. 소켓에 꽂힌 젬은 쓰지 않는다 */
+export function gemMergePlan(profile) {
+  const on = new Set(profile.skillBoard.sockets);
+  return planBulkMerge(profile.gems, { isLocked: (uid) => on.has(uid) });
+}
+
 /** 윤회 트리 한 항목의 배율 (1 + 단계 × per) */
 const treeMul = (profile, key) => 1 + (profile.upgrades[key] || 0) * ABYSS_UPGRADES[key].per;
 
@@ -347,7 +353,7 @@ export const actStartDepth = (act) => (act - 1) * ABYSS_MAP.bossEvery;
 // ── 거점 명령 ──────────────────────────────────────────
 
 export const AbyssHubCommandType = {
-  CHOOSE_PERK: 'CHOOSE_PERK', BUY_UPGRADE: 'BUY_UPGRADE', MERGE_GEM: 'MERGE_GEM', REROLL_ABYSS_ITEM: 'REROLL_ABYSS_ITEM', SOCKET: 'SOCKET', UNSOCKET: 'UNSOCKET',
+  CHOOSE_PERK: 'CHOOSE_PERK', BUY_UPGRADE: 'BUY_UPGRADE', MERGE_GEM: 'MERGE_GEM', BULK_MERGE_GEMS: 'BULK_MERGE_GEMS', REROLL_ABYSS_ITEM: 'REROLL_ABYSS_ITEM', SOCKET: 'SOCKET', UNSOCKET: 'UNSOCKET',
   CHANGE_CLASS: 'CHANGE_CLASS', REBIRTH: 'REBIRTH',
   EQUIP_ABYSS_ITEM: 'EQUIP_ABYSS_ITEM', UNEQUIP_ABYSS_ITEM: 'UNEQUIP_ABYSS_ITEM', DISMANTLE_ABYSS_ITEM: 'DISMANTLE_ABYSS_ITEM',
   // 5C
@@ -360,6 +366,8 @@ export const choosePerk = (level, perkId) => ({ type: AbyssHubCommandType.CHOOSE
 export const buyUpgrade = (key) => ({ type: AbyssHubCommandType.BUY_UPGRADE, key });
 /** 6H 같은 젬·같은 등급 3개 → 다음 등급 1개 */
 export const mergeGem = (gemId, tier) => ({ type: AbyssHubCommandType.MERGE_GEM, gemId, tier });
+/** 6P 소켓에 꽂지 않은 젬을 낮은 등급부터 되는 만큼 모두 3합성 */
+export const bulkMergeGems = () => ({ type: AbyssHubCommandType.BULK_MERGE_GEMS });
 /** 6H 특수 재굴림: 심연의 정수로 장비 접사를 다시 굴린다 (seed: 화면이 넘기는 난수 시드) */
 export const rerollAbyssItem = (uid, seed) => ({ type: AbyssHubCommandType.REROLL_ABYSS_ITEM, uid, seed });
 export const socketGem = (index, uid) => ({ type: AbyssHubCommandType.SOCKET, index, uid });
@@ -417,6 +425,14 @@ export function applyAbyssHubCommand(profile, command) {
       next.gems = next.gems.filter((g) => !parts.includes(g));
       const uid = addGem(next, r.id, r.tier, r.level, r.exp);
       return { ok: true, profile: next, gem: next.gems.find((g) => g.uid === uid) };
+    }
+    case AbyssHubCommandType.BULK_MERGE_GEMS: {
+      const { merges, used, made } = gemMergePlan(next);
+      if (!merges) return fail(`같은 젬·같은 등급 ${GROWTH.mergeCount}개가 없습니다`);
+      const gone = new Set(used);
+      next.gems = next.gems.filter((g) => !gone.has(g.uid));
+      for (const g of made) addGem(next, g.id, g.tier, g.level, g.exp);
+      return { ok: true, profile: next, merged: { merges, used: used.length, made: groupMade(made) } };
     }
     case AbyssHubCommandType.REROLL_ABYSS_ITEM: {
       const item = next.equipment.inventory.find((it) => it.uid === command.uid);
