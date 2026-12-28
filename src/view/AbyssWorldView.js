@@ -1,9 +1,9 @@
-import { TILE, MOTION, COLORS, ABYSS_VIEW, BOSS_VIEW, RARITY_VIEW, SPRITE_VIEW, VILLAGE_VIEW, toWorld } from './theme.js';
+import { TILE, MOTION, COLORS, ABYSS_VIEW, BOSS_VIEW, RARITY_VIEW, SPRITE_VIEW, SWING, VILLAGE_VIEW, toWorld } from './theme.js';
 import { sheetPose, tileKey } from './assetLoader.js';
 import { quality } from './quality.js';
 import { TALK_ART } from './DialogueBox.js';
 import { HeldGear } from './HeldGear.js';
-import { swingPose, swayOf, breatheOf } from './heldPose.js';
+import { beatOf, swingPose } from './heldPose.js';
 import { abyssWeaponLook, armorLook } from './weaponSpriteMapper.js';
 import { drawHazard, drawLaser, drawRingBlast, drawWarning } from './bossShapes.js';
 import { ABYSS_TILE_VARIANTS } from './abyssTextures.js';
@@ -270,10 +270,10 @@ export class AbyssWorldView {
     // 6L 방식 A: 빈손 몸통 + 장착 무기. 그림이 없으면 예전 시트, 그것도 없으면 코드 도트
     const wear = { weapon: abyssWeaponLook(cls.id, equipment.inventory.find((it) => it.uid === equipment.weapon)), armor: armorLook(armor) };
     const bare = this.scene.textures.exists(wear.weapon.key) ? sheetPose(this.scene, 'abyssBase', cls.id, SPRITE_VIEW.hero) : null;
-    this.hero.held?.destroy();
-    this.hero.held = bare ? new HeldGear(this.scene, wear, bare.sheet.name, 5.1) : null;
+    this.hero.held?.destroy(true);
     this.hero.pose = bare ?? sheetPose(this.scene, 'abyssClass', cls.id, SPRITE_VIEW.hero);
     this.hero.body.setTexture(this.hero.pose ? this.hero.pose.sheet.key : `body-${cls.body}`).setOrigin(0.5);
+    this.hero.held = bare ? new HeldGear(this.scene, wear, bare, this.hero.body, 5.1) : null;
     this.hero.tool.setTexture(`tool-${cls.body}`).setVisible(!this.hero.pose);
   }
 
@@ -698,26 +698,29 @@ export class AbyssWorldView {
     h.swingLeft = Math.max(0, h.swingLeft - deltaMs / SWING_MS);
     h.recoilLeft = Math.max(0, h.recoilLeft - deltaMs / 160);
     const sw = h.swingLeft;
-    const lunge = sw > 0 ? Math.cos((1 - sw) * Math.PI * 1.5) * sw * LUNGE_PX : 0;
     const moving = s.moving;
+    const dashing = s.dashMs > 0;
+    // 6Q 무기를 쥔 몸은 컷으로만 움직인다. 그림이 없을 때(코드 도트)는 예전처럼 부드럽게
+    const snap = h.held && swingPose(h.held.look.weapon.kind, { s: sw, cast: true, moving, beat: beatOf(time, SWING.walkMs) });
+    const lunge = snap ? snap.push * LUNGE_PX : sw > 0 ? Math.cos((1 - sw) * Math.PI * 1.5) * sw * LUNGE_PX : 0;
     const step = moving ? Math.abs(Math.sin(time / MOTION.unit.stepMs)) : 1;
-    const bounce = moving ? step * MOTION.unit.bouncePx : 0;
+    const bounce = !snap && moving ? step * MOTION.unit.bouncePx : 0;
     const land = moving ? (1 - step) * MOTION.unit.squash : 0;
     const bx = x + h.aimX * lunge + h.recoilX * h.recoilLeft * RECOIL_PX;
     const by = y + h.aimY * lunge + h.recoilY * h.recoilLeft * RECOIL_PX - bounce;
     const scale = ABYSS_VIEW.heroScale;
-    const dashing = s.dashMs > 0;
-    h.body.setAlpha(s.invulnMs > 0 && !dashing ? 0.6 + Math.sin(time / 40) * 0.3 : 1);
-    const wide = 1 + sw * (h.pose ? 0.08 : 0.18) + land + (dashing ? 0.15 : 0);
-    const rest = h.pose && !moving && sw === 0 && !dashing;
-    const tall = 1 - sw * (h.pose ? 0.06 : 0.14) - land - (dashing ? 0.1 : 0) + (rest ? breatheOf(time, 0) : 0);
-    if (h.pose) {
-      const swing = h.held && swingPose(h.held.look.weapon.kind, { s: sw, cast: true, sway: swayOf(time, 0, moving, MOTION.unit.stepMs) });
-      const acting = swing ? swing.acting : sw > SPRITE_VIEW.actUntil;
-      h.pose.apply(h.body, bx, by, dir, acting, wide, tall);
-      h.held?.update(h.pose, { x: bx, y: by, dir, swing, sx: wide, sy: tall, time });
-      h.held?.setAlpha(h.body.alpha);
-    } else h.body.setPosition(bx, by).setFlipX(dir < 0).setScale(scale * wide, scale * tall);
+    const alphaNow = s.invulnMs > 0 && !dashing ? 0.6 + Math.sin(time / 40) * 0.3 : 1;
+    if (snap) {
+      const dip = snap.step === 'idle' && beatOf(time, SWING.idleMs) ? SWING.idleDip : 1;
+      h.held.update({ x: bx, y: by, dir, swing: snap, sx: dashing ? 1.15 : 1, sy: dashing ? 0.9 : dip, time });
+      h.held.setAlpha(alphaNow);
+    } else {
+      const wide = 1 + sw * (h.pose ? 0.08 : 0.18) + land + (dashing ? 0.15 : 0);
+      const tall = 1 - sw * (h.pose ? 0.06 : 0.14) - land - (dashing ? 0.1 : 0);
+      if (h.pose) h.pose.apply(h.body, bx, by, dir, sw > SPRITE_VIEW.actUntil, wide, tall);
+      else h.body.setPosition(bx, by).setFlipX(dir < 0).setScale(scale * wide, scale * tall);
+      h.body.setAlpha(alphaNow);
+    }
     const swing = sw > 0 ? 0.5 - (1 - sw) * 0.9 : -0.4;
     h.tool.setPosition(bx + dir * 2, by + 5).setFlipX(dir < 0).setOrigin(dir < 0 ? 0.95 : 0.05, 0.5).setRotation(dir * swing).setScale(scale);
     h.shield.setVisible(s.shield > 0).setPosition(bx, by).setScale(scale * 1.5).setAlpha(0.5 + Math.sin(time / 120) * 0.2);

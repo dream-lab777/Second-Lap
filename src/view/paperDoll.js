@@ -1,36 +1,145 @@
-// 6L 로비 페이퍼돌: 빈손 몸통 시트 위에 장착 무기를 HTML로 겹친다. 6N: 손 자리·크기·각도·주먹은 전투와 같은 값(theme.js HANDS·HELD, heldPose.js)을 쓴다
+// 로비 페이퍼돌: 빈손 몸통 + 장착 무기 + 주먹을 캔버스 한 장에 그린다. 손 자리·크기·컷은 전투와 같은 값(theme.js HANDS·HELD·BODY_SNAP, heldPose.js)
+// 6Q: 겹친 HTML 그림을 없앴다. 문자열로 끼워 넣어도 스스로 그리도록 사용자 정의 요소 <tiny-doll>로 만들었다
 import { HELD, SWING, GEAR_GLOW, ELEMENT_COLORS, cssColor } from './theme.js';
 import { sheetInfo, dropUrl, spriteIcon, weaponGrip } from './assetLoader.js';
-import { handsOf } from './heldPose.js';
+import { arcCells, handDot, heldDots, snapPose } from './heldPose.js';
 import { fistUrl } from './fistArt.js';
+import { elementIcon } from './elementBadge.js';
 
-const pct = (v) => `${+(v * 100).toFixed(3)}%`;
+/** 캔버스가 담는 범위(몸 도트). 휘두른 무기 끝까지 들어가게 64×64 프레임보다 넓다 */
+export const DOLL_VIEW = { left: 26, right: 54, top: 22, bottom: 4, zoom: 4, push: 4 };
+/** 작은 썸네일이 오려 내는 얼굴·어깨 크기(몸 도트) */
+export const PORTRAIT_DOTS = 40;
 
-/** 페이퍼돌에 넘기는 CSS 변수: 손 자리, 손잡이, 무기 크기, 각도 3개, 주먹 크기 (모두 전투와 같은 값에서 나온다) */
-export function dollVars(body, look, grip) {
-  const { idle, act } = handsOf(body.name);
-  const H = HELD[look.weapon.kind];
-  const at = (v) => pct(v / body.frameWidth);
-  return [
-    `--x0:${at(idle[0])}`, `--y0:${at(idle[1])}`, `--x1:${at(act[0])}`, `--y1:${at(act[1])}`,
-    `--r0:${H.idle}rad`, `--r1:${H.raise}rad`, `--r2:${H.strike}rad`,
-    `--w:${pct((H.size * body.bodyHeight) / body.frameWidth)}`, `--gx:${pct(grip[0])}`, `--gy:${pct(grip[1])}`, `--fw:${at(SWING.fistDots)}`,
-    `--foot:${pct(body.anchor[1])}`, `--breathe:${1 + SWING.breathe * 2}`,
-  ];
+const images = new Map();
+function image(url) {
+  if (!images.has(url)) {
+    images.set(url, new Promise((done) => {
+      const img = new Image();
+      img.onload = () => done(img);
+      img.onerror = () => done(null);
+      img.src = url;
+    }));
+  }
+  return images.get(url);
+}
+
+/** 컷 하나를 그린다. (0, 0)은 발 기준점, 단위는 몸 도트 */
+export function drawDoll(ctx, { body, sheet, weapon, grip, fist, look }, cut) {
+  const step = { dip: 'idle', arc: 'strike' }[cut] ?? cut;
+  const { kind, glow, element } = look.weapon;
+  const pose = snapPose(kind, step);
+  const color = ELEMENT_COLORS[element] ?? 0xffffff;
+  const [hx, hy] = handDot(sheet, pose.frame);
+  const { frameWidth: fw, frameHeight: fh, anchor } = sheet;
+  const zoom = ctx.getTransform().a;
+  ctx.save();
+  ctx.translate(pose.push * DOLL_VIEW.push, -pose.lift);
+  ctx.rotate(pose.tilt);
+  ctx.scale(pose.sx, pose.sy * (cut === 'dip' ? SWING.idleDip : 1));
+  const drawWeapon = () => {
+    const size = heldDots(kind, sheet);
+    if (glow > 1) {
+      const a = pose.rot - Math.PI / 4;
+      const r = size * 0.42;
+      const cx = hx + Math.cos(a) * size * HELD[kind].head;
+      const cy = hy + Math.sin(a) * size * HELD[kind].head;
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      g.addColorStop(0, `${cssColor(GEAR_GLOW.gold)}99`);
+      g.addColorStop(1, `${cssColor(GEAR_GLOW.gold)}00`);
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+    }
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.rotate(pose.rot);
+    if (glow) {
+      ctx.shadowColor = cssColor(glow > 1 ? GEAR_GLOW.gold : color);
+      ctx.shadowBlur = zoom * (glow > 1 ? 2.4 : 1.6);
+    }
+    ctx.drawImage(weapon, -grip[0] * size, -grip[1] * size, size, size);
+    ctx.restore();
+  };
+  if (!pose.front) drawWeapon();
+  ctx.drawImage(body, pose.frame * fw, 0, fw, fh, -anchor[0] * fw, -anchor[1] * fh, fw, fh);
+  if (pose.front) drawWeapon();
+  if (cut === 'arc') {
+    ctx.fillStyle = cssColor(element === 'physical' ? 0xffffff : color);
+    for (const [x, y, alpha] of arcCells(kind, sheet)) {
+      ctx.globalAlpha = alpha;
+      ctx.fillRect(hx + x - 0.5, hy + y - 0.5, 1, 1);
+    }
+    ctx.globalAlpha = 1;
+  }
+  const f = SWING.fistDots;
+  ctx.drawImage(fist, hx - f / 2, hy - f / 2, f, f);
+  ctx.restore();
+}
+
+const specs = new Map(); // data-doll → { hero, id, look }
+
+if (globalThis.customElements && !customElements.get('tiny-doll')) {
+  customElements.define('tiny-doll', class extends HTMLElement {
+    async connectedCallback() {
+      const { hero, id, look, moving, portrait } = specs.get(this.dataset.doll);
+      const sheet = sheetInfo(hero ? 'abyssBase' : 'unitBase', id);
+      const [body, weapon, fist] = await Promise.all([image(sheet.url), image(dropUrl(look.weapon.key)), image(fistUrl(sheet.name))]);
+      if (!this.isConnected || !body || !weapon) return;
+      const canvas = this.querySelector('canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      if (portrait) {
+        const n = PORTRAIT_DOTS;
+        const top = Math.max(0, sheet.anchor[1] * sheet.frameHeight - sheet.bodyHeight - 1);
+        canvas.width = canvas.height = n * 2;
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(body, sheet.anchor[0] * sheet.frameWidth - n / 2, top, n, n, 0, 0, n * 2, n * 2);
+        return;
+      }
+      const V = DOLL_VIEW;
+      const parts = { body, sheet, weapon, fist, look, grip: weaponGrip(look.weapon.key) ?? HELD[look.weapon.kind].grip };
+      const paint = (cut) => {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.setTransform(V.zoom, 0, 0, V.zoom, (V.left + sheet.anchor[0] * sheet.frameWidth) * V.zoom, (V.top + sheet.anchor[1] * sheet.frameHeight) * V.zoom);
+        drawDoll(ctx, parts, cut);
+        this.dataset.cut = cut;
+      };
+      const loop = moving && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? SWING.loop : [['idle', 0]];
+      // 화면을 다시 그려도 동작이 처음으로 돌아가지 않게 시계에서 지금 컷을 구한다
+      const total = loop.reduce((sum, [, ms]) => sum + ms, 0);
+      const tick = () => {
+        let at = total ? performance.now() % total : 0;
+        const [cut, ms] = loop.find(([, len]) => (at -= len) < 0) ?? loop[0];
+        paint(cut);
+        if (ms && this.isConnected) this.timer = setTimeout(tick, Math.max(16, -at));
+      };
+      tick();
+    }
+
+    disconnectedCallback() {
+      clearTimeout(this.timer);
+    }
+  });
 }
 
 /**
  * @param id 병종 id 또는 심연 직업 id, hero: 심연 영웅인지
  * @param look { weapon, armor } (weaponSpriteMapper)
- * @param moving 무기를 휘두르며 움직일지 (작은 초상화는 가만히)
+ * @param portrait 작은 썸네일: 얼굴·어깨만 오려 그리고 무기는 속성 배지로 대신한다
+ * @param moving 컷을 되풀이하며 움직일지
  */
-export function dollHtml(id, look, { hero = false, cls = '', moving = true } = {}) {
+export function dollHtml(id, look, { hero = false, cls = '', moving = true, portrait = false } = {}) {
   const body = sheetInfo(hero ? 'abyssBase' : 'unitBase', id);
-  const gear = dropUrl(look.weapon.key);
-  if (!body || !gear) return spriteIcon(hero ? 'abyssClass' : 'unit', id, `doll ${cls}`); // 그림을 못 읽었으면 예전 초상화
-  const vars = [...dollVars(body, look, weaponGrip(look.weapon.key) ?? HELD[look.weapon.kind].grip), `--el:${cssColor(ELEMENT_COLORS[look.weapon.element] ?? GEAR_GLOW.gold)}`];
-  if (look.armor) vars.push(`--armor:${cssColor(look.armor.color)}`);
-  return `<span class="doll glow-${look.weapon.glow}${moving ? ' moving' : ''} ${cls}" style="${vars.join(';')}" data-weapon="${look.weapon.key}" aria-hidden="true">
-    ${look.armor ? `<i class="doll-ring lv-${look.armor.glow}"></i>` : ''}<span class="doll-rig"><i class="doll-body" style="background-image:url('${body.url}')"></i>
-    <span class="doll-hand"><img src="${gear}" alt="" draggable="false" /></span><img class="doll-fist" src="${fistUrl(body.name)}" alt="" draggable="false" /></span></span>`;
+  if (!body || !dropUrl(look.weapon.key)) return spriteIcon(hero ? 'abyssClass' : 'unit', id, `doll ${cls}`); // 그림을 못 읽었으면 예전 초상화
+  const key = JSON.stringify([hero, id, look, moving, portrait]);
+  specs.set(key, { hero, id, look, moving, portrait });
+  const attr = key.replace(/"/g, '&quot;');
+  if (portrait) return `<tiny-doll class="doll portrait ${cls}" data-doll="${attr}" aria-hidden="true"><canvas></canvas>${elementIcon(look.weapon.element)}</tiny-doll>`;
+  const V = DOLL_VIEW;
+  const box = [V.left + body.frameWidth + V.right, V.top + body.frameHeight + V.bottom];
+  const at = (v, of) => `${+((v / of) * 100).toFixed(2)}%`;
+  const place = `left:${at(-V.left, body.frameWidth)};top:${at(-V.top, body.frameHeight)};width:${at(box[0], body.frameWidth)};height:${at(box[1], body.frameHeight)}`;
+  const armor = look.armor ? `<i class="doll-ring lv-${look.armor.glow}" style="--armor:${cssColor(look.armor.color)}"></i>` : '';
+  return `<tiny-doll class="doll ${cls}" style="--foot:${at(body.anchor[1], 1)}" data-doll="${attr}" data-weapon="${look.weapon.key}" aria-hidden="true">${armor}<canvas width="${box[0] * V.zoom}" height="${box[1] * V.zoom}" style="${place}"></canvas></tiny-doll>`;
 }

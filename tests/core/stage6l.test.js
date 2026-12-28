@@ -21,7 +21,7 @@ import { ABYSS_EQUIPMENT } from '../../src/data/abyssEquipment.js';
 import { ABYSS_CLASSES } from '../../src/data/abyssClasses.js';
 import { ELEMENT_IDS } from '../../src/data/elements.js';
 import { weaponSpriteKey, weaponGlow, forgeWeaponLook, abyssWeaponLook, forgeLoadout, armorLook } from '../../src/view/weaponSpriteMapper.js';
-import { handPoint, swingPose } from '../../src/view/heldPose.js';
+import { handDot, swingPose } from '../../src/view/heldPose.js';
 import { dropSpriteName, dropTier } from '../../src/view/dropArt.js';
 import { HANDS, HELD, GEAR_GLOW } from '../../src/view/theme.js';
 import { parseManifest } from '../../src/view/assetLoader.js';
@@ -190,16 +190,14 @@ describe('6L 방식 A: 장착 무기 → 손 무기 그림', () => {
     for (const [id, c] of Object.entries(ABYSS_CLASSES)) expect(abyssWeaponLook(id, null).key).toBe(weaponSpriteKey(c.body, 'physical'));
   });
 
-  it('손 자리는 방향을 뒤집으면 좌우 대칭이고, 휘두르면 무기가 앞으로 넘어간다', () => {
-    const pose = { sheet: { name: 'unit_base_miner', anchor: [0.5, 0.9], frameWidth: 64, frameHeight: 64 }, scale: 1, foot: 10 };
-    const right = handPoint(pose, 100, 50, 1, false);
-    const left = handPoint(pose, 100, 50, -1, false);
-    expect(right.x - 100).toBeCloseTo(100 - left.x);
-    expect(right.y).toBe(left.y);
-    expect(handPoint(pose, 100, 50, 1, true).y).toBeLessThan(right.y);
+  it('행동 프레임의 손은 대기보다 앞·위에 있고, 휘두르면 무기가 앞으로 넘어간다', () => {
+    const sheet = { name: 'unit_base_miner', anchor: [0.5, 0.9], frameWidth: 64, frameHeight: 64 };
+    const [idle, act] = [handDot(sheet, 0), handDot(sheet, 1)];
+    expect(act[0]).toBeGreaterThan(idle[0]);
+    expect(act[1]).toBeLessThan(idle[1]);
     for (const kind of Object.keys(WEAPONS)) {
       expect(swingPose(kind, { s: 1 }).rot).toBeCloseTo(HELD[kind].strike);
-      expect(swingPose(kind, { ready: 1 }).rot).toBeCloseTo(HELD[kind].strike);
+      expect(swingPose(kind, { ready: 1 }).rot).toBeCloseTo(HELD[kind].ready);
       expect(swingPose(kind).rot).toBeCloseTo(HELD[kind].idle);
     }
   });

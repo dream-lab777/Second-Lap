@@ -464,26 +464,41 @@ export const HANDS = {
   abyss_base_void: { idle: [46, 48], act: [58, 37], fist: [0x6a5290, 0x44386a, 0x17131f] },
 };
 /**
- * 6L 손에 든 무기. 각도는 손목 회전(라디안): 0이면 그림처럼 오른쪽 위 45도, -0.785면 똑바로 선다. 더 작으면 등 뒤로 눕는다
+ * 손에 든 무기. 각도는 손목 회전(라디안): 0이면 그림처럼 오른쪽 위 45도, -0.785면 똑바로 선다. 더 작으면 등 뒤로 눕는다
  * grip: 그림에서 손이 쥐는 자리(비율). 실제로는 이 근처 손잡이의 한가운데를 build-assets.mjs가 찾아 manifest에 적은 값을 쓴다
  * size: 무기 그림 한 변 ÷ 몸 높이, head: 손에서 무기 머리까지(그림 폭의 배수)
- * idle 기대어 들고 있을 때 / raise 휘두르기 전 뒤로 젖힘 / strike 맞는 순간
+ * 6Q 각도는 컷마다 하나씩이고 사이를 잇지 않는다: idle 어깨 옆에 세움, walk 걸음 두 컷, ready 머리 위로 치켜들어 뒤로 젖힘, strike 맞는 순간
+ * front: 몸 앞에 그리는 컷 (나머지는 몸 뒤)
  */
 export const HELD = {
-  pickaxe: { grip: [0.25, 0.75], size: 0.76, head: 0.72, idle: -0.66, raise: -1.2, strike: 0.95 },
-  sword: { grip: [0.2, 0.8], size: 0.78, head: 0.85, idle: -0.58, raise: -1.2, strike: 1.05 },
-  mage: { grip: [0.25, 0.75], size: 0.92, head: 0.72, idle: -0.74, raise: -1.05, strike: 0.2 },
-  hammer: { grip: [0.23, 0.77], size: 0.86, head: 0.66, idle: -0.7, raise: -1.3, strike: 1.0 },
+  pickaxe: { grip: [0.25, 0.75], size: 0.65, head: 0.72, idle: -0.82, walk: [-0.88, -0.74], ready: -1.05, strike: 0.85, front: ['strike'] },
+  sword: { grip: [0.2, 0.8], size: 0.7, head: 0.85, idle: -0.62, walk: [-0.7, -0.54], ready: -1.1, strike: 0.95, front: ['strike'] },
+  mage: { grip: [0.25, 0.75], size: 0.8, head: 0.72, idle: -0.55, walk: [-0.62, -0.48], ready: -0.95, strike: 0.15, front: ['idle', 'walk0', 'walk1', 'strike'] },
+  hammer: { grip: [0.23, 0.77], size: 0.75, head: 0.66, idle: -0.86, walk: [-0.92, -0.78], ready: -1.1, strike: 0.9, front: ['strike'] },
 };
 /**
- * 6N 손 무기의 움직임. 휘두르기는 뒤로 젖힘(raise) → 빠르게 내려침(strike) → 짧게 멈췄다 회수(idle)
- * windShare: 때리기 직전 준비 시간 중 젖히는 데 쓰는 비율(나머지는 내려치기), castWind·castHit: 준비 시간이 없는 영웅 공격에서 젖힘·내려침이 끝나는 때
- * holdUntil: 맞은 뒤 멈춰 있는 비율, sway*: 걸을 때·서 있을 때 흔들림(라디안), breathe*: 서 있을 때 숨 쉬기(키 배율), fistDots: 주먹 지름(몸 도트)
+ * 6Q 컷마다 몸 전체(몸통·무기·주먹 한 덩어리)에 똑같이 거는 변형. frame 시트 프레임, tilt 기울기(라디안, 앞이 +),
+ * push 앞으로 나가는 정도(1이 타격 돌진 거리), lift 뜨는 높이(몸 도트), sx·sy 눌림
+ */
+export const BODY_SNAP = {
+  idle: { frame: 0, tilt: 0, push: 0, lift: 0, sx: 1, sy: 1 },
+  walk0: { frame: 0, tilt: 0, push: 0, lift: 0, sx: 1.03, sy: 0.97 },
+  walk1: { frame: 0, tilt: 0.03, push: 0, lift: 2, sx: 1, sy: 1 },
+  ready: { frame: 1, tilt: -0.16, push: -0.35, lift: 0, sx: 1.04, sy: 0.96 },
+  strike: { frame: 1, tilt: 0.1, push: 1, lift: 0, sx: 1.05, sy: 0.96 },
+};
+/**
+ * 컷을 바꾸는 때. s는 맞은 순간 1 → 동작 끝 0
+ * strikeUntil: 맞은 뒤 타격 컷을 붙잡는 비율(hit-hold), arcUntil: 베기 잔상이 보이는 비율,
+ * castReady·castStrike: 준비 시간 없이 때리는 심연 영웅이 젖힘·타격 컷을 끝내는 때
+ * walkMs·idleMs: 걸음과 숨 쉬기 두 컷의 길이, idleDip: 숨 쉴 때 낮아지는 키, fistDots: 주먹 지름(몸 도트)
+ * arc*: 잔상의 길이(라디안)·가장 두꺼운 곳(도트)·투명도
  */
 export const SWING = {
-  windShare: 0.65, castWind: 0.18, castHit: 0.42, holdUntil: 0.35,
-  walkSway: 0.1, idleSway: 0.035, breathe: 0.016, breatheMs: 560,
-  fistDots: 6, trailDots: 1.2, trailAlpha: 0.55, frontDepth: 0.1, backDepth: -0.1,
+  strikeUntil: 0.6, arcUntil: 0.4, castReady: 0.25, castStrike: 0.75, castArc: 0.55,
+  walkMs: 130, idleMs: 620, idleDip: 0.982, fistDots: 5,
+  arcSpan: 1.35, arcDots: 3, arcAlpha: 0.75,
+  loop: [['idle', 700], ['dip', 620], ['idle', 700], ['dip', 420], ['ready', 240], ['arc', 90], ['strike', 170]], // 페이퍼돌이 되풀이하는 컷과 ms
 };
 /** 6L 강화 광채(steps: +5, +8부터)와 방어구 보호 링. armor: 방어구 id → 테마 색 */
 export const GEAR_GLOW = {

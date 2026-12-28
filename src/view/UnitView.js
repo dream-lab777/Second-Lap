@@ -1,8 +1,8 @@
-import { TILE, COLORS, RARITY_VIEW, MOTION, ABYSS_HERO_VIEW, SPRITE_VIEW, toWorld } from './theme.js';
+import { TILE, COLORS, RARITY_VIEW, MOTION, ABYSS_HERO_VIEW, SPRITE_VIEW, SWING, toWorld } from './theme.js';
 import { sheetPose } from './assetLoader.js';
 import { quality } from './quality.js';
 import { HeldGear } from './HeldGear.js';
-import { swingPose, swayOf, breatheOf } from './heldPose.js';
+import { beatOf, swingPose } from './heldPose.js';
 
 const SWING_MS = { pickaxe: 190, sword: 200, mage: 260, hammer: 330 };
 const LUNGE_PX = { pickaxe: 7, sword: 9, mage: -4, hammer: 10 }; // 음수는 발사 반동
@@ -33,9 +33,9 @@ export class UnitView {
     const wear = this.loadout[unit.isAbyssHero ? 'hero' : look0];
     const bare = wear && this.scene.textures.exists(wear.weapon.key) ? sheetPose(this.scene, base, id, height) : null;
     const pose = bare ?? sheetPose(this.scene, full, id, height);
-    const held = bare ? new HeldGear(this.scene, wear, bare.sheet.name, 4) : null;
     const tool = pose ? null : this.scene.add.image(0, 0, `tool-${look0}`).setOrigin(0.05, 0.5).setDepth(3);
     const body = this.scene.add.image(0, 0, pose ? pose.sheet.key : `body-${look0}`).setDepth(4);
+    const held = bare ? new HeldGear(this.scene, wear, bare, body, 4) : null;
     const scale = unit.isAbyssHero ? SCALE[look0] * ABYSS_HERO_VIEW.scale : SCALE[unit.weapon.id] * look.scale;
     const aura = unit.isAbyssHero
       ? this.scene.add.image(0, 0, 'orb').setTint(ABYSS_HERO_VIEW.aura).setBlendMode('ADD').setDepth(2.5)
@@ -92,9 +92,9 @@ export class UnitView {
   remove(unitId) {
     const item = this.items.get(unitId);
     if (!item) return;
+    item.held?.destroy();
     item.body.destroy();
     item.tool?.destroy();
-    item.held?.destroy();
     item.aura?.destroy();
     item.rank?.destroy();
     item.inner?.destroy();
@@ -136,7 +136,7 @@ export class UnitView {
       item.swingLeft = Math.max(0, item.swingLeft - deltaMs / SWING_MS[kind]);
       const s = item.swingLeft; // 1 = 맞는 순간, 0 = 동작 끝
       // 맞는 순간 대상 쪽으로 파고들고, 그 반동으로 뒤로 튕긴 뒤 제자리로
-      const lunge = s > 0 ? Math.cos((1 - s) * Math.PI * 1.5) * s * LUNGE_PX[kind] : 0;
+      const jab = s > 0 ? Math.cos((1 - s) * Math.PI * 1.5) * s * LUNGE_PX[kind] : 0;
       let lx = dir;
       let ly = 0;
       if (aim) {
@@ -147,23 +147,23 @@ export class UnitView {
       // 다음 타격 직전에는 도구를 들어 올린다
       const ready = unit.attacking ? 1 - Math.min(1, unit.cooldown / 0.18) : 0;
       const swing = s > 0 ? 0.5 - (1 - s) * 0.9 : -0.4 - ready * 0.8;
+      // 6Q 무기를 쥔 몸은 컷(대기·걸음 2·준비·타격)으로만 움직인다. 소인마다 박자는 어긋난다
+      const snap = item.held && swingPose(item.held.look.weapon.kind, { s, ready, moving: moving && !celebrating, beat: beatOf(time, SWING.walkMs, item.phase) });
+      const lunge = snap ? snap.push * LUNGE_PX[kind] : jab;
 
       // 걸음 바운스: 소인마다 박자를 어긋나게 해서 떼가 물결치듯 튄다
       const step = moving && !celebrating ? Math.abs(Math.sin(time / MOTION.unit.stepMs + item.phase)) : 1;
-      const bounce = moving && !celebrating ? step * MOTION.unit.bouncePx : 0;
+      const bounce = !snap && moving && !celebrating ? step * MOTION.unit.bouncePx : 0;
       const land = moving && !celebrating ? (1 - step) * MOTION.unit.squash : 0;
       const hop = celebrating ? Math.abs(Math.sin(time / 130 + item.phase)) * TILE * 0.35 : 0;
       const bx = x + lx * lunge;
       const by = y + ly * lunge - hop - bounce;
 
-      if (item.pose) {
-        const pose = item.held && swingPose(item.held.look.weapon.kind, { s, ready, sway: swayOf(time, item.phase, moving, MOTION.unit.stepMs) });
-        const acting = pose ? pose.acting : s > SPRITE_VIEW.actUntil;
-        const rest = !moving && !celebrating && s === 0 && ready === 0;
-        const sx = 1 + s * 0.08 + land;
-        const sy = 1 - s * 0.06 - land + (rest ? breatheOf(time, item.phase) : 0);
-        item.pose.apply(item.body, bx, by, dir, acting, sx, sy);
-        item.held?.update(item.pose, { x: bx, y: by, dir, swing: pose, sx, sy, time, phase: item.phase });
+      if (snap) {
+        const dip = snap.step === 'idle' && !celebrating && beatOf(time, SWING.idleMs, item.phase) ? SWING.idleDip : 1;
+        item.held.update({ x: bx, y: by, dir, swing: snap, sy: dip, time, phase: item.phase });
+      } else if (item.pose) {
+        item.pose.apply(item.body, bx, by, dir, s > SPRITE_VIEW.actUntil, 1 + s * 0.08 + land, 1 - s * 0.06 - land);
       } else {
         item.body.setPosition(bx, by).setFlipX(dir < 0);
         item.body.setScale(item.scale * (1 + s * 0.18 + land), item.scale * (1 - s * 0.14 - land));

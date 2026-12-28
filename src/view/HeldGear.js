@@ -1,72 +1,70 @@
-// 6L 방식 A: 빈손 몸통에 겹쳐 그리는 손 무기 + 강화 광채 + 방어구 보호 링. UnitView(원정)와 AbyssWorldView(심연)가 같이 쓴다
-// 6N: 무기는 손잡이를 축으로 돌고, 그 위에 주먹을 덧그려 손에 쥔 것처럼 보인다. 서 있을 때는 몸 뒤에 기대고 때릴 때만 앞으로 나온다
+// 빈손 몸통 + 장착 무기 + 주먹 + 강화 광채. UnitView(원정)와 AbyssWorldView(심연)가 같이 쓴다
+// 6Q: 셋을 부모 Container 하나에 담아 좌우 반전·기울기·눌림·돌진을 함께 받게 했다. 무기가 몸에서 따로 놀지 않는다
 import { GEAR_GLOW, HELD, ELEMENT_COLORS, SWING } from './theme.js';
 import { quality } from './quality.js';
 import { weaponGrip } from './assetLoader.js';
-import { handPoint, heldScale, swingPose } from './heldPose.js';
+import { arcCells, handDot, heldDots } from './heldPose.js';
 import { fistTexture, FIST_SIZE } from './fistArt.js';
 
 export class HeldGear {
-  /** @param look { weapon: { key, kind, element, glow }, armor: { color, glow } | null } (weaponSpriteMapper), body: 빈손 시트 이름, depth: 몸통 깊이 */
-  constructor(scene, look, body, depth) {
+  /**
+   * @param look { weapon: { key, kind, element, glow }, armor: { color, glow } | null } (weaponSpriteMapper)
+   * @param pose 빈손 시트의 SheetPose, body: 몸통 Image (이 안으로 옮긴다), depth: 몸통 깊이
+   */
+  constructor(scene, look, pose, body, depth) {
     this.scene = scene;
     this.look = look;
-    this.depth = depth;
-    this.front = false;
-    this.grip = weaponGrip(look.weapon.key) ?? HELD[look.weapon.kind].grip;
-    const color = ELEMENT_COLORS[look.weapon.element] ?? 0xffffff;
-    this.weapon = scene.add.image(0, 0, look.weapon.key).setDepth(depth + SWING.backDepth);
-    this.fist = scene.add.image(0, 0, fistTexture(scene, body)).setDepth(depth + SWING.frontDepth + 0.02);
-    this.trail = scene.add.graphics().setDepth(depth + SWING.frontDepth - 0.01);
-    this.trailColor = look.weapon.element === 'physical' ? 0xffffff : color;
-    this.shine = look.weapon.glow ? scene.add.image(0, 0, 'orb').setBlendMode('ADD').setDepth(depth + SWING.frontDepth + 0.01).setTint(color) : null;
-    this.gold = look.weapon.glow > 1 ? scene.add.image(0, 0, 'orb').setBlendMode('ADD').setDepth(depth + SWING.backDepth - 0.02).setTint(GEAR_GLOW.gold) : null;
+    this.pose = pose;
+    this.body = body;
+    this.step = null;
+    const { sheet, scale } = pose;
+    const { key, kind, element, glow } = look.weapon;
+    const color = ELEMENT_COLORS[element] ?? 0xffffff;
+    const orb = (tint) => scene.make.image({ key: 'orb', add: false }).setBlendMode('ADD').setTint(tint);
+
+    this.weapon = scene.make.image({ key, add: false });
+    this.weapon.setOrigin(...(weaponGrip(key) ?? HELD[kind].grip)).setScale((heldDots(kind, sheet) * scale) / this.weapon.width);
+    this.reach = heldDots(kind, sheet) * scale * HELD[kind].head;
+    this.fist = scene.make.image({ key: fistTexture(scene, sheet.name), add: false }).setScale((scale * SWING.fistDots) / FIST_SIZE);
+    this.gold = glow > 1 ? orb(GEAR_GLOW.gold) : null;
+    this.shine = glow ? orb(color) : null;
+    this.trail = this._arc(element === 'physical' ? 0xffffff : color, scale);
+    body.setOrigin(...sheet.anchor).setFlipX(false).setPosition(0, 0).setScale(scale);
+    this.root = scene.add.container(0, 0, [this.gold, this.weapon, body, this.shine, this.trail, this.fist].filter(Boolean)).setDepth(depth);
     this.ring = look.armor ? scene.add.image(0, 0, 'aura').setBlendMode('ADD').setDepth(depth - 1.5).setTint(look.armor.color) : null;
   }
 
-  get parts() {
-    return [this.weapon, this.fist, this.trail, this.shine, this.gold, this.ring].filter(Boolean);
-  }
-
   setVisible(show) {
-    for (const p of this.parts) p.setVisible(show);
+    this.root.setVisible(show);
+    this.ring?.setVisible(show);
   }
 
   setAlpha(alpha) {
-    this.weapon.setAlpha(alpha);
-    this.fist.setAlpha(alpha);
+    this.root.setAlpha(alpha);
   }
 
-  destroy() {
-    for (const p of this.parts) p.destroy();
-  }
-
-  /** 몸을 그린 값 그대로 받아 손·무기 끝·발밑에 맞춘다. swing은 heldPose.swingPose의 결과 */
-  update(pose, { x, y, dir, swing, sx = 1, sy = 1, time = 0, phase = 0 }) {
-    const { kind, glow } = this.look.weapon;
-    const H = HELD[kind];
-    const { rot, acting, front } = swing;
-    const hand = handPoint(pose, x, y, dir, acting, sx, sy);
-    const size = heldScale(kind, pose.height, this.weapon.width);
-    const [gx, gy] = this.grip;
-    // 좌우로 뒤집으면 손잡이 자리도 거울처럼 뒤집힌다. 원점이 손잡이라 어떻게 돌려도 주먹에서 떨어지지 않는다
-    this.weapon.setPosition(hand.x, hand.y).setFlipX(dir < 0).setOrigin(dir < 0 ? 1 - gx : gx, gy).setRotation(dir * rot).setScale(size);
-    if (front !== this.front) {
-      this.front = front;
-      this.weapon.setDepth(this.depth + (front ? SWING.frontDepth : SWING.backDepth));
+  /** @param keepBody 몸통은 남겨 장면에 돌려준다 (심연에서 무기만 바꿀 때) */
+  destroy(keepBody = false) {
+    if (keepBody) {
+      this.root.remove(this.body);
+      this.scene.add.existing(this.body);
     }
-    this.fist.setPosition(hand.x, hand.y).setFlipX(dir < 0).setScale((pose.scale * SWING.fistDots) / FIST_SIZE);
-    const reach = this.weapon.width * size * H.head;
-    this._arc(hand, dir, swing, reach, H.raise, pose.scale);
+    this.root.destroy();
+    this.ring?.destroy();
+  }
+
+  /** (x, y)는 몸 중심, swing은 heldPose.swingPose의 결과. sx·sy는 컷의 눌림에 더 곱하는 값 */
+  update({ x, y, dir, swing, sx = 1, sy = 1, time = 0, phase = 0 }) {
+    const { pose, root } = this;
+    if (swing.step !== this.step) this._snap(swing);
+    this.trail.setVisible(swing.arc && quality.glow);
+    root.setPosition(x, y + pose.foot - swing.lift * pose.scale).setRotation(dir * swing.tilt).setScale(dir * swing.sx * sx, swing.sy * sy);
     if (this.shine) {
-      // 그림 속 무기는 45도로 기울어 있다: 손에서 무기 머리까지
-      const angle = rot - Math.PI / 4;
-      const tx = hand.x + dir * Math.cos(angle) * reach;
-      const ty = hand.y + Math.sin(angle) * reach;
+      const strong = this.look.weapon.glow > 1;
       const beat = quality.glow ? Math.sin(time / GEAR_GLOW.beatMs + phase) : 0;
       const px = pose.height / this.shine.width;
-      this.shine.setPosition(tx, ty).setScale(px * (glow > 1 ? 0.5 : 0.32) * (1 + beat * 0.2)).setAlpha(glow > 1 ? 0.55 : 0.3 + beat * 0.2);
-      this.gold?.setPosition(tx, ty).setScale(px * (0.72 - beat * 0.1)).setAlpha(0.4);
+      this.shine.setScale(px * (strong ? 0.5 : 0.32) * (1 + beat * 0.2)).setAlpha(strong ? 0.55 : 0.3 + beat * 0.2);
+      this.gold?.setScale(px * (0.72 - beat * 0.1)).setAlpha(0.4);
     }
     if (this.ring) {
       const pulse = quality.glow ? Math.sin(time / GEAR_GLOW.ringMs + phase) : 0;
@@ -76,20 +74,25 @@ export class HeldGear {
     }
   }
 
-  /** 내려치는 동안 무기 끝이 지나간 자리를 얇은 호로 남긴다 */
-  _arc(hand, dir, { rot, sweep }, reach, raise, dot) {
-    if (!sweep && !this.traced) return;
-    this.trail.clear();
-    this.traced = sweep > 0 && quality.glow;
-    if (!this.traced) return;
-    const steps = 6;
-    const from = Math.max(raise, rot - 1.5);
-    for (let i = 0; i < steps; i++) {
-      const a = from + ((rot - from) * i) / steps - Math.PI / 4;
-      const b = from + ((rot - from) * (i + 1)) / steps - Math.PI / 4;
-      const r = reach * 1.12;
-      this.trail.lineStyle(Math.max(1, dot * SWING.trailDots * ((i + 1) / steps)), this.trailColor, SWING.trailAlpha * ((i + 1) / steps))
-        .lineBetween(hand.x + dir * Math.cos(a) * r, hand.y + Math.sin(a) * r, hand.x + dir * Math.cos(b) * r, hand.y + Math.sin(b) * r);
-    }
+  /** 컷이 바뀔 때만: 몸통 프레임, 손 자리, 무기 각도와 앞뒤 순서 */
+  _snap({ step, frame, rot, front }) {
+    this.step = step;
+    const { sheet, scale } = this.pose;
+    const [hx, hy] = handDot(sheet, frame).map((v) => v * scale);
+    this.body.setFrame(frame);
+    for (const p of [this.weapon, this.fist, this.trail]) p.setPosition(hx, hy);
+    this.weapon.setRotation(rot);
+    if (front) this.root.moveAbove(this.weapon, this.body);
+    else this.root.moveBelow(this.weapon, this.body);
+    // 그림 속 무기는 45도로 기울어 있다: 손에서 무기 머리까지
+    const a = rot - Math.PI / 4;
+    for (const p of [this.shine, this.gold]) p?.setPosition(hx + Math.cos(a) * this.reach, hy + Math.sin(a) * this.reach);
+  }
+
+  /** 베기 잔상은 타격 컷에서 늘 같은 모양이라 한 번만 그려 두고 켰다 끈다 */
+  _arc(color, dot) {
+    const g = this.scene.make.graphics({ add: false }).setVisible(false);
+    for (const [x, y, alpha] of arcCells(this.look.weapon.kind, this.pose.sheet)) g.fillStyle(color, alpha).fillRect((x - 0.5) * dot, (y - 0.5) * dot, dot, dot);
+    return g;
   }
 }

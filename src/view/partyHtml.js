@@ -108,7 +108,7 @@ export function stripHtml(model, who) {
     const hero = id === HERO;
     const lv = hero ? model.abyss.level : model.mastery.info(id).level;
     return `<button type="button" data-action="party-who" data-id="${id}" class="${id === who ? 'on' : ''}${hero ? ' hero' : ''}" aria-pressed="${id === who}" style="--weapon:${hero ? '#c79bff' : weaponColor(id)}">
-      ${dollHtml(hero ? model.abyss.currentClass : id, looks[id], { hero, cls: 'mini', moving: false })}<span><b>${wearerName(id, model)}</b><small>${hero ? '심연 ' : ''}Lv.${lv}</small></span></button>`;
+      ${dollHtml(hero ? model.abyss.currentClass : id, looks[id], { hero, cls: 'mini', portrait: true })}<span><b>${wearerName(id, model)}</b><small>${hero ? '심연 ' : ''}Lv.${lv}</small></span></button>`;
   }).join('')}</div>`;
 }
 
@@ -248,6 +248,6 @@ export function gearSummary(model) {
   const looks = forgeLoadout(model.forge, model.abyss);
   return UNITS.map((id) => {
     const text = UNIT_SLOTS.map((s) => [s, wornItem(model, id, s)]).map(([s, it]) => (it ? itemName(it) : `<i>${slotName(s)} 없음</i>`)).join(' · ');
-    return `<li style="--weapon:${weaponColor(id)}">${dollHtml(id, looks[id], { cls: 'mini', moving: false })}<span><b>${WEAPONS[id].name}</b> ${text}</span></li>`;
+    return `<li style="--weapon:${weaponColor(id)}">${dollHtml(id, looks[id], { cls: 'mini', portrait: true })}<span><b>${WEAPONS[id].name}</b> ${text}</span></li>`;
   }).join('');
 }

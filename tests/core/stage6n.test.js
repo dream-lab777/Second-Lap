@@ -3,9 +3,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { parseManifest } from '../../src/view/assetLoader.js';
 import { RUNE_SPRITE, GEM_SPRITE, TRINKET_SPRITE, CHARM_SPRITE, RUNEWORD_SPRITE, abyssGearSprite, gemSlot } from '../../src/view/runeArt.js';
 import { dropSpriteName } from '../../src/view/dropArt.js';
-import { HANDS, HELD, SWING } from '../../src/view/theme.js';
-import { handPoint, swingPose, breatheOf } from '../../src/view/heldPose.js';
-import { dollVars } from '../../src/view/paperDoll.js';
+import { HANDS, HELD } from '../../src/view/theme.js';
 import { DismissStack, isBackdropClick, closeButton } from '../../src/view/overlayDismiss.js';
 import { RUNES } from '../../src/data/runes.js';
 import { ABYSS_GEMS } from '../../src/data/abyssSkills.js';
@@ -80,7 +78,7 @@ describe('6N 무기 착용감', () => {
   });
 
   it('무기 4종의 손잡이와 크기가 정해져 있고, 그림 20장은 손잡이 자리를 갖는다', () => {
-    const range = { pickaxe: [0.76, 0.84], sword: [0.76, 0.84], hammer: [0.85, 0.92], mage: [0.92, 1] };
+    const range = { pickaxe: [0.62, 0.68], sword: [0.66, 0.72], hammer: [0.72, 0.78], mage: [0.78, 0.84] };
     for (const kind of Object.keys(WEAPONS)) {
       const [lo, hi] = range[kind];
       expect(HELD[kind].size, kind).toBeGreaterThanOrEqual(lo);
@@ -93,29 +91,6 @@ describe('6N 무기 착용감', () => {
       expect(w.grip[0], name).toBeLessThan(0.5);
       expect(w.grip[1], name).toBeGreaterThan(0.5);
     }
-  });
-
-  it('휘두르기는 젖힘 → 내려침 → 회수 순서이고, 때리는 동안에만 몸 앞에 나온다', () => {
-    for (const kind of Object.keys(WEAPONS)) {
-      const H = HELD[kind];
-      const wind = swingPose(kind, { ready: SWING.windShare * 0.99 });
-      expect(wind.rot).toBeLessThan(H.idle);
-      expect(wind.front).toBe(false);
-      expect(swingPose(kind, { s: 1 }).front).toBe(true);
-      expect(swingPose(kind, { s: 0.001 }).rot).toBeCloseTo(H.idle, 1);
-      // 준비 시간이 없는 심연 영웅은 동작 안에서 먼저 젖힌다
-      expect(swingPose(kind, { s: 1 - SWING.castWind * 0.9, cast: true }).rot).toBeLessThan(H.idle);
-      expect(swingPose(kind, { s: 1 - SWING.castHit, cast: true }).rot).toBeCloseTo(H.strike);
-    }
-  });
-
-  it('몸이 숨 쉬거나 눌려도 손 자리가 같은 비율로 따라간다', () => {
-    const s = bases[0];
-    const pose = { sheet: s, scale: 1, foot: 10 };
-    const a = handPoint(pose, 0, 0, 1, false);
-    const b = handPoint(pose, 0, 0, 1, false, 1, 1 + breatheOf(1000, 0));
-    expect((b.y - pose.foot) / (a.y - pose.foot)).toBeCloseTo(1 + breatheOf(1000, 0));
-    expect(typeof dollVars).toBe('function');
   });
 });
 

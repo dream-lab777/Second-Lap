@@ -358,41 +358,18 @@
 
 /* 페이퍼돌: 몸통 위에 무기를 겹치고, 전투와 같은 손 자리에서 휘두른다 */
 .doll { position: relative; display: block; flex: none; width: var(--doll, 192px); height: var(--doll, 192px); }
-.doll.mini { --doll: 46px; margin-right: 16px; }
-.doll i, .doll img, .doll-hand, .doll-rig { position: absolute; }
-/* 6N 몸·무기·주먹을 한 틀에 담아 발을 기준으로 같이 숨 쉰다. 서 있을 때 무기는 몸 뒤(z 1), 휘두를 때 앞(z 3), 주먹은 늘 맨 앞 */
-.doll-rig { inset: 0; isolation: isolate; transform-origin: 50% var(--foot); }
-.doll-body { inset: 0; z-index: 2; background: 0 0 / 200% 100% no-repeat; image-rendering: pixelated; }
-.doll-hand { left: var(--x0); top: var(--y0); z-index: 1; width: var(--w); height: var(--w); translate: calc(-1 * var(--gx)) calc(-1 * var(--gy)); transform-origin: var(--gx) var(--gy); transform: rotate(var(--r0)); }
-.doll-hand img { width: 100%; height: 100%; image-rendering: pixelated; }
-.doll .doll-fist { left: var(--x0); top: var(--y0); z-index: 4; width: var(--fw); height: var(--fw); translate: -50% -50%; image-rendering: pixelated; }
-.doll.moving .doll-rig { animation: doll-breathe 3.6s ease-in-out infinite; }
-.doll.moving .doll-body { animation: doll-body 3.6s step-end infinite; }
-.doll.moving .doll-hand { animation: doll-hand 3.6s linear infinite; }
-.doll.moving .doll-fist { animation: doll-fist 3.6s step-end infinite; }
-@keyframes doll-breathe { 0%, 30%, 60%, 100% { transform: none; } 15%, 45% { transform: scaleY(var(--breathe)); } }
-@keyframes doll-body { 0% { background-position: 0 0; } 72% { background-position: 100% 0; } 90% { background-position: 0 0; } }
-@keyframes doll-fist { 0% { left: var(--x0); top: var(--y0); } 72% { left: var(--x1); top: var(--y1); } 90% { left: var(--x0); top: var(--y0); } }
-/* 숨 쉬기 → 뒤로 젖힘 → 빠르게 내려침 → 짧게 멈췄다 회수 */
-@keyframes doll-hand {
-  0%, 30%, 60%, 100% { left: var(--x0); top: var(--y0); z-index: 1; transform: rotate(var(--r0)); }
-  15%, 45% { left: var(--x0); top: var(--y0); z-index: 1; transform: rotate(calc(var(--r0) + 0.035rad)); }
-  71.99% { left: var(--x0); top: var(--y0); z-index: 1; transform: rotate(var(--r1)); }
-  72% { left: var(--x1); top: var(--y1); z-index: 3; transform: rotate(var(--r1)); }
-  76%, 83% { left: var(--x1); top: var(--y1); z-index: 3; transform: rotate(var(--r2)); }
-  89.99% { left: var(--x1); top: var(--y1); z-index: 3; transform: rotate(calc(var(--r2) * 0.3 + var(--r0) * 0.7)); }
-  90% { left: var(--x0); top: var(--y0); z-index: 1; transform: rotate(calc(var(--r2) * 0.3 + var(--r0) * 0.7)); }
-}
-.doll.glow-1 .doll-hand img { animation: doll-shine 1.8s ease-in-out infinite; }
-.doll.glow-2 .doll-hand img { filter: drop-shadow(0 0 3px var(--el)) drop-shadow(0 0 8px #ffd23f); }
-.doll.glow-2 .doll-hand::before { content: ''; position: absolute; right: -8%; top: -8%; width: 72%; height: 72%; background: radial-gradient(circle, color-mix(in srgb, var(--el) 60%, #ffd23f) 0, transparent 68%); opacity: 0.6; animation: doll-pulse 1.4s ease-in-out infinite; }
-@keyframes doll-shine { 0%, 100% { filter: drop-shadow(0 0 1px var(--el)); } 50% { filter: drop-shadow(0 0 5px var(--el)) brightness(1.15); } }
-@keyframes doll-pulse { 50% { opacity: 0.3; scale: 0.9; } }
+.doll canvas { position: absolute; max-width: none; image-rendering: pixelated; }
+.doll i { position: absolute; }
+/* 작은 썸네일: 얼굴·어깨 초상화 + 무기 속성 배지 */
+.doll.mini { --doll: 44px; }
+.doll.portrait { background: #0c1018; box-shadow: inset 0 0 0 1px #2a3348; }
+.doll.portrait canvas { inset: 0; width: 100%; height: 100%; }
+.doll.portrait .px-icon { position: absolute; top: -3px; right: -6px; width: 18px; height: 18px; background-color: #05070c; }
+.doll.big { z-index: 2; pointer-events: none; } /* 휘두른 무기가 옆 칸 뒤로 숨지 않게 */
 .doll-ring { left: 8%; top: calc(var(--foot) - 11%); width: 84%; height: 24%; background: radial-gradient(closest-side, color-mix(in srgb, var(--armor) 34%, transparent) 0 72%, var(--armor) 76% 88%, color-mix(in srgb, var(--armor) 45%, transparent) 90%, transparent); opacity: 0.65; }
 .doll-ring::before { content: ''; position: absolute; left: 6%; bottom: 30%; width: 88%; height: 340%; background: radial-gradient(ellipse at 50% 100%, color-mix(in srgb, var(--armor) 55%, transparent), transparent 70%); opacity: 0.55; }
 .doll-ring.lv-1 { opacity: 0.75; }
 .doll-ring.lv-2 { opacity: 0.95; }
-@media (prefers-reduced-motion: reduce) { .doll, .doll * { animation: none !important; } }
 
 /* 6P: 위 페이퍼돌(고정) · 얇은 도구 줄 · 아래 장비 격자(여기만 스크롤). 자세한 비교와 단추는 팝업에 있다 */
 .party { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 0.8fr) minmax(0, 1fr); gap: 8px; }

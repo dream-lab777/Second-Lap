@@ -2,8 +2,8 @@
 import { PixelArt, bakeArt, artToDataUrl } from './pixelArt.js';
 import { handsOf } from './heldPose.js';
 
-export const FIST_SIZE = 6; // 도트 수 (테두리 1도트 포함)
-const SHAPE = ['.####.', '#hhms#', '#hmms#', '#mssm#', '#smms#', '.####.'];
+export const FIST_SIZE = 5; // 도트 수 (테두리 1도트 포함)
+const SHAPE = ['.###.', '#hhm#', '#hms#', '#mss#', '.###.'];
 
 const mid = (a, b) => [16, 8, 0].reduce((c, k) => c | ((((a >> k) & 255) + ((b >> k) & 255)) >> 1) << k, 0);
 
