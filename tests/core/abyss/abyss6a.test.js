@@ -95,7 +95,7 @@ describe('6A 데이터: 액티브 10 · 보조 16 · 룬워드 12', () => {
   });
 
   it('새 젬 id는 정리·JSON 왕복 뒤에도 남는다 (모르는 id만 빠진다)', () => {
-    expect(SAVE_VERSION).toBe(6);
+    expect(SAVE_VERSION).toBe(7);
     const p = boardProfile(['weaponClone', 'autoTrigger', 'extraSummon', 'chainLightning', 'chainBounce', 'echo']);
     p.gems.push({ uid: 99, id: 'notAGem', level: 1 });
     const back = cleanAbyss(JSON.parse(JSON.stringify(p)));

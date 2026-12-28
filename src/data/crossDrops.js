@@ -22,7 +22,7 @@ export const EXPEDITION_GEMS = {
 /**
  * 심연 → 원정 장비·룬·강화 재료. 얻는 순간 원정 가방에 적립되고 쓰러져도 잃지 않는다
  * bands: from 깊이(m) 이상이면 그 구간. band는 gearDrops.js DROP_BANDS 번호(희귀도·소켓·룬 등급), mul은 확률 배율
- * places: rune·gear·material 확률, bandBonus: 더 높은 구간으로 굴리는 단계 수 (황금·심연 상자, 보스)
+ * places: rune·gear·armor(6L 방어구)·material 확률, bandBonus: 더 높은 구간으로 굴리는 단계 수 (황금·심연 상자, 보스)
  */
 export const ABYSS_TO_EXPEDITION = {
   bands: [
@@ -33,13 +33,13 @@ export const ABYSS_TO_EXPEDITION = {
     { from: 250, band: 4, mul: 3.2 },
   ],
   places: {
-    vein: { rune: 0.004, gear: 0.002, material: 0.01, bandBonus: 0 },
-    monster: { rune: 0.002, gear: 0.0015, material: 0.004, bandBonus: 0 },
-    normal: { rune: 0.02, gear: 0.02, material: 0.05, bandBonus: 0 },
-    golden: { rune: 0.07, gear: 0.08, material: 0.15, bandBonus: 1 },
-    abyss: { rune: 0.15, gear: 0.18, material: 0.3, bandBonus: 1 },
-    actBoss: { rune: 0.18, gear: 0.22, material: 0.35, bandBonus: 1 },
-    hiddenBoss: { rune: 0.26, gear: 0.3, material: 0.4, bandBonus: 1 },
+    vein: { rune: 0.004, gear: 0.002, armor: 0, material: 0.01, bandBonus: 0 },
+    monster: { rune: 0.002, gear: 0.0015, armor: 0, material: 0.004, bandBonus: 0 },
+    normal: { rune: 0.02, gear: 0.02, armor: 0.012, material: 0.05, bandBonus: 0 },
+    golden: { rune: 0.07, gear: 0.08, armor: 0.05, material: 0.15, bandBonus: 1 },
+    abyss: { rune: 0.15, gear: 0.18, armor: 0.1, material: 0.3, bandBonus: 1 },
+    actBoss: { rune: 0.18, gear: 0.22, armor: 0.16, material: 0.35, bandBonus: 1 },
+    hiddenBoss: { rune: 0.26, gear: 0.3, armor: 0.22, material: 0.4, bandBonus: 1 },
   },
   charmShare: 0.25, // 나온 장비가 부적일 비율
   bossShare: 0.3, // 보스·심연 상자에서 나온 장비가 원정 보스 부산물 장비일 비율 (bandBonus가 있는 자리만)

@@ -1,6 +1,8 @@
 // 대장간 데이터: 무기 64종 매트릭스, 부적·인챈트 10종, 강화, 분해, 이펙트 등급
 // 6H부터 만들지 않고 드롭으로만 얻는다 (data/gearDrops.js). RECIPES는 장비 종류 표이고, cost는 분해할 때 돌려주는 재료의 기준이다
-// 로직은 core/forgeLogic.js. 재료 id는 materials.js와 같다 (세이브에 그대로 저장되므로 바꾸지 않는다)
+// 방어구 8종은 data/armors.js에 있고 RECIPES에 함께 들어간다. 로직은 core/forgeLogic.js. 재료 id는 materials.js와 같다 (세이브에 그대로 저장되므로 바꾸지 않는다)
+
+import { ARMORS } from './armors.js';
 
 /** 무기 틀 4종 = 병종. 무기는 같은 병종 슬롯에만 낄 수 있다 */
 export const FORGE_FRAMES = {
@@ -134,7 +136,7 @@ export const CHARM_RECIPES = {
 };
 for (const charm of Object.values(CHARM_RECIPES)) Object.assign(charm, { kind: 'charm', slot: 'charm', boss: !!FORGE_BYPRODUCTS[charm.byproduct].boss });
 
-export const RECIPES = { ...WEAPON_RECIPES, ...CHARM_RECIPES };
+export const RECIPES = { ...WEAPON_RECIPES, ...CHARM_RECIPES, ...ARMORS };
 
 /**
  * 강화 +0 ~ +10. steps[현재 단계] = { chance 성공률, great 대성공(+2) 확률 }.

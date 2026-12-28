@@ -131,7 +131,7 @@ describe('6F 마우스 조준 (mouse)', () => {
   it('설정은 기본 facing이고, 저장·내보내기·불러오기에서 그대로 남는다', () => {
     for (const bad of [undefined, null, {}, { pcAimMode: 'auto' }, { pcAimMode: 1 }]) expect(pcAimModeOf(bad)).toBe('facing');
     for (const id of PC_AIM_MODES) expect(pcAimModeOf({ pcAimMode: id })).toBe(id);
-    expect(SAVE_VERSION).toBe(6);
+    expect(SAVE_VERSION).toBe(7);
     const save = new SaveStorage(fakeBackend());
     save.set('settings', { muted: true, pcAimMode: 'mouse' });
     const other = new SaveStorage(fakeBackend());

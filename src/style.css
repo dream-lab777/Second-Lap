@@ -870,13 +870,6 @@ span.pet-icon.unknown { display: grid; place-items: center; border: 2px dashed #
 #lobby .stage-grid button.on { box-shadow: inset 0 0 0 2px var(--accent); }
 
 /* 장비: 강화 칸·소켓 보석·전후 비교 */
-.item-marks, .worn li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.lv-pips { display: inline-flex; gap: 2px; vertical-align: middle; }
-.lv-pips i { width: 6px; height: 10px; background: #15121c; box-shadow: inset 0 0 0 1px #4a4060; }
-.lv-pips i.on { background: #ffc857; box-shadow: inset 0 -3px #c9862a; }
-.socket-gems { display: inline-flex; gap: 3px; }
-.socket-gems i { display: grid; place-items: center; width: 18px; height: 18px; border: 2px solid #5d5470; background: #120f18; font-style: normal; font-size: 10px; color: #1b1418; }
-.socket-gems i.on { border-color: #e2c8ff; background: #b57bff; }
 .worn { display: grid; gap: 4px; margin: 0; padding: 6px 8px; list-style: none; background: rgb(0 0 0 / 0.25); }
 
 /* 도감 거르기 */
@@ -1047,3 +1040,16 @@ html[data-gfx="low"] :is(#summon-hero, .runeword, .sb-link, .sb-badge) { box-sha
 #abyss-hud.touch .ab-skills b { font-size: 0; }
 #abyss-hud.touch .ab-skills b::after { content: attr(data-touch); font-size: 15px; }
 #abyss-hud.touch .ab-skills [data-ab="dash"] span { display: none; }
+
+/* 6L 빈 소켓을 누르면 뜨는 젬 고르기 (로비 심연 탭과 탐사 중 창이 같이 쓴다) */
+.sb { position: relative; }
+.sb-picker { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; padding: 6px; background: rgb(8 7 12 / 0.72); }
+.sb-picker-box { display: flex; flex-direction: column; gap: 6px; width: min(420px, 100%); max-height: 100%; min-height: 0; padding: 8px; border: 2px solid #c8973f; background: #17131f; }
+.sb-picker-box header { display: flex; flex: none; align-items: center; justify-content: space-between; }
+.sb-picker-box header button { min-width: 36px; min-height: 32px; padding: 0; }
+.sb-pick-list { display: grid; gap: 5px; min-height: 0; overflow-y: auto; }
+.sb-pick-tile { position: relative; display: flex; flex: none; align-items: center; gap: 8px; min-height: 54px; padding: 3px 8px 3px 3px; border: 2px solid #3d3450; background: #1d1826; text-align: left; }
+.sb-pick-tile:hover { border-color: #ffd57a; }
+.sb-pick-face { flex: none; width: 92px; }
+.sb-pick-tile > small { font-size: 12px; line-height: 1.35; color: #d6cfe2; }
+.sb-pick-tile > em { position: absolute; top: 2px; right: 6px; color: #ffd23f; font-size: 11px; font-style: normal; }

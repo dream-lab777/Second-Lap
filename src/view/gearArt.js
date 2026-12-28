@@ -1,7 +1,10 @@
 import { PixelArt, artToDataUrl } from './pixelArt.js';
-import { ABYSS_VIEW, MATERIAL_VIEW, cssColor } from './theme.js';
+import { MATERIAL_VIEW, cssColor } from './theme.js';
 import { ABYSS_EQUIPMENT } from '../data/abyssEquipment.js';
 import { abyssEquipElement } from '../core/elementEffects.js';
+import { ELEMENTS } from '../data/elements.js';
+import { dropUrl } from './assetLoader.js';
+import { weaponSpriteKey, abyssWeaponKind } from './weaponSpriteMapper.js';
 
 /**
  * 로비용 장비 도트 아이콘 (MVP 6F). 무기 4종·부적·인챈트를 속성 색으로 그려 이미지 주소로 쓴다 (같은 그림은 한 번만 그린다)
@@ -35,10 +38,19 @@ export function gearIcon(kind, color, cls = '') {
   return `<img class="gear-icon ${cls}" src="${cache.get(key)}" alt="" draggable="false" />`;
 }
 
-/** 심연 장비 베이스 id → 아이콘 */
-export function abyssGearIcon(base, elements, cls = '') {
+/** 정식 그림(손 무기 eq_*, 방어구 armor_*, 드롭 부적). 못 읽었으면 fallback 코드 도트 */
+export function gearPicture(name, fallback) {
+  const url = dropUrl(name);
+  return url ? `<img class="gear-icon pic" src="${url}" alt="" draggable="false" />` : fallback();
+}
+
+/** 심연 장비 베이스 id → 그림. 무기는 손에 드는 그림 그대로 */
+export function abyssGearPicture(base) {
   const { slot } = ABYSS_EQUIPMENT[base];
-  return gearIcon(slot === 'weapon' ? ABYSS_VIEW.skills6a.weaponTool[base] ?? 'pickaxe' : slot, elements[abyssEquipElement(base)].color, cls);
+  const element = abyssEquipElement(base);
+  const { color } = ELEMENTS[element];
+  if (slot === 'weapon') return gearPicture(weaponSpriteKey(abyssWeaponKind(base), element), () => gearIcon(abyssWeaponKind(base), color));
+  return slot === 'charm' ? gearPicture('drop_charm', () => gearIcon('charm', color)) : gearIcon(slot, color);
 }
 
 /** 룬 보석 색 */

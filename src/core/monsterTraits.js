@@ -124,7 +124,7 @@ export function stepUnitAilments(state, unit, dtSec) {
 
 /** 서리 껍질에 닿은 소인은 이동·공격이 느려진다 */
 export function chillUnit(unit, { moveMul, attackSpeedMul, sec }) {
-  unit.chillLeft = sec;
+  unit.chillLeft = sec * (unit.stats.harmMul?.ice ?? 1); // 6L 방어구 빙결 저항
   unit.chillMove = moveMul;
   unit.chillAtk = attackSpeedMul;
 }
@@ -143,5 +143,5 @@ export function deathBurst(state, m) {
   const B = m.def.deathBurst;
   if (!B) return;
   state._events.push({ type: 'monsterBurst', x: m.x, y: m.y, radius: B.radius });
-  for (const u of state.units) if (u.alive && u.distanceTo(m) <= B.radius) state._damageUnit(u, m.damage * B.damageMul, null);
+  for (const u of state.units) if (u.alive && u.distanceTo(m) <= B.radius) state._damageUnit(u, m.damage * B.damageMul, null, 'blast');
 }

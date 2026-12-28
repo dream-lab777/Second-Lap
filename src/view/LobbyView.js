@@ -1,14 +1,13 @@
 import { WEAPONS } from '../data/weapons.js';
-import { elementBadge, elementIcon } from './elementBadge.js';
+import { elementIcon } from './elementBadge.js';
 import { forgeWeaponElement } from '../core/elementEffects.js';
 import { MATERIALS, DROPS } from '../data/materials.js';
 import { MONSTERS, NEST_POOLS } from '../data/monsters.js';
 import { subBossIds } from '../core/monsterTraits.js';
 import { gemBand } from '../core/crossDrops.js';
-import { MASTERY } from '../data/mastery.js';
 import { RUNES, FORGE_RUNEWORDS } from '../data/runes.js';
 import { ABYSS_GEMS, SKILL_RUNEWORDS } from '../data/abyssSkills.js';
-import { WEAPON_RECIPES, CHARM_RECIPES, ENHANCE, RUNE_EXTRACT_COST } from '../data/forge.js';
+import { WEAPON_RECIPES, CHARM_RECIPES, ENHANCE } from '../data/forge.js';
 import { GEAR_RARITIES, DROP_BANDS, RAID_BANDS, BOSS_BYPRODUCTS } from '../data/gearDrops.js';
 import { GROWTH, RUNE_GROWTH, RUNEWORD_TIER_POWER } from '../data/growth.js';
 import { stageBand } from '../core/gearDrops.js';
@@ -16,15 +15,14 @@ import { pickMergeSet } from '../core/growth.js';
 import { stageInfo, unlockedRaids } from '../core/stageProgress.js';
 import { RAIDS, SILHOUETTES, THEMES, THEME_CYCLE } from '../data/stages.js';
 import { SAVE_SLOTS, PC_AIM_MODES } from '../data/balance.js';
-import { calcUnitStats } from '../core/statCalculator.js';
+import { ARMORS, GEAR_SLOTS } from '../data/armors.js';
 import {
-  recipeOf, findItem, equippedAt, canAfford, enhanceChance, greatChance, enhanceCost, dismantleRefund,
-  dismantleRunes, itemMods, formatRuneEffect, buildEquipment, canEquip, findForgeRuneword, forgeRunewordMods, bulkTargets,
+  recipeOf, findItem, equippedAt, canAfford, enhanceChance, enhanceCost, dismantleRefund, dismantleRunes, itemMods, formatRuneEffect, canEquip, bulkTargets,
 } from '../core/forgeLogic.js';
 import {
-  socketRune, extractRune, mergeRune, bulkDismantle, dismantleItem, equipItem, unequipItem,
+  socketRune, replaceRune, extractRune, mergeRune, bulkDismantle, dismantleItem, equipItem, unequipItem,
 } from '../core/commands.js';
-import { THEME_VIEW, UI_VIEW, GRAPHICS, AMBIENT, MATERIAL_VIEW, cssColor } from './theme.js';
+import { THEME_VIEW, UI_VIEW, GRAPHICS, AMBIENT, cssColor } from './theme.js';
 import { ELEMENTS, ELEMENT_IDS } from '../data/elements.js';
 import { materialIcon, lootName } from './LootView.js';
 import { formatDamage } from './numberFormat.js';
@@ -40,17 +38,19 @@ import {
 } from '../core/abyss/abyssProfile.js';
 import { statsHtml, perksHtml, equipmentHtml, petsHtml, miniStatsHtml, elementMulHtml, petMiniHtml, equipmentCompact } from './abyssBoardHtml.js';
 import {
-  pct, weaponColor, modsText, itemName, itemTitle, levelPips, socketGems, itemCard, itemPreview, growthTable, runeTitle, tierTag, useExpBar, rarityName,
+  pct, weaponColor, modsText, itemName, itemPicture, runeTitle, tierTag, useExpBar, rarityName,
 } from './forgeHtml.js';
+import {
+  UNITS, slotsOf, slotItems, wornItem, keyOf, wearerName, stripHtml, dollPane, bagPane, actionCard, runePopup, gearSummary,
+} from './partyHtml.js';
 import { runeColor } from './gearArt.js';
 import { SkillBoardUI } from './SkillBoardUI.js';
 import { petIcons } from './petArt.js';
-import { dropIcon, pictureIcon } from './dropArt.js';
+import { dropIcon } from './dropArt.js';
 import { artifactBonus } from '../core/abyss/abyssPets.js';
 import { ForgeRitualView } from './ForgeRitualView.js';
 
 const $ = (id) => document.getElementById(id);
-const CLASSES = Object.keys(WEAPONS);
 const NOTICE_MS = 3200;
 const KIND_ORDER = ['region', 'byproduct', 'special'];
 const ABYSS_TABS = [['go', '출격·특성'], ['board', '6소켓 보드'], ['equip', '장비'], ['pets', '펫·유물'], ['class', '전직·환생']];
@@ -66,8 +66,6 @@ const AIM_TEXT = {
   mouse: { name: '마우스 커서', desc: '스킬·공격이 마우스 커서 쪽으로 나갑니다' },
 };
 
-const costText = (cost, materials) => Object.entries(cost)
-  .map(([id, n]) => `<span class="${(materials[id] ?? 0) >= n ? 'have' : 'lack'}">${MATERIALS[id].name} ${materials[id] ?? 0}/${n}</span>`).join(' ');
 /** 희귀도별 확률 한 줄 */
 const rarityOdds = (band) => DROP_BANDS[Math.min(band, DROP_BANDS.length - 1)].gear.map((p, i) => (p ? `${rarityName(i + 1)} ${+(p * 100).toFixed(1)}%` : '')).filter(Boolean).join(' · ');
 
@@ -82,8 +80,8 @@ const segments = (action, entries, current) => `<div class="subtabs" role="group
 
 /**
  * 베이스캠프 로비 화면 (HTML). 상태를 읽어 그리고, 버튼은 콜백으로 명령만 보낸다.
- * 6D: 한 화면에 고정된 3단 구조 (위 자원 바 · 가운데 판 · 아래 5아이콘 독). 페이지는 스크롤되지 않고 판 안의 목록만 스크롤된다.
- * 탭: 원정 / 대장간 / 장비·숙련도 / 도감 / 심연(MVP 5A 거점)
+ * 6D: 한 화면에 고정된 3단 구조 (위 자원 바 · 가운데 판 · 아래 아이콘 독). 페이지는 스크롤되지 않고 판 안의 목록만 스크롤된다.
+ * 탭: 원정 / 부대·장비(6L 페이퍼돌, 룬 3합성, 도감) / 심연(MVP 5A 거점)
  */
 export class LobbyView {
   constructor({
@@ -104,12 +102,13 @@ export class LobbyView {
     };
     this.abyssPick = null; // 심연 가방에서 펼친 장비 uid
     this.abyssModal = null; // 열린 심연 창: 'grow' | 'class'
-    this.rune = { item: null, index: 0, key: null }; // 대장간 소켓 고르기. key: '룬 id:등급'
-    this.runeStack = null; // [룬 합성]에서 고른 묶음 '룬 id:등급'
+    this.runeStack = null; // [룬 3합성]에서 고른 묶음 '룬 id:등급'
     this.scrolls = {}; // 판 안쪽 스크롤 위치 (data-scroll 이름 → [위, 왼쪽])
     this.sortieView = 'stage';
     this.selectedRaid = null;
-    this.gear = { class: CLASSES[0], slot: 'all', pick: null }; // 장비 탭: 병종, 거르기, 비교할 장비
+    this.party = { who: UNITS[0], slot: 'weapon', pick: null }; // 부대·장비 탭: 캐릭터, 칸, 고른 장비 번호
+    this.partyView = 'doll'; // 'doll' 캐릭터·장비 | 'runes' 룬 3합성 | 'codex' 도감
+    this.runePop = null; // 열린 룬 선택 팝업 { item, index }
     this.codexView = 'gear';
     this.codexFilter = { kind: 'all', element: 'all', state: 'all' };
     this.fx = new AmbientFx($('lobby-fx'));
@@ -131,8 +130,6 @@ export class LobbyView {
     // 체험형 대장간 (4.5B): 강화 버튼은 모루 창을 열고, 연출이 끝나야 명령을 보낸다
     this.ritual = new ForgeRitualView({ send: (command) => this._send(command), sfx: (name) => onSfx?.(name) });
     this.tab = 'sortie';
-    this.forgeView = 'items'; // 'items' 강화·룬 장착 | 'runes' 룬 합성
-    this.selectedItem = null;
     this.selectedStage = null;
     this.model = null;
 
@@ -205,7 +202,6 @@ export class LobbyView {
   /** @param event 방금 처리한 대장간 결과 (알림·연출용) */
   render(model, event = null) {
     this.model = model;
-    if (this.selectedItem !== null && !findItem(model.forge, this.selectedItem)) this.selectedItem = null;
     this._renderBar();
     for (const button of this.root.querySelectorAll('[data-tab]')) {
       const on = button.dataset.tab === this.tab;
@@ -218,7 +214,7 @@ export class LobbyView {
     // 6F: 지금 보이는 수치를 기억해 두었다가, 다시 그린 뒤 바뀐 칸만 짧게 반짝인다
     const before = new Map([...panel.querySelectorAll('[data-live]')].map((el) => [el.dataset.live, el.textContent]));
     for (const other of this.root.querySelectorAll('[data-panel]')) if (other !== panel) other.replaceChildren();
-    const draw = { sortie: () => this._sortie(), forge: () => this._forge(), gear: () => this._gearTab(), codex: () => this._codex(), abyss: () => this._abyss() };
+    const draw = { sortie: () => this._sortie(), party: () => this._party(), abyss: () => this._abyss() };
     panel.innerHTML = draw[this.tab]();
     const board = panel.querySelector('.sb-host');
     if (board) this.skillBoard.mount(board, model.abyss);
@@ -286,13 +282,7 @@ export class LobbyView {
 
   /** 장착 장비 요약과 원정 아티팩트. 스테이지·토벌전 상세가 같이 쓴다 */
   _sortieGear() {
-    const { forge } = this.model;
-    const gear = CLASSES.map((id) => {
-      const w = findItem(forge, forge.equipped[id].weapon);
-      const c = findItem(forge, forge.equipped[id].charm);
-      return `<li style="--weapon:${weaponColor(id)}">${spriteIcon('unit', id)}<span><b>${WEAPONS[id].name}</b> ${w ? itemName(w) : '<i>무기 없음</i>'} · ${c ? itemName(c) : '<i>부적 없음</i>'}</span></li>`;
-    }).join('');
-    return `<h3>장착 장비</h3><ul class="gear-sum">${gear}</ul>${this._artifactBadge()}`;
+    return `<h3>장착 장비</h3><ul class="gear-sum">${gearSummary(this.model)}</ul>${this._artifactBadge()}`;
   }
 
   _stages() {
@@ -350,55 +340,37 @@ export class LobbyView {
       });
   }
 
-  // ── 2) 대장간 ────────────────────────────────────────
+  // ── 2) 부대 · 장비 (6L): 캐릭터 페이퍼돌 · 룬 3합성 · 도감 ─────
 
-  _forge() {
-    if (this.wide) return this._forgeWide();
-    const { list, detail } = this._forgeParts();
-    return `${this._forgeTabs()}<div class="split forge">${list}${detail}</div>`;
-  }
-
-  _forgeTabs() {
-    const { forge } = this.model;
+  _party() {
     const ready = this._runeStacks().filter((r) => r.canMerge).length;
-    return segments('forge-view', [['items', `강화·룬 장착 (${forge.items.length})`], ['runes', `룬 합성 (${forge.runes.length})${ready ? ` <em class="ready-dot">${ready}</em>` : ''}`]], this.forgeView);
+    const tabs = segments('party-view', [['doll', '캐릭터 · 장비'], ['runes', `룬 3합성${ready ? ` <em class="ready-dot">${ready}</em>` : ''}`], ['codex', '도감']], this.partyView);
+    if (this.partyView === 'runes') {
+      const { list, detail } = this._runeParts();
+      return `${tabs}<div class="split forge">${list}${detail}</div>`;
+    }
+    if (this.partyView === 'codex') return `${tabs}${this._codex()}`;
+    const { model } = this;
+    const { who, slot } = this.party;
+    const items = slotItems(model, who, slot);
+    const pick = this._partyPick(items);
+    return `${tabs}${stripHtml(model, who)}<div class="party">${dollPane(model, who, slot)}${bagPane(model, who, slot, items, pick)}${actionCard(model, who, slot, pick)}</div>`;
   }
 
-  _forgeParts() {
-    return this.forgeView === 'runes' ? this._runeParts() : this._itemParts();
+  /** 고른 장비. 없으면 낀 장비, 그것도 없으면 첫 번째 */
+  _partyPick(items) {
+    const { who, slot, pick } = this.party;
+    return items.find((it) => keyOf(who, slot, it) === pick) ?? wornItem(this.model, who, slot) ?? items[0] ?? null;
   }
 
-  /** 6F PC 3단: 보유 장비·룬 | 병종 4종 장착과 최종 스탯 | 고른 장비·룬 */
-  _forgeWide() {
-    const { list, detail, focus } = this._forgeParts();
-    return `<div class="split forge forge3"><section class="col">${this._forgeTabs()}${list}</section>
-      ${pane({ key: 'forge-units', cls: 'units', title: `<b>병종 장착 현황</b><span>${focus ? `<i class="up">▲</i> ${recipeOf(focus).name} 장착 시` : ''}</span>`, body: CLASSES.map((id) => this._unitCard(id, focus)).join('') })}
-      ${detail}</div>`;
-  }
-
-  /** 병종 한 칸: 지금 장착과 최종 스탯. focus 장비를 낄 수 있으면 바뀔 값을 화살표로 보인다 */
-  _unitCard(id, focus) {
-    const { forge, mastery } = this.model;
-    const worn = forge.equipped[id];
-    const owned = focus && !!findItem(forge, focus.id);
-    const slotKey = focus && recipeOf(focus).slot;
-    const fits = focus && canEquip(focus, id, slotKey) && worn[slotKey] !== focus.id;
-    const items = focus && !owned ? [...forge.items, focus] : forge.items;
-    const stats = (equipped) => calcUnitStats({
-      weapon: WEAPONS[id], masteryLevel: mastery.info(id).level, equipment: buildEquipment({ ...forge, items, equipped: { ...forge.equipped, [id]: equipped } }),
-    });
-    const now = stats(worn);
-    const next = fits ? stats({ ...worn, [slotKey]: focus.id }) : now;
-    const cell = (key, name, a, b, lowerBetter = false) => `<li><small>${name}</small><b data-live="${id}-${key}">${fmt(a)}</b>${a === b ? '' : `<em class="${(b > a) !== lowerBetter ? 'up' : 'down'}">${(b > a) !== lowerBetter ? '▲' : '▼'} ${fmt(b)}</em>`}</li>`;
-    const slot = (key, label) => {
-      const it = findItem(forge, worn[key]);
-      return it ? `<button type="button" class="slot-chip${it.id === focus?.id ? ' on' : ''}" data-action="forge-slot" data-item="${it.id}" title="${itemName(it)}">${itemTitle(it)}</button>` : `<span class="slot-chip empty">${label} 없음</span>`;
-    };
-    return `<article class="unit-card${fits ? ' fits' : ''}" style="--weapon:${weaponColor(id)}">
-      <header>${spriteIcon('unit', id, 'big')}<div><b>${WEAPONS[id].name}</b> <small>숙련 Lv.${mastery.info(id).level}</small> ${elementBadge(now.element)}</div>
-        ${fits && owned ? `<button type="button" class="aux" data-action="forge-on" data-class="${id}" data-item="${focus.id}">장착</button>` : ''}</header>
-      <div class="slot-chips">${slot('weapon', '무기')}${slot('charm', '부적')}</div>
-      <ul class="unit-stats">${cell('hp', '체력', now.maxHp, next.maxHp)}${cell('block', '블록', now.blockDamage, next.blockDamage)}${cell('mon', '몬스터', now.monsterDamage, next.monsterDamage)}${cell('int', '간격', now.attackIntervalSec, next.attackIntervalSec, true)}</ul></article>`;
+  /** 장비 하나를 고른 상태로 만든다 (강화 창을 닫거나 룬 회수로 돌아올 때도 같은 장비가 보이게) */
+  _focusItem(itemId) {
+    const item = findItem(this.model.forge, itemId);
+    if (!item) return;
+    const { slot } = recipeOf(item);
+    const { who } = this.party;
+    if (!canEquip(item, who, slot)) this.party.who = equippedAt(this.model.forge, itemId)?.classId ?? recipeOf(item).frame ?? who;
+    Object.assign(this.party, { slot, pick: itemId });
   }
 
   /** 가방의 룬을 종류·등급별로 묶는다. best: 그 묶음에서 가장 많이 키운 룬 */
@@ -420,7 +392,7 @@ export class LobbyView {
     return stacks.map((s) => `<button type="button" class="rune-stack${s.key === current ? ' on' : ''}${s.canMerge ? ' ready' : ''}" style="--gem:${runeColor(s.id)}" data-action="${action}" data-rune="${s.key}" aria-pressed="${s.key === current}"><i></i><span><b>${RUNES[s.id].name}</b><small>${tierTag(s.tier)} Lv.${s.best.level}</small></span><em>×${s.count}</em></button>`).join('');
   }
 
-  /** 6H [룬 합성]: 같은 룬·같은 등급 3개 → 다음 등급 1개 */
+  /** 6H [룬 3합성]: 같은 룬·같은 등급 3개 → 다음 등급 1개 */
   _runeParts() {
     const stacks = this._runeStacks();
     if (!stacks.some((s) => s.key === this.runeStack)) this.runeStack = stacks[0]?.key ?? null;
@@ -447,136 +419,11 @@ export class LobbyView {
     };
   }
 
-  _itemParts() {
-    const { forge } = this.model;
-    if (!forge.items.length) {
-      const empty = '<p class="muted">아직 장비가 없습니다. 원정에서 유물 블록·정예·보스를 부수거나 스테이지를 클리어하면 무기와 부적이 나옵니다</p>';
-      return this.wide
-        ? { list: pane({ key: 'no-items', cls: 'list', body: empty }), detail: pane({ key: 'no-item', cls: 'detail', body: '<p class="muted">장비를 고르면 여기에 나옵니다</p>' }), focus: null }
-        : { list: '', detail: pane({ key: 'no-items', cls: 'detail wide', body: empty }), focus: null };
-    }
-    const sorted = [...forge.items].sort((a, b) => !!equippedAt(forge, b.id) - !!equippedAt(forge, a.id) || b.rarity - a.rarity || b.level - a.level || b.id - a.id);
-    this.selectedItem ??= sorted[0].id;
-    const list = sorted.map((item) => {
-      const at = equippedAt(forge, item.id);
-      return itemCard(item, { action: 'select-item', on: item.id === this.selectedItem, note: at ? `<em class="tag-on">${WEAPONS[at.classId].name} 장착</em>` : '' });
-    }).join('');
-    const focus = findItem(forge, this.selectedItem);
-    const bulk = [1, 2].map((r) => `<button type="button" data-action="bulk" data-rarity="${r}" ${bulkTargets(forge, r).length ? '' : 'disabled'}>${GEAR_RARITIES[r].name} 이하 ${bulkTargets(forge, r).length}개</button>`).join('');
-    return { list: pane({ key: 'items', cls: 'list', body: `<div class="rows item-list">${list}</div>`, foot: `<div class="btn-row bulk-row"><small class="muted">일괄 분해</small>${bulk}</div>` }), detail: this._itemDetail(focus), focus };
-  }
-
-  /** 소켓에서 고른 칸과 룬 묶음. 다른 장비로 옮기면 첫 빈 소켓, 가진 묶음 중 첫 번째로 되돌린다 */
-  _runePick(item) {
-    const stacks = this._runeStacks().sort((a, b) => b.tier - a.tier || b.best.level - a.best.level);
-    if (this.rune.item !== item.id || this.rune.index >= item.sockets.length) {
-      const empty = item.sockets.findIndex((r) => !r);
-      this.rune = { item: item.id, index: Math.max(0, empty), key: null };
-    }
-    if (!stacks.some((s) => s.key === this.rune.key)) this.rune.key = stacks[0]?.key ?? null;
-    return { ...this.rune, stacks, rune: stacks.find((s) => s.key === this.rune.key)?.best ?? null };
-  }
-
-  _itemDetail(item) {
-    const { materials, forge, mastery } = this.model;
-    const recipe = recipeOf(item);
-    const at = equippedAt(forge, item.id);
-    const maxed = item.level >= ENHANCE.maxLevel;
-    const cost = maxed ? null : enhanceCost(item);
-    const pick = item.sockets ? this._runePick(item) : null;
-    const now = pick && item.sockets[pick.index]; // 고른 소켓에 이미 박힌 룬
-    const sockets = pick && item.sockets.map((r, i) => `<button type="button" class="gem-slot${r ? ' filled' : ''}${i === pick.index ? ' on' : ''}" data-action="socket-pick" data-item="${item.id}" data-index="${i}" aria-pressed="${i === pick.index}" ${r ? `style="--gem:${runeColor(r.id)}"` : ''} aria-label="${i + 1}번 소켓 ${r ? RUNES[r.id].name : '비어 있음'}"><i></i><small>${r ? `${RUNES[r.id].name}<br />T${r.tier} Lv.${r.level}` : '빈 소켓'}</small></button>`).join('');
-    const rw = pick && findForgeRuneword(item.sockets);
-    const word = rw ? `<p class="rw-on">★ <b>${rw.name}</b> 룬워드 <small>${modsText(forgeRunewordMods(rw, item.sockets))}</small></p>` : '';
-    const runeInfo = pick && (now
-      ? `<div class="rune-info"><div>${runeTitle(now)}<small>${formatRuneEffect(now)}</small>${useExpBar(now, RUNE_GROWTH.expBase)}</div>
-        <button type="button" data-action="extract" data-item="${item.id}" data-index="${pick.index}" ${canAfford(materials, RUNE_EXTRACT_COST) ? '' : 'disabled'}>추출 (추출석 1)</button></div>`
-      : pick.rune
-        ? `<div class="rune-stacks small">${this._stackButtons(pick.stacks, 'rune-pick', pick.key)}</div><p class="muted">${formatRuneEffect(pick.rune)}</p>`
-        : '<p class="muted">가방에 룬이 없습니다. 원정에서 나옵니다</p>');
-    const canSocket = pick && !now && pick.rune;
-    return pane({
-      key: `item-${item.id}`, cls: 'detail item-detail', title: `<b>${rarityName(item.rarity)} ${itemTitle(item)}</b>${levelPips(item)}`,
-      body: `${itemPreview(item, recipe.kind === 'weapon' ? mastery.info(recipe.frame).level : null)}
-        ${pick ? `<div class="gem-slots">${sockets}</div>${word}${runeInfo}` : ''}
-        <h3>능력치 <small>${maxed ? '최대 강화' : `강화 +${item.level + 1}이 되면`}</small></h3>${growthTable(item)}
-        <p class="muted small">${pick ? `룬은 강화와 상관없이 등급·사용 레벨로 강해집니다 · 추출석 ${materials.runeExtractor ?? 0}개 · ` : ''}${at ? `${WEAPONS[at.classId].name}에 장착 중 · ` : ''}분해하면: ${refundText(dismantleRefund(item), dismantleRunes(item))}</p>`,
-      foot: `${maxed ? '<p class="gold">최대 강화</p>' : `<p>성공률 <b>${pct(enhanceChance(item))}</b>${item.failBonus ? ` <small>(실패 보정 +${pct(item.failBonus)}p)</small>` : ''} · 대성공(+2) ${pct(greatChance(item))} · 실패해도 부서지지 않음</p>
-        <p class="cost">${costText(cost, materials)}</p>`}
-        <div class="btn-row">${maxed ? '' : `<button type="button" class="primary big" data-action="enhance" data-item="${item.id}" ${canAfford(materials, cost) ? '' : 'disabled'}>강화 +${item.level + 1}</button>`}
-        ${pick ? `<button type="button" class="aux big" data-action="socket" data-item="${item.id}" data-index="${pick.index}" data-rune="${pick.rune?.uid ?? ''}" ${canSocket ? '' : 'disabled'}>룬 장착${canSocket ? `<small>${RUNES[pick.rune.id].name} T${pick.rune.tier}</small>` : ''}</button>` : ''}
-        <button type="button" class="danger-btn" data-action="dismantle" data-item="${item.id}">분해</button></div>`,
-    });
-  }
-
-  // ── 3) 장비 장착 & 숙련도 ─────────────────────────────
-
-  /** 병종 하나를 골라 왼쪽 가방에서 장비를 누르면, 오른쪽에 지금 → 바꾼 뒤 수치가 화살표로 나온다 */
-  _gearTab() {
-    const { forge, mastery } = this.model;
-    const id = this.gear.class;
-    const weapon = WEAPONS[id];
-    const info = mastery.info(id);
-    const worn = forge.equipped[id];
-    const fits = (it, slot) => canEquip(it, id, slot) && (this.gear.slot === 'all' || this.gear.slot === slot);
-    const bag = forge.items.filter((it) => fits(it, 'weapon') || fits(it, 'charm')).sort((a, b) => recipeOf(b).slot.localeCompare(recipeOf(a).slot) || b.rarity - a.rarity || b.level - a.level || b.id - a.id);
-    const pick = bag.find((it) => it.id === this.gear.pick && it.id !== worn[recipeOf(it).slot]) ?? null;
-
-    const classes = `<div class="subtabs classes" role="group">${CLASSES.map((c) => `<button type="button" data-action="gear-class" data-id="${c}" class="${c === id ? 'on' : ''}" aria-pressed="${c === id}" style="--weapon:${weaponColor(c)}">${spriteIcon('unit', c)}<span>${WEAPONS[c].name}<small>Lv.${mastery.info(c).level}</small></span></button>`).join('')}</div>`;
-    const filters = `<div class="chips" role="group">${[['all', '전체'], ['weapon', '무기'], ['charm', '부적']].map(([k, n]) => `<button type="button" data-action="gear-slot" data-id="${k}" class="${this.gear.slot === k ? 'on' : ''}" aria-pressed="${this.gear.slot === k}">${n}</button>`).join('')}</div>`;
-    const rows = bag.map((it) => {
-      const at = equippedAt(forge, it.id);
-      const note = at ? `<em class="${at.classId === id ? 'tag-on' : 'tag-off'}">${at.classId === id ? '' : `${WEAPONS[at.classId].name} `}장착${at.classId === id ? ' 중' : ''}</em>` : '';
-      return itemCard(it, { action: 'gear-pick', on: pick?.id === it.id, note });
-    }).join('');
-
-    const stats = (equipped) => calcUnitStats({ weapon, masteryLevel: info.level, equipment: buildEquipment({ ...forge, equipped: { ...forge.equipped, [id]: equipped } }) });
-    const none = { weapon: null, charm: null };
-    const now = stats(worn);
-    const [from, to] = pick ? [now, stats({ ...worn, [recipeOf(pick).slot]: pick.id })] : [stats(none), now];
-    const row = (name, a, b, lowerBetter = false) => {
-      if (a === b) return `<tr><th>${name}</th><td>${fmt(a)}</td><td>${fmt(b)}</td></tr>`;
-      const good = (b > a) !== lowerBetter;
-      const diff = a ? ` <small>${b > a ? '+' : '-'}${Math.abs(Math.round((b / a - 1) * 100))}%</small>` : '';
-      return `<tr><th>${name}</th><td>${fmt(a)}</td><td class="${good ? 'up' : 'down'}"><i aria-label="${good ? '좋아짐' : '나빠짐'}">${good ? '▲' : '▼'}</i> ${fmt(b)}${diff}</td></tr>`;
-    };
-    const slot = (key, label) => {
-      const it = findItem(forge, worn[key]);
-      const change = pick && recipeOf(pick).slot === key;
-      return `<li class="${it ? 'filled' : ''}${change ? ' change' : ''}"><small>${label}</small><b>${it ? itemTitle(it) : '비어 있음'}</b>${it ? `<span class="item-marks">${levelPips(it)}${socketGems(it)}</span>` : ''}
-        ${change ? `<b class="up">▶ ${itemName(pick)}</b>` : it ? `<button type="button" data-action="gear-off" data-slot="${key}">해제</button>` : ''}</li>`;
-    };
-    const from2 = pick ? equippedAt(forge, pick.id) : null;
-    return `${classes}<div class="split gear">
-      ${pane({ key: `gear-${id}`, cls: 'list', title: `<b>${weapon.name} 장비함</b>${filters}`, body: `<div class="rows item-list">${rows || '<p class="muted">낄 수 있는 장비가 없습니다. 원정에서 얻을 수 있습니다</p>'}</div>` })}
-      ${pane({
-        key: `gear-detail-${id}`, cls: 'detail', style: `--weapon:${weaponColor(id)}`,
-        title: `${spriteIcon('unit', id, 'big')}<b>${weapon.name} ${elementBadge(to.element)}</b><span>숙련 Lv.${info.level}/${info.maxLevel}</span>`,
-        body: `<div class="mastery"><span class="bar"><i style="width:${Math.floor(info.ratio * 100)}%"></i></span>
-            <small class="muted">${MASTERY[id].unit} ${Math.floor(info.count).toLocaleString()}${info.next ? ` / ${info.next.toLocaleString()}` : ' (최고 레벨)'}</small></div>
-          <ul class="worn">${slot('weapon', '무기')}${slot('charm', '부적')}</ul>
-          <table class="cmp"><thead><tr><th></th><th>${pick ? '지금' : '장비 없음'}</th><th>${pick ? '바꾼 뒤' : '장착 후'}</th></tr></thead><tbody>
-            ${row('체력', from.maxHp, to.maxHp)}
-            ${row('블록 피해', from.blockDamage, to.blockDamage)}
-            ${row('몬스터 피해', from.monsterDamage, to.monsterDamage)}
-            ${row('공격 간격(초)', from.attackIntervalSec, to.attackIntervalSec, true)}
-            ${row('이동 속도', from.speed, to.speed)}
-            ${row('보스 피해', from.bossDamageMul, to.bossDamageMul)}
-            ${row('이펙트 Tier', from.vfxTier, to.vfxTier)}
-            <tr><th>속성</th><td>${elementBadge(from.element)}</td><td>${elementBadge(to.element)}</td></tr>
-          </tbody></table>
-          <p class="muted small">희귀도 일반 기준. 희귀·전설 소인은 체력·피해가 더 높습니다</p>`,
-        foot: pick
-          ? `<button type="button" class="primary big" data-action="gear-on" data-item="${pick.id}">${itemName(pick)} 장착${from2 ? ` (${WEAPONS[from2.classId].name}에서 옮김)` : ''}</button>`
-          : '<p class="muted">장비함에서 장비를 누르면 바꾼 뒤 수치를 비교합니다</p>',
-      })}</div>`;
-  }
-
-  // ── 4) 도감 ──────────────────────────────────────────
+  // ── 3) 도감 ──────────────────────────────────────────
 
   _codex() {
     const { forge } = this.model;
-    const all = [...Object.values(WEAPON_RECIPES), ...Object.values(CHARM_RECIPES), ...Object.values(RUNES).map((r) => ({ ...r, kind: 'rune' }))];
+    const all = [...Object.values(WEAPON_RECIPES), ...Object.values(CHARM_RECIPES), ...Object.values(ARMORS), ...Object.values(RUNES).map((r) => ({ ...r, kind: 'rune' }))];
     const found = all.filter((r) => forge.codex[r.id]).length;
     const total = all.length;
     const f0 = this.codexFilter;
@@ -590,12 +437,13 @@ export class LobbyView {
         return `<li class="${got ? 'found' : 'unknown'}" style="--weapon:${runeColor(recipe.id)}"><span class="thumb">${got ? materialIcon(recipe.id) : '<i class="mat-icon rune">?</i>'}</span><div><b>${got ? recipe.name : '[ ? ]'}</b><small>${got ? `${recipe.desc} (T1 기준)` : `룬 · ${recipe.tag}`}</small></div></li>`;
       }
       const el = forgeWeaponElement(recipe);
-      const icon = recipe.kind === 'weapon' ? `${spriteIcon('unit', recipe.frame)}${elementIcon(el, 'corner')}` : pictureIcon('drop_charm', '#5fe8ff');
+      const icon = `${itemPicture(recipe)}${el ? elementIcon(el, 'corner') : ''}`;
       const color = recipe.kind === 'weapon' ? ` style="--weapon:${weaponColor(recipe.frame)}"` : '';
       if (forge.codex[recipe.id]) {
-        return `<li class="found${recipe.boss ? ' boss' : ''}"${color}><span class="thumb">${icon}</span><div><b>${recipe.name}</b><small>${modsText(itemMods({ recipe: recipe.id, rarity: 1, level: 0, sockets: [], spent: {} }))}</small></div></li>`;
+        return `<li class="found${recipe.boss ? ' boss' : ''}"${color}><span class="thumb">${icon}</span><div><b>${recipe.name}</b><small>${modsText(itemMods({ recipe: recipe.id, rarity: 1, level: 0, sockets: [], spent: {} }))}</small>${recipe.kind === 'armor' ? `<small class="muted">“${recipe.hint}”</small>` : ''}</div></li>`;
       }
-      const hint = recipe.kind === 'charm' ? `부적 · ${lootName(recipe.byproduct)}` : `${WEAPONS[recipe.frame].name} · ${recipe.boss ? `${MONSTERS[Object.keys(BOSS_BYPRODUCTS).find((id) => BOSS_BYPRODUCTS[id] === recipe.byproduct)].name} 처치` : `${lootName(recipe.region)} 지역`}`;
+      const boss = recipe.boss && `${MONSTERS[Object.keys(BOSS_BYPRODUCTS).find((id) => BOSS_BYPRODUCTS[id] === recipe.byproduct)].name} 처치`;
+      const hint = recipe.kind === 'armor' ? `방어구 · ${boss || (recipe.abyss ? '심연에서만' : `${lootName(recipe.region)} 지역`)}` : recipe.kind === 'charm' ? `부적 · ${lootName(recipe.byproduct)}` : `${WEAPONS[recipe.frame].name} · ${boss || `${lootName(recipe.region)} 지역`}`;
       return `<li class="unknown"${color}><span class="thumb">${icon}</span><div><b>[ ? ]</b><small>${hint}</small></div></li>`;
     };
     const shows = (r) => (f0.kind === 'all' || (r.kind === 'weapon' ? r.frame : r.kind) === f0.kind)
@@ -606,7 +454,7 @@ export class LobbyView {
       ${pane({
         key: 'codex-filter', cls: 'list codex-top', title: `획득 ${found} / ${total}`,
         body: `<span class="bar"><i style="width:${(found / total) * 100}%"></i></span>
-          ${chips('kind', [['all', '전체'], ...CLASSES.map((id) => [id, WEAPONS[id].name, weaponColor(id)]), ['charm', '부적'], ['rune', '룬']])}
+          ${chips('kind', [['all', '전체'], ...UNITS.map((id) => [id, WEAPONS[id].name, weaponColor(id)]), ['charm', '부적'], ['armor', '방어구'], ['rune', '룬']])}
           ${chips('element', [['all', '모든 속성'], ...ELEMENT_IDS.map((id) => [id, `${elementIcon(id)}${ELEMENTS[id].name}`, ELEMENTS[id].color])])}
           ${chips('state', [['all', '모두'], ['found', '획득'], ['unknown', '미획득']])}`,
       })}
@@ -721,19 +569,24 @@ export class LobbyView {
       <section class="card pane board-pane"><div class="sb-host"></div></section></div>`;
   }
 
-  /** 심연 창(전직·환생 / 윤회 트리·펫·유물). 열려 있으면 상태가 바뀔 때마다 다시 그린다 */
+  /** 창: 심연(전직·환생 / 윤회 트리·펫·유물)과 룬 선택 팝업(6L). 열려 있으면 상태가 바뀔 때마다 다시 그린다 */
   _renderModal() {
     const box = $('lobby-modal');
-    if (!this.abyssModal || this.tab !== 'abyss') {
+    const runeItem = this.tab === 'party' && this.runePop ? findItem(this.model.forge, this.runePop.item) : null;
+    const abyssOpen = this.abyssModal && this.tab === 'abyss';
+    if (!runeItem && !abyssOpen) {
       box.hidden = true;
       return;
     }
     const a = this.model.abyss;
-    $('lobby-modal-title').textContent = ABYSS_MODALS[this.abyssModal];
-    $('lobby-modal-body').className = `split modal-${this.abyssModal}`;
-    $('lobby-modal-body').innerHTML = this.abyssModal === 'class'
-      ? `${this._abyssClasses(a)}${this._abyssRebirth(a)}`
-      : `${pane({ key: 'modal-up', cls: 'list', title: `<b>윤회 트리</b><span>◈${a.rebirthEssence}</span>`, body: this._abyssUpgrades(a) })}${pane({ key: 'modal-pets', cls: 'detail abyss-pets', title: '펫 · 유물', body: petsHtml(a, { icons: petIcons() }) })}`;
+    box.classList.toggle('popup', !!runeItem);
+    $('lobby-modal-title').textContent = runeItem ? '룬 선택' : ABYSS_MODALS[this.abyssModal];
+    $('lobby-modal-body').className = runeItem ? 'modal-rune' : `split modal-${this.abyssModal}`;
+    const views = {
+      class: () => `${this._abyssClasses(a)}${this._abyssRebirth(a)}`,
+      grow: () => `${pane({ key: 'modal-up', cls: 'list', title: `<b>윤회 트리</b><span>◈${a.rebirthEssence}</span>`, body: this._abyssUpgrades(a) })}${pane({ key: 'modal-pets', cls: 'detail abyss-pets', title: '펫 · 유물', body: petsHtml(a, { icons: petIcons() }) })}`,
+    };
+    $('lobby-modal-body').innerHTML = runeItem ? runePopup(this.model, runeItem, this.runePop.index) : views[this.abyssModal]();
     if (box.hidden) {
       box.hidden = false;
       box.querySelector('[data-action="abyss-modal-close"]').focus({ preventScroll: true });
@@ -742,6 +595,7 @@ export class LobbyView {
 
   _closeModal() {
     this.abyssModal = null;
+    this.runePop = null;
     $('lobby-modal').hidden = true;
   }
 
@@ -817,13 +671,13 @@ export class LobbyView {
   // ── 입력 ─────────────────────────────────────────────
 
   _click(e) {
+    if (e.target.id === 'lobby-modal' && this.runePop) return this._closeModal(); // 팝업 바깥을 누르면 닫는다
     const el = e.target.closest('[data-action], [data-tab]');
     if (el?.dataset.action !== 'res-open') $('lobby-res-all').hidden = true;
-    if (!el || el.disabled) return;
+    if (!el || el.disabled) return undefined;
     if (el.dataset.tab) {
       this.tab = el.dataset.tab;
-      this.render(this.model);
-      return;
+      return this.render(this.model);
     }
     const d = el.dataset;
     const item = d.item ? Number(d.item) : null;
@@ -855,20 +709,33 @@ export class LobbyView {
       case 'codex-view':
         this.codexView = d.view;
         return this.render(this.model);
-      case 'gear-class':
-        Object.assign(this.gear, { class: d.id, pick: null });
+      case 'party-view':
+        this.partyView = d.view;
         return this.render(this.model);
-      case 'gear-slot':
-        this.gear.slot = d.id;
+      case 'party-who': {
+        const { slot } = this.party;
+        Object.assign(this.party, { who: d.id, slot: slotsOf(d.id).includes(slot) ? slot : 'weapon', pick: null });
         return this.render(this.model);
-      case 'gear-pick':
-        this.gear.pick = this.gear.pick === item ? null : item;
+      }
+      case 'party-slot':
+        Object.assign(this.party, { slot: d.id, pick: null });
         return this.render(this.model);
-      case 'gear-on':
-        this.gear.pick = null;
-        return this._send(equipItem(this.gear.class, item));
-      case 'gear-off':
-        return this._send(unequipItem(this.gear.class, d.slot));
+      case 'party-pick':
+        this.party.pick = Number(d.key);
+        return this.render(this.model);
+      case 'party-on':
+        return this._send(equipItem(this.party.who, item));
+      case 'party-off':
+        return this._send(unequipItem(this.party.who, d.slot));
+      case 'party-board':
+        this.tab = 'abyss';
+        this.abyssView = 'board';
+        return this.render(this.model);
+      case 'rune-open':
+        this.runePop = { item, index: Number(d.index) };
+        return this._renderModal();
+      case 'rune-put':
+        return this._putRune(item, Number(d.index), Number(d.rune));
       case 'res-open':
         $('lobby-res-all').hidden = !$('lobby-res-all').hidden;
         return undefined;
@@ -900,18 +767,6 @@ export class LobbyView {
         this.abyssPick = this.abyssPick === uid ? null : uid;
         return this.render(this.model);
       }
-      case 'forge-slot':
-        this.forgeView = 'items';
-        this.selectedItem = item;
-        return this.render(this.model);
-      case 'forge-on':
-        return this._send(equipItem(d.class, item));
-      case 'socket-pick':
-        this.rune = { item, index: Number(d.index), key: this.rune.key };
-        return this.render(this.model);
-      case 'rune-pick':
-        this.rune.key = d.rune;
-        return this.render(this.model);
       case 'rune-stack':
         this.runeStack = d.rune;
         return this.render(this.model);
@@ -921,16 +776,8 @@ export class LobbyView {
       }
       case 'bulk':
         return this._askBulk(Number(d.rarity));
-      case 'forge-view':
-        this.forgeView = d.view;
-        return this.render(this.model);
-      case 'select-item':
-        this.selectedItem = item;
-        return this.render(this.model);
       case 'enhance':
         return this._openEnhance(item);
-      case 'socket':
-        return this._send(socketRune(item, Number(d.index), Number(d.rune)));
       case 'extract':
         return this._send(extractRune(item, Number(d.index)));
       case 'dismantle':
@@ -1005,8 +852,21 @@ export class LobbyView {
       this._notice('강화 재료가 모자랍니다', 'error');
       return;
     }
-    this.selectedItem = itemId;
+    this._focusItem(itemId);
     this.ritual.openEnhance(item, `${itemName(item)} 강화 · 성공률 ${pct(enhanceChance(item))}`, () => this._openEnhance(itemId));
+  }
+
+  /** 룬 1클릭 장착. 꽂힌 소켓이면 추출석 1개로 바로 바꿔 끼운다. 빈 소켓이 남았으면 그 칸으로 넘어가고, 없으면 팝업을 닫는다 */
+  _putRune(itemId, index, runeUid) {
+    const { sockets } = findItem(this.model.forge, itemId);
+    const swap = !!sockets[index];
+    const next = sockets.findIndex((r, i) => !r && i !== index);
+    const before = this.runePop;
+    this.runePop = !swap && next >= 0 ? { item: itemId, index: next } : null;
+    const result = this._send(swap ? replaceRune(itemId, index, runeUid) : socketRune(itemId, index, runeUid));
+    if (!result.ok) this.runePop = before;
+    if (!this.runePop) this._closeModal();
+    return result;
   }
 
   _send(command) {
@@ -1029,12 +889,16 @@ export class LobbyView {
     };
     if (runes.length) {
       this._confirm(`${itemName(item)}에 룬이 박혀 있습니다`, `박힌 룬: ${runes.map((r) => `${RUNES[r.id].name} T${r.tier}`).join(', ')}. 먼저 룬 추출석으로 회수할지, 룬과 함께 소멸시키고 분해할지 고르세요.${at ? ' 장착 중인 장비는 해제됩니다.' : ''}`, [
-        ['extract', '룬 먼저 회수하기', () => { this.selectedItem = itemId; this.render(this.model); }],
+        ['extract', '룬 먼저 회수하기', () => {
+          this._focusItem(itemId);
+          this.runePop = { item: itemId, index: item.sockets.findIndex(Boolean) };
+          this.render(this.model);
+        }],
         ['destroy', '룬과 함께 분해', () => doIt(true), 'danger-btn'],
       ]);
       return;
     }
-    this._confirm(`${itemName(item)} 분해`, `${at ? `${WEAPONS[at.classId].name}에 장착 중입니다. 해제하고 분해합니다. ` : ''}돌려받는 재료: ${refund}`, [
+    this._confirm(`${itemName(item)} 분해`, `${at ? `${wearerName(at.classId, this.model)}에게 장착 중입니다. 해제하고 분해합니다. ` : ''}돌려받는 재료: ${refund}`, [
       ['ok', at ? '해제하고 분해' : '분해', () => doIt(false), 'danger-btn'],
     ]);
   }
@@ -1073,7 +937,7 @@ export class LobbyView {
           return this._notice(`히든 룬워드 발견! [${FORGE_RUNEWORDS[e.discovered].name}] 도감에 기록했습니다`, 'great');
         }
         if (e.runeword) return this._notice(`★ [${FORGE_RUNEWORDS[e.runeword].name}] 룬워드 발동`, 'great');
-        return this._notice(`${RUNES[e.rune.id].name}을(를) ${e.index + 1}번 소켓에 박았습니다`, 'craft');
+        return this._notice(`${RUNES[e.rune.id].name}을(를) ${e.index + 1}번 소켓에 박았습니다${e.replaced ? ` (${RUNES[e.replaced.id].name}은(는) 가방으로)` : ''}`, 'craft');
       }
       case 'runeExtracted': return this._notice(`${RUNES[e.rune.id].name}을(를) 꺼냈습니다 (룬 추출석 -1)`, 'craft');
       case 'runeMerged':
@@ -1084,8 +948,8 @@ export class LobbyView {
         return this._notice(`장비 ${e.count}개 분해: ${refundText(e.refund, e.runes)}`, 'craft');
       case 'dismantled':
         return this._notice(`분해 완료: ${refundText(e.refund, e.runes)}${e.lostRunes.length ? ` · 룬 ${e.lostRunes.length}개 소멸` : ''}`, 'craft');
-      case 'equipped': return this._notice(`${WEAPONS[e.classId].name}에 ${itemName(e.item)} 장착`, 'craft');
-      case 'unequipped': return this._notice(`${WEAPONS[e.classId].name}의 ${e.slot === 'weapon' ? '무기' : '부적'} 해제`, 'craft');
+      case 'equipped': return this._notice(`${wearerName(e.classId, this.model)}: ${itemName(e.item)} 장착`, 'craft');
+      case 'unequipped': return this._notice(`${wearerName(e.classId, this.model)}: ${GEAR_SLOTS[e.slot].name} 해제`, 'craft');
       default: return undefined;
     }
   }
@@ -1233,8 +1097,3 @@ function refundText(refund, runes = []) {
   const list = Object.entries(all).map(([id, n]) => `${lootName(id)} ${n}`);
   return list.length ? list.join(', ') : '없음';
 }
-
-function fmt(v) {
-  return Number.isInteger(v) ? String(v) : (+v.toFixed(2)).toString();
-}
-

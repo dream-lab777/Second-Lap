@@ -69,6 +69,15 @@ const SHEETS = [
     file: 'sheet_monsters_expedition_2', role: 'mob', size: 64, dot: 5.76,
     rows: [['mob_gear_bug', 'gearBug'], ['mob_shield_drone', 'shieldDrone'], ['mob_ember_lizard', 'emberLizard'], ['mob_magma_snail', 'magmaSnail']],
   },
+  // 6L 방식 A: 빈손 몸통. 무기는 sheet_weapons_equip의 그림을 손 위치(theme.js HAND_ANCHORS)에 겹쳐 그린다
+  {
+    file: 'sheet_units_empty_hand', role: 'unitBase', size: 64, hole: { area: 20, from: 0.75 }, rimLight: 150,
+    rows: [['unit_base_miner', 'pickaxe'], ['unit_base_knight', 'sword'], ['unit_base_wizard', 'mage'], ['unit_base_warrior', 'hammer']],
+  },
+  {
+    file: 'sheet_abyss_classes_empty', role: 'abyssBase', size: 64, hole: { area: 20, from: 0.6 }, rimLight: 150,
+    rows: [['abyss_base_novice', 'novice'], ['abyss_base_knight', 'knight'], ['abyss_base_mage', 'archmage'], ['abyss_base_breaker', 'earthshaker'], ['abyss_base_void', 'voidbreaker']],
+  },
 ];
 
 const EXP_KINDS = ['outer', 'inner', 'relic', 'nest', 'core', 'floor'];
@@ -95,7 +104,10 @@ const TILES = [
   },
 ];
 
-/** 아이콘 시트: 칸마다 따로 48×48 그림으로 나눈다 */
+/**
+ * 아이콘 시트: 칸마다 따로 48×48·64×64 그림으로 나눈다
+ * cuts: 칸이 고르지 않은 시트는 빈 줄을 찾아 자르고, 경계에 걸친 옆 칸 조각을 버린다. corner: 왼쪽 아래에 붙인다 (손잡이 위치가 모두 같아진다)
+ */
 export const ICONS = [
   {
     file: 'sheet_ui_icons', group: 'icons', size: 48, dot: 5.25,
@@ -130,6 +142,18 @@ export const ICONS = [
       ['drop_lava_core', 'drop_abyss_crystal', 'drop_gold_coin', 'drop_boss_trophy'],
       ['drop_weapon_pickaxe', 'drop_weapon_hammer', 'drop_weapon_sword', 'drop_weapon_staff'],
       ['drop_charm', 'drop_rune_stone', 'drop_skill_gem', 'drop_summon_ticket'],
+    ],
+  },
+  // 6L: 손에 드는 무기 20종 (손잡이가 왼쪽 아래) · 방어구 8종
+  {
+    file: 'sheet_weapons_equip', group: 'weapons', size: 64, keepCorner: true, rim: 2, cuts: true, corner: true,
+    rows: ['pickaxe', 'sword', 'staff', 'hammer'].map((kind) => ['phys', 'fire', 'ice', 'volt', 'abyss'].map((el) => `eq_${kind}_${el}`)),
+  },
+  {
+    file: 'sheet_armors_basic', group: 'armors', size: 64, keepCorner: true, rim: 2, cuts: true,
+    rows: [
+      ['armor_leather_vest', 'armor_quarry_plate', 'armor_frost_cloak', 'armor_clockwork_mail'],
+      ['armor_obsidian_plate', 'armor_abyss_robe', 'armor_golem_fortress', 'armor_guardian_plate'],
     ],
   },
 ];
@@ -187,14 +211,14 @@ export function clearEnclosedWhite({ data, w, h }, minArea, fromY = 0) {
 }
 
 /** 배경과 외곽선이 섞여 생긴 옅은 테두리 도트를 지운다: 빈 칸에 닿은, 색이 거의 없는 밝은 도트 */
-export function clearPaleRim({ data, w, h }, passes = 2) {
+export function clearPaleRim({ data, w, h }, passes = 2, light = 190) {
   for (let p = 0; p < passes; p++) {
     const drop = [];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4;
       const hi = Math.max(data[i], data[i + 1], data[i + 2]);
       const lo = Math.min(data[i], data[i + 1], data[i + 2]);
-      if (!data[i + 3] || lo < 190 || hi - lo > 22) continue;
+      if (!data[i + 3] || lo < light || hi - lo > 22) continue;
       const open = (dx, dy) => x + dx < 0 || y + dy < 0 || x + dx >= w || y + dy >= h || !data[i + (dy * w + dx) * 4 + 3];
       if (open(-1, 0) || open(1, 0) || open(0, -1) || open(0, 1)) drop.push(i);
     }
@@ -350,6 +374,24 @@ function bodyMask(img) {
   return (i) => label[i] === best.id;
 }
 
+/** 칸 가장자리에 닿은 작은 조각(옆 칸 그림의 끝)을 지운다. 가장 큰 덩어리는 남긴다 */
+export function clearEdgeScraps(img) {
+  const { data, w, h } = img;
+  const isBody = bodyMask(img);
+  const drop = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (x === 0 || y === 0 || x === w - 1 || y === h - 1) drop.push(y * w + x);
+  while (drop.length) {
+    const i = drop.pop();
+    if (data[i * 4 + 3] <= SEE || isBody(i)) continue;
+    data[i * 4 + 3] = 0;
+    const x = i % w;
+    if (x > 0) drop.push(i - 1);
+    if (x < w - 1) drop.push(i + 1);
+    if (i >= w) drop.push(i - w);
+    if (i < w * (h - 1)) drop.push(i + w);
+  }
+}
+
 /** 프레임 하나의 그림 상자, 몸통 상자, 발 위치(몸통 맨 아래 12% 띠의 가로 가운데) */
 export function measureFrame(img, whole = false) {
   const isBody = whole ? (i) => img.data[i * 4 + 3] >= SOLID : bodyMask(img);
@@ -412,12 +454,8 @@ const round = (v) => +v.toFixed(4);
 async function main() {
   const { default: sharp } = await import('sharp');
   const old = await readFile(path.join(OUT, 'manifest.json'), 'utf8').then(JSON.parse, () => ({}));
-  const manifest = { version: 1, ui: { ...old.ui }, icons: { ...old.icons }, sprites: { ...old.sprites }, tiles: { ...old.tiles }, drops: { ...old.drops } };
-  await mkdir(path.join(OUT, 'ui'), { recursive: true });
-  await mkdir(path.join(OUT, 'sprites'), { recursive: true });
-  await mkdir(path.join(OUT, 'icons'), { recursive: true });
-  await mkdir(path.join(OUT, 'tiles'), { recursive: true });
-  await mkdir(path.join(OUT, 'drops'), { recursive: true });
+  const manifest = { version: 1, ui: { ...old.ui }, icons: { ...old.icons }, sprites: { ...old.sprites }, tiles: { ...old.tiles }, drops: { ...old.drops }, weapons: { ...old.weapons }, armors: { ...old.armors } };
+  for (const dir of ['ui', 'sprites', 'icons', 'tiles', 'drops', 'weapons', 'armors']) await mkdir(path.join(OUT, dir), { recursive: true });
   const missing = [];
   let total = 0;
   const save = async (rel, buf) => {
@@ -471,7 +509,7 @@ async function main() {
       const frames = [0, 1].map((c) => crop(img, [xs[c], xs[c + 1], ys[c][r], ys[c][r + 1]], flips.includes(c)));
       const { cells, anchor, bodyRatio } = alignFrames(frames, s.dot ? s.size : 0, whole);
       const dots = cells.map((c) => (c.w === s.size ? c : shrinkDots(c, s.size, s.size)));
-      if (!s.dot) dots.forEach((d) => clearPaleRim(d));
+      if (!s.dot) dots.forEach((d) => clearPaleRim(d, 2, s.rimLight));
       const small = await Promise.all(dots.map((d) => toSharp(d).png().toBuffer()));
       const strip = await sharp({ create: { width: s.size * 2, height: s.size, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
         .composite(small.map((input, i) => ({ input, left: i * s.size, top: 0 }))).webp({ lossless: true, effort: 6 }).toBuffer();
@@ -482,20 +520,22 @@ async function main() {
     }
   }
 
-  for (const { file, group, size, dot, rows, rim = 0, ...opts } of ICONS) {
+  for (const { file, group, size, dot, rows, rim = 0, cuts = false, corner = false, ...opts } of ICONS) {
     const iconFile = path.join(RAW, `${file}.png`);
     if (!(await exists(iconFile))) { missing.push(`${file}.png`); continue; }
     const img = await readSheet(iconFile, dot, null, opts);
-    const cw = img.w / rows[0].length;
-    const ch = img.h / rows.length;
+    const even = (length, n) => Array.from({ length: n + 1 }, (_, i) => Math.round((i * length) / n));
+    const ys = cuts ? findCuts(weightsOf(img, 'y', [0, img.w, 0, img.h]), rows.length) : even(img.h, rows.length);
+    const xs = rows.map((names, r) => (cuts ? findCuts(weightsOf(img, 'x', [0, img.w, ys[r], ys[r + 1]]), names.length) : even(img.w, names.length)));
     for (const [r, names] of rows.entries()) for (const [c, name] of names.entries()) {
-      const cell = crop(img, [Math.round(c * cw), Math.round((c + 1) * cw), Math.round(r * ch), Math.round((r + 1) * ch)]);
+      const cell = crop(img, [xs[r][c], xs[r][c + 1], ys[r], ys[r + 1]]);
+      if (cuts) clearEdgeScraps(cell);
       const icon = crop(cell, boxOf(cell, (i) => cell.data[i * 4 + 3] > SEE));
       const fit = Math.max(icon.w, icon.h) / size;
       const dots = fit > 1 ? shrinkDots(icon, Math.round(icon.w / fit), Math.round(icon.h / fit)) : icon;
       if (rim) clearPaleRim(dots, rim); // 흰 배경과 섞인 가장자리 도트
       const buf = await sharp({ create: { width: size, height: size, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
-        .composite([{ input: await toSharp(dots).png().toBuffer(), left: (size - dots.w) >> 1, top: (size - dots.h) >> 1 }]).webp({ lossless: true, effort: 6 }).toBuffer();
+        .composite([{ input: await toSharp(dots).png().toBuffer(), left: corner ? 0 : (size - dots.w) >> 1, top: corner ? size - dots.h : (size - dots.h) >> 1 }]).webp({ lossless: true, effort: 6 }).toBuffer();
       manifest[group][name] = { url: await save(`${group}/${name}.webp`, buf), width: size, height: size };
     }
   }
@@ -522,7 +562,7 @@ async function main() {
   }
 
   await writeFile(path.join(OUT, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
-  console.log(`합계 ${(total / 1024).toFixed(0)} KB · UI ${Object.keys(manifest.ui).length}종, 아이콘 ${Object.keys(manifest.icons).length}종, 스프라이트 ${Object.keys(manifest.sprites).length}종, 타일 ${Object.keys(manifest.tiles).length}종, 드롭 ${Object.keys(manifest.drops).length}종`);
+  console.log(`합계 ${(total / 1024).toFixed(0)} KB · UI ${Object.keys(manifest.ui).length}종, 아이콘 ${Object.keys(manifest.icons).length}종, 스프라이트 ${Object.keys(manifest.sprites).length}종, 타일 ${Object.keys(manifest.tiles).length}종, 드롭 ${Object.keys(manifest.drops).length}종, 무기 ${Object.keys(manifest.weapons).length}종, 방어구 ${Object.keys(manifest.armors).length}종`);
   if (missing.length) console.log(`원본이 없어 건너뜀 (게임은 예전 결과나 코드 도트를 쓴다): ${missing.join(', ')}`);
 }
 

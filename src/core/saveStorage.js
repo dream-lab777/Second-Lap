@@ -1,7 +1,7 @@
 import { migrateMasteryV1 } from './MasteryTracker.js';
 import { cleanProgress, cleanMaterials, cleanRaids, defaultRaids } from './metaProgress.js';
 import { RUNE_IDS } from '../data/runes.js';
-import { defaultForge, cleanForge, addRune } from './forgeLogic.js';
+import { defaultForge, cleanForge, addRune, HERO } from './forgeLogic.js';
 import { defaultAbyss, cleanAbyss, migrateAbyssV5 } from './abyss/abyssProfile.js';
 import { SAVE_SLOTS, GAME_SPEEDS, GRAPHICS_QUALITIES, PC_AIM_MODES } from '../data/balance.js';
 
@@ -41,12 +41,16 @@ const RUNE_STACK_LIMIT = 300;
  * - abyss: 젬에 tier·exp, 수동 스탯(statPoints·stats) 제거 → 윤회의 정수(rebirthEssence)로 환급, 영구 트리(upgrades)는 그대로 승계,
  *   회차 특성 perks, 최고 레벨 bestLevel, 회차 보스 수 cycleBossKills, 발견한 룬워드 runewords (abyssProfile.migrateAbyssV5)
  *
+ * 버전 7 (MVP 6L) 추가:
+ * - forge.equipped: 병종마다 방어구 칸 armor, 심연 영웅 자리 hero: { armor }. 방어구는 forge.items에 섞여 저장된다 (data/armors.js, 소켓 없음)
+ * - abyss.storyLogs: 읽은 고대 석판 id 목록, abyss.discoveredVillages: 찾은 숨겨진 마을 id 목록 (6M에서 쓴다)
+ *
  * 버전을 올리지 않은 선택 항목:
  * - settings.gameSpeed: 전투 배속 (GAME_SPEEDS 중 하나, 없거나 이상하면 1)
  * - settings.graphicsQuality: 그래픽 품질 'high' | 'medium' | 'low' (없거나 이상하면 'high', MVP 6C)
  * - settings.pcAimMode: 심연 PC 조준 'facing' | 'mouse' (없거나 이상하면 'facing', MVP 6F)
  */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 const MIGRATIONS = {
   // 1 → 2: 숙련도 기준 변경 (검/방패 타격 수 → 피해량, 마법사 처치 합산, 망치 기준 하향)
@@ -65,6 +69,20 @@ const MIGRATIONS = {
   5: (data) => {
     const { forge, materials } = runesToItems(cleanForge(data.forge), isRecord(data.materials) ? data.materials : {});
     return { ...data, forge, materials, abyss: migrateAbyssV5(data.abyss) };
+  },
+  // 6 → 7: 방어구 칸과 탐사 일지 자리 추가. 있던 장비·룬·장착·기록은 그대로 둔다
+  6: (data) => {
+    const equipped = isRecord(data.forge?.equipped) ? data.forge.equipped : {};
+    return {
+      ...data,
+      ...(isRecord(data.forge) ? {
+        forge: {
+          ...data.forge,
+          equipped: { ...Object.fromEntries(Object.entries(equipped).map(([id, slots]) => [id, { ...slots, armor: null }])), [HERO]: { armor: null } },
+        },
+      } : {}),
+      ...(isRecord(data.abyss) ? { abyss: { ...data.abyss, storyLogs: [], discoveredVillages: [] } } : {}),
+    };
   },
 };
 

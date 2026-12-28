@@ -99,10 +99,10 @@ const expectMigrated = (save) => {
 
 describe('6H 세이브 v5 → v6', () => {
   it('자동 저장·3슬롯·.json 모두 잃는 것 없이 옮긴다', () => {
-    expect(SAVE_VERSION).toBe(6);
+    expect(SAVE_VERSION).toBe(7);
     const auto = memory({ [KEY]: JSON.stringify({ version: 5, data: v5Data() }) });
     expectMigrated(new SaveStorage(auto));
-    expect(JSON.parse(auto.map.get(KEY)).version).toBe(6);
+    expect(JSON.parse(auto.map.get(KEY)).version).toBe(SAVE_VERSION);
     expectMigrated(new SaveStorage(auto)); // 다시 읽어도 한 번만 옮긴다
     for (const slot of [1, 2, 3]) {
       const save = new SaveStorage(memory({ [`tiny-breakers-slot-${slot}`]: JSON.stringify({ game: 'tiny-breakers', version: 5, savedAt: 1, data: v5Data() }) }));

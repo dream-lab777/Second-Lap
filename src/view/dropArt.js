@@ -53,7 +53,7 @@ const kindOf = ({ kind, id }) => kind ?? (MATERIALS[id] ? 'material' : RUNES[id]
 export function dropSpriteName(e) {
   switch (kindOf(e)) {
     case 'rune': return 'drop_rune_stone';
-    case 'gear': return RECIPES[e.id]?.kind === 'charm' ? 'drop_charm' : WEAPON_SPRITE[RECIPES[e.id]?.frame] ?? 'drop_weapon_pickaxe';
+    case 'gear': return RECIPES[e.id]?.kind === 'armor' ? e.id : RECIPES[e.id]?.kind === 'charm' ? 'drop_charm' : WEAPON_SPRITE[RECIPES[e.id]?.frame] ?? 'drop_weapon_pickaxe';
     case 'gem': return ABYSS_GEMS[e.id]?.kind === 'active' ? 'drop_skill_gem' : 'drop_rune_stone';
     case 'equip': return ABYSS_EQUIPMENT[e.base]?.slot === 'weapon' ? WEAPON_SPRITE[ABYSS_VIEW.skills6a.weaponTool[e.base]] ?? 'drop_weapon_pickaxe' : 'drop_charm';
     case 'essence': return 'drop_abyss_crystal';
@@ -70,7 +70,11 @@ const byTier = (tier = 1) => (tier >= EPIC_TIER ? 'epic' : tier === 3 ? 'rare' :
 export function dropTier(e) {
   switch (kindOf(e)) {
     case 'rune': return byTier(e.tier);
-    case 'gear': return RECIPES[e.id]?.boss || e.rarity >= 3 ? 'epic' : e.rarity === 2 ? 'uncommon' : 'common';
+    case 'gear': {
+      if (RECIPES[e.id]?.boss || e.rarity >= 3) return 'epic';
+      if (RECIPES[e.id]?.kind === 'armor') return 'rare'; // 6L 방어구는 일반·고급도 희귀 빛기둥
+      return e.rarity === 2 ? 'uncommon' : 'common';
+    }
     case 'equip': return e.tier >= 3 ? 'epic' : e.tier === 2 ? 'uncommon' : 'common';
     case 'gem': {
       const g = ABYSS_GEMS[e.id];

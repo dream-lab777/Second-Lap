@@ -1,6 +1,7 @@
 import { TILE, COLORS, RARITY_VIEW, MOTION, ABYSS_HERO_VIEW, SPRITE_VIEW, toWorld } from './theme.js';
 import { sheetPose } from './assetLoader.js';
 import { quality } from './quality.js';
+import { HeldGear } from './HeldGear.js';
 
 const SWING_MS = { pickaxe: 190, sword: 200, mage: 260, hammer: 330 };
 const LUNGE_PX = { pickaxe: 7, sword: 9, mage: -4, hammer: 10 }; // 음수는 발사 반동
@@ -13,8 +14,10 @@ const FLASH_MS = 90;
  * MVP 4.5C: 몸은 회전하지 않고 좌우 반전(flipX)으로만 방향을 바꾼다. 도구 휘두르기만 기울어진다
  */
 export class UnitView {
-  constructor(scene) {
+  /** @param loadout 6L 장착 무기·방어구 모습 (weaponSpriteMapper.forgeLoadout) */
+  constructor(scene, loadout = {}) {
     this.scene = scene;
+    this.loadout = loadout;
     this.items = new Map(); // unit id → { body, tool, aura, rank, facing, swingLeft, phase }
   }
 
@@ -22,9 +25,14 @@ export class UnitView {
     // 5C 심연 영웅: 직업 모습(heroBody), 1.35배, 금·청록 오라와 머리 위 작은 체력 막대
     const look0 = unit.isAbyssHero ? unit.heroBody ?? unit.weapon.id : unit.weapon.id;
     const look = RARITY_VIEW[unit.rarity - 1];
-    const pose = unit.isAbyssHero
-      ? sheetPose(this.scene, 'abyssClass', unit.heroClass, SPRITE_VIEW.hero * ABYSS_HERO_VIEW.scale)
-      : sheetPose(this.scene, 'unit', look0, SPRITE_VIEW.unit[look0] * look.scale);
+    // 6L 방식 A: 빈손 몸통에 장착 무기를 쥐여 준다. 그림이 없으면 예전 시트, 그것도 없으면 코드 도트
+    const [id, height, base, full] = unit.isAbyssHero
+      ? [unit.heroClass, SPRITE_VIEW.hero * ABYSS_HERO_VIEW.scale, 'abyssBase', 'abyssClass']
+      : [look0, SPRITE_VIEW.unit[look0] * look.scale, 'unitBase', 'unit'];
+    const wear = this.loadout[unit.isAbyssHero ? 'hero' : look0];
+    const bare = wear && this.scene.textures.exists(wear.weapon.key) ? sheetPose(this.scene, base, id, height) : null;
+    const pose = bare ?? sheetPose(this.scene, full, id, height);
+    const held = bare ? new HeldGear(this.scene, wear, 4.1) : null;
     const tool = pose ? null : this.scene.add.image(0, 0, `tool-${look0}`).setOrigin(0.05, 0.5).setDepth(3);
     const body = this.scene.add.image(0, 0, pose ? pose.sheet.key : `body-${look0}`).setDepth(4);
     const scale = unit.isAbyssHero ? SCALE[look0] * ABYSS_HERO_VIEW.scale : SCALE[unit.weapon.id] * look.scale;
@@ -37,7 +45,7 @@ export class UnitView {
     const rank = unit.rarity > 1 ? this.scene.add.image(0, 0, `rank-${unit.rarity}`).setTint(look.color).setDepth(4.6) : null;
     const mid = this.scene.state.grid.size / 2;
     this.items.set(unit.id, {
-      pose, body, tool, aura, rank, scale, inner, bar, hero: !!unit.isAbyssHero, kind: look0,
+      pose, held, body, tool, aura, rank, scale, inner, bar, hero: !!unit.isAbyssHero, kind: look0,
       rankLift: pose ? pose.head + 5 : MOTION.rankOffsetPx * look.scale,
       facing: unit.x <= mid ? 1 : -1, // 1 오른쪽, -1 왼쪽. 처음에는 덩어리 쪽을 본다
       swingLeft: 0,
@@ -55,7 +63,7 @@ export class UnitView {
     const ms = 320;
     for (const from of e.from) {
       this.remove(from.id);
-      const pose = sheetPose(this.scene, 'unit', e.weaponId, SPRITE_VIEW.unit[e.weaponId]);
+      const pose = sheetPose(this.scene, 'unitBase', e.weaponId, SPRITE_VIEW.unit[e.weaponId]) ?? sheetPose(this.scene, 'unit', e.weaponId, SPRITE_VIEW.unit[e.weaponId]);
       const size = pose ? pose.scale : SCALE[e.weaponId];
       const ghost = this.scene.add.image(toWorld(from.x), toWorld(from.y), pose ? pose.sheet.key : `body-${e.weaponId}`, 0)
         .setDepth(4.5).setScale(size).setTintFill(RARITY_VIEW[e.rarity - 1].color);
@@ -85,6 +93,7 @@ export class UnitView {
     if (!item) return;
     item.body.destroy();
     item.tool?.destroy();
+    item.held?.destroy();
     item.aura?.destroy();
     item.rank?.destroy();
     item.inner?.destroy();
@@ -107,6 +116,7 @@ export class UnitView {
         const show = item.hiddenLeft <= 0;
         item.body.setVisible(show);
         item.tool?.setVisible(show);
+        item.held?.setVisible(show);
         item.aura?.setVisible(show);
         item.rank?.setVisible(show);
       }
@@ -145,8 +155,13 @@ export class UnitView {
       const bx = x + lx * lunge;
       const by = y + ly * lunge - hop - bounce;
 
-      if (item.pose) item.pose.apply(item.body, bx, by, dir, s > SPRITE_VIEW.actUntil, 1 + s * 0.08 + land, 1 - s * 0.06 - land);
-      else {
+      if (item.pose) {
+        const acting = s > SPRITE_VIEW.actUntil;
+        const sx = 1 + s * 0.08 + land;
+        const sy = 1 - s * 0.06 - land;
+        item.pose.apply(item.body, bx, by, dir, acting, sx, sy);
+        item.held?.update(item.pose, { x: bx, y: by, dir, acting, sx, sy, s, ready, time, phase: item.phase });
+      } else {
         item.body.setPosition(bx, by).setFlipX(dir < 0);
         item.body.setScale(item.scale * (1 + s * 0.18 + land), item.scale * (1 - s * 0.14 - land));
       }

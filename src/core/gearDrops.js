@@ -1,6 +1,7 @@
 // 6H 원정 장비·룬 드롭 굴리기 (제작을 대신한다). 수치는 data/gearDrops.js. 순수 함수
 import { GEAR_RARITIES, DROP_BANDS, STAGE_BANDS, GEAR_DROPS } from '../data/gearDrops.js';
 import { WEAPON_RECIPES, CHARM_RECIPES, FORGE_FRAMES, FORGE_REGIONS, FORGE_BYPRODUCTS, weaponRecipeId } from '../data/forge.js';
+import { ARMORS, ARMOR_RULES } from '../data/armors.js';
 import { pickWeighted } from './rng.js';
 
 const FRAMES = Object.keys(FORGE_FRAMES);
@@ -36,10 +37,27 @@ export function rollGear(rng, { band = 0, region = null, bossByproduct = null, c
   return { recipe: WEAPON_RECIPES[recipe].id, rarity, sockets: rollSockets(rng, rarity) };
 }
 
+/**
+ * 6L 방어구 하나를 굴린다 (소켓 없음)
+ * @param opts region 지역 주재료의 방어구, bossByproduct 보스 부산물(있으면 bossShare로 그 보스 방어구), abyss 심연이면 abyssShare로 심연 로브
+ */
+export function rollArmor(rng, { band = 0, region = null, bossByproduct = null, abyss = false } = {}) {
+  const rarity = rollRarity(rng, band);
+  const all = Object.values(ARMORS);
+  const R = ARMOR_RULES;
+  const special = bossByproduct && rng() < R.bossShare ? all.filter((a) => a.byproduct === bossByproduct)
+    : abyss && rng() < R.abyssShare ? all.filter((a) => a.abyss) : [];
+  const normal = all.filter((a) => !a.boss && !a.abyss);
+  const local = normal.filter((a) => a.region === region);
+  return { recipe: pick(special.length ? special : local.length ? local : normal, rng).id, rarity, sockets: 0 };
+}
+
 /** 드롭 자리(GEAR_DROPS의 키) 하나를 굴려 나온 장비 목록. bonus는 드롭 확률 배율 */
 export function rollGearDrops(rng, place, { band, region, bossByproduct = null, bonus = 1 }) {
   const def = GEAR_DROPS[place];
   let count = def.guaranteed ?? 0;
   if (rng() < Math.min(1, def.chance * bonus)) count += 1;
-  return Array.from({ length: count }, () => rollGear(rng, { band, region, bossByproduct, charmShare: def.charm, bossShare: def.boss }));
+  const out = Array.from({ length: count }, () => rollGear(rng, { band, region, bossByproduct, charmShare: def.charm, bossShare: def.boss }));
+  if (rng() < Math.min(1, def.armor * bonus)) out.push(rollArmor(rng, { band, region, bossByproduct }));
+  return out;
 }

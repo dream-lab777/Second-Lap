@@ -6,7 +6,7 @@ import { spriteIcon } from './assetLoader.js';
 import { abyssEquipElement } from '../core/elementEffects.js';
 import { ELEMENTS, ELEMENT_IDS } from '../data/elements.js';
 import { flatDamageMul } from '../core/elementEffects.js';
-import { abyssGearIcon } from './gearArt.js';
+import { abyssGearPicture } from './gearArt.js';
 import {
   ABYSS_STATS, ABYSS_STAT_IDS, ABYSS_LEVEL, ABYSS_PERKS, ABYSS_PERK_LEVELS, ABYSS_MILESTONES,
 } from '../data/abyssBalance.js';
@@ -160,7 +160,7 @@ export function petMiniHtml(profile, { icons = {} } = {}) {
 export function equipmentCompact(profile, { selected = null } = {}) {
   const eq = profile.equipment;
   const byUid = new Map(eq.inventory.map((it) => [it.uid, it]));
-  const face = (it) => `<span class="thumb">${abyssGearIcon(it.base, ELEMENTS)}</span><span class="item-main"><b>${elementIcon(abyssEquipElement(it.base))}<span class="nm" style="color:${tierColor(it.tier)}">${equipmentName(it)}</span>${it.locked ? '<i class="lock-mark">🔒</i>' : ''}</b><small>${equipmentStatsText(it)}</small></span>`;
+  const face = (it) => `<span class="thumb">${abyssGearPicture(it.base)}</span><span class="item-main"><b>${elementIcon(abyssEquipElement(it.base))}<span class="nm" style="color:${tierColor(it.tier)}">${equipmentName(it)}</span>${it.locked ? '<i class="lock-mark">🔒</i>' : ''}</b><small>${equipmentStatsText(it)}</small></span>`;
   const slots = ABYSS_EQUIP_SLOT_IDS.map((slot) => {
     const it = byUid.get(eq[slot]);
     return it

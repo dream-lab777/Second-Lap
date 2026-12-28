@@ -457,8 +457,8 @@ describe('6B 특징: 심연', () => {
 // ── 5. 세이브 v5 호환 ──────────────────────────────────
 
 describe('6B 세이브: v5 그대로, 속성은 저장하지 않는다', () => {
-  it('SAVE_VERSION은 6(6H)이고 장비·대장간 세이브 모양에 속성 키가 생기지 않는다', () => {
-    expect(SAVE_VERSION).toBe(6);
+  it('SAVE_VERSION은 7(6L)이고 장비·대장간 세이브 모양에 속성 키가 생기지 않는다', () => {
+    expect(SAVE_VERSION).toBe(7);
     const p = cleanAbyss(defaultAbyss());
     p.equipment.inventory = [{ uid: 1, base: 'voidEdge', slot: 'weapon', tier: 4, depth: 30, stats: { atk: 9 }, affixes: {}, locked: false }];
     p.equipment.weapon = 1;

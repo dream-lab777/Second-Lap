@@ -18,7 +18,7 @@ const v4Data = {
 
 describe('세이브 v5: 심연 기록 추가', () => {
   it('v4 세이브를 읽으면 원정·대장간·설정은 그대로 두고 abyss 기본값을 더한다', () => {
-    expect(SAVE_VERSION).toBe(6);
+    expect(SAVE_VERSION).toBe(7);
     const backend = memory({ 'tiny-breakers-save': JSON.stringify({ version: 4, data: v4Data }) });
     const save = new SaveStorage(backend);
     expect(save.get('mastery')).toEqual(v4Data.mastery);

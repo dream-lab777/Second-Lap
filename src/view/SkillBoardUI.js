@@ -43,6 +43,7 @@ export class SkillBoardUI {
     this.selected = null; // 보관함에서 고른 젬 uid
     this.lastWords = null; // 링크별 발동 중인 룬워드 이름 (각성 순간을 알아내려고)
     this.drag = null;
+    this.picking = null; // 6L 빈 소켓을 눌러 연 젬 고르기 창의 소켓 번호
     this.flash = null; // 방금 합성한 젬 { uid }
   }
 
@@ -54,6 +55,7 @@ export class SkillBoardUI {
     this.profile = profile;
     this.stats = stats ?? heroStats(profile);
     if (this.selected != null && !profile.gems.some((g) => g.uid === this.selected)) this.selected = null;
+    if (this.picking != null && profile.skillBoard.sockets[this.picking] != null) this.picking = null;
     const words = this._words();
     const fresh = this.lastWords
       ? Object.entries(words).filter(([slot, w]) => w && this.lastWords[slot] !== w.name).map(([slot]) => slot)
@@ -75,6 +77,15 @@ export class SkillBoardUI {
       const b = e.target.closest('[data-sb-merge]');
       if (b && !b.disabled) this._merge(b.dataset.sbMerge, Number(b.dataset.tier));
       if (e.target.closest('[data-sb-clear]')) this._select(null);
+      const pick = e.target.closest('[data-sb-pick]');
+      if (pick) {
+        const i = this.picking;
+        this.picking = null;
+        if (!this._put(i, Number(pick.dataset.sbPick))) this._render();
+      } else if (this.picking != null && (e.target.closest('[data-sb-pick-close]') || e.target.classList.contains('sb-picker'))) {
+        this.picking = null;
+        this._render();
+      }
     };
   }
 
@@ -176,10 +187,18 @@ export class SkillBoardUI {
       <div class="sb-side">${this._detail(sel, placed)}${this._summary(sel)}${this._codex(words)}</div>
       <div class="sb-store"><h4 class="sb-bag-title">젬 보관함 ${p.gems.length}개</h4>
         <div class="sb-bag">${bag || '<p class="muted small">젬이 없습니다</p>'}</div></div>
-    </div>`;
+    ${this.picking != null ? this._picker([...stacks.values()].filter((st) => !placed.has(st.gem.uid)), gemFace) : ''}</div>`;
     for (const [q, top, left] of keep) if (q === '.sb-bag' || sameGem) this.el.querySelector(q).scrollTo(left, top);
     const codex = this.el.querySelector('.sb-codex');
     if (codex) codex.ontoggle = () => { this.codexOpen = codex.open; };
+  }
+
+  /** 6L 빈 소켓 1클릭 장착: 끼우지 않은 젬만 모아 보여 주고, 누르면 그 소켓에 바로 끼운다 */
+  _picker(stacks, gemFace) {
+    const list = stacks.sort((a, b) => ORDER[kindOf(a.gem.id)] - ORDER[kindOf(b.gem.id)] || b.gem.tier - a.gem.tier || b.gem.level - a.gem.level);
+    const tiles = list.map(({ gem: g, count }) => `<button type="button" class="sb-pick-tile" data-sb-pick="${g.uid}"><span class="sb-pick-face">${gemFace(g)}</span><small>${gemEffectParts(g.id, g.level, g.tier).main}</small>${count > 1 ? `<em>×${count}</em>` : ''}</button>`).join('');
+    return `<div class="sb-picker" role="dialog" aria-label="젬 고르기"><div class="sb-picker-box"><header><b>${this.picking + 1}번 소켓에 끼울 젬</b><button type="button" data-sb-pick-close aria-label="닫기">✕</button></header>
+      <div class="sb-pick-list">${tiles || '<p class="muted small">끼울 수 있는 젬이 없습니다. 심연 몬스터와 상자에서 얻습니다</p>'}</div></div></div>`;
   }
 
   /** 접이식 히든 룬워드 도감. 6H: 발견 전에는 효과와 추리 문구만 보이고 조합은 ??? */
@@ -201,7 +220,7 @@ export class SkillBoardUI {
   /** 고른 젬의 상세: 사용 경험치와 3합성 */
   _detail(g, placed) {
     if (!g) return `<div class="sb-detail empty"><p class="small"><b>보관함의 젬을 누르면</b> 설명과 3합성이 여기에 나옵니다</p>
-      <p class="muted small">젬을 소켓으로 끌어 놓거나, 눌러 고른 뒤 소켓을 누르세요 · 소켓끼리 끌면 자리 바꾸기 · 꽂힌 젬을 보관함으로 끌거나 소켓을 누르면(PC 우클릭) 해제 · 액티브는 2개까지 (2개면 1~3번 Q, 4~6번 E)</p></div>`;
+      <p class="muted small">빈 소켓을 누르면 젬을 골라 바로 끼웁니다 · 끌어 놓거나, 눌러 고른 뒤 소켓을 눌러도 됩니다 · 소켓끼리 끌면 자리 바꾸기 · 꽂힌 젬을 보관함으로 끌거나 소켓을 누르면(PC 우클릭) 해제 · 액티브는 2개까지 (2개면 1~3번 Q, 4~6번 E)</p></div>`;
     const def = ABYSS_GEMS[g.id];
     const max = g.tier >= GROWTH.maxTier;
     const spare = this.profile.gems.filter((x) => x.id === g.id && x.tier === g.tier && !placed.has(x.uid)).length;
@@ -305,17 +324,24 @@ export class SkillBoardUI {
 
   /** 보관함 젬 uid를 소켓 i에 (교체 포함) */
   _put(i, uid) {
-    if (this.profile.skillBoard.sockets[i] === uid) return;
+    if (this.profile.skillBoard.sockets[i] === uid) return false;
     const prev = this.selected;
     this.selected = null; // 성공하면 host가 바로 다시 그리므로 미리 비운다
     const r = this._run(this.commands.socket(i, uid), i, 'gemSocket');
     if (!r.ok) this.selected = prev;
+    return r.ok;
   }
 
   _tapSocket(i) {
     if (this.selected != null) return this._put(i, this.selected);
     if (this._gemAt(i)) return this._run(this.commands.unsocket(i), i, 'gemUnsocket');
-    this.notify('보관함에서 젬을 먼저 고르거나 끌어 오세요', '');
+    if (i >= openSockets(this.profile)) {
+      this.notify(`Lv.${socketOpenLevel(i)}에 열리는 소켓입니다`, '');
+      this._shake(i);
+      return null;
+    }
+    this.picking = i;
+    this._render();
     return null;
   }
 

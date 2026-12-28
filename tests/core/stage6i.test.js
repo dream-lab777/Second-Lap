@@ -34,7 +34,7 @@ function hatchAll(stageNumber, seed, raids = null) {
 }
 
 describe('6I 원정 전용 몬스터', () => {
-  it('세이브 버전은 그대로 6', () => expect(SAVE_VERSION).toBe(6));
+  it('세이브 버전은 7 (6L)', () => expect(SAVE_VERSION).toBe(7));
 
   it('8종 모두 그림 목록·표시 설정·드롭이 있고 심연 몬스터와 겹치지 않는다', () => {
     const { sprites } = JSON.parse(readFileSync(new URL('../../public/assets/manifest.json', import.meta.url), 'utf8'));

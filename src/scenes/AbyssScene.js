@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { AbyssState } from '../core/abyss/AbyssState.js';
-import { cleanAbyss, settleRun, actInfo, actOfDepth } from '../core/abyss/abyssProfile.js';
+import { cleanAbyss, withArmor, settleRun, actInfo, actOfDepth } from '../core/abyss/abyssProfile.js';
 import {
   moveHero, aimHero, holdAttack, castSkill, dash, returnToHub, choosePerkInRun,
   interact, enterPortal, buyItem, closeShop, equipInRun, unequipInRun, dismantleInRun,
@@ -12,7 +12,7 @@ import { cleanMaterials } from '../core/metaProgress.js';
 import { TILE_CODES as T } from '../core/abyss/AbyssMap.js';
 import { getSave } from './sharedSave.js';
 import { ABYSS_GEMS, SKILL_RUNEWORDS } from '../data/abyssSkills.js';
-import { cleanForge, addForgeLoot } from '../core/forgeLogic.js';
+import { cleanForge, addForgeLoot, heroArmor } from '../core/forgeLogic.js';
 import { GEAR_RARITIES } from '../data/gearDrops.js';
 import { lootName } from '../view/LootView.js';
 import { DropView } from '../view/DropView.js';
@@ -46,7 +46,7 @@ export class AbyssScene extends Phaser.Scene {
 
   /** 6C: 목록에 있는 정식 그림만 읽는다. 없으면 코드 도트 */
   preload() {
-    preloadSheets(this, ['abyssClass', 'abyssBoss', 'abyssMonster', 'abyssObject']);
+    preloadSheets(this, ['abyssClass', 'abyssBase', 'abyssBoss', 'abyssMonster', 'abyssObject']);
     preloadTiles(this, 'tile_abyss_');
     preloadDrops(this);
   }
@@ -60,11 +60,11 @@ export class AbyssScene extends Phaser.Scene {
     this.save = getSave();
     this.settled = false;
     this.paused = false;
-    const profile = cleanAbyss(this.save.get('abyss'));
+    this.baseForge = cleanForge(this.save.get('forge')); // 심연에서 얻은 원정 룬·장비·방어구를 넣을 대장간
+    const profile = withArmor(cleanAbyss(this.save.get('abyss')), heroArmor(this.baseForge)); // 6L 영웅 방어구
     this.levelBefore = profile.level;
     // 정산 기준 재료: 판을 시작할 때의 원정 재료. 정산을 몇 번 해도 같은 결과가 나오게 (임시 정산 → 최종 정산 덮어쓰기)
     this.baseMaterials = cleanMaterials(this.save.get('materials'));
-    this.baseForge = cleanForge(this.save.get('forge')); // 심연에서 얻은 원정 룬·장비를 넣을 대장간
     this.aimMode = pcAimModeOf(this.save.get('settings')); // 6F PC 조준: 'facing' | 'mouse'
     // 새 판의 지형 시드 (Math.random 예외)
     this.state = new AbyssState({ profile, seed: Math.floor(Math.random() * 2 ** 32), startAct: data?.act ?? 1, aimMode: this.aimMode });
@@ -782,7 +782,7 @@ export class AbyssScene extends Phaser.Scene {
   }
 
   _store(settled) {
-    this.save.set('abyss', settled.profile);
+    this.save.set('abyss', withArmor(settled.profile, undefined)); // 방어구는 대장간 기록에만 저장한다
     this.save.set('materials', settled.materials);
     this.save.set('forge', addForgeLoot(this.baseForge, settled.kept).forge);
   }

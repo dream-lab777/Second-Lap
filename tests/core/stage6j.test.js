@@ -112,6 +112,6 @@ describe('6J 심연 보스와 생존', () => {
   });
 
   it('저장 버전은 6 그대로', () => {
-    expect(SAVE_VERSION).toBe(6);
+    expect(SAVE_VERSION).toBe(7);
   });
 });

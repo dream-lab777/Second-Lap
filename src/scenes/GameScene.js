@@ -1,11 +1,11 @@
 import Phaser from 'phaser';
 import { GameState } from '../core/GameState.js';
 import { summon, rallyAt, clearRally, buyRelic, chooseRelic, resetMastery, mergeUnits, summonAbyssHero } from '../core/commands.js';
-import { cleanAbyss, addGem } from '../core/abyss/abyssProfile.js';
+import { cleanAbyss, addGem, withArmor } from '../core/abyss/abyssProfile.js';
 import { artifactBonus } from '../core/abyss/abyssPets.js';
 import { buildAbyssHero } from '../core/abyssHero.js';
 import { cleanProgress, cleanRaids, afterRun, afterRaid, chooseStage, addLoot } from '../core/metaProgress.js';
-import { cleanForge, buildEquipment, applyRuneUse, addForgeLoot } from '../core/forgeLogic.js';
+import { cleanForge, buildEquipment, applyRuneUse, addForgeLoot, heroArmor } from '../core/forgeLogic.js';
 import { unlockedRaids } from '../core/stageProgress.js';
 import { showsDamageNumbers, gameSpeedOf, nextGameSpeed } from '../core/saveStorage.js';
 import { getSave } from './sharedSave.js';
@@ -29,6 +29,7 @@ import { LootView } from '../view/LootView.js';
 import { DropView } from '../view/DropView.js';
 import { RareBanner } from '../view/RareBanner.js';
 import { dropTier } from '../view/dropArt.js';
+import { forgeLoadout } from '../view/weaponSpriteMapper.js';
 import { RaidView } from '../view/RaidView.js';
 import { BossPatternView } from '../view/BossPatternView.js';
 import { preloadSheets, preloadTiles, preloadDrops, smoothDrops, smoothShrink, smoothTiles, tileKey } from '../view/assetLoader.js';
@@ -57,7 +58,7 @@ export class GameScene extends Phaser.Scene {
 
   /** 6C: 목록에 있는 정식 그림만 읽는다. 없으면 코드 도트 */
   preload() {
-    preloadSheets(this, ['unit', 'boss', 'abyssClass', 'mob', 'expObject']);
+    preloadSheets(this, ['unit', 'unitBase', 'boss', 'abyssClass', 'abyssBase', 'mob', 'expObject']);
     preloadTiles(this, 'tile_exp_');
     preloadDrops(this);
   }
@@ -78,11 +79,12 @@ export class GameScene extends Phaser.Scene {
 
     // 5C: 심연에서 포획한 펫의 원정 아티팩트와 심연 영웅 소환 (세이브 전체가 아니라 계산한 결과만 넘긴다)
     const abyss = cleanAbyss(this.save.get('abyss'));
+    const forge = cleanForge(this.save.get('forge'));
     this.state = new GameState({
       stageNumber, raid, seed: Math.floor(Math.random() * 2 ** 32), mastery: this.save.get('mastery', {}),
-      equipment: buildEquipment(cleanForge(this.save.get('forge'))), // 로비에서 장착한 대장간 장비
+      equipment: buildEquipment(forge), // 로비에서 장착한 대장간 장비
       artifacts: artifactBonus(abyss.pets.captured),
-      abyssHero: buildAbyssHero(abyss),
+      abyssHero: buildAbyssHero(withArmor(abyss, heroArmor(forge))),
       summonCharges: abyss.expeditionSummonCharges,
       raids: cleanRaids(this.save.get('raids')), // 6I 토벌전을 깬 보스는 준보스로 숨는다
     });
@@ -93,7 +95,7 @@ export class GameScene extends Phaser.Scene {
     this._drawGround(themeId);
 
     this.lumpView = new LumpView(this, this.state.grid, look.tint, themeId);
-    this.unitView = new UnitView(this);
+    this.unitView = new UnitView(this, forgeLoadout(forge, abyss));
     this.monsterView = new MonsterView(this);
     this.projectileView = new ProjectileView(this);
     this.mobFx = new MobFxView(this);

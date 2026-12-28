@@ -1,6 +1,7 @@
 import { MASTERY, MASTERY_PER_LEVEL } from '../data/mastery.js';
 import { RELICS, RELIC_STARS } from '../data/relics.js';
 import { RARITIES, STAT_LIMITS, VFX, SUMMON, PASSIVE_SHARDS_PER_SEC } from '../data/balance.js';
+import { ARMOR_RULES } from '../data/armors.js';
 import { DEFAULT_ELEMENT } from '../data/elements.js';
 import { flatDamageMul, attackSpeedMul } from './elementEffects.js';
 
@@ -121,7 +122,8 @@ export function calcUnitStats({
     range: weapon.range > 0 ? weapon.range + (m.rangeAdd ?? 0) : 0,
     speed: weapon.speed * (m.speedMul ?? 1),
     splash: weapon.splash,
-    damageTakenMul: Math.max(STAT_LIMITS.minDamageTakenMul, m.damageTakenMul ?? 1),
+    damageTakenMul: Math.max(STAT_LIMITS.minDamageTakenMul, (m.damageTakenMul ?? 1) * armorCapFix(equipment, weapon.id)),
+    harmMul: harmMulOf(m), // 6L 방어구 저항: 화염·빙결·폭발 피해 배율
     healOnKill: m.healOnKillAdd ?? 0,
     // 장비·룬의 보스 추가 피해. 판 전체 유물(거인 사냥꾼)의 bossDamagePctAdd와 따로 센다
     bossDamageMul: 1 + (m.bossHitPctAdd ?? 0),
@@ -156,6 +158,21 @@ export function calcUnitStats({
     vfxElement: m.vfxElement ?? el ?? VFX.defaultElement,
   };
 }
+
+/**
+ * 6L 방어구 한도: 장비 전체의 받는 피해 감소가 방어구 때문에 40%를 넘으면 넘친 만큼 되돌리는 배율.
+ * 방어구 없이 이미 40%를 넘긴 조합(룬·부적)은 줄이지 않고 방어구 몫만 0으로 본다
+ */
+function armorCapFix(equipment, weaponId) {
+  const sources = Object.values(equipment).filter((s) => s && (s.weapon === weaponId || s.weapon === undefined));
+  const product = (list) => list.reduce((mul, s) => mul * (s.mods.damageTakenMul ?? 1), 1);
+  const others = product(sources.filter((s) => !s.armor));
+  const total = others * product(sources.filter((s) => s.armor));
+  return Math.min(others, Math.max(1 - ARMOR_RULES.maxReduction, total)) / total;
+}
+
+/** 방어구 저항 { fire, ice, blast } (심연 영웅도 같은 규칙) */
+export const harmMulOf = (m) => Object.fromEntries(['fire', 'ice', 'blast'].map((k) => [k, Math.max(ARMOR_RULES.minHarmMul, m[`${k}TakenMul`] ?? 1)]));
 
 /** 숙련도 둔화에 유물 강화를 더한다. 유물만 있으면 유물 수치로 둔화가 생긴다 */
 function slowOf(m) {

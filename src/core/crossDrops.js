@@ -3,7 +3,7 @@ import { EXPEDITION_GEMS, ABYSS_TO_EXPEDITION } from '../data/crossDrops.js';
 import { ALL_ACTIVE_IDS, ALL_COMMON_SUPPORT_IDS, ALL_RARE_SUPPORT_IDS } from '../data/abyssSkills.js';
 import { RUNES } from '../data/runes.js';
 import { pickWeighted } from './rng.js';
-import { rollGear, rollRuneTier, clampBand } from './gearDrops.js';
+import { rollGear, rollArmor, rollRuneTier, clampBand } from './gearDrops.js';
 
 const pick = (list, rng) => list[Math.floor(rng() * list.length)];
 const POOLS = { active: ALL_ACTIVE_IDS, common: ALL_COMMON_SUPPORT_IDS, rare: ALL_RARE_SUPPORT_IDS };
@@ -47,6 +47,7 @@ export function rollAbyssToExpedition(rng, place, { depth, region, bonus = 1 }) 
       band, charmShare: X.charmShare, bossByproduct: P.bandBonus ? pick(X.bossByproducts, rng) : null, bossShare: X.bossShare,
     }));
   }
+  if (P.armor && hit(P.armor)) out.gear.push(rollArmor(rng, { band, region, abyss: true, bossByproduct: P.bandBonus && rng() < X.bossShare ? pick(X.bossByproducts, rng) : null }));
   if (hit(P.material)) {
     out.materials.push({ id: region, count: X.material.count[band] });
     if (band >= X.material.specialFrom && rng() < X.material.specialChance) out.materials.push({ id: pick(X.material.special, rng), count: 1 });

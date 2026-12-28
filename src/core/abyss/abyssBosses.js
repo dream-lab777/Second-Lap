@@ -132,7 +132,7 @@ function circleStrike(s, m, x, y, { radius, telegraphMs, damageMul }, onHit = nu
   after(s, m, telegraphMs, () => {
     onHit?.();
     s.events.push({ type: 'bossSlam', x, y, radius });
-    if (len(s.hero.x - x, s.hero.y - y) <= radius) s._hurtHero(m.damage * damageMul, x, y);
+    if (len(s.hero.x - x, s.hero.y - y) <= radius) s._hurtHero(m.damage * damageMul, x, y, undefined, 'blast');
   });
 }
 
@@ -467,7 +467,7 @@ export function stepHazards(s) {
     z.nextMs -= TICK_MS;
     if (inside && z.nextMs <= 0) {
       z.nextMs = z.tickMs;
-      s._hurtHero(z.damage, z.x, z.y);
+      s._hurtHero(z.damage, z.x, z.y, undefined, z.kind === 'lava' ? 'fire' : undefined);
     }
   }
   s.hazards = s.hazards.filter((z) => z.leftMs > 0);

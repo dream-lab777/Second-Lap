@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
 import { cleanProgress, chooseStage, cleanMaterials, cleanRaids } from '../core/metaProgress.js';
 import { showsDamageNumbers, graphicsQualityOf, pcAimModeOf } from '../core/saveStorage.js';
-import { cleanForge, applyForgeCommand } from '../core/forgeLogic.js';
+import { cleanForge, applyForgeCommand, heroArmor } from '../core/forgeLogic.js';
 import { MasteryTracker } from '../core/MasteryTracker.js';
 import { createRng } from '../core/rng.js';
-import { cleanAbyss, applyAbyssHubCommand, AbyssHubCommandType } from '../core/abyss/abyssProfile.js';
+import { cleanAbyss, withArmor, applyAbyssHubCommand, AbyssHubCommandType } from '../core/abyss/abyssProfile.js';
 import { LobbyView } from '../view/LobbyView.js';
 import { SoundManager } from '../view/SoundManager.js';
 import { setQuality } from '../view/quality.js';
@@ -127,16 +127,17 @@ export class LobbyScene extends Phaser.Scene {
 
   /** 로비 화면이 읽는 상태 */
   _model() {
+    const forge = cleanForge(this.save.get('forge'));
     return {
       progress: cleanProgress(this.save.get('progress')),
       materials: cleanMaterials(this.save.get('materials')),
-      forge: cleanForge(this.save.get('forge')),
+      forge,
       mastery: new MasteryTracker(this.save.get('mastery', {})),
       raids: cleanRaids(this.save.get('raids')),
       showDamageNumbers: showsDamageNumbers(this.save.get('settings')),
       graphicsQuality: graphicsQualityOf(this.save.get('settings')),
       pcAimMode: pcAimModeOf(this.save.get('settings')),
-      abyss: cleanAbyss(this.save.get('abyss')),
+      abyss: withArmor(cleanAbyss(this.save.get('abyss')), heroArmor(forge)), // 6L 영웅 방어구는 계산용으로만 붙인다
     };
   }
 

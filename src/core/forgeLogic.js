@@ -5,6 +5,7 @@ import {
   RECIPES, MAX_SOCKETS, ENHANCE, DISMANTLE, RUNE_EXTRACT_COST, WEAPON_VFX_TIERS, FORGE_BYPRODUCTS,
 } from '../data/forge.js';
 import { GEAR_RARITIES, LEGACY_GEAR_RARITY } from '../data/gearDrops.js';
+import { ARMOR_RULES, GEAR_SLOTS } from '../data/armors.js';
 import { RUNE_GROWTH, GROWTH } from '../data/growth.js';
 import { mergeMods, scaleMods } from './statCalculator.js';
 import { cleanMaterials } from './metaProgress.js';
@@ -15,12 +16,13 @@ import { forgeWeaponElement } from './elementEffects.js';
 /**
  * 대장간 순수 로직: 보유 장비 강화·룬 장착/추출/3합성·분해·장착. 화면·저장소를 모른다 (6H: 제작은 없앴다)
  *
- * 세이브 'forge' 항목 모양 (버전 6):
+ * 세이브 'forge' 항목 모양 (버전 7):
  * - items: [{ id, recipe, rarity, level, failBonus, sockets?, spent }]
  *   rarity: 1~4 희귀도, sockets: 무기만. [룬 | null, ...] 1~3칸
  *   spent: 강화에 들인 재료 누계 { 재료 id: 개수 } (분해 환원 계산용)
  * - runes: 소켓에 박히지 않은 룬 가방. 룬 = { uid, id, tier 1~5, level 1~10, exp }
- * - equipped: { [병종 id]: { weapon: itemId | null, charm: itemId | null } }
+ * - equipped: { [병종 id]: { weapon, charm, armor: itemId | null }, hero: { armor: itemId | null } }
+ *   hero는 심연 영웅 (무기·부적·인챈트는 심연 장비를 쓴다. 방어구만 원정과 같은 가방에서 고른다, 6L)
  * - codex: { [장비 종류 id | 룬 id]: true } 한 번이라도 얻은 것 (획득 도감)
  * - runewords: { [히든 룬워드 id]: true } 조합을 직접 맞춰 발견한 것
  * - nextItemId, nextRuneId: 다음 장비·룬 번호
@@ -29,13 +31,20 @@ import { forgeWeaponElement } from './elementEffects.js';
  * 결과: { ok: true, forge, materials, event } | { ok: false, reason }
  */
 
-const SLOTS = ['weapon', 'charm'];
 const CLASSES = Object.keys(WEAPONS);
+/** 6L 심연 영웅 자리 이름 */
+export const HERO = 'hero';
+/** 입는 사람과 그 사람의 칸 */
+const WEARERS = {
+  ...Object.fromEntries(CLASSES.map((id) => [id, Object.keys(GEAR_SLOTS).filter((s) => GEAR_SLOTS[s].open)])),
+  [HERO]: ['armor'],
+};
+const emptyEquipped = () => Object.fromEntries(Object.entries(WEARERS).map(([id, slots]) => [id, Object.fromEntries(slots.map((s) => [s, null]))]));
 
 export function defaultForge() {
   return {
     items: [],
-    equipped: Object.fromEntries(CLASSES.map((id) => [id, { weapon: null, charm: null }])),
+    equipped: emptyEquipped(),
     codex: {},
     runes: [],
     runewords: {},
@@ -68,8 +77,8 @@ export function cleanForge(saved) {
       forge.items.push(item);
     }
   }
-  for (const id of CLASSES) {
-    for (const slot of SLOTS) {
+  for (const [id, slots] of Object.entries(WEARERS)) {
+    for (const slot of slots) {
       const itemId = saved.equipped?.[id]?.[slot];
       const item = forge.items.find((it) => it.id === itemId);
       if (item && canEquip(item, id, slot) && !isEquipped(forge, item.id)) forge.equipped[id][slot] = item.id;
@@ -121,19 +130,19 @@ export const allRunes = (forge) => [...forge.items.flatMap((it) => (it.sockets ?
 
 /** 장착된 병종과 칸. 장착 안 됐으면 null */
 export function equippedAt(forge, itemId) {
-  for (const id of CLASSES) {
-    for (const slot of SLOTS) if (forge.equipped[id]?.[slot] === itemId) return { classId: id, slot };
+  for (const [id, slots] of Object.entries(WEARERS)) {
+    for (const slot of slots) if (forge.equipped[id]?.[slot] === itemId) return { classId: id, slot };
   }
   return null;
 }
 
 const isEquipped = (forge, itemId) => equippedAt(forge, itemId) !== null;
 
-/** 무기는 같은 병종에만, 부적은 어느 병종이든 부적 칸에만 */
+/** 무기는 같은 병종에만, 부적은 어느 병종이든 부적 칸에만, 방어구는 병종과 심연 영웅 모두 방어구 칸에만 */
 export function canEquip(item, classId, slot) {
   const recipe = recipeOf(item);
-  if (!recipe || !CLASSES.includes(classId) || recipe.slot !== slot) return false;
-  return recipe.kind === 'charm' || recipe.frame === classId;
+  if (!recipe || recipe.slot !== slot || !WEARERS[classId]?.includes(slot)) return false;
+  return recipe.kind !== 'weapon' || recipe.frame === classId;
 }
 
 /** 보유량이 cost를 모두 채우는지 */
@@ -212,8 +221,9 @@ export function forgeRunewordMods(runeword, sockets) {
   return scalePower(runeword.mods, runewordPower(tiers));
 }
 
-/** 강화·희귀도만 반영한 장비 기본 스탯 */
-export const itemBaseMods = (item) => scaleMods(mergeMods(recipeOf(item).mods), GEAR_RARITIES[item.rarity ?? 1].statMul * (1 + ENHANCE.statPerLevel * item.level));
+const statPerLevel = (item) => (recipeOf(item).kind === 'armor' ? ARMOR_RULES.statPerLevel : ENHANCE.statPerLevel);
+/** 강화·희귀도만 반영한 장비 기본 스탯. 방어구는 강화 상승폭이 작다 */
+export const itemBaseMods = (item) => scaleMods(mergeMods(recipeOf(item).mods), GEAR_RARITIES[item.rarity ?? 1].statMul * (1 + statPerLevel(item) * item.level));
 
 /** 장비 하나가 주는 보정치: 기본 스탯(희귀도 × 강화) + 룬 + 히든 룬워드 + 이펙트 등급 */
 export function itemMods(item) {
@@ -233,15 +243,21 @@ export const itemElement = (item) => forgeWeaponElement(recipeOf(item));
 export function buildEquipment(forge) {
   const out = {};
   for (const id of CLASSES) {
-    for (const slot of SLOTS) {
+    for (const slot of WEARERS[id]) {
       const item = findItem(forge, forge.equipped?.[id]?.[slot]);
       if (!item) continue;
       // 6B: 무기는 레시피에서 도출한 5속성을 함께 넘긴다 (세이브에는 저장하지 않는다)
       const element = slot === 'weapon' ? itemElement(item) : null;
-      out[`${id}:${slot}`] = { weapon: id, mods: element ? { ...itemMods(item), element } : itemMods(item) };
+      out[`${id}:${slot}`] = { weapon: id, mods: element ? { ...itemMods(item), element } : itemMods(item), ...(slot === 'armor' ? { armor: true } : {}) };
     }
   }
   return out;
+}
+
+/** 심연 영웅이 입은 방어구 요약. 심연 계산(heroStats)에 profile.armor로 붙여 넘긴다. 없으면 null */
+export function heroArmor(forge) {
+  const item = findItem(forge, forge.equipped?.[HERO]?.armor);
+  return item ? { id: item.recipe, level: item.level, mods: itemMods(item) } : null;
 }
 
 // ── 획득과 사용 경험치 (6H) ────────────────────────────
@@ -352,21 +368,27 @@ function enhance({ forge, materials, rng }, { itemId }) {
   return { type: 'enhanced', item, result: great ? 'great' : 'success', from, to: item.level, chance };
 }
 
-/** 가방의 룬 하나를 빈 소켓에 박는다. 히든 룬워드가 처음 완성되면 discovered에 그 id를 담는다 */
-function socketRune({ forge }, { itemId, index, runeUid }) {
+/** 가방의 룬 하나를 빈 소켓에 박는다. replace면 꽂힌 룬을 추출석 1개로 빼고 바로 바꿔 끼운다 (6L). 히든 룬워드가 처음 완성되면 discovered에 그 id를 담는다 */
+function socketRune({ forge, materials }, { itemId, index, runeUid, replace = false }) {
   const item = findItem(forge, itemId);
   if (!item?.sockets) return fail('소켓이 있는 무기가 아닙니다');
   if (!Number.isInteger(index) || index < 0 || index >= item.sockets.length) return fail('없는 소켓입니다');
-  if (item.sockets[index]) return fail('이미 룬이 박혀 있습니다');
+  const old = item.sockets[index];
+  if (old && !replace) return fail('이미 룬이 박혀 있습니다');
   const at = forge.runes.findIndex((r) => r.uid === runeUid);
   if (at < 0) return fail('룬이 없습니다');
+  if (old && !canAfford(materials, RUNE_EXTRACT_COST)) return fail('룬 추출석이 없습니다');
   const before = findForgeRuneword(item.sockets);
   const [rune] = forge.runes.splice(at, 1);
+  if (old) {
+    spend(materials, RUNE_EXTRACT_COST);
+    forge.runes.push(old);
+  }
   item.sockets[index] = rune;
   const rw = findForgeRuneword(item.sockets);
   const discovered = rw && !forge.runewords[rw.id] ? rw.id : null;
   if (rw) forge.runewords[rw.id] = true;
-  return { type: 'runeSocketed', item, index, rune, runeword: rw && rw !== before ? rw.id : null, discovered };
+  return { type: 'runeSocketed', item, index, rune, replaced: old, runeword: rw && rw !== before ? rw.id : null, discovered };
 }
 
 function extractRune({ forge, materials }, { itemId, index }) {
@@ -439,7 +461,7 @@ function equip({ forge }, { classId, itemId }) {
 }
 
 function unequip({ forge }, { classId, slot }) {
-  if (!forge.equipped[classId] || !SLOTS.includes(slot)) return fail('없는 칸입니다');
+  if (!forge.equipped[classId] || !(slot in forge.equipped[classId])) return fail('없는 칸입니다');
   forge.equipped[classId][slot] = null;
   return { type: 'unequipped', classId, slot };
 }

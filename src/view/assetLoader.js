@@ -5,8 +5,10 @@ import { SPRITE_VIEW } from './theme.js';
  * - 목록에 없거나 못 읽은 그림은 null이 되고, 부르는 쪽이 코드 도트(textures.js)·그라데이션으로 대신한다
  * - manifest는 scripts/build-assets.mjs가 만든다
  */
-const EMPTY = Object.freeze({ ui: {}, icons: {}, sprites: {}, tiles: {}, drops: {} });
-const ROLES = ['unit', 'abyssClass', 'boss', 'abyssBoss', 'abyssMonster', 'abyssObject', 'mob', 'expObject'];
+const GROUPS = ['ui', 'icons', 'sprites', 'tiles', 'drops', 'weapons', 'armors'];
+const blank = () => Object.fromEntries(GROUPS.map((g) => [g, {}]));
+const EMPTY = Object.freeze(blank());
+const ROLES = ['unit', 'abyssClass', 'boss', 'abyssBoss', 'abyssMonster', 'abyssObject', 'mob', 'expObject', 'unitBase', 'abyssBase'];
 let assets = EMPTY;
 
 const isRecord = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -16,7 +18,7 @@ const positive = (n) => Number.isFinite(n) && n > 0;
 
 /** manifest JSON을 검사해 쓸 수 있는 항목만 남긴다. 모양이 이상한 항목은 하나씩 버린다 (순수 함수) */
 export function parseManifest(json) {
-  if (!isRecord(json) || json.version !== 1) return { ui: {}, icons: {}, sprites: {}, tiles: {}, drops: {} };
+  if (!isRecord(json) || json.version !== 1) return blank();
   const images = (group) => Object.fromEntries(Object.entries(isRecord(group) ? group : {})
     .filter(([, u]) => isRecord(u) && safeUrl(u.url)).map(([key, u]) => [key, { url: u.url, width: u.width, height: u.height }]));
   const sprites = {};
@@ -26,7 +28,7 @@ export function parseManifest(json) {
     const anchor = Array.isArray(s.anchor) && s.anchor.length === 2 && s.anchor.every((n) => n >= 0 && n <= 1) ? s.anchor : [0.5, 1];
     sprites[name] = { name, key: `sheet-${name}`, url: s.url, role: s.role, id: s.id, frameWidth: s.frameWidth, frameHeight: s.frameHeight, bodyHeight: s.bodyHeight, anchor };
   }
-  return { ui: images(json.ui), icons: images(json.icons), sprites, tiles: images(json.tiles), drops: images(json.drops) };
+  return { ...Object.fromEntries(GROUPS.map((g) => [g, g === 'sprites' ? sprites : images(json[g])])) };
 }
 
 /** 역할과 게임 id로 시트 찾기. 없으면 null (코드 도트를 쓴다) */
@@ -56,8 +58,12 @@ export function iconHtml(name, fallback = '', cls = '') {
   return icon ? `<i class="px-icon ${cls}" style="background-image:url('${assetUrl(icon.url)}')" aria-hidden="true"></i>` : fallback;
 }
 
-/** 드롭 아이템 그림 주소 (6K). 없으면 null */
-export const dropUrl = (name) => (assets.drops[name] ? assetUrl(assets.drops[name].url) : null);
+// 바닥에 떨어지거나 칸에 그리는 물건 그림: 드롭 아이템(6K), 손 무기·방어구(6L)
+const itemArt = (name) => assets.drops[name] ?? assets.armors[name] ?? assets.weapons[name] ?? null;
+const allItemArt = () => ({ ...assets.drops, ...assets.weapons, ...assets.armors });
+
+/** 드롭 아이템·손 무기·방어구 그림 주소. 없으면 null */
+export const dropUrl = (name) => (itemArt(name) ? assetUrl(itemArt(name).url) : null);
 
 /** 드롭 그림이면 드롭에서, 아니면 아이콘에서 찾는다 (유물·특성 카드가 둘을 섞어 쓴다) */
 export function pictureHtml(name, fallback = '', cls = '') {
@@ -70,9 +76,16 @@ export const iconUrl = (name) => (assets.icons[name] ? assetUrl(assets.icons[nam
 
 const ICON_FILL = 0.8; // 초상화에서 몸이 칸 높이를 채우는 정도
 
+/** 등록된 시트 정보 { url, name, anchor, … } (로비 페이퍼돌이 손 자리를 맞출 때). 없으면 null */
+export function sheetInfo(role, id) {
+  const s = findSprite(assets, role, id);
+  return s ? { ...s, url: assetUrl(s.url) } : null;
+}
+
 /** HTML에 넣는 대기 프레임 초상화. 칸보다 작게 그려진 몬스터는 몸이 칸을 채우게 키운다. 그림이 없으면 빈 문자열 */
 export function spriteIcon(role, id, cls = '') {
-  const s = findSprite(assets, role, id);
+  // 6L: 병종·심연 직업의 초상화는 전투·페이퍼돌과 같은 빈손 몸통 그림을 쓴다
+  const s = findSprite(assets, { unit: 'unitBase', abyssClass: 'abyssBase' }[role] ?? role, id) ?? findSprite(assets, role, id);
   if (!s) return '';
   const z = Math.max(1, Math.min(2, (s.frameHeight * ICON_FILL) / s.bodyHeight));
   const crop = z > 1 ? `;background-size:${200 * z}% ${100 * z}%;background-position:${((z * s.anchor[0] - 0.5) / (2 * z - 1)) * 100}% 100%` : '';
@@ -92,14 +105,14 @@ export function preloadTiles(scene, prefix) {
   }
 }
 
-/** 장면 preload(): 드롭 아이템 16종 (6K) */
+/** 장면 preload(): 드롭 아이템 16종 (6K), 손 무기 20종·방어구 8종 (6L) */
 export function preloadDrops(scene) {
-  for (const [name, d] of Object.entries(assets.drops)) if (!scene.textures.exists(name)) scene.load.image(name, assetUrl(d.url));
+  for (const [name, d] of Object.entries(allItemArt())) if (!scene.textures.exists(name)) scene.load.image(name, assetUrl(d.url));
 }
 
 /** 읽어 둔 드롭 그림도 작게 보일 때 자글거리지 않게 (장면 create에서) */
 export function smoothDrops(scene) {
-  for (const name of Object.keys(assets.drops)) {
+  for (const name of Object.keys(allItemArt())) {
     if (scene.textures.exists(name)) smoothShrink(scene.renderer.gl, scene.textures.get(name).source[0].glTexture);
   }
 }

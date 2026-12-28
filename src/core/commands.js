@@ -29,6 +29,8 @@ export const enhanceItem = (itemId) => ({ type: ForgeCommandType.ENHANCE, itemId
 /** 가방의 룬(uid)을 빈 소켓에 박는다 (무료) */
 export const socketRune = (itemId, index, runeUid) => ({ type: ForgeCommandType.SOCKET_RUNE, itemId, index, runeUid });
 /** 박힌 룬을 룬 추출석 1개를 써서 꺼낸다 */
+/** 6L 꽂힌 룬을 빼고(추출석 1개) 가방의 다른 룬을 바로 끼운다 */
+export const replaceRune = (itemId, index, runeUid) => ({ type: ForgeCommandType.SOCKET_RUNE, itemId, index, runeUid, replace: true });
 export const extractRune = (itemId, index) => ({ type: ForgeCommandType.EXTRACT_RUNE, itemId, index });
 /** 6H 같은 룬·같은 등급 3개 → 다음 등급 1개 */
 export const mergeRune = (runeId, tier) => ({ type: ForgeCommandType.MERGE_RUNE, runeId, tier });

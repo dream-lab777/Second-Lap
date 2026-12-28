@@ -436,6 +436,36 @@ export const SPRITE_VIEW = {
   footRatio: 0.42, actUntil: 0.2, bossActMs: 380, breathe: 0.018, breatheMs: 520,
 };
 
+/**
+ * 6L 빈손 몸통에서 무기를 쥔 손의 자리 [대기, 행동] (64×64 프레임 안의 도트 좌표, 오른쪽을 볼 때). 그림을 바꾸면 여기만 고친다
+ */
+export const HANDS = {
+  unit_base_miner: [[45, 49], [55, 33]], unit_base_knight: [[42, 49], [54, 34]],
+  unit_base_wizard: [[42, 50], [55, 35]], unit_base_warrior: [[47, 49], [57, 30]],
+  abyss_base_novice: [[43, 49], [55, 36]], abyss_base_knight: [[48, 49], [55, 38]], abyss_base_mage: [[46, 50], [57, 35]],
+  abyss_base_breaker: [[47, 49], [58, 33]], abyss_base_void: [[46, 46], [58, 37]],
+};
+/**
+ * 6L 손에 든 무기. grip: 그림에서 손잡이 자리(비율), size: 몸 도트 대비 크기, head: 손에서 무기 머리까지(그림 폭의 배수)
+ * idle 들고 있을 때 / raise 다음 타격 직전 / strike 맞는 순간의 손목 각도 (라디안. 0이면 그림처럼 오른쪽 위 45도)
+ */
+export const HELD = {
+  grip: [0.17, 0.83],
+  pickaxe: { size: 0.6, head: 0.85, idle: -0.3, raise: -1.1, strike: 1.15 },
+  sword: { size: 0.62, head: 0.95, idle: -0.1, raise: -1, strike: 1.2 },
+  mage: { size: 0.7, head: 0.95, idle: -0.55, raise: -0.9, strike: 0.35 },
+  hammer: { size: 0.66, head: 0.8, idle: -0.35, raise: -1.3, strike: 1.25 },
+};
+/** 6L 강화 광채(steps: +5, +8부터)와 방어구 보호 링. armor: 방어구 id → 테마 색 */
+export const GEAR_GLOW = {
+  steps: [5, 8], gold: 0xffd23f, beatMs: 260,
+  ringMs: 420, ringWidth: 0.95, ringSquash: 0.38, ringAlpha: 0.42,
+  armor: {
+    armor_leather_vest: 0xd09a5c, armor_quarry_plate: 0xb9c2cc, armor_frost_cloak: 0x8fe3ff, armor_clockwork_mail: 0xffc861,
+    armor_obsidian_plate: 0xff7a3d, armor_abyss_robe: 0xb06bff, armor_golem_fortress: 0xe0b25a, armor_guardian_plate: 0x7ff0e0,
+  },
+};
+
 /** 타이틀·로비 배경의 불씨와 수정 반짝임 (view/AmbientFx.js) */
 export const AMBIENT = {
   fps: 30, embers: 46, sparkles: 18, lobbyMul: 0.4,

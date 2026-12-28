@@ -7,6 +7,7 @@ import {
   ABYSS_GEM_TIERS, ABYSS_LEVEL, ABYSS_PERK_LEVELS,
 } from '../../data/abyssBalance.js';
 import { ABYSS_CLASSES } from '../../data/abyssClasses.js';
+import { HARM_KINDS } from '../../data/armors.js';
 import {
   ABYSS_MONSTERS, ABYSS_SPAWN, ABYSS_BOSSES, ABYSS_HIDDEN_BOSSES, ABYSS_HIDDEN_BOSS_IDS, ABYSS_HIDDEN_BOSS_RULES,
 } from '../../data/abyssMonsters.js';
@@ -1032,13 +1033,13 @@ export class AbyssState {
     }
   }
 
-  /** 영웅이 맞는다. 무적이면 무시하고 보호막이 먼저 깎인다 */
-  _hurtHero(amount, x, y, slow) {
+  /** 영웅이 맞는다. 무적이면 무시하고 보호막이 먼저 깎인다. harm: 6L 방어구 저항이 듣는 속성 'fire' | 'ice' | 'blast' */
+  _hurtHero(amount, x, y, slow, harm) {
     const h = this.hero;
     if (h.invulnMs > 0 || this.outcome) return false;
     // 장비 접사 '받는 피해 감소'
     // 5C 화석 골렘 동행 '받는 피해 -15%'
-    let dmg = Math.max(1, Math.round(amount * (1 - (this.stats.damageReduction ?? 0)) * (this.stats.damageTakenMul ?? 1)));
+    let dmg = Math.max(1, Math.round(amount * (1 - (this.stats.damageReduction ?? 0)) * (this.stats.damageTakenMul ?? 1) * (this.stats.harmMul?.[harm] ?? 1)));
     const absorbed = Math.min(h.shield, dmg);
     h.shield -= absorbed;
     dmg -= absorbed;
@@ -1053,7 +1054,7 @@ export class AbyssState {
     }
     if (slow) {
       h.slowMul = slow.mul;
-      h.slowMs = slow.ms;
+      h.slowMs = slow.ms * (this.stats.harmMul?.ice ?? 1);
     }
     this.events.push({ type: 'heroHit', amount: dmg, absorbed, x: h.x, y: h.y, fromX: x, fromY: y });
     return true;
@@ -1484,7 +1485,7 @@ export class AbyssState {
     if (this.map.isSolid(Math.round(p.x), Math.round(p.y))) return false;
     const h = this.hero;
     if (len(h.x - p.x, h.y - p.y) <= h.radius + ABYSS_COMBAT.projectileHitRadius * 0.6) {
-      this._hurtHero(p.damage, p.x, p.y, p.slow);
+      this._hurtHero(p.damage, p.x, p.y, p.slow, HARM_KINDS[p.element]);
       return false;
     }
     return true;
@@ -1613,7 +1614,7 @@ export class AbyssState {
         if (m.attackCdMs <= 0) {
           m.attackCdMs = this._attackMs(m);
           this.events.push({ type: 'monsterAttack', uid: m.uid, x: m.x, y: m.y, tx: h.x, ty: h.y });
-          this._hurtHero(m.damage, m.x, m.y, def.slowOnHit);
+          this._hurtHero(m.damage, m.x, m.y, def.slowOnHit, HARM_KINDS[def.id]);
         }
         continue;
       }

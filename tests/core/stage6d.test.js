@@ -101,7 +101,7 @@ describe('6D 룬·젬 설명', () => {
   });
 
   it('세이브 버전은 6이다 (6H)', () => {
-    expect(SAVE_VERSION).toBe(6);
+    expect(SAVE_VERSION).toBe(7);
     expect(Object.keys(ABYSS_BOSSES)).toHaveLength(3);
   });
 });

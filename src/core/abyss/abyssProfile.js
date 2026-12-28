@@ -14,6 +14,8 @@ import { cleanAbyssEquipment, equipmentBonus, dismantleValue, rerollAffixes } fr
 import { ABYSS_EQUIP_SLOTS } from '../../data/abyssEquipment.js';
 import { ABYSS_PET_RULES, ABYSS_SUMMON_CHARGES } from '../../data/abyssPets.js';
 import { abyssWeaponElement, normalizeElement, attackSpeedMul } from '../elementEffects.js';
+import { ARMOR_RULES } from '../../data/armors.js';
+import { harmMulOf } from '../statCalculator.js';
 import { createRng } from '../rng.js';
 import { cleanPets, canEquipPet, petSlotCount, petUtilBonus } from './abyssPets.js';
 
@@ -21,7 +23,7 @@ const STAT_KEYS = ABYSS_STAT_IDS;
 const UPGRADE_KEYS = Object.keys(ABYSS_UPGRADES);
 const PROGRESS_KEYS = ['kills', 'blocks', 'skillCasts', 'maxDepth', 'rebirths', 'actsCleared', 'bossKills'];
 
-/** 새 심연 기록 (세이브 v6 모양) */
+/** 새 심연 기록 (세이브 v7 모양) */
 export function defaultAbyss() {
   const gems = START_GEMS.map((id, i) => ({ uid: i + 1, id, tier: 1, level: 1, exp: 0 }));
   const sockets = Array(SKILL_BOARD.sockets).fill(null);
@@ -45,11 +47,18 @@ export function defaultAbyss() {
     pets: { captured: {}, activeSlots: [null, null, null] },
     // 5C 원정 [심연 영웅 소환]권 (상한 99, 죽어도 잃지 않는다)
     expeditionSummonCharges: 0,
+    storyLogs: [], // 6L/6M 읽은 고대 석판 id
+    discoveredVillages: [], // 6L/6M 찾은 숨겨진 마을 id
   };
 }
 
 const int = (v, min = 0, max = Number.MAX_SAFE_INTEGER) => (Number.isFinite(v) ? Math.min(max, Math.max(min, Math.floor(v))) : min);
 const isRecord = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+const idList = (list) => [...new Set((Array.isArray(list) ? list : []).filter((id) => typeof id === 'string' && /^\w{1,40}$/.test(id)))];
+
+/** 6L 심연 영웅이 입은 방어구(forgeLogic.heroArmor)를 계산용으로 붙인다. 세이브에는 남지 않는다 */
+export const withArmor = (profile, armor) => ({ ...profile, armor });
 
 /** 저장된 심연 기록을 읽을 수 있는 값만 남겨 고친다. 없거나 깨졌으면 기본값 */
 export function cleanAbyss(saved) {
@@ -58,6 +67,7 @@ export function cleanAbyss(saved) {
   const out = { ...base, ...saved };
   out.level = int(saved.level, 1, ABYSS_LEVEL.maxLevel);
   out.exp = int(saved.exp);
+  delete out.armor; // 6L 방어구는 대장간 기록에 있다. 계산할 때만 withArmor로 붙인다
   delete out.statPoints;
   delete out.stats;
   out.bestLevel = Math.max(out.level, int(saved.bestLevel, 1, ABYSS_LEVEL.maxLevel));
@@ -101,6 +111,8 @@ export function cleanAbyss(saved) {
   // 5C: 모르는 종·같은 종 두 칸·잠긴 칸을 정리하고 레벨은 포획 수로 다시 계산한다
   out.pets = cleanPets(saved.pets, petSlotCount(out));
   out.expeditionSummonCharges = int(saved.expeditionSummonCharges, 0, ABYSS_SUMMON_CHARGES.legacyMax);
+  out.storyLogs = idList(saved.storyLogs);
+  out.discoveredVillages = idList(saved.discoveredVillages);
   return out;
 }
 
@@ -260,6 +272,7 @@ export function heroStats(profile, buffs = null) {
   // 6B 5속성: 장착 무기 속성(미장착이면 물리)과 기본 공격 속성(직업이 'weapon'이면 무기 속성)
   const weaponElement = abyssWeaponElement(profile.equipment);
   const basicElement = normalizeElement(cls.basic.element, weaponElement) ?? weaponElement;
+  const armor = profile.armor?.mods ?? {}; // 6L
   const base = {
     weaponElement,
     basicElement,
@@ -267,7 +280,7 @@ export function heroStats(profile, buffs = null) {
     mining: (S.mining.base + G.mining * lv + S.mining.per * p.mining) * treeMul(profile, 'miningLevel') * perk.miningMul * pet.miningMul,
     moveSpeed: S.moveSpeed.base * (1 + S.moveSpeed.per * p.moveSpeed) * perk.moveSpeedMul,
     attackIntervalMs: Math.round((1000 * S.atkSpeed.base * cls.basic.intervalMul) / (1 + S.atkSpeed.per * p.atkSpeed) / attackSpeedMul(basicElement)),
-    maxHp: Math.round((S.hp.base + G.hp * lv + S.hp.per * p.hp) * treeMul(profile, 'vitalityLevel') * perk.hpMul),
+    maxHp: Math.round((S.hp.base + G.hp * lv + S.hp.per * p.hp) * treeMul(profile, 'vitalityLevel') * perk.hpMul * (1 + (armor.hpPctAdd ?? 0))),
     captureStat: S.captureRate.base + S.captureRate.per * p.captureRate,
     vision: ABYSS_VISION.base + ABYSS_VISION.perLevel * (profile.upgrades.visionLevel || 0) + gear.visionAdd + pet.visionAdd,
     expGainMul: expGainMul(profile) * gear.expGainMul,
@@ -275,7 +288,8 @@ export function heroStats(profile, buffs = null) {
     skillDamageMul: gear.skillDamageMul * perk.skillDamageMul,
     bossDamageMul: gear.bossDamageMul * perk.bossDamageMul,
     essenceGainMul: gear.essenceGainMul,
-    damageReduction: gear.damageReduction,
+    damageReduction: Math.min(ARMOR_RULES.maxReduction, gear.damageReduction + (1 - (armor.damageTakenMul ?? 1))), // 접사 + 방어구, 합산 40%까지
+    harmMul: harmMulOf(armor), // 6L 방어구 저항 (화염·빙결·폭발)
     gearPoints: gear.points,
     // 5C 동행 펫 유틸
     damageTakenMul: pet.damageTakenMul * perk.damageTakenMul,

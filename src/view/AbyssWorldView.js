@@ -1,6 +1,8 @@
 import { TILE, MOTION, COLORS, ABYSS_VIEW, BOSS_VIEW, RARITY_VIEW, SPRITE_VIEW, toWorld } from './theme.js';
 import { sheetPose, tileKey } from './assetLoader.js';
 import { quality } from './quality.js';
+import { HeldGear } from './HeldGear.js';
+import { abyssWeaponLook, armorLook } from './weaponSpriteMapper.js';
 import { drawHazard, drawLaser, drawRingBlast, drawWarning } from './bossShapes.js';
 import { ABYSS_TILE_VARIANTS } from './abyssTextures.js';
 import { CRACK_STAGES } from './textures.js';
@@ -253,9 +255,16 @@ export class AbyssWorldView {
 
   _heroTextures() {
     const cls = this.state.classDef;
-    if (cls.id === this.hero.classId) return;
-    this.hero.classId = cls.id;
-    this.hero.pose = sheetPose(this.scene, 'abyssClass', cls.id, SPRITE_VIEW.hero);
+    const { equipment, armor } = this.state.profile;
+    const key = `${cls.id}:${equipment.weapon}`; // 탐사 중 가방에서 무기를 바꿔도 손 무기가 바로 바뀐다
+    if (key === this.hero.classId) return;
+    this.hero.classId = key;
+    // 6L 방식 A: 빈손 몸통 + 장착 무기. 그림이 없으면 예전 시트, 그것도 없으면 코드 도트
+    const wear = { weapon: abyssWeaponLook(cls.id, equipment.inventory.find((it) => it.uid === equipment.weapon)), armor: armorLook(armor) };
+    const bare = this.scene.textures.exists(wear.weapon.key) ? sheetPose(this.scene, 'abyssBase', cls.id, SPRITE_VIEW.hero) : null;
+    this.hero.held?.destroy();
+    this.hero.held = bare ? new HeldGear(this.scene, wear, 5.12) : null;
+    this.hero.pose = bare ?? sheetPose(this.scene, 'abyssClass', cls.id, SPRITE_VIEW.hero);
     this.hero.body.setTexture(this.hero.pose ? this.hero.pose.sheet.key : `body-${cls.body}`).setOrigin(0.5);
     this.hero.tool.setTexture(`tool-${cls.body}`).setVisible(!this.hero.pose);
   }
@@ -603,8 +612,12 @@ export class AbyssWorldView {
     h.body.setAlpha(s.invulnMs > 0 && !dashing ? 0.6 + Math.sin(time / 40) * 0.3 : 1);
     const wide = 1 + sw * (h.pose ? 0.08 : 0.18) + land + (dashing ? 0.15 : 0);
     const tall = 1 - sw * (h.pose ? 0.06 : 0.14) - land - (dashing ? 0.1 : 0);
-    if (h.pose) h.pose.apply(h.body, bx, by, dir, sw > SPRITE_VIEW.actUntil, wide, tall);
-    else h.body.setPosition(bx, by).setFlipX(dir < 0).setScale(scale * wide, scale * tall);
+    if (h.pose) {
+      const acting = sw > SPRITE_VIEW.actUntil;
+      h.pose.apply(h.body, bx, by, dir, acting, wide, tall);
+      h.held?.update(h.pose, { x: bx, y: by, dir, acting, sx: wide, sy: tall, s: sw, time });
+      h.held?.setAlpha(h.body.alpha);
+    } else h.body.setPosition(bx, by).setFlipX(dir < 0).setScale(scale * wide, scale * tall);
     const swing = sw > 0 ? 0.5 - (1 - sw) * 0.9 : -0.4;
     h.tool.setPosition(bx + dir * 2, by + 5).setFlipX(dir < 0).setOrigin(dir < 0 ? 0.95 : 0.05, 0.5).setRotation(dir * swing).setScale(scale);
     h.shield.setVisible(s.shield > 0).setPosition(bx, by).setScale(scale * 1.5).setAlpha(0.5 + Math.sin(time / 120) * 0.2);

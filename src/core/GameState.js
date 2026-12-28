@@ -10,6 +10,7 @@ import { generateStage, generateRaid, shuffle } from './stageGenerator.js';
 import { calcUnitStats, calcGlobalStats, relicStarChances, EMPTY_EQUIPMENT } from './statCalculator.js';
 import { stageInfo, raidInfo } from './stageProgress.js';
 import { createRng, pickWeighted } from './rng.js';
+import { HARM_KINDS } from '../data/armors.js';
 import { stageBand, clampBand, rollGearDrops, rollRuneTier } from './gearDrops.js';
 import { rollExpeditionGem } from './crossDrops.js';
 import {
@@ -849,10 +850,11 @@ export class GameState {
   /**
    * 소인이 맞는다. 보호막이 먼저 막고, 주변 [지휘관 오라]가 피해를 줄인다.
    * @param source 공격한 몬스터나 포탑 ([지휘관 오라] 검기 반격 대상). 지열처럼 없으면 null
+   * @param harm 6L 방어구 저항이 듣는 공격 속성 'fire' | 'ice' | 'blast' (없으면 저항 없음)
    */
-  _damageUnit(unit, amount, source = null) {
+  _damageUnit(unit, amount, source = null, harm = HARM_KINDS[source?.def?.id]) {
     if (!unit.alive) return;
-    let left = amount * unit.stats.damageTakenMul * this._auraMul(unit);
+    let left = amount * unit.stats.damageTakenMul * (unit.stats.harmMul?.[harm] ?? 1) * this._auraMul(unit);
     if (unit.shield > 0) {
       const absorbed = Math.min(unit.shield, left);
       unit.shield -= absorbed;
@@ -1078,7 +1080,7 @@ export class GameState {
         monster.dashHit = false;
         monster.dashLeft = 0;
         if (def.splash) {
-          for (const u of this.units) if (u.alive && u.distanceTo(prey) <= def.splash) this._damageUnit(u, monster.damage, monster);
+          for (const u of this.units) if (u.alive && u.distanceTo(prey) <= def.splash) this._damageUnit(u, monster.damage, monster, 'blast');
         } else {
           this._damageUnit(prey, hit, monster);
           if (def.chillTouch && prey.alive) chillUnit(prey, def.chillTouch);
@@ -1280,7 +1282,7 @@ export class GameState {
       if (vent.leftSec > READY) continue;
       this._events.push({ type: 'ventErupted', x: vent.x, y: vent.y, radius });
       for (const u of this.units) {
-        if (u.alive && u.distanceTo(vent) <= radius) this._damageUnit(u, damage * this.stage.monsterDamageMul * this.artifactField.ventDamageMul, null);
+        if (u.alive && u.distanceTo(vent) <= radius) this._damageUnit(u, damage * this.stage.monsterDamageMul * this.artifactField.ventDamageMul, null, 'fire');
       }
     }
     this.vents = this.vents.filter((v) => v.leftSec > READY);

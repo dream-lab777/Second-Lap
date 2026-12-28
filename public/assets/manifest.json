@@ -771,6 +771,123 @@
         0.9844
       ],
       "bodyHeight": 34
+    },
+    "unit_base_miner": {
+      "url": "sprites/unit_base_miner.webp?v=681b788f",
+      "role": "unitBase",
+      "id": "pickaxe",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4573,
+        0.9957
+      ],
+      "bodyHeight": 61.5385
+    },
+    "unit_base_knight": {
+      "url": "sprites/unit_base_knight.webp?v=f0edb36c",
+      "role": "unitBase",
+      "id": "sword",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4538,
+        0.996
+      ],
+      "bodyHeight": 61.4297
+    },
+    "unit_base_wizard": {
+      "url": "sprites/unit_base_wizard.webp?v=886ef7fa",
+      "role": "unitBase",
+      "id": "mage",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4564,
+        0.9959
+      ],
+      "bodyHeight": 61.61
+    },
+    "unit_base_warrior": {
+      "url": "sprites/unit_base_warrior.webp?v=a84c5afa",
+      "role": "unitBase",
+      "id": "hammer",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4635,
+        0.9957
+      ],
+      "bodyHeight": 61.5279
+    },
+    "abyss_base_novice": {
+      "url": "sprites/abyss_base_novice.webp?v=da2d06d7",
+      "role": "abyssBase",
+      "id": "novice",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4796,
+        0.9955
+      ],
+      "bodyHeight": 61.3937
+    },
+    "abyss_base_knight": {
+      "url": "sprites/abyss_base_knight.webp?v=8dfba37d",
+      "role": "abyssBase",
+      "id": "knight",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4659,
+        0.996
+      ],
+      "bodyHeight": 55.5181
+    },
+    "abyss_base_mage": {
+      "url": "sprites/abyss_base_mage.webp?v=c9012d78",
+      "role": "abyssBase",
+      "id": "archmage",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4359,
+        0.9957
+      ],
+      "bodyHeight": 61.5385
+    },
+    "abyss_base_breaker": {
+      "url": "sprites/abyss_base_breaker.webp?v=92da0a6d",
+      "role": "abyssBase",
+      "id": "earthshaker",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4653,
+        0.9959
+      ],
+      "bodyHeight": 58.7755
+    },
+    "abyss_base_void": {
+      "url": "sprites/abyss_base_void.webp?v=8276cbfb",
+      "role": "abyssBase",
+      "id": "voidbreaker",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4462,
+        0.996
+      ],
+      "bodyHeight": 55.0757
     }
   },
   "tiles": {
@@ -1033,6 +1150,150 @@
     },
     "drop_summon_ticket": {
       "url": "drops/drop_summon_ticket.webp?v=2aa14d2a",
+      "width": 64,
+      "height": 64
+    }
+  },
+  "weapons": {
+    "eq_pickaxe_phys": {
+      "url": "weapons/eq_pickaxe_phys.webp?v=7e3db926",
+      "width": 64,
+      "height": 64
+    },
+    "eq_pickaxe_fire": {
+      "url": "weapons/eq_pickaxe_fire.webp?v=b53a66d4",
+      "width": 64,
+      "height": 64
+    },
+    "eq_pickaxe_ice": {
+      "url": "weapons/eq_pickaxe_ice.webp?v=e5e97616",
+      "width": 64,
+      "height": 64
+    },
+    "eq_pickaxe_volt": {
+      "url": "weapons/eq_pickaxe_volt.webp?v=0ed7f2b4",
+      "width": 64,
+      "height": 64
+    },
+    "eq_pickaxe_abyss": {
+      "url": "weapons/eq_pickaxe_abyss.webp?v=736bf2cd",
+      "width": 64,
+      "height": 64
+    },
+    "eq_sword_phys": {
+      "url": "weapons/eq_sword_phys.webp?v=c7d2af92",
+      "width": 64,
+      "height": 64
+    },
+    "eq_sword_fire": {
+      "url": "weapons/eq_sword_fire.webp?v=bb2d4b57",
+      "width": 64,
+      "height": 64
+    },
+    "eq_sword_ice": {
+      "url": "weapons/eq_sword_ice.webp?v=d2673b89",
+      "width": 64,
+      "height": 64
+    },
+    "eq_sword_volt": {
+      "url": "weapons/eq_sword_volt.webp?v=bbc6055b",
+      "width": 64,
+      "height": 64
+    },
+    "eq_sword_abyss": {
+      "url": "weapons/eq_sword_abyss.webp?v=861b4ce9",
+      "width": 64,
+      "height": 64
+    },
+    "eq_staff_phys": {
+      "url": "weapons/eq_staff_phys.webp?v=ff3a3a15",
+      "width": 64,
+      "height": 64
+    },
+    "eq_staff_fire": {
+      "url": "weapons/eq_staff_fire.webp?v=0c94f1b4",
+      "width": 64,
+      "height": 64
+    },
+    "eq_staff_ice": {
+      "url": "weapons/eq_staff_ice.webp?v=8964edcc",
+      "width": 64,
+      "height": 64
+    },
+    "eq_staff_volt": {
+      "url": "weapons/eq_staff_volt.webp?v=4a4dc709",
+      "width": 64,
+      "height": 64
+    },
+    "eq_staff_abyss": {
+      "url": "weapons/eq_staff_abyss.webp?v=7d3f2f10",
+      "width": 64,
+      "height": 64
+    },
+    "eq_hammer_phys": {
+      "url": "weapons/eq_hammer_phys.webp?v=8b7184a7",
+      "width": 64,
+      "height": 64
+    },
+    "eq_hammer_fire": {
+      "url": "weapons/eq_hammer_fire.webp?v=4c4e9a3d",
+      "width": 64,
+      "height": 64
+    },
+    "eq_hammer_ice": {
+      "url": "weapons/eq_hammer_ice.webp?v=905ab504",
+      "width": 64,
+      "height": 64
+    },
+    "eq_hammer_volt": {
+      "url": "weapons/eq_hammer_volt.webp?v=bbb3c1e5",
+      "width": 64,
+      "height": 64
+    },
+    "eq_hammer_abyss": {
+      "url": "weapons/eq_hammer_abyss.webp?v=b1626f62",
+      "width": 64,
+      "height": 64
+    }
+  },
+  "armors": {
+    "armor_leather_vest": {
+      "url": "armors/armor_leather_vest.webp?v=9cdbbaf7",
+      "width": 64,
+      "height": 64
+    },
+    "armor_quarry_plate": {
+      "url": "armors/armor_quarry_plate.webp?v=a28b48b0",
+      "width": 64,
+      "height": 64
+    },
+    "armor_frost_cloak": {
+      "url": "armors/armor_frost_cloak.webp?v=1b95903d",
+      "width": 64,
+      "height": 64
+    },
+    "armor_clockwork_mail": {
+      "url": "armors/armor_clockwork_mail.webp?v=3b283e08",
+      "width": 64,
+      "height": 64
+    },
+    "armor_obsidian_plate": {
+      "url": "armors/armor_obsidian_plate.webp?v=6a61fe2b",
+      "width": 64,
+      "height": 64
+    },
+    "armor_abyss_robe": {
+      "url": "armors/armor_abyss_robe.webp?v=0d228456",
+      "width": 64,
+      "height": 64
+    },
+    "armor_golem_fortress": {
+      "url": "armors/armor_golem_fortress.webp?v=bdcc9dfe",
+      "width": 64,
+      "height": 64
+    },
+    "armor_guardian_plate": {
+      "url": "armors/armor_guardian_plate.webp?v=1f0e1485",
       "width": 64,
       "height": 64
     }
