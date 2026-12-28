@@ -15,6 +15,7 @@ import { equipPetInRun, moveHero, aimHero, holdAttack } from '../../../src/core/
 import { buildAbyssHero } from '../../../src/core/abyssHero.js';
 import { GameState } from '../../../src/core/GameState.js';
 import { summonAbyssHero, summon } from '../../../src/core/commands.js';
+import { HARD_SCALING } from '../../../src/data/stages.js';
 import { stageScaling } from '../../../src/core/stageProgress.js';
 import { calcUnitStats } from '../../../src/core/statCalculator.js';
 import { WEAPONS } from '../../../src/data/weapons.js';
@@ -318,12 +319,12 @@ describe('5C 보정', () => {
     expect(formatDamage(2500000)).toBe('2.5M');
   });
 
-  it('21스테이지부터 블록 +14%, 몬스터 체력 +16%, 공격 +9%, 포탑 +12% 복리', () => {
+  it('21스테이지부터 HARD_SCALING만큼 복리로 오른다 (6J에서 완화)', () => {
     const a = stageScaling(20);
     const b = stageScaling(21);
     const c = stageScaling(22);
-    expect(b.blockHpMul / a.blockHpMul).toBeGreaterThan(1.14);
-    expect(c.monsterHpMul / b.monsterHpMul).toBeGreaterThan(1.16);
+    expect(b.blockHpMul / a.blockHpMul).toBeGreaterThan(1 + HARD_SCALING.blockHpPerStage);
+    expect(c.monsterHpMul / b.monsterHpMul).toBeGreaterThan(1 + HARD_SCALING.monsterHpPerStage);
     expect(c.turretHpMul).toBeGreaterThan(b.turretHpMul);
     const s = new GameState({ stageNumber: 25, seed: 1 });
     expect(s.turrets.length).toBeGreaterThan(0);

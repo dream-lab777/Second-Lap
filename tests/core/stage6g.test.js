@@ -518,7 +518,7 @@ describe('6G 원정 보스', () => {
     const { state, boss, list: [front, back] } = raid('guardian', [['sword', 1, 0], ['sword', -2, 0]]);
     until(state, 'bossCast');
     const { cast } = boss;
-    expect(cast).toMatchObject({ shape: 'cone', sec: 0.95 });
+    expect(cast).toMatchObject({ shape: 'cone', sec: MONSTERS.guardian.sweep.telegraphSec });
     expect(cast.halfRad * 2).toBeCloseTo(Math.PI / 3);
     const place = (u, a, d) => Object.assign(u, { x: cast.x + Math.cos(a) * d, y: cast.y + Math.sin(a) * d });
     while (boss.cast === cast) {

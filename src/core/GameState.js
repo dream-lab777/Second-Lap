@@ -160,9 +160,9 @@ export class GameState {
       for (let i = 0; i < count; i++) this._spawnAtEdge(WEAPONS[weapon], rarity);
     }
     if (raidDef) {
-      // 토벌전: 보스가 경기장 가운데에 바로 나타난다
+      // 토벌전: 보스가 경기장 가운데에 바로 나타난다. 페이즈를 겪을 만큼 버티게 체력을 토벌전 배율로 키운다 (6J)
       const { x, y } = this.grid.arenaCenter;
-      this._events.push({ type: 'bossSpawned', monsters: this._spawnMonsters(this.stage.bosses, x, y) });
+      this._events.push({ type: 'bossSpawned', monsters: this._spawnMonsters(this.stage.bosses.map((id) => ({ ...MONSTERS[id], hp: MONSTERS[id].hp * raidDef.bossHpMul })), x, y) });
     }
     this._hideSubBosses(raids);
     this._refreshTurrets();

@@ -17,7 +17,7 @@ import {
 import { ABYSS_CONSUMABLES, ABYSS_EQUIP_SLOT_IDS } from '../../data/abyssEquipment.js';
 import { AbyssMap, TILE_CODES as T, tileDef, isGateRow, arenaOf, FOG } from './AbyssMap.js';
 import { DimensionArena } from './DimensionArena.js';
-import { bossFields, stepBoss, stepHazards, cooldownMul } from './abyssBosses.js';
+import { bossFields, stepBoss, stepHazards, cooldownMul, resistBurst } from './abyssBosses.js';
 import { buildSkills } from './abyssSkillEngine.js';
 import {
   castClone, castOrbit, stepSummons, castFlicker, castLightning, castMeteor, stepFields, pullAround, shatterAt,
@@ -801,6 +801,7 @@ export class AbyssState {
     if (crit) amount *= this.stats.critMul;
     // 반사 수정이 살아 있으면 수정 거울 군주가 받는 피해가 줄어든다 (6B 심연은 감소분 35% 관통)
     if (m.hidden && m.def.mirrors && this.monsters.some((o) => o.def.stationary && !o.dead)) amount *= pierceShield(el, m.def.mirrors.shieldMul);
+    if (m.boss) amount = resistBurst(m, amount, this.timeMs); // 6J 몰아치기 저항
     const dmg = Math.max(1, Math.round(amount));
     m.hp -= dmg;
     m.flashMs = 120;

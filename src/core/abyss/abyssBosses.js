@@ -95,6 +95,19 @@ export function startPattern(s, m, id) {
   PATTERNS[id].run(s, m, patternParams(m, id));
 }
 
+/**
+ * 6J 몰아치기 저항: 보스가 실제로 받을 피해. 최근 windowSec초의 피해 속도 r(최대 체력 비율/초)이 freeRate(F)를 넘으면
+ * 받는 비율 = (F / r) × (1 + ln(r / F)). r은 줄이기 전 피해로 재고, 시간이 지나면 저절로 풀린다
+ */
+export function resistBurst(m, amount, timeMs) {
+  const { windowSec, freeRate } = ABYSS_BOSS_RULES.burstResist;
+  const decay = Math.exp(-(timeMs - (m.heatAt ?? timeMs)) / (windowSec * 1000));
+  m.heat = (m.heat ?? 0) * decay + amount / m.maxHp;
+  m.heatAt = timeMs;
+  const over = m.heat / windowSec / freeRate;
+  return over <= 1 ? amount : (amount * (1 + Math.log(over))) / over;
+}
+
 /** 2페이즈면 공격 쿨타임 -15% */
 export const cooldownMul = (m) => (m.phase2 ? ABYSS_BOSS_RULES.phase2CooldownMul : 1);
 

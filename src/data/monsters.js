@@ -40,17 +40,17 @@ export const MONSTERS = {
     deathBurst: { radius: 1.3, damageMul: 1.2 },
   },
   golem: {
-    id: 'golem', name: '암반 파수꾼 골렘', boss: 'mid', hp: 900, damage: 20, attackIntervalSec: 2.2, speed: 1.5,
+    id: 'golem', name: '암반 파수꾼 골렘', boss: 'mid', hp: 1200, damage: 24, attackIntervalSec: 2.2, speed: 1.5,
     shards: 60, splash: 1.3, bodyRadius: 0.45,
-    skills: { firstSec: 3, everySec: 6, order: ['quake', 'shell'] },
-    quake: { telegraphSec: 0.9, radius: 2.2, damageMul: 0.9, knockback: 0.8, stunSec: 0.5 },
+    skills: { firstSec: 2.5, everySec: 4.7, order: ['quake', 'shell'] },
+    quake: { telegraphSec: 1.2, radius: 2.2, damageMul: 1.8, knockback: 0.8, stunSec: 0.5 },
     shell: { hpRatio: 0.12, breakShards: 30 },
   },
   guardian: {
-    id: 'guardian', name: '심연의 코어 수호자', boss: 'final', hp: 2200, damage: 30, attackIntervalSec: 1.9, speed: 1.7,
+    id: 'guardian', name: '심연의 코어 수호자', boss: 'final', hp: 2200, damage: 33, attackIntervalSec: 1.9, speed: 1.7,
     shards: 150, splash: 0.6, bodyRadius: 0.6,
-    skills: { firstSec: 3, everySec: 6, order: ['sweep', 'reinforce'] },
-    sweep: { telegraphSec: 0.95, angleDeg: 60, range: 5, damageMul: 0.9 },
+    skills: { firstSec: 2.5, everySec: 4.7, order: ['sweep', 'reinforce'] },
+    sweep: { telegraphSec: 1.2, angleDeg: 60, range: 5, damageMul: 1.8 },
     reinforce: { monster: 'mite', count: 2, maxAlive: 4 },
   },
 };

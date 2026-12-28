@@ -68,6 +68,7 @@ describe('경험치와 레벨업', () => {
     expect(eventsOf(s, 'expGain')[0].amount).toBe(Math.round(ABYSS_MONSTERS.oreSlime.exp * depthScale(ABYSS_SCALING.monsterExpPerMeter, y)));
 
     const boss = s._addMonster(ABYSS_BOSSES.caveLord, 14, 46, { boss: true, act: 1, gateY: 50, radius: 0.9, exp: ABYSS_BOSSES.caveLord.exp });
+    boss.hp = 1; // 6J 몰아치기 저항: 보스는 한 방에 쓰러지지 않는다
     s._hitMonster(boss, 99999, 14, 44);
     const events = s.drainEvents();
     expect(events.find((e) => e.type === 'expGain').amount).toBe(ABYSS_BOSSES.caveLord.exp);
@@ -99,6 +100,7 @@ describe('보스 처치와 체크포인트', () => {
     const s = freshState();
     expect(s.map.get(14, 50)).toBe(T.gate);
     const boss = s._addMonster(ABYSS_BOSSES.caveLord, 14, 46, { boss: true, act: 1, gateY: 50, radius: 0.9 });
+    boss.hp = 1; // 6J 몰아치기 저항: 보스는 한 방에 쓰러지지 않는다
     s._hitMonster(boss, 99999, 14, 44);
     expect(s.map.get(14, 50)).toBe(T.empty);
     expect(s.profile).toMatchObject({ bestAct: 1, checkpointAct: 2 });

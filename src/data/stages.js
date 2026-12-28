@@ -63,7 +63,7 @@ export const CORE_HINT = { radius: 4, everySec: 2.5 };
 export const RAIDS = {
   golem: {
     id: 'golem', name: '골렘 토벌전', boss: 'golem', unlockStage: 5, stage: 5, theme: 'rock',
-    arena: 19, ring: { inner: 7.2, outer: 8.9, gaps: 4, gapWidth: 0.42 }, turrets: 2, turretDistance: 3.5, startShards: 200,
+    arena: 19, ring: { inner: 7.2, outer: 8.9, gaps: 4, gapWidth: 0.42 }, turrets: 2, turretDistance: 3.5, startShards: 200, bossHpMul: 3.2,
     phase: { phaseShards: 130, groggyShards: 90, crystalHp: 90 },
     drops: [
       { id: 'golemCore', chance: 1 }, { id: 'golemCore', chance: 0.5 },
@@ -72,7 +72,7 @@ export const RAIDS = {
   },
   guardian: {
     id: 'guardian', name: '수호자 토벌전', boss: 'guardian', unlockStage: 10, stage: 10, theme: 'rock',
-    arena: 19, ring: { inner: 7.2, outer: 8.9, gaps: 4, gapWidth: 0.42 }, turrets: 2, turretDistance: 3.5, startShards: 350,
+    arena: 19, ring: { inner: 7.2, outer: 8.9, gaps: 4, gapWidth: 0.42 }, turrets: 2, turretDistance: 3.5, startShards: 350, bossHpMul: 4.2,
     phase: { phaseShards: 220, groggyShards: 150, crystalHp: 130 },
     drops: [
       { id: 'guardianHeart', chance: 1 }, { id: 'guardianHeart', chance: 0.5 },
@@ -136,17 +136,28 @@ export const STAGE_SCALING = {
 };
 
 /**
- * 고난도 구간 (MVP 5C). from 스테이지를 넘으면 위 직선 배율에 스테이지마다 (1 + 값)을 거듭 곱한다.
- * 1~20스테이지는 바뀌지 않는다. 예: 25스테이지 블록 체력 = 직선 배율 × 1.14^5
+ * 강화 체크포인트 구간 (6J). from 스테이지를 넘으면 to 스테이지까지 직선 배율에 (1 + 값)을 거듭 곱하고, 그 뒤로는 멈춘 값을 유지한다.
+ * 11~20: 보스 두 마리와 준보스에 맞춰 +5 장비가 필요한 벽을 완만하게 세운다
+ */
+export const MID_SCALING = {
+  from: 10, to: 20,
+  blockHpPerStage: 0.03,
+  monsterHpPerStage: 0.06,
+  monsterDamagePerStage: 0.08,
+  turretPerStage: 0.045,
+};
+
+/**
+ * 고난도 구간 (MVP 5C). from 스테이지를 넘으면 위 배율에 스테이지마다 (1 + 값)을 거듭 곱한다.
  * 포탑 체력·공격력은 블록·몬스터 대신 turretPerStage로 키운다
- * (목표: 아티팩트 8종 + 심연 영웅 소환 + 대장간 보스 +8 장비로 25~30스테이지가 도전 목표가 되게)
+ * 6J: 11~20 구간이 올라간 만큼 급커브를 눌렀다 (목표: +8 장비·T2~T3 룬·아티팩트로 25~30스테이지 승률 60~80%)
  */
 export const HARD_SCALING = {
   from: 20,
-  blockHpPerStage: 0.14,
-  monsterHpPerStage: 0.16,
-  monsterDamagePerStage: 0.09,
-  turretPerStage: 0.12,
+  blockHpPerStage: 0.07,
+  monsterHpPerStage: 0.085,
+  monsterDamagePerStage: 0.05,
+  turretPerStage: 0.06,
 };
 
 /**

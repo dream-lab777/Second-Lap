@@ -58,7 +58,7 @@ export const REBIRTH_LEVEL_CAP = 50;
  * healOnLevelUp: 레벨업하면 회복하는 최대 체력 비율
  * growth: 레벨 1을 넘을 때마다 더하는 값 (공격력, 같은 도구로 치는 채굴력, 최대 체력)
  */
-export const ABYSS_LEVEL = { base: 20, power: 1.5, maxLevel: REBIRTH_LEVEL_CAP, growth: { atk: 0.9, mining: 0.7, hp: 7 }, healOnLevelUp: 1 };
+export const ABYSS_LEVEL = { base: 20, power: 1.5, maxLevel: REBIRTH_LEVEL_CAP, growth: { atk: 0.9, mining: 0.7, hp: 7 }, healOnLevelUp: 0.4 };
 
 /**
  * 6H 레벨 구간 해금. 도달한 최고 레벨(bestLevel) 기준이라 환생해도 다시 잠기지 않는다

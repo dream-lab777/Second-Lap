@@ -50,11 +50,14 @@ export const ABYSS_SPAWN = { base: 4, perMeter: 0.04, max: 11, minDistanceFromSt
 /**
  * 6G 보스 공통 규칙 (core/abyss/abyssBosses.js)
  * phase2At: 체력이 이 비율 이하로 처음 내려가면 2페이즈. roarMs: 포효하며 멈춰 있는 시간, phase2CooldownMul: 공격 쿨타임 배율
+ * burstResist (6J): 짧은 시간에 몰린 피해일수록 덜 받는다. 최근 windowSec초 동안 받은 피해(최대 체력 비율/초)가 freeRate를 넘으면
+ *   넘은 만큼은 로그로만 늘어난다. 룬워드·환생으로 화력이 몇 배가 돼도 패턴을 몇 번은 보게 하고, 느린 화력은 손해 보지 않는다
  * nearDist·farDist: 패턴 가중치가 near에서 far로 바뀌는 영웅 거리(칸). firstDelay: 첫 패턴까지 = patternGapMs × 이 값
  */
 export const ABYSS_BOSS_RULES = {
   phase2At: 0.5, roarMs: 600, phase2CooldownMul: 0.85, phase2FirstDelay: 0.3,
   nearDist: 2.5, farDist: 6, firstDelay: 0.6, webLingerMs: 150,
+  burstResist: { windowSec: 2, freeRate: 0.0072 },
 };
 
 /**
@@ -74,7 +77,7 @@ export const ABYSS_BOSS_RULES = {
  */
 export const ABYSS_BOSSES = {
   caveLord: {
-    id: 'caveLord', name: '동굴 군주', act: 1, hp: 1500, damage: 18, speed: 1.4, radius: 0.9, exp: 400, essence: 25,
+    id: 'caveLord', name: '동굴 군주', act: 1, hp: 7500, damage: 21, speed: 1.4, radius: 0.9, exp: 400, essence: 25,
     attackMs: 2200, patternGapMs: 2600,
     patterns: { slam: { near: 3, far: 1 }, leapSlam: { near: 1, far: 3 }, webField: { near: 1.5, far: 2 }, venomFan: { near: 1, far: 3 } },
     slam: { radius: 2.6, damageMul: 1.6, telegraphMs: 900 },
@@ -86,7 +89,7 @@ export const ABYSS_BOSSES = {
     materials: [{ id: 'rockShard', count: 6 }, { id: 'runeStone', count: 1, chance: 0.4 }, { id: 'runeExtractor', count: 1 }],
   },
   crystalQueen: {
-    id: 'crystalQueen', name: '수정 여왕', act: 2, hp: 3600, damage: 26, speed: 1.6, radius: 0.95, exp: 1100, essence: 60,
+    id: 'crystalQueen', name: '수정 여왕', act: 2, hp: 18000, damage: 36, speed: 1.6, radius: 0.95, exp: 1100, essence: 60,
     attackMs: 2200, patternGapMs: 2400,
     patterns: { slam: { near: 3, far: 1 }, crystalCross: { near: 1, far: 3 }, homingShards: { near: 1, far: 3 }, frostRing: { near: 3, far: 1 } },
     slam: { radius: 2.9, damageMul: 1.6, telegraphMs: 900 },
@@ -98,7 +101,7 @@ export const ABYSS_BOSSES = {
     materials: [{ id: 'iceCrystal', count: 6 }, { id: 'runeWind', count: 1, chance: 0.4 }, { id: 'runeIron', count: 1, chance: 0.4 }],
   },
   abyssColossus: {
-    id: 'abyssColossus', name: '심연의 거신', act: 3, hp: 7800, damage: 36, speed: 1.2, radius: 1.1, exp: 2600, essence: 120,
+    id: 'abyssColossus', name: '심연의 거신', act: 3, hp: 39000, damage: 50, speed: 1.2, radius: 1.1, exp: 2600, essence: 120,
     attackMs: 2200, patternGapMs: 2200,
     patterns: { slam: { near: 3, far: 1 }, quakeWave: { near: 1.5, far: 3 }, gravityPull: { near: 3, far: 1.5 }, rockfall: { near: 1, far: 3 } },
     slam: { radius: 3.2, damageMul: 1.7, telegraphMs: 900 },
@@ -126,7 +129,7 @@ export const ABYSS_BOSSES = {
  */
 export const ABYSS_HIDDEN_BOSSES = {
   voidDevourer: {
-    id: 'voidDevourer', name: '공허의 포식자', hp: 2600, damage: 22, speed: 1.5, radius: 1, exp: 900, essence: 70,
+    id: 'voidDevourer', name: '공허의 포식자', hp: 13000, damage: 22, speed: 1.5, radius: 1, exp: 900, essence: 70,
     attackMs: 2200, patternGapMs: 1700,
     patterns: { slam: { near: 3, far: 1 }, volley: { near: 1, far: 3 }, gravityPull: { near: 2, far: 1 }, shadowBlink: { near: 1, far: 3, phase2Only: true } },
     slam: { radius: 2.8, damageMul: 1.5, telegraphMs: 900 },
@@ -135,7 +138,7 @@ export const ABYSS_HIDDEN_BOSSES = {
     shadowBlink: { behind: 1.7, radius: 2.3, damageMul: 1.5, telegraphMs: 650 },
   },
   crystalMirror: {
-    id: 'crystalMirror', name: '수정 거울 군주', hp: 2300, damage: 20, speed: 1.1, radius: 0.95, exp: 900, essence: 70,
+    id: 'crystalMirror', name: '수정 거울 군주', hp: 10500, damage: 20, speed: 1.1, radius: 0.95, exp: 900, essence: 70,
     attackMs: 2200, patternGapMs: 1700,
     patterns: { slam: { near: 3, far: 1 }, barrage: { near: 1.5, far: 3 }, homingShards: { near: 1, far: 2 }, linkBeam: { near: 3, far: 3, phase2Only: true } },
     slam: { radius: 2.5, damageMul: 1.5, telegraphMs: 900 },
@@ -145,7 +148,7 @@ export const ABYSS_HIDDEN_BOSSES = {
     mirrors: { count: 2, hp: 160, everyMs: 12000, shieldMul: 0.4, shotMs: 2400, distance: 4 },
   },
   abyssalSmith: {
-    id: 'abyssalSmith', name: '심연의 대장장이', hp: 3000, damage: 26, speed: 1.3, radius: 1.05, exp: 900, essence: 70,
+    id: 'abyssalSmith', name: '심연의 대장장이', hp: 14000, damage: 23, speed: 1.3, radius: 1.05, exp: 900, essence: 70,
     attackMs: 2200, patternGapMs: 2000,
     patterns: { slam: { near: 3, far: 1 }, charge: { near: 1, far: 3 }, lava: { near: 2, far: 2 } },
     slam: { radius: 2.6, damageMul: 1.5, telegraphMs: 900 },
@@ -160,7 +163,7 @@ export const ABYSS_HIDDEN_BOSS_IDS = Object.keys(ABYSS_HIDDEN_BOSSES);
 
 /** 히든 보스 공통: 환생 배율, 보상 재료 */
 export const ABYSS_HIDDEN_BOSS_RULES = {
-  rebirthMul: 0.25,
+  rebirthMul: 0.4,
   bossMaterial: ['golemCore', 'guardianHeart'],
   fixedMaterials: [{ id: 'runeExtractor', count: 1 }, { id: 'runeAbyss', count: 1, chance: 0.4 }],
 };

@@ -1,7 +1,9 @@
 // 난이도·숙련도 시뮬레이션. 화면 없이 core만 돌린다.
-// 사용법: node scripts/simulate.mjs [판 수=20] [구역=all]
+// 사용법: node scripts/simulate.mjs [판 수=20] [구역=all] [스테이지·대상만, 쉼표로] (구역이 첫 자리여도 된다: simulate.mjs abyss)
 //   구역: all(전부) | ab(3합체 A/B) | raid(보스 토벌전) | base(스테이지·숙련도·장비·합체 통계)
 //         | c5(5C 고난도: 아티팩트·심연 영웅) | mastery(숙련도 성장 속도만) | el(6B 5속성 무기 세트 비교)
+//         | target(6J 권장 목표: 스테이지별 장비·룬·회피, 준보스 포함, 보스 패턴 피해 통계)
+//         | abyss(6J 심연 보스 벤치마크: 스펙별 처치 시간·패턴 노출·생존, 룬워드 T1/T3)
 // 결과는 PROJECT_CONTEXT.md의 "난이도 시뮬레이션"에 옮겨 적는다
 import { GameState } from '../src/core/GameState.js';
 import { MasteryTracker } from '../src/core/MasteryTracker.js';
@@ -11,14 +13,20 @@ import { buildAbyssHero } from '../src/core/abyssHero.js';
 import { defaultAbyss, cleanAbyss } from '../src/core/abyss/abyssProfile.js';
 import { rollAbyssEquipment } from '../src/core/abyss/abyssEquipment.js';
 import { createRng } from '../src/core/rng.js';
+import { inCast } from '../src/core/bossSkills.js';
+import { benchAbyss } from './simulateAbyss.mjs';
 import { RAIDS } from '../src/data/stages.js';
 import { MASTERY } from '../src/data/mastery.js';
 import { cleanForge, buildEquipment } from '../src/core/forgeLogic.js';
 import { weaponRecipeId } from '../src/data/forge.js';
 import { ELEMENTS } from '../src/data/elements.js';
 
-const RUNS = Number(process.argv[2]) || 20;
-const PART = process.argv[3] ?? 'all';
+const argv = process.argv.slice(2);
+if (argv[0] && !Number(argv[0])) argv.unshift('20');
+const RUNS = Number(argv[0]) || 20;
+const PART = argv[1] ?? 'all';
+const ONLY = argv[2]?.split(',') ?? null; // 여러 프로세스로 나눠 돌릴 때 쓴다
+const picked = (id) => !ONLY || ONLY.includes(String(id));
 const runs = (part) => PART === 'all' || PART === part;
 const LIMIT_MS = 15 * 60 * 1000; // 15분 안에 못 끝내면 패배로 센다
 
@@ -57,6 +65,10 @@ const AB = {
   },
 };
 
+/** 6J 권장 목표 플레이: 3합체·집결·유물에 더해 예고를 보고 피한다 / 피하지 않는다 */
+const SKILLED = { ...AB.eagerMerge, name: '회피', dodge: true };
+const CARELESS = { ...AB.eagerMerge, name: '회피 안 함' };
+
 /** 플레이 방식. every ms마다 불린다 */
 const STRATEGIES = {
   // 1.5초마다 소환할 수 있으면 소환, 유물이 나오면 첫 번째
@@ -81,8 +93,62 @@ const STRATEGIES = {
   },
 };
 
+/**
+ * 6J 예고 회피: 예고가 뜨고 DODGE_REACT_MS 뒤, 범위 안에 소인이 있으면 범위 밖 가장 가까운 열린 칸에 집결 핑을 찍는다.
+ * 예고가 끝나면 핑을 푼다 (다음 판단에서 원래 집결로 돌아간다)
+ */
+const DODGE_REACT_MS = 300;
+function dodgeCasts(s, memo) {
+  const boss = s.monsters.find((m) => m.alive && m.cast);
+  if (!boss) {
+    if (memo.cast) s.applyCommand(clearRally());
+    memo.cast = null;
+    return;
+  }
+  const { cast } = boss;
+  if (memo.cast === cast || (cast.sec - cast.left) * 1000 < DODGE_REACT_MS) return;
+  const inside = s.units.filter((u) => u.alive && inCast(cast, u));
+  if (inside.length < s.units.length * 0.2) return; // 몇 명뿐이면 떼 전체를 물리지 않는다
+  memo.cast = cast;
+  const cx = inside.reduce((n, u) => n + u.x, 0) / inside.length;
+  const cy = inside.reduce((n, u) => n + u.y, 0) / inside.length;
+  const wide = { ...cast, radius: (cast.radius ?? 0) + 0.6, range: (cast.range ?? 0) + 0.6, halfRad: (cast.halfRad ?? 0) + 0.15 };
+  let best = null;
+  let bestD = Infinity;
+  for (let y = Math.round(cy) - 6; y <= Math.round(cy) + 6; y++) {
+    for (let x = Math.round(cx) - 6; x <= Math.round(cx) + 6; x++) {
+      const d = Math.hypot(x - cx, y - cy);
+      if (d < bestD && s.grid.isOpen(x, y) && !inCast(wide, { x, y })) {
+        best = { x, y };
+        bestD = d;
+      }
+    }
+  }
+  if (best) s.applyCommand(rallyAt(best.x, best.y));
+}
+
+/** 6J 보스 피해 통계: 피해량으로 패턴(강타·레이저)과 평타를 가른다. stats: { casts, patternHits, patternDamage, normalDamage, otherDamage } */
+function watchDamage(state, stats) {
+  const hurt = state._damageUnit;
+  state._damageUnit = function watched(unit, amount, source = null) {
+    if (unit.alive) {
+      const def = source?.def?.boss ? source.def : null;
+      const mul = def?.quake?.damageMul ?? def?.sweep?.damageMul;
+      if (def && Math.abs(amount - source.damage * mul) < 1e-6) {
+        stats.patternHits++;
+        stats.patternDamage += amount;
+      } else if (def) stats.normalDamage += amount;
+      else stats.otherDamage += amount;
+    }
+    return hurt.call(this, unit, amount, source);
+  };
+}
+
 function play(stageNumber, seed, strategy, mastery = {}, equipment = undefined, raid = null, onEvent = null, extra = {}) {
-  const state = new GameState({ stageNumber, seed, mastery, equipment, raid, ...extra });
+  const { stats, ...options } = extra;
+  const state = new GameState({ stageNumber, seed, mastery, equipment, raid, ...options });
+  if (stats) watchDamage(state, stats);
+  const dodge = {};
   let wait = 0;
   while (!state.isOver && state.elapsedMs < LIMIT_MS) {
     if (state.relicOffer) {
@@ -91,12 +157,14 @@ function play(stageNumber, seed, strategy, mastery = {}, equipment = undefined, 
       state.applyCommand(chooseRelic(best.id));
     }
     wait -= 50;
-    if (wait <= 0) {
+    if (wait <= 0 && !dodge.cast) { // 대피 핑을 찍은 동안은 원래 집결로 덮어쓰지 않는다
       strategy.act(state);
       wait = strategy.every;
     }
+    if (strategy.dodge) dodgeCasts(state, dodge);
     state.tick();
     const events = state.drainEvents();
+    if (stats) for (const e of events) if (e.type === 'bossCast') stats.casts++;
     if (onEvent) events.forEach(onEvent);
   }
   return state;
@@ -114,7 +182,7 @@ console.log(`판 수: 조건마다 ${RUNS}판, 제한 ${LIMIT_MS / 60000}분\n`)
 if (runs('ab')) {
   console.log('## 3합체 A/B (숙련도 5, 장비 없음, 소환·유물 + 포탑 집결)');
   console.log('스테이지 | 조건 | 승률 | 평균 클리어 시간 | 끝날 때 소인 수(평균) | 끝날 때 머릿수 | 판당 합체');
-  for (const stageNumber of [5, 10, 20]) {
+  for (const stageNumber of [5, 10, 20].filter(picked)) {
     for (const strategy of Object.values(AB)) {
       let wins = 0;
       let time = 0;
@@ -140,15 +208,15 @@ if (runs('ab')) {
 /** 병종별 무기 주재료. 병종 성격에 맞춘다 */
 const REGION_OF = { pickaxe: 'rockShard', sword: 'ancientGear', mage: 'obsidian', hammer: 'obsidian' };
 const CHARM_OF = { pickaxe: 'charmQuarry', sword: 'charmBulwark', mage: 'charmEmber', hammer: 'charmShatter' };
-function gearSet({ byproduct, level, runes = [], charmLevel = null }) {
+function gearSet({ byproduct, level, runes = [], charmLevel = null, rarity = 1, runeTier = 1, runeLevel = 1 }) {
   const items = [];
   const equipped = {};
   for (const [i, id] of Object.keys(MASTERY).entries()) {
     const weaponId = i * 2 + 1;
-    items.push({ id: weaponId, recipe: weaponRecipeId(id, REGION_OF[id], byproduct), level, sockets: runes.length ? runes : [null] });
+    items.push({ id: weaponId, recipe: weaponRecipeId(id, REGION_OF[id], byproduct), rarity, level, sockets: runes.length ? runes.map((r) => ({ id: r, tier: runeTier, level: runeLevel })) : [null] });
     equipped[id] = { weapon: weaponId, charm: null };
     if (charmLevel !== null) {
-      items.push({ id: weaponId + 1, recipe: CHARM_OF[id], level: charmLevel });
+      items.push({ id: weaponId + 1, recipe: CHARM_OF[id], rarity, level: charmLevel });
       equipped[id].charm = weaponId + 1;
     }
   }
@@ -161,9 +229,20 @@ const GEAR = [
   ['보스 +8 (수호자) + 룬 3개 + 부적 +8', gearSet({ byproduct: 'guardianHeart', level: 8, runes: ['runeAbyss', 'runeFlame', 'runeStone'], charmLevel: 8 })],
 ];
 
+/** 6J 드롭 장비 단계: 희귀도·강화·룬 등급이 함께 오른다 (룬은 흔한 돌·불꽃·심연) */
+const DROP_RUNES = ['runeStone', 'runeFlame', 'runeAbyss'];
+const DROP_GEAR = {
+  none: ['무장비', undefined],
+  g0: ['+0 일반 · 룬 T1 1개', gearSet({ byproduct: 'miteJaw', level: 0, runes: DROP_RUNES.slice(0, 1) })],
+  g5: ['+5 고급 · 룬 T1 2개 · 부적 +5', gearSet({ byproduct: 'miteJaw', level: 5, charmLevel: 5, rarity: 2, runes: DROP_RUNES.slice(0, 2), runeLevel: 2 })],
+  g5t3: ['+5 고급 · 룬 T3 2개 · 부적 +5', gearSet({ byproduct: 'miteJaw', level: 5, charmLevel: 5, rarity: 2, runes: DROP_RUNES.slice(0, 2), runeTier: 3, runeLevel: 5 })],
+  g8t1: ['+8 에픽 · 룬 T1 3개 · 부적 +8', gearSet({ byproduct: 'guardianHeart', level: 8, charmLevel: 8, rarity: 3, runes: DROP_RUNES, runeLevel: 2 })],
+  g8: ['+8 에픽 · 룬 T3 3개 · 부적 +8', gearSet({ byproduct: 'guardianHeart', level: 8, charmLevel: 8, rarity: 3, runes: DROP_RUNES, runeTier: 3, runeLevel: 5 })],
+};
+
 if (runs('base')) {
 console.log('\n## 스테이지별 승률 (숙련도 0 / 5 / 10)');
-for (const stageNumber of [1, 5, 10, 20]) {
+for (const stageNumber of [1, 5, 10, 20].filter(picked)) {
   for (const strategy of Object.values(STRATEGIES)) {
     const cells = [0, 5, 10].map((level) => {
       let wins = 0;
@@ -186,7 +265,7 @@ for (const stageNumber of [1, 5, 10, 20]) {
 
 }
 
-if (runs('base') || runs('mastery')) {
+if ((runs('base') || runs('mastery')) && picked('mastery')) {
 // 2) 숙련도 성장 속도: 1~10스테이지를 고르게 돌며 판당 평균 점수
 console.log('\n## 숙련도 성장 속도 (숙련도 0, 소환·유물 + 포탑 집결, 스테이지 1~10 평균)');
 const totals = Object.fromEntries(Object.keys(MASTERY).map((id) => [id, 0]));
@@ -212,7 +291,7 @@ console.log(Object.entries(loot).map(([id, n]) => `${id} ${(n / games).toFixed(2
 if (runs('base')) {
 // 3) 대장간 장비 시나리오: 병종마다 무기(+부적)를 끼우고 10·20스테이지 승률 비교
 console.log('\n## 대장간 장비 시나리오 (소환·유물 + 포탑 집결, 숙련도 0 / 5)');
-for (const stageNumber of [10, 20]) {
+for (const stageNumber of [10, 20].filter(picked)) {
   for (const [name, equipment] of GEAR) {
     const cells = [0, 5].map((level) => {
       let wins = 0;
@@ -232,7 +311,7 @@ for (const stageNumber of [10, 20]) {
 
 // 4) 합체·특수 능력 통계: 합체 전략에서 판당 합체 횟수와 등급 분포
 console.log('\n## 합체 통계 (소환·유물 + 포탑 집결 + 30명부터 일괄 합체, 숙련도 5)');
-for (const stageNumber of [1, 5, 10, 20]) {
+for (const stageNumber of [1, 5, 10, 20].filter(picked)) {
   let merges = 0;
   let turrets = 0;
   let turretKills = 0;
@@ -263,7 +342,7 @@ for (const stageNumber of [1, 5, 10, 20]) {
 // 5) 보스 토벌전 승률
 if (runs('raid')) {
 console.log('\n## 보스 토벌전 (숙련도 0 / 5 / 10)');
-for (const raid of Object.values(RAIDS)) {
+for (const raid of Object.values(RAIDS).filter((x) => picked(x.id))) {
   for (const strategy of [AB.noMerge, AB.eagerMerge]) {
     for (const [name, equipment] of [GEAR[0], GEAR[1]]) {
       const cells = [0, 5, 10].map((level) => {
@@ -321,7 +400,7 @@ if (runs('c5')) {
   ];
   console.log(`\n## 5C 고난도 (숙련도 10, 소환·유물 + 포탑 집결) · 심연 영웅 체급 ×${hero.power} (전투력 ${hero.heroPower})`);
   console.log('스테이지 | 조건 | 승률 | 평균 클리어 시간');
-  for (const stageNumber of [20, 25, 30]) {
+  for (const stageNumber of [20, 25, 30].filter(picked)) {
     for (const [name, equipment, extra, strategy] of C5) {
       let wins = 0;
       let time = 0;
@@ -373,3 +452,51 @@ if (runs('el')) {
     console.log(`${name} | ${cells.join(' | ')}`);
   }
 }
+
+// 8) MVP 6J 권장 목표. 숙련도는 그 스테이지에 처음 닿을 때쯤 값, 6스테이지부터는 토벌전을 깬 것으로 보고 준보스 포함
+if (runs('target')) {
+  const allPets = artifactBonus(Object.fromEntries(PET_IDS.map((id) => [id, { count: 1 }])));
+  const ALL = ['none', 'g0', 'g5', 'g5t3', 'g8t1', 'g8'];
+  // [대상, 숙련도, 볼 장비들, { 장비: 목표 승률 }, 아티팩트]
+  const TARGETS = [
+    [1, 0, ['none', 'g0'], { none: '75~90' }], [2, 0, ['none', 'g0'], { none: '75~90' }], [3, 0, ['none', 'g0'], { none: '75~90' }],
+    [4, 0, ['none', 'g0'], { none: '75~90' }], [5, 0, ['none', 'g0'], { none: '75~90' }],
+    [10, 3, ['none', 'g0', 'g5'], { none: '35~55', g5: '75~85' }],
+    [15, 4, ['none', 'g0', 'g5'], {}],
+    [20, 5, ALL, { g5: '50~70' }],
+    [25, 7, ['g5', 'g8t1', 'g8'], { g8: '60~80' }, true],
+    [30, 8, ['g5', 'g8t1', 'g8'], { g8: '60~80' }, true],
+    ['golem', 3, ['none', 'g5'], { g5: '50~75' }], ['guardian', 4, ['none', 'g5'], { g5: '50~75' }],
+  ];
+  console.log('\n## 6J 권장 목표 (3합체 적극 + 집결 + 유물)');
+  console.log('대상 | 숙련도 | 장비 | 목표 | 회피 승률 (시간) | 회피 안 함 (시간) | 패턴/판 | 패턴 맞은 횟수 회피:안함 | 보스 피해 중 패턴 비중 회피:안함');
+  for (const [target, level, gears, goals, artifacts] of TARGETS.filter(([t]) => picked(t))) {
+    const raid = RAIDS[target] ?? null;
+    const stage = raid ? raid.stage : target;
+    for (const g of gears) {
+      const [name, equipment] = DROP_GEAR[g];
+      const cells = [SKILLED, CARELESS].map((strategy) => {
+        const stats = { casts: 0, patternHits: 0, patternDamage: 0, normalDamage: 0, otherDamage: 0 };
+        const extra = { stats, raids: stage >= 6 ? { golem: 1, guardian: 1 } : null };
+        if (artifacts) extra.artifacts = allPets;
+        let wins = 0;
+        let time = 0;
+        for (let seed = 1; seed <= RUNS; seed++) {
+          const s = play(stage, seed * 7919 + stage, strategy, masteryAt(level), equipment, raid?.id ?? null, null, extra);
+          if (s.result === 'clear') {
+            wins++;
+            time += s.elapsedMs;
+          }
+        }
+        return { text: `${Math.round((wins / RUNS) * 100)}% (${wins ? sec(time / wins) : '-'})`, stats };
+      });
+      const [a, b] = cells.map((c) => c.stats);
+      const share = (x) => `${Math.round((x.patternDamage / Math.max(1, x.patternDamage + x.normalDamage)) * 100)}%`;
+      console.log(`${raid?.name ?? target} | ${level} | ${name}${artifacts ? ' · 아티팩트 8종' : ''} | ${goals[g] ?? '-'} | ${cells[0].text} | ${cells[1].text} | `
+        + `${(a.casts / RUNS).toFixed(1)} | ${(a.patternHits / RUNS).toFixed(1)}:${(b.patternHits / RUNS).toFixed(1)} | ${share(a)}:${share(b)}`);
+    }
+  }
+}
+
+// 9) MVP 6J 심연 보스 벤치마크
+if (runs('abyss')) benchAbyss(RUNS, picked);

@@ -32,7 +32,7 @@ export const ABYSS_EQUIP_RULES = {
   statPerMeter: 0.012,
   dismantlePerMeter: 0.01,
   bagMax: 40,
-  damageReductionCap: 0.5,
+  damageReductionCap: 0.4,
 };
 
 /**

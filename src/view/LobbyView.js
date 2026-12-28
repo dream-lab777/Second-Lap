@@ -654,7 +654,7 @@ export class LobbyView {
     const open = unlockedRaids(progress);
     const raids = Object.values(RAIDS).map((r) => card(spriteIcon('boss', r.boss, 'big'), MONSTERS[r.boss].name, open.includes(r.id),
       open.includes(r.id) ? `원정 보스 · ${r.name}` : `원정 ${r.unlockStage}스테이지에서 만납니다`));
-    return pane({ key: 'codex-monster', cls: 'full', body: `<h3>원정 몬스터</h3><ul class="codex">${mobs.join('')}</ul><h3>심연 몬스터</h3><ul class="codex">${list.join('')}</ul><h3>보스</h3><ul class="codex">${[...raids, ...acts].join('')}</ul>` });
+    return pane({ key: 'codex-monster', cls: 'full', body: `<h3>원정 몬스터</h3><ul class="codex">${mobs.join('')}</ul><h3>심연 몬스터</h3><ul class="codex">${list.join('')}</ul><h3>보스</h3><p class="muted">심연 보스는 짧은 시간에 몰린 피해를 덜 받습니다. 예고를 피하며 꾸준히 때리세요.</p><ul class="codex">${[...raids, ...acts].join('')}</ul>` });
   }
 
   // ── 심연 탐사 거점 (MVP 5A) ─────────────────────────────

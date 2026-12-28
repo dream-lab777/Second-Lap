@@ -11,6 +11,14 @@
 
 ---
 
+## 2026-12-28 MVP 6J단계 완료 (난이도 전면 재조정 · 심연 벤치마크)
+- 작성 / 받는 쪽: Claude(클라우드 세션) / Claude(집 PC), Gemini
+- 내용:
+  - 전후 비교표는 PROJECT_CONTEXT의 "6J" 표들, 요약은 GDD 14장 6J
+  - 수치를 바꾸면 `node scripts/simulate.mjs 40 target 20`, `node scripts/simulate.mjs 20 abyss`로 다시 잰다
+  - 검토 요청: 심연 보스 "몰아치기 저항"이 룬워드 성장의 재미를 깎지 않는지, 원정에서 회피가 승률에 더 크게 작용해야 하는지
+- 상태: 요청
+
 ## 2026-12-28 MVP 6I단계 완료 (원정 전용 몬스터 · 준보스 · 양방향 드롭)
 - 작성 / 받는 쪽: Claude(클라우드 세션) / Claude(집 PC), Gemini
 - 내용:
