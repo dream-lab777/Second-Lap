@@ -4,7 +4,7 @@ import { defaultAbyss, cleanAbyss, applyAbyssHubCommand, addGem, swapAbyssSocket
 import { swapSockets } from '../../../src/core/abyss/abyssSkillEngine.js';
 import { AbyssState } from '../../../src/core/abyss/AbyssState.js';
 import { TILE_CODES as T } from '../../../src/core/abyss/AbyssMap.js';
-import { moveHero, aimHero, holdAttack, socketInRun, unsocketInRun, swapSocketsInRun, levelGemInRun } from '../../../src/core/abyss/abyssCommands.js';
+import { moveHero, aimHero, holdAttack, socketInRun, unsocketInRun, swapSocketsInRun, mergeGemInRun } from '../../../src/core/abyss/abyssCommands.js';
 import { ABYSS_GEMS } from '../../../src/data/abyssSkills.js';
 import { ABYSS_CONTROL } from '../../../src/data/abyssBalance.js';
 
@@ -177,7 +177,7 @@ describe('채굴 타겟 (6B): 즉시 전환 · ±10° 경계 떨림 방지 · �
 const activeIds = Object.keys(ABYSS_GEMS).filter((id) => ABYSS_GEMS[id].kind === 'active');
 const supportIds = Object.keys(ABYSS_GEMS).filter((id) => ABYSS_GEMS[id].kind !== 'active');
 const boardProfile = () => {
-  const p = cleanAbyss(defaultAbyss());
+  const p = cleanAbyss({ ...defaultAbyss(), bestLevel: 15 }); // 6H: 6소켓이 모두 열린 상태
   p.gems = [];
   p.skillBoard.sockets = Array(6).fill(null);
   const a1 = addGem(p, activeIds[0]);
@@ -218,7 +218,7 @@ describe('6소켓 보드: 맞바꾸기(SWAP_ABYSS_SOCKETS)', () => {
     expect(ok.profile.skillBoard.sockets).not.toContain(s1);
   });
 
-  it('탐사 중에도 끼우기·맞바꾸기·빼기·젬 레벨업이 되고 Q/E 스킬이 다시 계산된다', () => {
+  it('탐사 중에도 끼우기·맞바꾸기·빼기·젬 합성이 되고 Q/E 스킬이 다시 계산된다', () => {
     const { p, a1, a2, s1 } = boardProfile();
     p.essence = 1000;
     const s = new AbyssState({ profile: p, seed: 3 });
@@ -230,9 +230,11 @@ describe('6소켓 보드: 맞바꾸기(SWAP_ABYSS_SOCKETS)', () => {
     expect(s.links.e).toBeNull();
     expect(s.applyCommand(socketInRun(4, a1)).ok).toBe(true);
     expect(s.links.e.active.uid).toBe(a1);
-    const before = s.profile.gems.find((g) => g.uid === s1).level;
-    expect(s.applyCommand(levelGemInRun(s1)).ok).toBe(true);
-    expect(s.profile.gems.find((g) => g.uid === s1).level).toBe(before + 1);
-    expect(s.profile.essence).toBeLessThan(1000);
+    const { id } = s.profile.gems.find((g) => g.uid === s1);
+    expect(s.applyCommand(mergeGemInRun(id, 1)).ok).toBe(false); // 소켓에 낀 젬은 재료가 아니다
+    for (let i = 0; i < 3; i++) addGem(s.profile, id);
+    expect(s.applyCommand(mergeGemInRun(id, 1)).ok).toBe(true);
+    expect(s.profile.gems.filter((g) => g.id === id).map((g) => g.tier).sort()).toEqual([1, 2]);
+    expect(s.profile.essence).toBe(1000);
   });
 });

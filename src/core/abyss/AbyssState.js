@@ -4,6 +4,7 @@ import { TICK_MS } from '../../data/balance.js';
 import {
   ABYSS_MAP, ABYSS_HERO, ABYSS_COMBAT, ABYSS_SCALING, ABYSS_DROPS, ABYSS_TILES,
   ABYSS_INTERACT, ABYSS_CHESTS, ABYSS_MERCHANT, ABYSS_PORTAL, ABYSS_PATHING, ABYSS_EQUIP_DROPS, ABYSS_CONTROL,
+  ABYSS_GEM_TIERS, ABYSS_LEVEL, ABYSS_PERK_LEVELS,
 } from '../../data/abyssBalance.js';
 import { ABYSS_CLASSES } from '../../data/abyssClasses.js';
 import {
@@ -23,8 +24,10 @@ import {
 } from './abyssSkillActions.js';
 import {
   heroStats, addExp, actOfDepth, actInfo, actStartDepth, recordDepth, recordActCleared, refreshUnlockedClasses,
-  applyAbyssHubCommand, allocateStat, addGem, chestNpcRateMul, portalRateMul, AbyssHubCommandType,
+  applyAbyssHubCommand, addGem, useGems, milestonesBetween, chestNpcRateMul, portalRateMul, AbyssHubCommandType,
 } from './abyssProfile.js';
+import { GEM_GROWTH } from '../../data/growth.js';
+import { RUNES } from '../../data/runes.js';
 import { rollAbyssEquipment, addEquipment, dismantleValue, rollTier, equipmentName } from './abyssEquipment.js';
 import { AbyssCommandType } from './abyssCommands.js';
 import { calculateCaptureChance } from './abyssProfile.js';
@@ -89,7 +92,12 @@ export class AbyssState {
     this.boss = null;
     this.outcome = null; // 'returned' | 'dead'
     // equipment: 이번 판에 얻은 장비 uid (얻는 순간 영구 가방에 들어가 죽어도 지킨다)
-    this.loot = { materials: {}, essence: 0, gems: [], equipment: [] };
+    // gems: [{ id, tier }], runes: 원정 룬 [{ id, tier }], gear: 원정 장비 (둘 다 죽어도 지킨다, 6H)
+    this.loot = { materials: {}, essence: 0, gems: [], equipment: [], runes: [], gear: [] };
+    this.gemUse = {}; // 6H 아직 젬에 넣지 않은 사용 경험치 { uid: 양 } (틱마다 한 번에 넣는다)
+    this.wardMs = 0; // 6H [암반 가호] 다음 보호막까지
+    this.reviveUsed = false; // 6H [불굴]
+
     this.runStats = { kills: 0, blocks: 0, maxDepth: Math.floor(sy), levels: 0, chests: 0, hiddenBossKills: 0 };
     // 5C: 이번 판에 잡은 펫 [{ id, first, level, levelUp }]과 얻은 소환권 수 (둘 다 바로 영구 기록에 들어가 죽어도 지킨다)
     this.captures = [];
@@ -167,6 +175,11 @@ export class AbyssState {
     return Math.max(0, Math.floor(this.hero.y));
   }
 
+  /** 대시 재사용 대기 (6H 회차 특성 [질풍 발놀림] 반영) */
+  get dashCooldownMs() {
+    return ABYSS_HERO.dash.cooldownMs * (this.stats.dashCooldownMul ?? 1);
+  }
+
   /** 상점에서 쓸 수 있는 정수 = 이번 판 정수 + 보유 정수 */
   get availableEssence() {
     return Math.max(0, this.loot.essence) + Math.max(0, this.profile.essence);
@@ -218,13 +231,6 @@ export class AbyssState {
         this.outcome = 'returned';
         this.events.push({ type: 'runEnd', outcome: 'returned' });
         return { ok: true };
-      case AbyssCommandType.ALLOCATE: {
-        const r = applyAbyssHubCommand(this.profile, allocateStat(cmd.stat, cmd.amount));
-        if (!r.ok) return r;
-        this.profile = r.profile;
-        this._refreshStats();
-        return { ok: true };
-      }
       case AbyssCommandType.EQUIP_ABYSS_ITEM:
       case AbyssCommandType.UNEQUIP_ABYSS_ITEM:
       case AbyssCommandType.DISMANTLE_ABYSS_ITEM:
@@ -234,7 +240,8 @@ export class AbyssState {
       case AbyssCommandType.SOCKET:
       case AbyssCommandType.UNSOCKET:
       case AbyssCommandType.SWAP_ABYSS_SOCKETS:
-      case AbyssCommandType.LEVEL_GEM: {
+      case AbyssCommandType.MERGE_GEM:
+      case AbyssCommandType.CHOOSE_PERK: {
         const r = applyAbyssHubCommand(this.profile, { ...cmd, type: AbyssHubCommandType[cmd.type] });
         if (!r.ok) return r;
         this.profile = r.profile;
@@ -242,7 +249,8 @@ export class AbyssState {
         if (cmd.type === AbyssCommandType.EQUIP_ABYSS_PET || cmd.type === AbyssCommandType.UNEQUIP_ABYSS_PET) {
           this.map.updateVision(this.hero.x, this.hero.y, this.stats.vision);
         }
-        return { ok: true, gained: r.gained, locked: r.locked };
+        this._announceRunewords(r.discovered);
+        return { ok: true, gained: r.gained, locked: r.locked, gem: r.gem, perk: r.perk, discovered: r.discovered };
       }
       case AbyssCommandType.INTERACT:
         return this._interact();
@@ -319,6 +327,8 @@ export class AbyssState {
     this._runPending();
     stepHazards(this);
     stepFields(this);
+    this._stepWard();
+    this._flushGemUse();
     if (h.hp <= 0 && !this.outcome) {
       this.outcome = 'dead';
       this.events.push({ type: 'heroDied', x: h.x, y: h.y });
@@ -365,7 +375,7 @@ export class AbyssState {
         h.dashVx = dx * v;
         h.dashVy = dy * v;
         h.dashMs = D.durationMs;
-        h.dashCdMs = D.cooldownMs;
+        h.dashCdMs = this.dashCooldownMs;
         h.invulnMs = Math.max(h.invulnMs, D.invulnMs);
         this.events.push({ type: 'dash', x: h.x, y: h.y, dx, dy });
       }
@@ -594,7 +604,10 @@ export class AbyssState {
       for (let y = cy - basic.blockRadius; y <= cy + basic.blockRadius; y++) {
         for (let x = cx - basic.blockRadius; x <= cx + basic.blockRadius; x++) this._hitTile(x, y, mine, null, element);
       }
-      if (!target) this._elementTileProc(cx, cy, element);
+      if (!target) {
+        this._mineSplash(cx, cy, mine, element, basic.blockRadius + 1);
+        this._elementTileProc(cx, cy, element);
+      }
       this.events.push({ type: 'quake', x: cx, y: cy, radius: basic.blockRadius + 0.5, element });
       return;
     }
@@ -609,8 +622,18 @@ export class AbyssState {
       }
     } else {
       this._hitTile(tile.x, tile.y, mine, null, element);
+      this._mineSplash(tile.x, tile.y, mine, element);
       this._elementTileProc(tile.x, tile.y, element);
     }
+  }
+
+  /** 6H 회차 특성 [갱도 확장]: 기본 채굴이 파는 방향의 양옆 칸(reach칸 옆)에도 일부 피해 */
+  _mineSplash(x, y, mine, element, reach = 1) {
+    const ratio = this.stats.mineSplash;
+    if (!ratio) return;
+    const h = this.hero;
+    const side = Math.abs(x - h.x) >= Math.abs(y - h.y) ? [0, reach] : [reach, 0];
+    for (const k of [1, -1]) this._hitTile(x + side[0] * k, y + side[1] * k, mine * ratio, null, element);
   }
 
   // ── 피해와 보상 ───────────────────────────────────────
@@ -621,8 +644,10 @@ export class AbyssState {
     this.events.push({ type: 'expGain', amount: value, x, y });
     if (levels > 0) {
       this.runStats.levels += levels;
-      this.events.push({ type: 'levelUp', level: this.profile.level, points: this.profile.statPoints });
-      this.hero.hp = this.hero.maxHp; // 레벨업하면 체력이 가득 찬다
+      this._refreshStats(); // 6H 레벨 기초 체급이 저절로 오른다
+      const { level } = this.profile;
+      this.events.push({ type: 'levelUp', level, perkReady: ABYSS_PERK_LEVELS.some((lv) => lv <= level && lv > level - levels), milestones: milestonesBetween(level - levels, level) });
+      this.hero.hp = Math.min(this.hero.maxHp, Math.round(this.hero.hp + this.hero.maxHp * ABYSS_LEVEL.healOnLevelUp));
     }
   }
 
@@ -641,6 +666,7 @@ export class AbyssState {
     this.events.push({ type: r.broken ? 'tileBroken' : 'tileHit', x, y, code: r.code, amount, skill: !!src });
     if (!r.broken) return r;
     const def = tileDef(r.code);
+    this._useSocketed('block');
     this.runStats.blocks += 1;
     this.profile.classProgress.blocks += 1;
     this._gainExp(def.exp * depthScale(ABYSS_SCALING.monsterExpPerMeter, y), x, y);
@@ -659,9 +685,10 @@ export class AbyssState {
     const rng = this.rng;
     const rare = this.stats.rareDropMul ?? 1; // 5C 심연 망령 동행
     const loot = this.stats.lootMul ?? 1; // 5C 광석 슬라임 자석 회수
+    const gem = this.stats.veinDropMul ?? 1; // 6H [보물 사냥꾼]
     if (y >= ABYSS_DROPS.rareFromDepth && rng() < ABYSS_DROPS.rareVeinChance * rare) this._dropGem(pick(RARE_SUPPORT_IDS, rng), x, y);
-    else if (rng() < D.supportGem) this._dropGem(pick(COMMON_SUPPORT_IDS, rng), x, y);
-    if (rng() < D.activeGem) this._dropGem(pick(ACTIVE_GEM_IDS, rng), x, y);
+    else if (rng() < D.supportGem * gem) this._dropGem(pick(COMMON_SUPPORT_IDS, rng), x, y);
+    if (rng() < D.activeGem * gem) this._dropGem(pick(ACTIVE_GEM_IDS, rng), x, y);
     if (rng() < D.material * loot) this._dropMaterial(actInfo(actOfDepth(y)).material, 1, x, y);
     if (rng() < D.essence.chance * loot) this._dropEssence(D.essence.amount, x, y);
     const E = ABYSS_EQUIP_DROPS.vein;
@@ -679,7 +706,7 @@ export class AbyssState {
 
   /** 6A: 목록 중 가진 수(영구 + 이번 판)가 가장 적은 젬을 고른다 (같으면 무작위). 확장팩 젬이 고르게 모이도록 */
   _pickFair(list) {
-    const owned = (id) => this.profile.gems.filter((g) => g.id === id).length + this.loot.gems.filter((g) => g === id).length;
+    const owned = (id) => this.profile.gems.filter((g) => g.id === id).length + this.loot.gems.filter((g) => g.id === id).length;
     const counts = list.map(owned);
     const min = Math.min(...counts);
     return pick(list.filter((_, i) => counts[i] === min), this.rng);
@@ -692,12 +719,31 @@ export class AbyssState {
     this.events.push({ type: 'summonCharge', added, total: this.profile.expeditionSummonCharges, from, x, y });
   }
 
-  _dropGem(id, x, y) {
-    this.loot.gems.push(id);
-    this.events.push({ type: 'loot', kind: 'gem', id, x, y });
+  /** 젬·보조 룬 드롭. 등급은 깊이로 굴리고, bonus(보스·심연 상자)는 한 단계 깊은 확률을 쓴다 (6H) */
+  _dropGem(id, x, y, bonus = 0) {
+    const tier = this._rollGemTier(this.rng, y, bonus);
+    this.loot.gems.push({ id, tier });
+    this.events.push({ type: 'loot', kind: 'gem', id, tier, x, y });
+  }
+
+  _rollGemTier(rng, depth, bonus = 0) {
+    const d = this.dimension?.depth ?? depth;
+    const row = ABYSS_GEM_TIERS.filter((r) => d >= r.from).length - 1 + bonus;
+    return pickWeighted(ABYSS_GEM_TIERS[Math.min(ABYSS_GEM_TIERS.length - 1, Math.max(0, row))].chances, rng) + 1;
+  }
+
+  /** 원정 룬 (6H: 재료가 아니라 등급을 가진 룬으로 원정 가방에 들어간다. 죽어도 지킨다) */
+  _dropRune(id, x, y, bonus = 0) {
+    const tier = this._rollGemTier(this.rng, y, bonus);
+    this.loot.runes.push({ id, tier });
+    this.events.push({ type: 'loot', kind: 'rune', id, tier, x, y });
   }
 
   _dropMaterial(id, count, x, y) {
+    if (RUNES[id]) {
+      for (let i = 0; i < count; i++) this._dropRune(id, x, y, 1);
+      return;
+    }
     this.loot.materials[id] = (this.loot.materials[id] || 0) + count;
     this.events.push({ type: 'loot', kind: 'material', id, count, x, y });
   }
@@ -724,6 +770,9 @@ export class AbyssState {
     amount *= flatDamageMul(el) * strongTargetMul(el, isStrong(m));
     if (m.boss) amount *= this.stats.bossDamageMul ?? 1; // 장비 접사 '보스 피해'
     if (m.shockMs > 0 && this.timeMs < m.shockUntil) amount *= m.shockMul; // 6A 감전
+    // 6H 회차 특성 [급소 간파]·[처형자]: 치명타 (펫·화상은 제외)
+    const crit = !opts.pet && !opts.dot && this.stats.critChance > 0 && this.rng() < this.stats.critChance;
+    if (crit) amount *= this.stats.critMul;
     // 반사 수정이 살아 있으면 수정 거울 군주가 받는 피해가 줄어든다 (6B 심연은 감소분 35% 관통)
     if (m.hidden && m.def.mirrors && this.monsters.some((o) => o.def.stationary && !o.dead)) amount *= pierceShield(el, m.def.mirrors.shieldMul);
     const dmg = Math.max(1, Math.round(amount));
@@ -744,13 +793,56 @@ export class AbyssState {
       const [kx, ky] = norm(m.x - fromX, m.y - fromY);
       this._moveCircle(m, kx * 0.12, ky * 0.12, m.def.phase);
     }
-    this.events.push({ type: 'monsterHit', uid: m.uid, x: m.x, y: m.y, amount: dmg, fromX, fromY, element: el ?? opts.element, boss: !!m.boss, pet: !!opts.pet, skill: !!opts.src, dot: !!opts.dot, proc: !!opts.proc });
+    this.events.push({ type: 'monsterHit', uid: m.uid, x: m.x, y: m.y, amount: dmg, fromX, fromY, element: el ?? opts.element, boss: !!m.boss, pet: !!opts.pet, skill: !!opts.src, dot: !!opts.dot, proc: !!opts.proc, crit });
+    if (opts.src?.uids && !opts.dot) this._useGems(opts.src.uids, 'hit');
     if (el && !opts.dot) this._elementOnHit(m, el, base, !opts.proc);
     if (m.hp > 0) return { killed: false, oneShot: false };
     this._killMonster(m);
     const src = opts.src;
     if (full && src?.shatter && !opts.noShatter) shatterAt(this, m.x, m.y, src, amount, src.blockDamage);
     return { killed: true, oneShot: full };
+  }
+
+  // ── 6H 젬 사용 경험치 ─────────────────────────────────
+
+  /** 젬 uid들에 사용 경험치를 쌓아 둔다 (틱 끝에 한 번에 반영) */
+  _useGems(uids, kind) {
+    const amount = GEM_GROWTH.gain[kind] * (this.stats.useExpMul ?? 1);
+    for (const uid of uids) this.gemUse[uid] = (this.gemUse[uid] ?? 0) + amount;
+  }
+
+  _useSocketed(kind) {
+    this._useGems(this.profile.skillBoard.sockets.filter((uid) => uid != null), kind);
+  }
+
+  /** 쌓인 사용 경험치를 젬에 넣고, 레벨이 올랐으면 스킬을 다시 계산한다 */
+  _flushGemUse() {
+    let up = false;
+    for (const g of this.profile.gems) {
+      const exp = this.gemUse[g.uid];
+      if (!exp || !useGems([g], exp).length) continue;
+      up = true;
+      this.events.push({ type: 'gemLevelUp', uid: g.uid, id: g.id, tier: g.tier, level: g.level });
+    }
+    this.gemUse = {};
+    if (up) this._refreshStats();
+  }
+
+  /** 6H [암반 가호]: everyMs마다 최대 체력 비율만큼 보호막 */
+  _stepWard() {
+    const { ward } = this.stats;
+    if (!ward) return;
+    this.wardMs -= TICK_MS;
+    if (this.wardMs > 0) return;
+    this.wardMs = ward.everyMs;
+    const h = this.hero;
+    h.shield = Math.max(h.shield, Math.round(h.maxHp * ward.pct));
+    this.events.push({ type: 'shield', x: h.x, y: h.y, amount: h.shield });
+  }
+
+  /** 히든 룬워드를 처음 맞췄을 때 알림 */
+  _announceRunewords(ids = []) {
+    for (const id of ids ?? []) this.events.push({ type: 'runewordFound', id });
   }
 
   // ── 6B 상성 없는 5속성 ─────────────────────────────────
@@ -847,6 +939,7 @@ export class AbyssState {
     this.monsters = this.monsters.filter((o) => o !== m);
     this.runStats.kills += 1;
     this.profile.classProgress.kills += 1;
+    this._useSocketed(m.boss ? 'boss' : 'kill');
     this.events.push({ type: 'monsterDied', uid: m.uid, id: m.id, x: m.x, y: m.y, boss: !!m.boss });
     this._gainExp(m.exp, m.x, m.y);
     if (m.boss) this._bossDown(m);
@@ -891,10 +984,10 @@ export class AbyssState {
     recordActCleared(this.profile, act);
     this._dropEssence(def.essence, m.x, m.y);
     // 처음 잡으면 정해진 희귀 룬, 이후에는 희귀 룬 무작위
-    const owned = this.profile.gems.some((g) => g.id === def.rareRune) || this.loot.gems.includes(def.rareRune);
-    this._dropGem(owned ? pick(RARE_SUPPORT_IDS, this.rng) : def.rareRune, m.x, m.y);
+    const owned = this.profile.gems.some((g) => g.id === def.rareRune) || this.loot.gems.some((g) => g.id === def.rareRune);
+    this._dropGem(owned ? pick(RARE_SUPPORT_IDS, this.rng) : def.rareRune, m.x, m.y, 1);
     for (const mat of def.materials) this._dropMaterial(mat.id, mat.count, m.x, m.y);
-    this._dropGem(this._pickFair(ACTIVE_6A_IDS), m.x, m.y); // 6A 확장팩 액티브
+    this._dropGem(this._pickFair(ACTIVE_6A_IDS), m.x, m.y, 1); // 6A 확장팩 액티브
     this._gainEquipment(rollTier(this.rng, ABYSS_EQUIP_DROPS.actBoss.tiers), m.gateY, m.x, m.y);
     this.events.push({ type: 'bossDown', id: def.id, name: def.name, act, x: m.x, y: m.y });
     this.events.push({ type: 'gateOpen', y: m.gateY });
@@ -918,6 +1011,13 @@ export class AbyssState {
     dmg -= absorbed;
     h.hp -= dmg;
     h.invulnMs = ABYSS_HERO.hitInvulnMs;
+    // 6H 회차 특성 [불굴]: 한 탐사에 한 번 다시 일어선다
+    if (h.hp <= 0 && this.stats.revive > 0 && !this.reviveUsed) {
+      this.reviveUsed = true;
+      h.hp = Math.round(h.maxHp * this.stats.revive);
+      h.invulnMs = ABYSS_HERO.hitInvulnMs * 3;
+      this.events.push({ type: 'heroRevived', x: h.x, y: h.y });
+    }
     if (slow) {
       h.slowMul = slow.mul;
       h.slowMs = slow.ms;
@@ -944,6 +1044,7 @@ export class AbyssState {
     if (h.skillCd[slot] > 0) return;
     h.skillCd[slot] = skill.cooldownMs;
     this.profile.classProgress.skillCasts += 1;
+    this._useGems(skill.uids, 'cast');
     if (skill.shield) {
       h.shield = Math.max(h.shield, Math.round(h.maxHp * skill.shield));
       this.events.push({ type: 'shield', x: h.x, y: h.y, amount: h.shield });
@@ -1256,6 +1357,7 @@ export class AbyssState {
     const returning = p.phase === 'return';
     if (!returning && this.map.isSolid(tx, ty)) {
       this._hitTile(tx, ty, p.blockDamage, p.src);
+      if (p.gemId === 'basic') this._mineSplash(tx, ty, p.blockDamage, p.element);
       // 무기 투척은 벽 앞에서 돈다 (벽 속에 박히지 않게 한 걸음 물린다)
       if (p.spinMs > 0 && !p.spun) {
         const [nx, ny] = norm(p.vx, p.vy);
@@ -1540,7 +1642,8 @@ export class AbyssState {
       const rare = rng() < 0.5;
       // 6A: 떠돌이 상인은 확장팩 젬도 판다
       const id = rare ? pick(ALL_RARE_SUPPORT_IDS, rng) : pick(ALL_ACTIVE_IDS, rng);
-      stock.push({ kind: 'gem', id, price: Math.round((rare ? M.rareRunePrice : M.activeGemPrice) * priceMul), sold: false });
+      const tier = this._rollGemTier(rng, depth);
+      stock.push({ kind: 'gem', id, tier, price: Math.round((rare ? M.rareRunePrice : M.activeGemPrice) * priceMul * M.tierPriceMul[tier - 1]), sold: false });
     }
     const consumables = Object.keys(ABYSS_CONSUMABLES);
     for (let i = 0, c = Math.min(consumables.length, n(M.stock.consumable), maxTotal - stock.length); i < c; i++) {
@@ -1622,13 +1725,14 @@ export class AbyssState {
     const rng = this.rng;
     const depth = o.depth ?? o.y;
     const { x, y } = o;
+    const bonus = o.tier === 'abyss' ? 1 : 0;
     this.events.push({ type: 'chestOpened', id: o.id, tier: o.tier, name: C.name, x, y });
     // 6A: 40m부터는 젬 칸·희귀 룬 칸이 확장팩 젬까지 포함한 목록에서 고른다
     const deep = depth >= ABYSS_DROPS.sixA.fromDepth;
     const [actives, commons, rares] = deep ? [ALL_ACTIVE_IDS, ALL_COMMON_SUPPORT_IDS, ALL_RARE_SUPPORT_IDS] : [ACTIVE_GEM_IDS, COMMON_SUPPORT_IDS, RARE_SUPPORT_IDS];
     if (rng() < C.equipChance) this._gainEquipment(rollTier(rng, C.equip, ABYSS_CHESTS.equipTierWeights), depth, x, y);
-    else this._dropGem(rng() < 0.5 ? pick(commons, rng) : pick(actives, rng), x, y);
-    if (C.rareRune && rng() < C.rareRune) this._dropGem(pick(rares, rng), x, y);
+    else this._dropGem(rng() < 0.5 ? pick(commons, rng) : pick(actives, rng), x, y, bonus);
+    if (C.rareRune && rng() < C.rareRune) this._dropGem(pick(rares, rng), x, y, bonus);
     const [eLo, eHi] = C.essence;
     this._dropEssence(Math.round((eLo + Math.floor(rng() * (eHi - eLo + 1))) * (1 + depth * ABYSS_CHESTS.essencePerMeter)), x, y);
     const [mLo, mHi] = C.material;
@@ -1694,7 +1798,7 @@ export class AbyssState {
       if (r.uid) this.loot.equipment.push(r.uid);
       this._noteAutoDismantle(r, h.x, h.y);
     } else if (entry.kind === 'gem') {
-      addGem(this.profile, entry.id);
+      addGem(this.profile, entry.id, entry.tier);
     } else {
       const def = ABYSS_CONSUMABLES[entry.id];
       if (def.heal) h.hp = Math.min(h.maxHp, h.hp + Math.round(h.maxHp * def.heal));
@@ -1816,6 +1920,7 @@ export class AbyssState {
     const R = ABYSS_HIDDEN_BOSS_RULES;
     this.boss = null;
     this.runStats.hiddenBossKills += 1;
+    this.profile.cycleBossKills += 1; // 6H 환생 정산
     this.hazards = [];
     // 반사 수정 등 남은 소환물은 함께 사라진다
     for (const o of this.monsters) o.dead = true;
@@ -1823,7 +1928,7 @@ export class AbyssState {
     this._dropEssence(Math.round(m.def.essence * (m.essenceMul ?? 1)), m.x, m.y);
     this._dropMaterial(pick(R.bossMaterial, this.rng), 1, m.x, m.y);
     for (const mat of R.fixedMaterials) this._dropMaterial(mat.id, mat.count, m.x, m.y);
-    this._dropGem(this._pickFair(RARE_SUPPORT_6A_IDS), m.x, m.y); // 6A 확장팩 희귀 룬
+    this._dropGem(this._pickFair(RARE_SUPPORT_6A_IDS), m.x, m.y, 1); // 6A 확장팩 희귀 룬
     // 5C 소환권 30% (망령 동행 시 ×1.2)
     if (this.rng() < ABYSS_SUMMON_CHARGES.hiddenBossChance * (this.stats.rareDropMul ?? 1)) this._gainSummonCharge(m.x, m.y, 'hiddenBoss');
     if (d) {
@@ -1973,7 +2078,7 @@ export class AbyssState {
       const s = this.skills[key];
       return s ? { key, name: s.name, gemId: s.gemId, runeword: s.runeword, cdMs: Math.max(0, h.skillCd[key]), maxMs: s.cooldownMs } : { key, name: null };
     };
-    return [slot('q'), slot('e'), { key: 'dash', name: '대시', cdMs: Math.max(0, h.dashCdMs), maxMs: ABYSS_HERO.dash.cooldownMs }];
+    return [slot('q'), slot('e'), { key: 'dash', name: '대시', cdMs: Math.max(0, h.dashCdMs), maxMs: this.dashCooldownMs }];
   }
 }
 

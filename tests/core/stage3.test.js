@@ -12,6 +12,7 @@ import { WEAPONS } from '../../src/data/weapons.js';
 import { MASTERY, MASTERY_V1_NEEDS } from '../../src/data/mastery.js';
 import { RELICS, RELIC_STARS } from '../../src/data/relics.js';
 import { MATERIALS, DROPS } from '../../src/data/materials.js';
+import { RUNES } from '../../src/data/runes.js';
 import { MONSTERS } from '../../src/data/monsters.js';
 import { THEMES, STAGES } from '../../src/data/stages.js';
 import { BLOCK_TYPES, SUMMON, PASSIVE_SHARDS_PER_SEC, STAT_LIMITS } from '../../src/data/balance.js';
@@ -85,10 +86,10 @@ describe('세이브 버전 2', () => {
   it('내보낸 문자열을 다른 기기에서 불러오면 똑같아진다', () => {
     const a = new SaveStorage(backend());
     a.set('mastery', { mage: 300 });
-    a.set('materials', { runeAbyss: 2 });
+    a.set('materials', { golemCore: 2 });
     const b = new SaveStorage(backend());
     expect(b.importText(a.exportText())).toEqual({ ok: true });
-    expect([b.get('mastery'), b.get('materials')]).toEqual([{ mage: 300 }, { runeAbyss: 2 }]);
+    expect([b.get('mastery'), b.get('materials')]).toEqual([{ mage: 300 }, { golemCore: 2 }]);
   });
 
   it.each([
@@ -239,7 +240,8 @@ describe('보스', () => {
     const state = new GameState({ grid: gridFrom(ROWS), stageNumber: 10, startUnits: only('sword'), startShards: 999 });
     openRing(state);
     for (const boss of state.bosses) state._damageMonster(boss, 1e6, state.units[0]);
-    expect(state.loot).toMatchObject({ golemCore: 1, guardianHeart: 1, runeAbyss: 3 });
+    expect(state.loot).toMatchObject({ golemCore: 1, guardianHeart: 1 });
+    expect(state.runeLoot.filter((r) => r.id === 'runeAbyss')).toHaveLength(3); // 6H: 룬은 따로 쌓인다
     expect(state.bossesKilled).toBe(2);
   });
 
@@ -339,12 +341,15 @@ describe('유물 20종과 등급', () => {
 });
 
 describe('재료와 룬', () => {
-  it('드롭 표의 id는 모두 정의된 재료이고, 재료는 지역 4·부산물 4·룬 6종·특수 1종이다', () => {
+  it('드롭 표의 id는 모두 정의된 재료이고, 재료는 지역 4·부산물 4·특수 1종이다 (6H: 룬은 따로)', () => {
     const kinds = Object.values(MATERIALS).reduce((acc, m) => ({ ...acc, [m.kind]: (acc[m.kind] ?? 0) + 1 }), {});
-    expect(kinds).toEqual({ region: 4, byproduct: 4, rune: 6, special: 1 });
+    expect(kinds).toEqual({ region: 4, byproduct: 4, special: 1 });
     const ids = [...DROPS.midBlock, ...DROPS.clear, ...Object.values(DROPS.monsters).flat()].map((d) => d.id);
-    for (const id of ids) expect(id.startsWith('theme.') || !!MATERIALS[id]).toBe(true);
-    for (const theme of Object.values(THEMES)) expect([MATERIALS[theme.material].kind, MATERIALS[theme.rune].kind]).toEqual(['region', 'rune']);
+    for (const id of ids) expect(id.startsWith('theme.') || !!MATERIALS[id] || !!RUNES[id]).toBe(true);
+    for (const theme of Object.values(THEMES)) {
+      expect(MATERIALS[theme.material].kind).toBe('region');
+      expect(theme.runes.every((id) => RUNES[id])).toBe(true);
+    }
     for (const id of Object.keys(DROPS.monsters)) expect(MONSTERS[id]).toBeDefined();
   });
 
@@ -357,11 +362,12 @@ describe('재료와 룬', () => {
     expect(state.loot.ancientGear).toBe(1);
     state._damageBlock(2, 1, 1e6, hit);
     expect(state.result).toBe('clear');
-    expect(state.loot).toMatchObject({ ancientGear: 5, runeIron: 1 });
+    expect(state.loot).toMatchObject({ ancientGear: 5 });
+    expect(state.runeLoot.some((r) => state.stage.theme.runes.includes(r.id))).toBe(true);
   });
 
   it('판이 끝난 전리품을 보유량에 더하고 이상한 값은 버린다', () => {
-    expect(addLoot({ runeStone: 2, junk: 5, miteJaw: -1 }, { runeStone: 1, miteJaw: 3, nope: 9 })).toEqual({ runeStone: 3, miteJaw: 3 });
+    expect(addLoot({ rockShard: 2, junk: 5, miteJaw: -1 }, { rockShard: 1, miteJaw: 3, nope: 9 })).toEqual({ rockShard: 3, miteJaw: 3 });
     expect(cleanMaterials('x')).toEqual({});
   });
 });

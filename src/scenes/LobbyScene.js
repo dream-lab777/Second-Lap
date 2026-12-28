@@ -15,7 +15,7 @@ import { getSave } from './sharedSave.js';
 let titleShown = false; // 타이틀은 접속할 때 한 번. 전투에서 돌아오면 바로 로비
 
 const FORGE_SOUNDS = {
-  crafted: 'relic', runeSocketed: 'anvil', runeExtracted: 'anvil', dismantled: 'blockBreak', equipped: 'click', unequipped: 'click',
+  runeSocketed: 'anvil', runeExtracted: 'anvil', runeMerged: 'rareSummon', dismantled: 'blockBreak', bulkDismantled: 'blockBreak', equipped: 'click', unequipped: 'click',
 };
 
 /**
@@ -140,19 +140,21 @@ export class LobbyScene extends Phaser.Scene {
     };
   }
 
-  /** 심연 거점 명령 (스탯·특성·젬·소켓·전직·환생). 성공하면 저장한다 */
-  _abyss(command) {
+  /** 심연 거점 명령 (회차 특성·윤회 트리·젬·소켓·장비·전직·환생). 성공하면 저장한다 */
+  _abyss(raw) {
+    // 접사 재굴림의 시드는 로비 난수로 정한다
+    const command = raw.type === AbyssHubCommandType.REROLL_ABYSS_ITEM ? { ...raw, seed: Math.floor(this.rng() * 2 ** 32) } : raw;
     const result = applyAbyssHubCommand(cleanAbyss(this.save.get('abyss')), command);
     if (!result.ok) return result;
     this.save.set('abyss', result.profile);
     const sound = {
       [AbyssHubCommandType.REBIRTH]: 'legendSummon', [AbyssHubCommandType.CHANGE_CLASS]: 'relic',
-      [AbyssHubCommandType.LEVEL_GEM]: 'anvil', [AbyssHubCommandType.BUY_UPGRADE]: 'ding',
+      [AbyssHubCommandType.CHOOSE_PERK]: 'relic', [AbyssHubCommandType.REROLL_ABYSS_ITEM]: 'anvil', [AbyssHubCommandType.BUY_UPGRADE]: 'ding',
       [AbyssHubCommandType.EQUIP_ABYSS_ITEM]: 'anvil', [AbyssHubCommandType.DISMANTLE_ABYSS_ITEM]: 'coin',
       [AbyssHubCommandType.EQUIP_ABYSS_PET]: 'capture',
     }[command.type] ?? 'click';
     // 6소켓 보드 명령은 보드(SkillBoardUI)가 직접 소리를 낸다
-    const boardOwned = [AbyssHubCommandType.SOCKET, AbyssHubCommandType.UNSOCKET, AbyssHubCommandType.SWAP_ABYSS_SOCKETS, AbyssHubCommandType.LEVEL_GEM];
+    const boardOwned = [AbyssHubCommandType.SOCKET, AbyssHubCommandType.UNSOCKET, AbyssHubCommandType.SWAP_ABYSS_SOCKETS, AbyssHubCommandType.MERGE_GEM];
     if (!boardOwned.includes(command.type)) this.sfx.play(sound);
     this.view.render(this._model());
     return result;

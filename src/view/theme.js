@@ -61,6 +61,7 @@ export const MATERIAL_VIEW = {
     rockShard: 0xc9a66b, iceCrystal: 0x9fe0ff, ancientGear: 0x7fe3b0, obsidian: 0xff6a3d,
     golemCore: 0xffb347, guardianHeart: 0xff4fd8, runeStone: 0xe0b070, runeIron: 0x9fb8d8, runeWind: 0x7fe3b0, runeFlame: 0xff7840, runeFang: 0xff5a7a,
     runeAbyss: 0xa45bff, runeExtractor: 0x5fe8ff,
+    runeEmber: 0xff9a3d, runeFrost: 0xa8ecff, runeBolt: 0xffe45c, runeLeech: 0xd8315b, runePierce: 0xe8eef5, runeLuck: 0x6fe38a,
   },
   popMs: 500, // 떨어진 자리에서 튀어 오른 뒤 날아가기까지
   flyMs: 650,
@@ -224,9 +225,9 @@ export const SOUND = {
 
 /**
  * 체험형 대장간 연출 (view/ForgeRitualView.js, MVP 4.5B).
- * hitCooldownMs 모루 연타 간격, revealMs 마지막 두드림 뒤 결과까지, dragPx 이만큼 끌면 끌어 넣기, artScale 화로·모루 도트 배율
+ * hitCooldownMs 모루 연타 간격, revealMs 마지막 두드림 뒤 결과까지, artScale 모루 도트 배율
  */
-export const FORGE_VIEW = { hitCooldownMs: 150, revealMs: 420, tickMs: 50, sparks: 7, dragPx: 8, artScale: 5 };
+export const FORGE_VIEW = { hitCooldownMs: 150, revealMs: 420, sparks: 7, artScale: 5 };
 
 /**
  * 전투 맵 카메라 조작 (view/CameraControl.js).

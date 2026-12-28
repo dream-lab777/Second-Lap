@@ -1,25 +1,29 @@
 import { WEAPONS } from '../data/weapons.js';
 import { MATERIALS } from '../data/materials.js';
-import { RUNES } from '../data/runes.js';
+import { RUNES, FORGE_RUNEWORDS } from '../data/runes.js';
 import {
-  RECIPES, SOCKET_CHANCES, ENHANCE, DISMANTLE, RUNE_EXTRACT_COST, WEAPON_VFX_TIERS, FORGE_BYPRODUCTS,
+  RECIPES, MAX_SOCKETS, ENHANCE, DISMANTLE, RUNE_EXTRACT_COST, WEAPON_VFX_TIERS, FORGE_BYPRODUCTS,
 } from '../data/forge.js';
+import { GEAR_RARITIES, LEGACY_GEAR_RARITY } from '../data/gearDrops.js';
+import { RUNE_GROWTH, GROWTH } from '../data/growth.js';
 import { mergeMods, scaleMods } from './statCalculator.js';
 import { cleanMaterials } from './metaProgress.js';
-import { pickWeighted } from './rng.js';
+import { clampTier, clampUseLevel, addUseExp, pickMergeSet, mergeResult, runewordPower, scalePower } from './growth.js';
 import { ForgeCommandType } from './commands.js';
 import { forgeWeaponElement } from './elementEffects.js';
 
 /**
- * 대장간 (MVP 4단계) 순수 로직. 화면·저장소를 모른다.
+ * 대장간 순수 로직: 보유 장비 강화·룬 장착/추출/3합성·분해·장착. 화면·저장소를 모른다 (6H: 제작은 없앴다)
  *
- * 세이브 'forge' 항목 모양:
- * - items: [{ id, recipe, level, failBonus, sockets?, spent }]
- *   sockets: 무기만. [runeId | null, ...] 박은 순서를 지키는 배열 (6단계 룬워드가 그대로 읽는다)
+ * 세이브 'forge' 항목 모양 (버전 6):
+ * - items: [{ id, recipe, rarity, level, failBonus, sockets?, spent }]
+ *   rarity: 1~4 희귀도, sockets: 무기만. [룬 | null, ...] 1~3칸
  *   spent: 강화에 들인 재료 누계 { 재료 id: 개수 } (분해 환원 계산용)
+ * - runes: 소켓에 박히지 않은 룬 가방. 룬 = { uid, id, tier 1~5, level 1~10, exp }
  * - equipped: { [병종 id]: { weapon: itemId | null, charm: itemId | null } }
- * - codex: { [레시피 id]: true } 한 번이라도 만든 조합
- * - nextItemId: 다음 장비 번호
+ * - codex: { [장비 종류 id | 룬 id]: true } 한 번이라도 얻은 것 (획득 도감)
+ * - runewords: { [히든 룬워드 id]: true } 조합을 직접 맞춰 발견한 것
+ * - nextItemId, nextRuneId: 다음 장비·룬 번호
  *
  * 명령은 모두 meta = { forge, materials }를 받아 새 meta를 돌려주고, 원본은 바꾸지 않는다.
  * 결과: { ok: true, forge, materials, event } | { ok: false, reason }
@@ -33,7 +37,10 @@ export function defaultForge() {
     items: [],
     equipped: Object.fromEntries(CLASSES.map((id) => [id, { weapon: null, charm: null }])),
     codex: {},
+    runes: [],
+    runewords: {},
     nextItemId: 1,
+    nextRuneId: 1,
   };
 }
 
@@ -42,8 +49,20 @@ export function cleanForge(saved) {
   const forge = defaultForge();
   if (!isRecord(saved)) return forge;
   const seen = new Set();
+  const runeSeen = new Set();
+  // 예전 세이브의 소켓(룬 id 글자)은 1등급 Lv.1로 읽고, 번호가 없거나 겹치는 룬은 아래에서 새 번호를 준다
+  const cleanRune = (rawRune) => {
+    const r = typeof rawRune === 'string' ? { id: rawRune } : rawRune;
+    if (!isRecord(r) || !RUNES[r.id]) return null;
+    const rune = {
+      uid: Number.isInteger(r.uid) && r.uid > 0 && !runeSeen.has(r.uid) ? r.uid : null,
+      id: r.id, tier: clampTier(r.tier), level: clampUseLevel(r.level), exp: Number.isFinite(r.exp) && r.exp > 0 ? r.exp : 0,
+    };
+    if (rune.uid) runeSeen.add(rune.uid);
+    return rune;
+  };
   for (const raw of Array.isArray(saved.items) ? saved.items : []) {
-    const item = cleanItem(raw);
+    const item = cleanItem(raw, cleanRune);
     if (item && !seen.has(item.id)) {
       seen.add(item.id);
       forge.items.push(item);
@@ -56,27 +75,38 @@ export function cleanForge(saved) {
       if (item && canEquip(item, id, slot) && !isEquipped(forge, item.id)) forge.equipped[id][slot] = item.id;
     }
   }
-  for (const id of Object.keys(isRecord(saved.codex) ? saved.codex : {})) if (RECIPES[id]) forge.codex[id] = true;
-  for (const item of forge.items) forge.codex[item.recipe] = true;
+  for (const id of Object.keys(isRecord(saved.codex) ? saved.codex : {})) if (RECIPES[id] || RUNES[id]) forge.codex[id] = true;
+  for (const id of Object.keys(isRecord(saved.runewords) ? saved.runewords : {})) if (FORGE_RUNEWORDS[id]) forge.runewords[id] = true;
+  forge.runes = (Array.isArray(saved.runes) ? saved.runes : []).map(cleanRune).filter(Boolean);
+  const all = allRunes(forge);
+  forge.nextRuneId = Math.max(all.reduce((m, r) => Math.max(m, r.uid ?? 0), 0) + 1, Number.isInteger(saved.nextRuneId) ? saved.nextRuneId : 1);
+  for (const r of all) r.uid ??= forge.nextRuneId++;
+  for (const item of forge.items) {
+    forge.codex[item.recipe] = true;
+    const rw = item.sockets && findForgeRuneword(item.sockets);
+    if (rw) forge.runewords[rw.id] = true;
+  }
+  for (const r of all) forge.codex[r.id] = true;
   const maxId = forge.items.reduce((m, it) => Math.max(m, it.id), 0);
   forge.nextItemId = Math.max(maxId + 1, Number.isInteger(saved.nextItemId) ? saved.nextItemId : 1);
   return forge;
 }
 
-function cleanItem(raw) {
+function cleanItem(raw, cleanRune) {
   if (!isRecord(raw) || !Number.isInteger(raw.id) || raw.id < 1) return null;
   const recipe = RECIPES[raw.recipe];
   if (!recipe) return null;
   const item = {
     id: raw.id,
     recipe: recipe.id,
+    rarity: GEAR_RARITIES[raw.rarity] ? Number(raw.rarity) : recipe.boss ? LEGACY_GEAR_RARITY.boss : LEGACY_GEAR_RARITY.normal,
     level: clampInt(raw.level, 0, ENHANCE.maxLevel),
     failBonus: Number.isFinite(raw.failBonus) && raw.failBonus > 0 ? Math.min(1, raw.failBonus) : 0,
     spent: cleanMaterials(raw.spent),
   };
   if (recipe.kind === 'weapon') {
-    const sockets = Array.isArray(raw.sockets) ? raw.sockets.slice(0, SOCKET_CHANCES.normal.length) : [null];
-    item.sockets = (sockets.length ? sockets : [null]).map((r) => (RUNES[r] ? r : null));
+    const sockets = Array.isArray(raw.sockets) ? raw.sockets.slice(0, MAX_SOCKETS) : [null];
+    item.sockets = (sockets.length ? sockets : [null]).map(cleanRune);
   }
   return item;
 }
@@ -85,6 +115,9 @@ function cleanItem(raw) {
 
 export const recipeOf = (item) => RECIPES[item.recipe];
 export const findItem = (forge, itemId) => forge.items.find((it) => it.id === itemId) ?? null;
+
+/** 소켓에 박힌 것과 가방의 룬 전부 */
+export const allRunes = (forge) => [...forge.items.flatMap((it) => (it.sockets ?? []).filter(Boolean)), ...forge.runes];
 
 /** 장착된 병종과 칸. 장착 안 됐으면 null */
 export function equippedAt(forge, itemId) {
@@ -117,11 +150,13 @@ export function enhanceChance(item) {
 /** 대성공(+2) 확률 */
 export const greatChance = (item) => (item.level >= ENHANCE.maxLevel ? 0 : ENHANCE.steps[item.level].great);
 
-/** 다음 강화 비용. 보스 장비는 보스 부산물 대신 대체 부산물을 쓴다 */
+/** 다음 강화 비용. 보스 장비는 +7까지 대체 부산물, 그 뒤로는 보스 부산물 1개를 쓴다 */
 export function enhanceCost(item) {
   const recipe = recipeOf(item);
-  const { regionBase, regionPerLevel, byproductBase, byproductEvery, bossSubstitute } = ENHANCE.cost;
-  const byproduct = FORGE_BYPRODUCTS[recipe.byproduct].boss ? bossSubstitute : recipe.byproduct;
+  const { regionBase, regionPerLevel, byproductBase, byproductEvery, bossSubstitute, bossFrom } = ENHANCE.cost;
+  const { boss } = FORGE_BYPRODUCTS[recipe.byproduct];
+  if (boss && item.level >= bossFrom) return { [recipe.region]: regionBase + regionPerLevel * item.level, [recipe.byproduct]: 1 };
+  const byproduct = boss ? bossSubstitute : recipe.byproduct;
   return {
     [recipe.region]: regionBase + regionPerLevel * item.level,
     [byproduct]: byproductBase + Math.floor(item.level / byproductEvery),
@@ -135,12 +170,15 @@ export function dismantleRefund(item) {
     if (n > 0) out[id] = (out[id] ?? 0) + n;
   };
   for (const [id, n] of Object.entries(recipeOf(item).cost)) {
-    if (MATERIALS[id].boss) add(DISMANTLE.bossRefund, n);
-    else add(id, Math.floor(n * DISMANTLE.baseRatio));
+    if (!MATERIALS[id].boss) add(id, Math.floor(n * DISMANTLE.baseRatio * GEAR_RARITIES[item.rarity ?? 1].refundMul));
   }
   for (const [id, n] of Object.entries(item.spent)) add(id, Math.floor(n * DISMANTLE.enhanceRatio));
   return out;
 }
+
+/** 보스 장비를 분해하면 보스 부산물 대신 돌려받는 룬 id 목록 (1등급) */
+export const dismantleRunes = (item) => Object.entries(recipeOf(item).cost)
+  .flatMap(([id, n]) => (MATERIALS[id].boss ? Array(n).fill(DISMANTLE.bossRefund) : []));
 
 /** 장비 이펙트 등급. 부적은 이펙트를 바꾸지 않는다 */
 export function itemVfxTier(item) {
@@ -150,25 +188,42 @@ export function itemVfxTier(item) {
   return rules.filter((r) => item.level >= r.minLevel).at(-1).tier;
 }
 
-/** 무기 강화 단계의 룬 효과 배율: 단계마다 +5% (+10이면 1.5배) */
-export const runeScale = (level) => 1 + ENHANCE.runePerLevel * level;
+// ── 룬 ───────────────────────────────────────────────
 
-/** 강화를 반영한 룬 효과. Add는 값에, Mul은 1에서 벌어진 만큼에 배율을 곱한다 (+12% → +10에서 +18%) */
-export function runeMods(runeId, level = 0) {
-  const k = runeScale(level);
-  return Object.fromEntries(Object.entries(RUNES[runeId].mods).map(([key, v]) => [key, key.endsWith('Mul') ? 1 + (v - 1) * k : v * k]));
+/** 룬 효과 배율: 등급 배율 × (1 + 레벨마다 5%) */
+export const runePower = ({ tier = 1, level = 1 }) => RUNE_GROWTH.tierPower[tier - 1] * (1 + RUNE_GROWTH.levelPower * (level - 1));
+
+/** 등급·사용 레벨을 반영한 룬 효과. Add는 값에, Mul은 1에서 벌어진 만큼에 배율을 곱한다 (6H: 무기 강화와는 무관) */
+export const runeMods = (rune) => scalePower(RUNES[rune.id].mods, runePower(rune));
+
+/** 등급·레벨을 반영한 룬 설명 문장 */
+export const formatRuneEffect = (rune) => RUNES[rune.id].text(runeMods(rune));
+
+/** 소켓의 룬이 이루는 히든 룬워드 (없으면 null). 여러 개면 룬을 많이 쓰는 것 하나 */
+export function findForgeRuneword(sockets) {
+  const have = new Set(sockets.filter(Boolean).map((r) => r.id));
+  return Object.values(FORGE_RUNEWORDS).filter((rw) => rw.runes.every((id) => have.has(id)))
+    .sort((a, b) => b.runes.length - a.runes.length)[0] ?? null;
 }
 
-/** 강화를 반영한 룬 설명 문장 */
-export const formatRuneEffect = (runeId, level = 0) => RUNES[runeId].text(runeMods(runeId, level));
+/** 룬워드 효과: 조합에 쓴 룬 종류마다 가장 높은 등급을 고르고, 그중 가장 낮은 등급을 따른다 */
+export function forgeRunewordMods(runeword, sockets) {
+  const tiers = runeword.runes.map((id) => Math.max(...sockets.filter((r) => r?.id === id).map((r) => r.tier)));
+  return scalePower(runeword.mods, runewordPower(tiers));
+}
 
-/** 장비 하나가 주는 보정치: 기본 스탯 × (1 + 강화 15%/단계) + 룬 효과 × (1 + 강화 5%/단계) + 이펙트 등급 */
+/** 강화·희귀도만 반영한 장비 기본 스탯 */
+export const itemBaseMods = (item) => scaleMods(mergeMods(recipeOf(item).mods), GEAR_RARITIES[item.rarity ?? 1].statMul * (1 + ENHANCE.statPerLevel * item.level));
+
+/** 장비 하나가 주는 보정치: 기본 스탯(희귀도 × 강화) + 룬 + 히든 룬워드 + 이펙트 등급 */
 export function itemMods(item) {
-  const recipe = recipeOf(item);
-  const base = scaleMods(mergeMods(recipe.mods), 1 + ENHANCE.statPerLevel * item.level);
-  const runes = (item.sockets ?? []).filter(Boolean).map((r) => runeMods(r, item.level));
+  const sockets = item.sockets ?? [];
+  const rw = findForgeRuneword(sockets);
   const tier = itemVfxTier(item);
-  return mergeMods([base, ...runes, ...(tier ? [{ vfxTier: tier }] : [])]);
+  return mergeMods([
+    itemBaseMods(item), ...sockets.filter(Boolean).map(runeMods),
+    ...(rw ? [forgeRunewordMods(rw, sockets)] : []), ...(tier ? [{ vfxTier: tier }] : []),
+  ]);
 }
 
 /** 6B: 대장간 장비의 5속성 (무기만. 부적·인챈트는 null) */
@@ -189,15 +244,70 @@ export function buildEquipment(forge) {
   return out;
 }
 
-/** 도감 힌트: 레시피 재료 중 하나라도 가지고 있으면 열린다 */
-export function hintUnlocked(recipe, materials) {
-  return Object.keys(recipe.cost).some((id) => (materials[id] ?? 0) > 0);
+// ── 획득과 사용 경험치 (6H) ────────────────────────────
+
+/** 드롭 장비(core/gearDrops.js rollGear 결과)를 넣는다. forge를 바꾼다. @returns {{ item, discovered }} */
+export function addGear(forge, { recipe, rarity, sockets }) {
+  const item = { id: forge.nextItemId++, recipe, rarity, level: 0, failBonus: 0, spent: {} };
+  if (RECIPES[recipe].kind === 'weapon') item.sockets = Array(Math.min(MAX_SOCKETS, Math.max(1, sockets || 1))).fill(null);
+  const discovered = !forge.codex[recipe];
+  forge.codex[recipe] = true;
+  forge.items.push(item);
+  return { item, discovered };
 }
+
+/** 룬 하나를 가방에 넣는다. forge를 바꾼다. @returns {{ rune, discovered }} */
+export function addRune(forge, id, tier = 1, level = 1, exp = 0) {
+  const rune = { uid: forge.nextRuneId++, id, tier, level, exp };
+  const discovered = !forge.codex[id];
+  forge.codex[id] = true;
+  forge.runes.push(rune);
+  return { rune, discovered };
+}
+
+/** 한 판의 장비·룬 전리품을 넣은 새 forge. @param loot { gear: [rollGear 결과], runes: [{ id, tier }] } */
+export function addForgeLoot(saved, { gear = [], runes = [] }) {
+  const forge = structuredClone(saved);
+  const discovered = [];
+  for (const g of gear) if (addGear(forge, g).discovered) discovered.push(g.recipe);
+  for (const r of runes) if (addRune(forge, r.id, r.tier).discovered) discovered.push(r.id);
+  return { forge, discovered };
+}
+
+/**
+ * 출격 중 쌓인 룬 사용 경험치를 장착 무기의 룬에 준다
+ * @param use { [병종 id]: 경험치 } GameState.runeUse
+ * @returns {{ forge, levelUps: [{ id, tier, from, to }] }}
+ */
+export function applyRuneUse(saved, use) {
+  const forge = structuredClone(saved);
+  const levelUps = [];
+  for (const [classId, exp] of Object.entries(use)) {
+    for (const rune of findItem(forge, forge.equipped[classId]?.weapon)?.sockets ?? []) {
+      if (!rune) continue;
+      const from = rune.level;
+      if (addUseExp(rune, exp, RUNE_GROWTH.expBase)) levelUps.push({ id: rune.id, tier: rune.tier, from, to: rune.level });
+    }
+  }
+  return { forge, levelUps };
+}
+
+/** 가방에서 합성할 수 있는 묶음 [{ id, tier, count }] (낮은 등급부터) */
+export function mergeableRunes(forge) {
+  const counts = new Map();
+  for (const r of forge.runes) if (r.tier < GROWTH.maxTier) counts.set(`${r.id}:${r.tier}`, (counts.get(`${r.id}:${r.tier}`) ?? 0) + 1);
+  return [...counts].filter(([, n]) => n >= GROWTH.mergeCount)
+    .map(([key, count]) => ({ id: key.split(':')[0], tier: Number(key.split(':')[1]), count })).sort((a, b) => a.tier - b.tier);
+}
+
+/** 일괄 분해 대상: 희귀도 maxRarity 이하이고 장착·강화·룬 장착을 하지 않은 장비 */
+export const bulkTargets = (forge, maxRarity) => forge.items.filter((it) => it.rarity <= maxRarity && it.level === 0
+  && !isEquipped(forge, it.id) && !(it.sockets ?? []).some(Boolean));
 
 // ── 명령 ─────────────────────────────────────────────
 
 /**
- * 대장간 명령 처리. rng는 core/rng.js의 난수 함수 (제작 소켓 수, 강화 판정에 쓴다)
+ * 대장간 명령 처리. rng는 core/rng.js의 난수 함수 (강화 판정에 쓴다)
  * @param meta { forge, materials }
  */
 export function applyForgeCommand(meta, command, rng) {
@@ -211,30 +321,15 @@ export function applyForgeCommand(meta, command, rng) {
 }
 
 const HANDLERS = {
-  [ForgeCommandType.CRAFT]: craft,
   [ForgeCommandType.ENHANCE]: enhance,
   [ForgeCommandType.SOCKET_RUNE]: socketRune,
   [ForgeCommandType.EXTRACT_RUNE]: extractRune,
+  [ForgeCommandType.MERGE_RUNE]: mergeRune,
   [ForgeCommandType.DISMANTLE]: dismantle,
+  [ForgeCommandType.BULK_DISMANTLE]: bulkDismantle,
   [ForgeCommandType.EQUIP]: equip,
   [ForgeCommandType.UNEQUIP]: unequip,
 };
-
-function craft({ forge, materials, rng }, { recipeId }) {
-  const recipe = RECIPES[recipeId];
-  if (!recipe) return fail('없는 제작법입니다');
-  if (!canAfford(materials, recipe.cost)) return fail('재료가 부족합니다');
-  spend(materials, recipe.cost);
-  const item = { id: forge.nextItemId++, recipe: recipe.id, level: 0, failBonus: 0, spent: {} };
-  if (recipe.kind === 'weapon') {
-    const count = pickWeighted(recipe.boss ? SOCKET_CHANCES.boss : SOCKET_CHANCES.normal, rng) + 1;
-    item.sockets = Array(count).fill(null);
-  }
-  const discovered = !forge.codex[recipe.id];
-  forge.codex[recipe.id] = true;
-  forge.items.push(item);
-  return { type: 'crafted', item, discovered };
-}
 
 function enhance({ forge, materials, rng }, { itemId }) {
   const item = findItem(forge, itemId);
@@ -257,40 +352,78 @@ function enhance({ forge, materials, rng }, { itemId }) {
   return { type: 'enhanced', item, result: great ? 'great' : 'success', from, to: item.level, chance };
 }
 
-function socketRune({ forge, materials }, { itemId, index, runeId }) {
+/** 가방의 룬 하나를 빈 소켓에 박는다. 히든 룬워드가 처음 완성되면 discovered에 그 id를 담는다 */
+function socketRune({ forge }, { itemId, index, runeUid }) {
   const item = findItem(forge, itemId);
   if (!item?.sockets) return fail('소켓이 있는 무기가 아닙니다');
-  if (!RUNES[runeId]) return fail('룬이 아닙니다');
   if (!Number.isInteger(index) || index < 0 || index >= item.sockets.length) return fail('없는 소켓입니다');
   if (item.sockets[index]) return fail('이미 룬이 박혀 있습니다');
-  if ((materials[runeId] ?? 0) < 1) return fail('룬이 없습니다');
-  spend(materials, { [runeId]: 1 });
-  item.sockets[index] = runeId;
-  return { type: 'runeSocketed', item, index, runeId };
+  const at = forge.runes.findIndex((r) => r.uid === runeUid);
+  if (at < 0) return fail('룬이 없습니다');
+  const before = findForgeRuneword(item.sockets);
+  const [rune] = forge.runes.splice(at, 1);
+  item.sockets[index] = rune;
+  const rw = findForgeRuneword(item.sockets);
+  const discovered = rw && !forge.runewords[rw.id] ? rw.id : null;
+  if (rw) forge.runewords[rw.id] = true;
+  return { type: 'runeSocketed', item, index, rune, runeword: rw && rw !== before ? rw.id : null, discovered };
 }
 
 function extractRune({ forge, materials }, { itemId, index }) {
   const item = findItem(forge, itemId);
-  const runeId = item?.sockets?.[index];
-  if (!runeId) return fail('꺼낼 룬이 없습니다');
+  const rune = item?.sockets?.[index];
+  if (!rune) return fail('꺼낼 룬이 없습니다');
   if (!canAfford(materials, RUNE_EXTRACT_COST)) return fail('룬 추출석이 없습니다');
   spend(materials, RUNE_EXTRACT_COST);
   item.sockets[index] = null;
-  materials[runeId] = (materials[runeId] ?? 0) + 1;
-  return { type: 'runeExtracted', item, index, runeId };
+  forge.runes.push(rune);
+  return { type: 'runeExtracted', item, index, rune };
 }
+
+/** 가방의 같은 룬·같은 등급 3개 → 다음 등급 1개. 가장 많이 키운 것의 레벨·경험치를 물려받는다 */
+function mergeRune({ forge }, { runeId, tier }) {
+  const parts = pickMergeSet(forge.runes, runeId, tier);
+  const r = mergeResult(parts);
+  if (!r.ok) return fail(r.reason);
+  forge.runes = forge.runes.filter((x) => !parts.includes(x));
+  const { rune } = addRune(forge, r.id, r.tier, r.level, r.exp);
+  return { type: 'runeMerged', rune };
+}
+
+const addAll = (materials, refund) => {
+  for (const [id, n] of Object.entries(refund)) materials[id] = (materials[id] ?? 0) + n;
+};
 
 /** 장착 중이면 거절한다 (화면에서 먼저 해제를 확인받는다). 룬이 박혀 있으면 destroyRunes가 있어야 한다 */
 function dismantle({ forge, materials }, { itemId, destroyRunes = false }) {
   const item = findItem(forge, itemId);
   if (!item) return fail('장비가 없습니다');
   if (isEquipped(forge, itemId)) return fail('장착 중인 장비입니다', 'equipped');
-  const runes = (item.sockets ?? []).filter(Boolean);
-  if (runes.length && !destroyRunes) return fail('룬이 박혀 있습니다', 'hasRunes');
+  const lostRunes = (item.sockets ?? []).filter(Boolean);
+  if (lostRunes.length && !destroyRunes) return fail('룬이 박혀 있습니다', 'hasRunes');
   const refund = dismantleRefund(item);
-  for (const [id, n] of Object.entries(refund)) materials[id] = (materials[id] ?? 0) + n;
+  const runes = dismantleRunes(item);
+  addAll(materials, refund);
+  for (const id of runes) addRune(forge, id);
   forge.items = forge.items.filter((it) => it.id !== itemId);
-  return { type: 'dismantled', item, refund, lostRunes: runes };
+  return { type: 'dismantled', item, refund, runes, lostRunes };
+}
+
+/** 저등급 일괄 분해 */
+function bulkDismantle({ forge, materials }, { maxRarity }) {
+  if (!GEAR_RARITIES[maxRarity]) return fail('없는 희귀도입니다');
+  const targets = bulkTargets(forge, maxRarity);
+  if (!targets.length) return fail('분해할 장비가 없습니다');
+  const refund = {};
+  const runes = [];
+  for (const item of targets) {
+    for (const [id, n] of Object.entries(dismantleRefund(item))) refund[id] = (refund[id] ?? 0) + n;
+    runes.push(...dismantleRunes(item));
+  }
+  addAll(materials, refund);
+  for (const id of runes) addRune(forge, id);
+  forge.items = forge.items.filter((it) => !targets.includes(it));
+  return { type: 'bulkDismantled', count: targets.length, refund, runes };
 }
 
 /** 이미 다른 칸에 있던 장비면 그 칸을 비우고 옮긴다 */

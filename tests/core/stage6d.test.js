@@ -92,13 +92,16 @@ describe('6D 룬·젬 설명', () => {
     }
   });
 
-  it('소켓 룬은 강화 1단계마다 +5%씩 세지고 설명도 따라간다', () => {
-    for (let lv = 0; lv <= ENHANCE.maxLevel; lv++) expect(runeScale(lv)).toBeCloseTo(1 + lv * 0.05);
-    for (const id of Object.keys(RUNES)) expect(formatRuneEffect(id, 10), id).not.toBe(formatRuneEffect(id, 0));
+  it('룬 설명은 등급과 사용 레벨을 따라간다 (6H: 강화와 무관)', () => {
+    const at = (id, tier, level) => formatRuneEffect({ id, tier, level });
+    for (const id of Object.keys(RUNES)) {
+      expect(at(id, 1, 10), id).not.toBe(at(id, 1, 1));
+      expect(at(id, 5, 1), id).not.toBe(at(id, 1, 1));
+    }
   });
 
-  it('세이브 버전은 5 그대로다', () => {
-    expect(SAVE_VERSION).toBe(5);
+  it('세이브 버전은 6이다 (6H)', () => {
+    expect(SAVE_VERSION).toBe(6);
     expect(Object.keys(ABYSS_BOSSES)).toHaveLength(3);
   });
 });

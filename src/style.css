@@ -358,8 +358,6 @@ body.in-lobby #top, body.in-lobby #hud, body.in-lobby #loot-hud, body.in-lobby #
 .subtabs { display: flex; gap: 6px; }
 .pick { display: flex; flex-wrap: wrap; gap: 6px; }
 .pick small { color: var(--l-muted); }
-.recipe.unknown h2 { color: var(--l-muted) !important; letter-spacing: 0.08em; }
-.recipe .hint { padding: 8px 10px; border-left: 3px solid #6e4fa3; background: #241d31; font-size: 14px; font-style: italic; }
 .cost { display: flex; flex-wrap: wrap; gap: 6px; font-size: 14px; }
 .cost span { padding: 2px 8px; border-radius: 6px; background: var(--l-card2); }
 .cost .lack { color: var(--l-ember); }
@@ -442,7 +440,7 @@ button:not(:disabled):active { box-shadow: inset var(--px) var(--px) 0 rgb(0 0 0
 #lobby .card { box-shadow: var(--px-bevel), 0 6px 0 -2px rgb(0 0 0 / 0.4); }
 .notice.great { background: #3b2d12; text-shadow: 2px 2px 0 #7a4f0a; }
 
-/* ── 체험형 대장간 (MVP 4.5B): 화로 투입 제작, 모루 3회 강화 ── */
+/* ── 체험형 대장간 (MVP 4.5B): 모루 3회 강화 (6H: 화로 제작은 없앴다) ── */
 #lobby #forge-ritual { z-index: 6; gap: 12px; background: rgb(12 10 16 / 0.96); }
 #lobby #forge-ritual h2 { font-size: clamp(18px, 4.5vw, 26px); }
 #forge-ritual img { image-rendering: pixelated; pointer-events: none; }
@@ -451,28 +449,8 @@ button:not(:disabled):active { box-shadow: inset var(--px) var(--px) 0 rgb(0 0 0
 .ritual-bar { width: min(320px, 80vw); height: 8px; }
 .ritual-bar i { background: repeating-linear-gradient(90deg, #ffb347 0 6px, #ff7a3d 6px 8px); transition: width 0.1s steps(4); }
 #forge-ritual .ritual-stage button { padding: 0; border: 0; background: none; box-shadow: none; clip-path: none; }
-.furnace { position: relative; width: 160px; height: 160px; }
-.furnace img { position: absolute; inset: 0; width: 160px; height: 160px; }
-.furnace .fire { opacity: 0; }
-.furnace.lit .fire.a { animation: flick 0.24s steps(1) infinite; }
-.furnace.lit .fire.b { animation: flick 0.24s steps(1) infinite reverse; }
-.furnace.lit { filter: drop-shadow(0 0 18px #ff7a3d); }
-.furnace.ready { animation: ready 0.8s steps(2) infinite; }
-.furnace.hover { filter: drop-shadow(0 0 10px #ffd75e); }
-.furnace.gulp { animation: gulp 0.25s steps(3); }
-.furnace.nope { animation: nope 0.3s steps(4); }
-.furnace.done { filter: drop-shadow(0 0 14px #ffd75e); }
-@keyframes flick { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
-@keyframes ready { 50% { filter: drop-shadow(0 0 12px #ffb347); } }
-@keyframes gulp { 50% { transform: scale(1.05, 0.95); } }
 @keyframes nope { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 .ritual-tray { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.feed-chip, .feed-ghost { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 12px; border: 2px solid #8a6a3a; background: #2b2233; color: var(--text); font-size: 14px; touch-action: none; }
-.feed-chip b, .feed-ghost b { color: var(--shard); }
-.feed-chip.fed { opacity: 0.35; border-style: dashed; }
-.feed-chip.lifted { opacity: 0.4; }
-.feed-ghost { position: fixed; z-index: 20; pointer-events: none; margin: 0; }
-.feed-ghost.held { transform: rotate(-4deg); filter: drop-shadow(0 6px 0 rgb(0 0 0 / 0.5)); }
 .anvil { position: relative; width: 220px; height: 190px; cursor: pointer; }
 .anvil .anvil-img { position: absolute; left: 30px; bottom: 6px; width: 160px; height: 100px; }
 .anvil .blade { position: absolute; left: 70px; bottom: 96px; width: 80px; height: 8px; background: #d5dde2; box-shadow: inset 0 -2px #8d98b0, 0 0 0 2px #1b1418; }
@@ -499,7 +477,6 @@ button:not(:disabled):active { box-shadow: inset var(--px) var(--px) 0 rgb(0 0 0
 .ritual-result.great b { animation: great 0.6s ease 2; }
 .ritual-result.fail b, .ritual-result.error { color: #ff7a6b; }
 @media (prefers-reduced-motion: reduce) {
-  .furnace.lit .fire.b { animation: none; }
   .anvil.strike .hammer, .anvil.strike, .ritual-bubble { animation-duration: 0.01s; }
 }
 
@@ -590,7 +567,7 @@ html[data-gfx="low"] .ab-boss em { animation: none; }
 
 /* 스킬 보드·스탯 (로비와 HUD 공용) */
 .stat-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.stat-list li { display: grid; grid-template-columns: 1fr 34px 1fr auto auto; align-items: center; gap: 6px; }
+.stat-list li { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; }
 .stat-list b { text-align: right; color: #e2b65a; }
 .stat-list em { color: #a39ab3; font-style: normal; font-size: 12px; }
 #lobby .stat-list button, #abyss-hud .stat-list button { padding: 3px 8px; font-size: 12px; }
@@ -1011,7 +988,7 @@ span.pet-icon.unknown { display: grid; place-items: center; border: 2px dashed #
 /* 그래픽 품질 (view/quality.js가 html[data-gfx]에 적는다) */
 html[data-gfx="medium"] #title-logo { animation: none; }
 html[data-gfx="low"] :is(#title-logo, #title-start, .sb-link, .ab-interact, .alert) { animation: none !important; }
-html[data-gfx="low"] :is(.pet-icon, #title-logo, .sb-gem-icon, .furnace, .loot-drop) { filter: none !important; }
+html[data-gfx="low"] :is(.pet-icon, #title-logo, .sb-gem-icon, .loot-drop) { filter: none !important; }
 html[data-gfx="low"] :is(#summon-hero, .runeword, .sb-link, .sb-badge) { box-shadow: none !important; }
 @media (prefers-reduced-motion: reduce) { #title-logo, #title-start { animation: none !important; } #lobby .title { transition-duration: 0.01s; } }
 

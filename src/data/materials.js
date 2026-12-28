@@ -1,5 +1,6 @@
 // 4단계 대장간·룬워드용 재료. 판이 끝나면 영구 저장된다 (saveStorage의 'materials' 항목)
-// kind: region 지역 주재료, byproduct 몬스터·보스 부산물, rune 기초 룬, special 특수 재화
+// 6H: 룬은 재료가 아니라 하나하나 등급·레벨을 가진 아이템이다 (data/runes.js, 세이브 forge.runes). 장비 드롭은 data/gearDrops.js
+// kind: region 지역 주재료, byproduct 몬스터·보스 부산물, special 특수 재화
 // boss: 보스 부산물 (대장간 제작 비용·분해 환원 규칙이 다르다)
 // id는 세이브에 그대로 저장되므로 바꾸지 않는다
 export const MATERIALS = {
@@ -13,19 +14,13 @@ export const MATERIALS = {
   golemCore: { id: 'golemCore', name: '골렘의 핵', kind: 'byproduct', boss: true },
   guardianHeart: { id: 'guardianHeart', name: '수호자의 심장', kind: 'byproduct', boss: true },
 
-  runeStone: { id: 'runeStone', name: '돌 룬', kind: 'rune', tag: '채굴' },
-  runeIron: { id: 'runeIron', name: '철 룬', kind: 'rune', tag: '방어' },
-  runeWind: { id: 'runeWind', name: '바람 룬', kind: 'rune', tag: '속도' },
-  runeFlame: { id: 'runeFlame', name: '불꽃 룬', kind: 'rune', tag: '폭발' },
-  runeFang: { id: 'runeFang', name: '송곳니 룬', kind: 'rune', tag: '치명/처치' },
-  runeAbyss: { id: 'runeAbyss', name: '심연 룬', kind: 'rune', tag: '보스 전용' },
-
   // 무기 소켓에 박힌 룬을 꺼낼 때 1개 쓴다 (4단계 대장간)
   runeExtractor: { id: 'runeExtractor', name: '룬 추출석', kind: 'special' },
 };
 
 /**
- * 드롭 규칙. chance는 0~1, count는 개수(기본 1). 'theme.material', 'theme.rune'은 그 스테이지 테마의 재료와 룬
+ * 드롭 규칙. chance는 0~1, count는 개수(기본 1). 'theme.material', 'theme.rune'은 그 스테이지 테마의 재료와 룬(테마 룬 여러 종 중 무작위)
+ * 룬(data/runes.js의 id)은 재료 대신 룬 아이템으로 들어오고, 등급은 gearDrops.js의 구간별 확률로 정한다
  * - midBlock: 중층(유물·둥지 포함) 블록 하나를 부술 때마다
  * - relicBlock: 묻힌 유물 블록을 부술 때 (중층 드롭과 따로 한 번 더)
  * - clear: 스테이지를 클리어했을 때
@@ -35,7 +30,7 @@ export const MATERIALS = {
  */
 export const DROPS = {
   midBlock: [{ id: 'theme.material', chance: 0.06 }],
-  relicBlock: [{ id: 'theme.rune', chance: 0.15 }],
+  relicBlock: [{ id: 'theme.rune', chance: 0.15 }, { id: 'runeLuck', chance: 0.08 }],
   clear: [
     { id: 'theme.material', chance: 1, count: 4 },
     { id: 'theme.rune', chance: 0.6 }, // 3단계 40% → 4단계 60% (돌·불꽃 룬 부족 보정)
@@ -44,7 +39,7 @@ export const DROPS = {
   // 레이저 포탑을 부술 때: 지역 재료 1~2개 확정 (MVP 4.5A)
   turret: [{ id: 'theme.material', chance: 1 }, { id: 'theme.material', chance: 0.5 }],
   monsters: {
-    mite: [{ id: 'miteJaw', chance: 0.3 }, { id: 'runeWind', chance: 0.02 }],
+    mite: [{ id: 'miteJaw', chance: 0.3 }, { id: 'runeWind', chance: 0.02 }, { id: 'runeLeech', chance: 0.02 }],
     beetle: [{ id: 'beetleShell', chance: 0.6 }, { id: 'runeIron', chance: 0.08 }, { id: 'runeFang', chance: 0.06 }],
     golem: [{ id: 'golemCore', chance: 1 }, { id: 'runeAbyss', chance: 1 }, { id: 'runeFang', chance: 1 }, { id: 'runeExtractor', chance: 1 }],
     guardian: [{ id: 'guardianHeart', chance: 1 }, { id: 'runeAbyss', chance: 1, count: 2 }, { id: 'runeExtractor', chance: 1 }],

@@ -117,8 +117,8 @@ describe('장착·해제·분해와 스탯 반영', () => {
     expect(p.equipment.inventory).toHaveLength(ABYSS_EQUIP_RULES.bagMax);
   });
 
-  it('정수 특성 2종(상자·상인, 포털)이 열려 강화할 수 있다', () => {
-    const p = { ...defaultAbyss(), essence: 500 };
+  it('윤회 트리 2종(상자·상인, 포털)을 윤회의 정수로 강화할 수 있다', () => {
+    const p = { ...defaultAbyss(), rebirthEssence: 500 };
     for (const key of ['chestNpcRateLevel', 'portalRateLevel']) {
       expect(ABYSS_UPGRADES[key].locked).toBeFalsy();
       const r = applyAbyssHubCommand(p, buyUpgrade(key));
@@ -485,7 +485,7 @@ describe('차원 포탈', () => {
     const mats = s.loot.materials;
     expect((mats.golemCore ?? 0) + (mats.guardianHeart ?? 0)).toBe(1);
     expect(mats.runeExtractor).toBeGreaterThanOrEqual(1);
-    expect(mats.runeAbyss).toBeGreaterThanOrEqual(1);
+    expect(s.loot.runes.some((r) => r.id === 'runeAbyss')).toBe(true); // 6H: 룬은 따로 쌓인다
     const chest = s.dimension.objects.find((o) => o.kind === 'chest');
     expect(chest).toMatchObject({ tier: 'abyss', x: s.map.cx, y: s.map.cy });
     expect(s.dimension.objects.find((o) => o.kind === 'exit').active).toBe(true);
@@ -501,9 +501,9 @@ describe('차원 포탈', () => {
     s.applyCommand(interact());
     expect(s.dimension).toBe(null);
     expect(s.summary().hiddenBossKills).toBe(1);
-    const settled = settleRun(s.profile, { runeAbyss: 2 }, { ...s.summary(), outcome: 'returned' });
-    expect(settled.materials.runeAbyss).toBe(2 + mats.runeAbyss);
-    expect(settled.materials.runeExtractor).toBe(mats.runeExtractor);
+    const settled = settleRun(s.profile, { runeExtractor: 2 }, { ...s.summary(), outcome: 'returned' });
+    expect(settled.materials.runeExtractor).toBe(2 + mats.runeExtractor);
+    expect(settled.kept.runes).toEqual(s.loot.runes); // 대장간 가방에는 화면(AbyssScene)이 addForgeLoot로 넣는다
   });
 
   it('반사 수정이 살아 있으면 수정 거울 군주가 받는 피해가 준다', () => {

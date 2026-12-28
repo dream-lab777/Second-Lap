@@ -25,7 +25,7 @@ import { ABYSS_EQUIP_RULES } from '../../../src/data/abyssEquipment.js';
 import { formatDamage } from '../../../src/view/numberFormat.js';
 
 const withPets = (captured, slots = [null, null, null], petSlots = 2) => {
-  const p = defaultAbyss();
+  const p = { ...defaultAbyss(), bestLevel: 3 }; // 6H: 첫 동행 칸은 Lv.3에 열린다
   p.upgrades.petSlots = petSlots;
   p.pets = { captured, activeSlots: slots };
   return cleanAbyss(p);
@@ -65,7 +65,7 @@ describe('포획 기록 · 펫 레벨 · 세이브', () => {
   });
 
   it('cleanAbyss: 모르는 종·잘못된 수·중복 칸·잠긴 칸·소환권 범위를 고친다', () => {
-    const p = defaultAbyss();
+    const p = { ...defaultAbyss(), bestLevel: 3 };
     p.pets = { captured: { oreSlime: { count: 7, level: 1 }, nope: { count: 3 }, sonicBat: { count: -1 } }, activeSlots: ['oreSlime', 'oreSlime', 'sonicBat'] };
     p.expeditionSummonCharges = 500;
     const c = cleanAbyss(p);
@@ -76,8 +76,10 @@ describe('포획 기록 · 펫 레벨 · 세이브', () => {
     expect(cleanAbyss({}).expeditionSummonCharges).toBe(0);
   });
 
-  it('동행 칸: 기본 1칸, 특성 1단계 2칸, 2단계 3칸', () => {
+  it('동행 칸: Lv.3부터 1칸 (6H), 특성 1단계 2칸, 2단계 3칸', () => {
     const p = defaultAbyss();
+    expect(petSlotCount(p)).toBe(0);
+    p.bestLevel = 3;
     expect(petSlotCount(p)).toBe(1);
     p.upgrades.petSlots = 1;
     expect(petSlotCount(p)).toBe(2);
@@ -117,11 +119,11 @@ describe('포획 기록 · 펫 레벨 · 세이브', () => {
 describe('탐사 중 포획과 동행 펫', () => {
   it('일반 몬스터를 쓰러뜨리면 포획 판정, 영구 기록에 바로 들어간다. 정지형·보스는 잡히지 않는다', () => {
     const p = defaultAbyss();
-    p.stats.captureRate = 5000; // 확률 95%
     const s = freshState(cleanAbyss(p));
+    const easy = { ...ABYSS_MONSTERS.oreSlime, baseCaptureRate: 1 }; // 상한 95%
     let caught = 0;
     for (let i = 0; i < 40; i++) {
-      const m = s._addMonster(ABYSS_MONSTERS.oreSlime, s.hero.x + 2, s.hero.y, { awake: true, hp: 1, maxHp: 1 });
+      const m = s._addMonster(easy, s.hero.x + 2, s.hero.y, { awake: true, hp: 1, maxHp: 1 });
       s._hitMonster(m, 10, s.hero.x, s.hero.y);
       caught += s.drainEvents().filter((e) => e.type === 'petCaptured').length;
     }
@@ -261,7 +263,7 @@ describe('원정 [심연 영웅 소환]', () => {
     const p = defaultAbyss();
     p.level = 30;
     p.currentClass = 'knight';
-    p.stats.atk = 30;
+    p.upgrades.mightLevel = 10;
     return buildAbyssHero(cleanAbyss(p));
   };
 

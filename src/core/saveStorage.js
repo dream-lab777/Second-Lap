@@ -1,13 +1,16 @@
 import { migrateMasteryV1 } from './MasteryTracker.js';
 import { cleanProgress, cleanMaterials, cleanRaids, defaultRaids } from './metaProgress.js';
-import { defaultForge, cleanForge } from './forgeLogic.js';
-import { defaultAbyss, cleanAbyss } from './abyss/abyssProfile.js';
+import { RUNE_IDS } from '../data/runes.js';
+import { defaultForge, cleanForge, addRune } from './forgeLogic.js';
+import { defaultAbyss, cleanAbyss, migrateAbyssV5 } from './abyss/abyssProfile.js';
 import { SAVE_SLOTS, GAME_SPEEDS, GRAPHICS_QUALITIES, PC_AIM_MODES } from '../data/balance.js';
 
 const KEY = 'tiny-breakers-save';
 const SLOT_KEY = 'tiny-breakers-slot-'; // 수동 저장 슬롯 1~SAVE_SLOTS
 const GAME = 'tiny-breakers';
-const MAX_IMPORT_CHARS = 200_000;
+const MAX_IMPORT_CHARS = 1_000_000; // 6H: 룬을 하나씩 저장해 세이브가 조금 커졌다
+/** v5 → v6에서 룬 한 종류를 1등급으로 이만큼까지 그대로 옮기고, 넘치는 것은 3개씩 미리 합성해 옮긴다 (가치는 같다) */
+const RUNE_STACK_LIMIT = 300;
 
 /**
  * 세이브 스키마 버전. 올릴 때는 MIGRATIONS에 이전 버전 → 다음 버전 변환을 추가한다.
@@ -32,12 +35,18 @@ const MAX_IMPORT_CHARS = 200_000;
  *   직업과 전직 진행도, 6소켓 보드와 젬 가방, 5B 장비·5C 펫 예약 칸.
  *   지형과 안개는 저장하지 않는다 (들어갈 때 시드로 다시 만든다)
  *
+ * 버전 6 (MVP 6H) 변경:
+ * - forge: 장비에 rarity, 소켓에 룬 id 대신 룬 { uid, id, tier, level, exp }, 룬 가방 runes·nextRuneId, 발견한 히든 룬워드 runewords
+ * - materials의 룬 개수(rune*)는 forge.runes의 1등급 Lv.1 룬으로 옮긴다
+ * - abyss: 젬에 tier·exp, 수동 스탯(statPoints·stats) 제거 → 윤회의 정수(rebirthEssence)로 환급, 영구 트리(upgrades)는 그대로 승계,
+ *   회차 특성 perks, 최고 레벨 bestLevel, 회차 보스 수 cycleBossKills, 발견한 룬워드 runewords (abyssProfile.migrateAbyssV5)
+ *
  * 버전을 올리지 않은 선택 항목:
  * - settings.gameSpeed: 전투 배속 (GAME_SPEEDS 중 하나, 없거나 이상하면 1)
  * - settings.graphicsQuality: 그래픽 품질 'high' | 'medium' | 'low' (없거나 이상하면 'high', MVP 6C)
  * - settings.pcAimMode: 심연 PC 조준 'facing' | 'mouse' (없거나 이상하면 'facing', MVP 6F)
  */
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 const MIGRATIONS = {
   // 1 → 2: 숙련도 기준 변경 (검/방패 타격 수 → 피해량, 마법사 처치 합산, 망치 기준 하향)
@@ -52,7 +61,32 @@ const MIGRATIONS = {
   }),
   // 4 → 5: 심연 탐사 기록 추가. 원정·대장간·슬롯 항목은 그대로 둔다
   4: (data) => ({ ...data, abyss: defaultAbyss() }),
+  // 5 → 6: 룬 아이템화, 제작 폐지, 수동 스탯 폐지와 윤회의 정수
+  5: (data) => {
+    const { forge, materials } = runesToItems(cleanForge(data.forge), isRecord(data.materials) ? data.materials : {});
+    return { ...data, forge, materials, abyss: migrateAbyssV5(data.abyss) };
+  },
 };
+
+/** 재료 목록의 룬 개수를 룬 가방으로 옮긴다 */
+function runesToItems(forge, saved) {
+  const materials = { ...saved };
+  for (const id of RUNE_IDS) {
+    const n = materials[id];
+    delete materials[id];
+    if (!Number.isInteger(n) || n <= 0) continue;
+    const counts = [n, 0, 0, 0, 0];
+    for (let t = 0; t < 4; t++) {
+      const packs = Math.max(0, Math.floor((counts[t] - RUNE_STACK_LIMIT) / 3));
+      counts[t] -= packs * 3;
+      counts[t + 1] += packs;
+    }
+    counts.forEach((c, t) => {
+      for (let i = 0; i < Math.min(c, RUNE_STACK_LIMIT * 3); i++) addRune(forge, id, t + 1);
+    });
+  }
+  return { forge, materials };
+}
 
 /** 저장된 전투 배속 (GAME_SPEEDS에 없는 값이면 1배) */
 export const gameSpeedOf = (settings) => (GAME_SPEEDS.includes(settings?.gameSpeed) ? settings.gameSpeed : GAME_SPEEDS[0]);
@@ -116,11 +150,10 @@ export class SaveStorage {
     if (!isRecord(parsed) || (parsed.game !== undefined && parsed.game !== GAME)) {
       return { ok: false, reason: '이 게임의 세이브가 아닙니다' };
     }
+    if (isRecord(parsed.data) && !sectionsOk(parsed.data)) return { ok: false, reason: '세이브 내용이 올바르지 않습니다' };
     const upgraded = upgrade(parsed);
     if (!upgraded) return { ok: false, reason: '지원하지 않는 세이브 버전입니다' };
-    const data = cleanImported(upgraded);
-    if (!data) return { ok: false, reason: '세이브 내용이 올바르지 않습니다' };
-    this.data = data;
+    this.data = cleanImported(upgraded);
     return this._write() ? { ok: true } : { ok: true, warning: '이 브라우저에 저장하지 못해 이번 접속 동안만 유지됩니다' };
   }
 
@@ -214,14 +247,12 @@ function upgrade(saved) {
   return data;
 }
 
-/**
- * 불러온 세이브의 항목을 검사해 고친다. 숙련도·설정이 객체가 아니면 거절하고,
- * 스테이지·재료·대장간은 읽을 수 있는 값만 남긴다
- */
+/** 불러온 세이브의 항목이 모두 객체인지. 예전 버전을 옮기기 전에 본다 (옮기면서 깨진 항목이 기본값으로 덮이지 않게) */
+const sectionsOk = (data) => ['mastery', 'settings', 'progress', 'materials', 'forge', 'raids', 'abyss']
+  .every((key) => data[key] === undefined || isRecord(data[key]));
+
+/** 불러온 세이브의 항목을 고친다. 스테이지·재료·대장간은 읽을 수 있는 값만 남긴다 */
 function cleanImported(data) {
-  for (const key of ['mastery', 'settings', 'progress', 'materials', 'forge', 'raids', 'abyss']) {
-    if (data[key] !== undefined && !isRecord(data[key])) return null;
-  }
   const out = { ...data, forge: cleanForge(data.forge), raids: cleanRaids(data.raids), abyss: cleanAbyss(data.abyss) };
   if (data.progress) out.progress = cleanProgress(data.progress);
   if (data.materials) out.materials = cleanMaterials(data.materials);

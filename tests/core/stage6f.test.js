@@ -128,10 +128,10 @@ describe('6F 마우스 조준 (mouse)', () => {
     expect(castAngle(s)).toBeCloseTo(Math.atan2(-1, -1), 5);
   });
 
-  it('설정은 기본 facing이고, 저장·내보내기·불러오기에서 v5 그대로 남는다', () => {
+  it('설정은 기본 facing이고, 저장·내보내기·불러오기에서 그대로 남는다', () => {
     for (const bad of [undefined, null, {}, { pcAimMode: 'auto' }, { pcAimMode: 1 }]) expect(pcAimModeOf(bad)).toBe('facing');
     for (const id of PC_AIM_MODES) expect(pcAimModeOf({ pcAimMode: id })).toBe(id);
-    expect(SAVE_VERSION).toBe(5);
+    expect(SAVE_VERSION).toBe(6);
     const save = new SaveStorage(fakeBackend());
     save.set('settings', { muted: true, pcAimMode: 'mouse' });
     const other = new SaveStorage(fakeBackend());

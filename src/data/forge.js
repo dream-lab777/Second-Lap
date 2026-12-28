@@ -1,4 +1,5 @@
-// 대장간 (MVP 4단계) 데이터: 무기 64종 매트릭스, 부적·인챈트 10종, 소켓 뽑기, 강화, 분해, 이펙트 등급
+// 대장간 데이터: 무기 64종 매트릭스, 부적·인챈트 10종, 강화, 분해, 이펙트 등급
+// 6H부터 만들지 않고 드롭으로만 얻는다 (data/gearDrops.js). RECIPES는 장비 종류 표이고, cost는 분해할 때 돌려주는 재료의 기준이다
 // 로직은 core/forgeLogic.js. 재료 id는 materials.js와 같다 (세이브에 그대로 저장되므로 바꾸지 않는다)
 
 /** 무기 틀 4종 = 병종. 무기는 같은 병종 슬롯에만 낄 수 있다 */
@@ -52,17 +53,14 @@ export const FORGE_BYPRODUCTS = {
   },
 };
 
-/** 무기 제작 비용 (3단계 판당 드롭량 기준) */
+/** 무기의 재료 값어치 (분해 환원 기준) */
 export const WEAPON_COST = {
   normal: { region: 6, byproduct: 3 },
   boss: { region: 10, byproduct: 1 },
 };
 
-/** 무기 제작 때 한 번 정해지는 소켓 수 확률 [1개, 2개, 3개] */
-export const SOCKET_CHANCES = {
-  normal: [0.55, 0.33, 0.12],
-  boss: [0.2, 0.45, 0.35],
-};
+/** 무기 소켓은 많아야 3칸 */
+export const MAX_SOCKETS = 3;
 
 /** 받침이 있으면 을, 없으면 를 */
 const eul = (word) => {
@@ -90,7 +88,7 @@ export const WEAPON_RECIPES = Object.fromEntries(
 
 /**
  * 부적·인챈트 10종. 어느 병종 슬롯에나 낄 수 있고(그 병종에만 적용), 소켓은 없고 강화는 된다.
- * region / byproduct: 제작 재료 (힌트 해금과 강화 비용 계산에 쓴다)
+ * region / byproduct: 드롭 지역·부산물 (강화 비용 계산에도 쓴다)
  */
 export const CHARM_RECIPES = {
   charmQuarry: {
@@ -146,7 +144,6 @@ export const RECIPES = { ...WEAPON_RECIPES, ...CHARM_RECIPES };
 export const ENHANCE = {
   maxLevel: 10,
   statPerLevel: 0.15, // +1마다 장비 기본 스탯 +15%
-  runePerLevel: 0.05, // +1마다 소켓 룬 효과 +5% (+10이면 1.5배)
   failBonusStep: 0.1,
   greatJump: 2,
   steps: [
@@ -155,16 +152,17 @@ export const ENHANCE = {
     { chance: 0.65, great: 0.12 }, { chance: 0.55, great: 0.12 }, { chance: 0.45, great: 0.12 },
     { chance: 0.35, great: 0.1 }, { chance: 0.3, great: 0 },
   ],
+  // 6H: 강화는 기본 스탯만 키운다. 룬은 자기 등급과 사용 레벨로 큰다 (data/growth.js)
   // 비용: 장비의 주재료 (regionBase + 현재 단계 × regionPerLevel) + 일반 부산물 (byproductBase + 단계 ÷ byproductEvery)
-  // 보스 장비는 보스 부산물 대신 bossSubstitute를 쓴다 (부담 완화)
-  cost: { regionBase: 2, regionPerLevel: 1, byproductBase: 1, byproductEvery: 3, bossSubstitute: 'miteJaw' },
+  // 보스 장비는 보스 부산물 대신 bossSubstitute를 쓰고, 현재 +bossFrom 이상부터는 그 보스 부산물 1개를 쓴다 (6H: 제작이 없어진 뒤의 쓰임새)
+  cost: { regionBase: 2, regionPerLevel: 1, byproductBase: 1, byproductEvery: 3, bossSubstitute: 'miteJaw', bossFrom: 7 },
 };
 
-/** 분해: 제작 재료의 baseRatio + 강화에 들인 재료의 enhanceRatio를 내림해서 돌려준다 */
+/** 분해: 장비 재료 값어치의 baseRatio × 희귀도 배율 + 강화에 들인 재료의 enhanceRatio를 내림해서 돌려준다 */
 export const DISMANTLE = {
   baseRatio: 0.55,
   enhanceRatio: 0.3,
-  // 보스 부산물은 그대로 돌려주지 않고 개수만큼 이 룬으로 바꿔 준다 (소켓 다시 뽑기 악용 방지)
+  // 보스 부산물은 그대로 돌려주지 않고 개수만큼 이 룬(1등급)으로 바꿔 준다
   bossRefund: 'runeAbyss',
 };
 
@@ -181,12 +179,10 @@ export const WEAPON_VFX_TIERS = {
 };
 
 /**
- * 체험형 대장간 (MVP 4.5B). 판정은 바꾸지 않는 손맛 연출이다 (성공률·소켓 확률은 위 표 그대로).
- * 제작: 레시피 재료를 종류마다 한 번씩 화로에 넣고 → 불을 지피면 smeltMs 동안 녹인 뒤 제작 명령을 보낸다.
- * 강화: 모루를 anvilHits번 두드리면 강화 명령을 보낸다. skip이 켜져 있으면 언제든 바로 결과를 볼 수 있다
+ * 체험형 대장간 (MVP 4.5B). 판정은 바꾸지 않는 손맛 연출이다 (성공률은 위 표 그대로).
+ * 강화: 모루를 anvilHits번 두드리면 강화 명령을 보낸다. skip이 켜져 있으면 언제든 바로 결과를 볼 수 있다 (6H: 화로 제작은 없앴다)
  */
 export const FORGE_RITUAL = {
   anvilHits: 3,
-  smeltMs: 1200,
   skip: true,
 };

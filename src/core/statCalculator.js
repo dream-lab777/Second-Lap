@@ -144,6 +144,13 @@ export function calcUnitStats({
     // ── 심연 아티팩트 (MVP 5C) ──
     areaDamageMul: m.areaDamageMul ?? 1, // 광역(splash)·폭발(blast) 피해
     turretDamageTakenMul: m.turretDamageTakenMul ?? 1, // 레이저 포탑에게 받는 피해
+    // ── 6H 룬: 속성 특징 배율, 관통, 코어, 드롭 ──
+    firePower: 1 + (m.firePowerAdd ?? 0), // 화상·소폭발
+    icePower: 1 + (m.icePowerAdd ?? 0), // 감속·빙결 보호막
+    arcPower: 1 + (m.arcPowerAdd ?? 0), // 번개 전격
+    shieldPierce: m.shieldPierceAdd ?? 0,
+    coreHitMul: 1 + (m.coreHitPctAdd ?? 0),
+    dropBonus: m.dropBonusAdd ?? 0,
     vfxTier: Math.min(VFX.maxTier, Math.max(rank.vfxTier, m.vfxTier ?? 0)),
     element: el,
     vfxElement: m.vfxElement ?? el ?? VFX.defaultElement,

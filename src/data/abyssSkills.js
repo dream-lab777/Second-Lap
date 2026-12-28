@@ -21,11 +21,11 @@
 // appliesTo: 이 태그가 있는 액티브에만 효과가 있다 ('*'나 없음이면 모두). 효과가 없어도 룬워드 조합에는 센다
 // rare: 희귀 보조 룬. 보스가 먼저 주고, 깊은 광맥에서도 드물게 나온다
 // 보조 룬 레벨 (수치는 abyssBalance.js의 ABYSS_GEM_LEVEL, 계산은 abyssSkillEngine.supportMods 한 곳)
-//   이름이 Mul인 값과 grow에 적은 값은 레벨마다 효과 +10%, linkDamage: true면 링크 스킬 피해 +5%/레벨
+//   이름이 Mul인 값과 grow에 적은 값은 레벨마다 효과 +10%, linkDamage: true면 링크 스킬 피해 +5%/레벨. 등급 배율은 growth.js (6H)
 //   text(m)은 레벨을 반영한 mods를 받아 설명 문장을 만든다. desc는 Lv.1 기준 짧은 설명
 // id는 세이브에 그대로 저장되므로 바꾸지 않는다
-const num = (v) => String(Math.round(v * 10) / 10);
-const pct = (v) => `${num(v * 100)}%`;
+const num = (v) => String(Math.round(v * 100) / 100);
+const pct = (v) => `${Math.round(v * 1000) / 10}%`;
 
 export const ABYSS_GEMS = {
   heavyStrike: {
@@ -182,69 +182,118 @@ export const ABYSS_SKILL_LIMITS = {
 };
 
 /**
- * 숨은 스킬 룬워드: 한 링크 안에 active와 supports가 모두 있으면 발동한다.
+ * 히든 스킬 룬워드 17종: 한 링크 안에 active와 supports가 모두 있으면 발동한다.
  * mods는 보조 룬과 같은 방식으로 한 번 더 적용되고, 이름과 연출이 바뀐다
+ * 6H: 효과의 크기는 조합에 쓴 젬(액티브 포함) 중 가장 낮은 등급을 따른다 (growth.js RUNEWORD_TIER_POWER, T3가 ×1).
+ *     RUNEWORD_FLAGS는 켜짐/꺼짐이라 그대로, RUNEWORD_COUNTS는 반올림한 정수(최소 1)로 바뀐다
+ * effect: 도감에 늘 보이는 효과 이름, hint: 발견 전에 보이는 추리 문구 (조합은 ???)
  */
+export const RUNEWORD_FLAGS = ['trail', 'seeker', 'forkBoomerang', 'returnPierceAll', 'orbitRings', 'forkExplode', 'hasteMs', 'hasteMax'];
+export const RUNEWORD_COUNTS = ['projectilesAdd', 'hitsAdd', 'chainAdd', 'summonAdd', 'blockRadiusAdd', 'flickerChainAdd'];
+
 export const SKILL_RUNEWORDS = {
   meteorBarrage: {
     id: 'meteorBarrage', name: '유성 폭격', active: 'fireball', supports: ['multiProjectile', 'blastWave'],
+    effect: '화염구 → 쏟아지는 유성', hint: '불덩이 하나로는 부족하다. 여럿이 되어, 닿는 자리마다 터져라.',
     desc: '화염구가 유성이 되어 쏟아진다',
-    mods: { damageMul: 1.5, explodeRadiusAdd: 1, projectilesAdd: 1 },
+    mods: { damageMul: 1.35, explodeRadiusAdd: 0.7, projectilesAdd: 1 },
   },
   earthCollapse: {
     id: 'earthCollapse', name: '대지 붕괴', active: 'earthSlam', supports: ['widerArea', 'miningFocus'],
+    effect: '대지 강타 → 넓은 붕괴', hint: '땅을 치는 광부의 꿈: 더 넓게, 그리고 바위만을 노려서.',
     desc: '대지 강타가 둘레 땅을 통째로 무너뜨린다',
-    mods: { blockMul: 2, blockRadiusAdd: 2, radiusMul: 1.2 },
+    mods: { blockMul: 1.7, blockRadiusAdd: 2, radiusMul: 1.14 },
   },
   bladeStorm: {
     id: 'bladeStorm', name: '칼날 폭풍', active: 'spinSlash', supports: ['echo', 'quickCast'],
+    effect: '회전 베기 → 멈추지 않는 칼날', hint: '도는 칼날이 되울리고, 쉬는 숨마저 짧아지면 폭풍이 된다.',
     desc: '회전 베기가 끊이지 않는 칼날 폭풍이 된다',
-    mods: { damageMul: 1.3, hitsAdd: 2, cooldownMul: 0.85 },
+    mods: { damageMul: 1.2, hitsAdd: 2, cooldownMul: 0.9 },
   },
-  // ── 6A 숨은 룬워드 9종 (모두 액티브 1 + 보조 2라 Q/E 3+3 양쪽에서 동시에 깨어날 수 있다) ──
+  // ── 6A 룬워드 9종 (모두 액티브 1 + 보조 2라 Q/E 3+3 양쪽에서 동시에 깨어날 수 있다) ──
   thousandBlades: {
     id: 'thousandBlades', name: '천검진', active: 'weaponClone', supports: ['autoTrigger', 'extraSummon'],
-    desc: '분신이 한 자루 더 나오고 공격·채굴 속도 +30%. 황금 검기 궤적',
-    mods: { summonAdd: 1, summonRateMul: 1.3, trail: 1 },
+    effect: '무기 분신술 → 저절로 싸우는 검진', hint: '주인이 부르지 않아도 나타나는 환영, 그 수를 더 늘려라.',
+    desc: '분신이 더 나오고 공격·채굴 속도가 오른다. 황금 검기 궤적',
+    mods: { summonAdd: 1, summonRateMul: 1.21, trail: 1 },
   },
   flashRush: {
     id: 'flashRush', name: '섬광 쇄도', active: 'flickerStrike', supports: ['shatterBlast', 'chainHop'],
-    desc: '점멸 강타 피해 +40%. 연쇄마다 이동·공격 속도 +6% (2초, 최대 5중첩)',
-    mods: { damageMul: 1.4, hasteStack: 0.06, hasteMs: 2000, hasteMax: 5 },
+    effect: '점멸 난타 → 가속하는 섬광', hint: '깜빡이며 뛰어넘고, 쓰러뜨린 자리마다 부서뜨려라.',
+    desc: '점멸 강타 피해가 오르고, 연쇄마다 이동·공격 속도가 쌓인다 (2초, 최대 5중첩)',
+    mods: { damageMul: 1.28, hasteStack: 0.05, hasteMs: 2000, hasteMax: 5 },
   },
   weaponStorm: {
     id: 'weaponStorm', name: '무기 폭풍', active: 'weaponThrow', supports: ['forkSplit', 'returnBoomerang'],
+    effect: '무기 투척 → 끝없이 돌아오는 무기', hint: '던진 것은 갈라지고, 갈라진 것은 모두 손으로 돌아온다.',
     desc: '분열한 무기까지 모두 돌아오고, 돌아오는 길은 끝없이 관통한다',
-    mods: { forkBoomerang: 1, returnPierceAll: 1 },
+    mods: { damageMul: 1.1, forkBoomerang: 1, returnPierceAll: 1 },
   },
   endlessSaw: {
     id: 'endlessSaw', name: '무한 톱날진', active: 'orbitSaw', supports: ['extraSummon', 'widerArea'],
-    desc: '안쪽·바깥쪽 2중 고리로 돌고, 닿으면 밀쳐 내며 채굴 피해 +30%',
-    mods: { orbitRings: 2, knockback: 0.5, blockMul: 1.3 },
+    effect: '회전 톱날 → 2중 고리', hint: '톱니를 더 부르고 궤도를 넓혀라. 고리가 둘이 될 때까지.',
+    desc: '안쪽·바깥쪽 2중 고리로 돌고, 닿으면 밀쳐 내며 채굴 피해가 오른다',
+    mods: { orbitRings: 2, knockback: 0.5, blockMul: 1.2 },
   },
   thunderGod: {
     id: 'thunderGod', name: '뇌신 강림', active: 'chainLightning', supports: ['chainBounce', 'echo'],
-    desc: '연쇄 +4회, 마지막 대상 자리에 반경 1.8칸 낙뢰 폭발',
-    mods: { chainAdd: 4, finalStrikeRadius: 1.8, finalStrikeDamage: 1.5 },
+    effect: '연쇄 번개 → 마지막 자리에 낙뢰', hint: '번개가 튀고 또 튀며 메아리칠 때, 마지막 자리에 신이 내려온다.',
+    desc: '연쇄가 늘고, 마지막 대상 자리에 낙뢰 폭발',
+    mods: { chainAdd: 3, finalStrikeRadius: 1.8, finalStrikeDamage: 1.05 },
   },
   doomMeteor: {
     id: 'doomMeteor', name: '종말의 운석', active: 'meteorDrop', supports: ['blastWave', 'vortexPull'],
-    desc: '예고 0.45초 동안 둘레 적을 세게 빨아들이고 낙하 피해 +35%',
-    mods: { damageMul: 1.35, warnPullRadius: 4.5 },
+    effect: '운석 낙하 → 빨아들이는 종말', hint: '떨어지기 전에 모두 끌어모으고, 떨어진 뒤에는 크게 터뜨려라.',
+    desc: '예고 동안 둘레 적을 세게 빨아들이고 낙하 피해가 오른다',
+    mods: { damageMul: 1.24, warnPullRadius: 4.5 },
   },
   supernova: {
     id: 'supernova', name: '초신성 탄막', active: 'fireball', supports: ['novaCast', 'forkSplit'],
-    desc: '방사한 화염구가 갈라질 때도 그 자리에 반경 1칸 작은 폭발',
-    mods: { forkExplode: 1 },
+    effect: '화염구 → 사방으로 갈라지는 탄막', hint: '별은 사방으로 불을 뿜고, 그 불은 다시 둘로 갈라진다.',
+    desc: '방사한 화염구가 갈라질 때도 그 자리에 작은 폭발',
+    mods: { damageMul: 1.1, forkExplode: 1 },
   },
   dimensionDrill: {
     id: 'dimensionDrill', name: '차원 천공기', active: 'heavyStrike', supports: ['miningFocus', 'shatterBlast'],
-    desc: '앞으로 6칸 직선 광선이 암반을 꿰뚫고, 특수 광맥 추가 드롭 +15%',
+    effect: '강타 채굴 → 직선 관통 광선', hint: '첫 일격에 광부의 집념과 부서지는 충격을 담으면 길이 뚫린다.',
+    desc: '앞으로 직선 광선이 암반을 꿰뚫고, 특수 광맥이 가끔 한 번 더 드롭',
     mods: { beamLength: 6, veinBonus: 0.15 },
   },
   phantomDance: {
     id: 'phantomDance', name: '유령 검무', active: 'weaponClone', supports: ['chainBounce', 'returnBoomerang'],
-    desc: '분신이 칠 때마다 둘레 적에게 유도 검기를 쏘고, 검기는 영웅에게 돌아오며 한 번 더 친다',
-    mods: { seeker: 1 },
+    effect: '무기 분신술 → 유도 검기', hint: '환영의 칼끝에서 튕겨 나간 검기는 주인에게 돌아온다.',
+    desc: '분신이 칠 때마다 유도 검기를 쏘고, 검기는 영웅에게 돌아오며 한 번 더 친다',
+    mods: { damageMul: 1.1, seeker: 1 },
+  },
+  // ── 6H 신규 5종 ──
+  stormNova: {
+    id: 'stormNova', name: '폭풍의 눈', active: 'chainLightning', supports: ['novaCast', 'quickCast'],
+    effect: '연쇄 번개 → 사방 번개 폭풍', hint: '번개를 앞으로만 보내지 마라. 사방으로, 더 자주.',
+    desc: '방사하는 번개가 더 세지고 더 자주 친다',
+    mods: { damageMul: 1.2, cooldownMul: 0.88, chainAdd: 1 },
+  },
+  crustUpheaval: {
+    id: 'crustUpheaval', name: '지각 변동', active: 'earthSlam', supports: ['vortexPull', 'shatterBlast'],
+    effect: '대지 강타 → 끌어모아 터뜨리는 지진', hint: '발밑으로 모두 끌어당긴 다음, 한꺼번에 산산이 부숴라.',
+    desc: '끌어당기는 반경과 연쇄 파쇄가 커진다',
+    mods: { damageMul: 1.25, radiusMul: 1.15 },
+  },
+  galeSever: {
+    id: 'galeSever', name: '질풍 참격', active: 'spinSlash', supports: ['chainHop', 'heavyPower'],
+    effect: '회전 베기 → 돌진 회오리', hint: '한 걸음 뛰어들어, 온 힘을 실어 돌아라.',
+    desc: '앞으로 뛰어들며 더 많이, 더 세게 벤다',
+    mods: { damageMul: 1.22, hitsAdd: 1, lunge: 3 },
+  },
+  starfall: {
+    id: 'starfall', name: '별비', active: 'meteorDrop', supports: ['echo', 'autoTrigger'],
+    effect: '운석 낙하 → 저절로 쏟아지는 별비', hint: '하늘은 기다려 주지 않는다. 손을 떼도 떨어지고, 떨어진 자리에 또 떨어진다.',
+    desc: '저절로 떨어지는 운석의 대기가 짧아지고 범위가 넓어진다',
+    mods: { cooldownMul: 0.85, radiusMul: 1.12 },
+  },
+  swordRain: {
+    id: 'swordRain', name: '만검귀종', active: 'weaponThrow', supports: ['multiProjectile', 'novaCast'],
+    effect: '무기 투척 → 온 사방 투척', hint: '한 자루를 여러 자루로, 그리고 온 사방으로.',
+    desc: '사방으로 던지는 무기가 늘고 피해가 오른다',
+    mods: { damageMul: 1.15, projectilesAdd: 2 },
   },
 };

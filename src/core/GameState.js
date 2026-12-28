@@ -10,6 +10,7 @@ import { generateStage, generateRaid, shuffle } from './stageGenerator.js';
 import { calcUnitStats, calcGlobalStats, relicStarChances, EMPTY_EQUIPMENT } from './statCalculator.js';
 import { stageInfo, raidInfo } from './stageProgress.js';
 import { createRng, pickWeighted } from './rng.js';
+import { stageBand, clampBand, rollGearDrops, rollRuneTier } from './gearDrops.js';
 import { stepBossSkill, cancelCast, absorbShell, evadeCast } from './bossSkills.js';
 import {
   strongTargetMul, rockMineMul, pierceShield, countHit, burnOf, chillOf, iceShieldOf, FIRE_BURST, ICE_SHIELD, LIGHTNING_ARC,
@@ -22,6 +23,8 @@ import { RELICS, RELIC_CHOICES, RELIC_SHOP } from '../data/relics.js';
 import { DROPS } from '../data/materials.js';
 import { TURRETS } from '../data/turrets.js';
 import { RUNES } from '../data/runes.js';
+import { RUNE_GROWTH } from '../data/growth.js';
+import { BOSS_BAND_BONUS, RAID_BANDS, BOSS_BYPRODUCTS } from '../data/gearDrops.js';
 import { CORE_HINT, RAID_PHASES } from '../data/stages.js';
 import {
   TICK_MS, START_SHARDS, START_UNITS, UNIT_CAP, BLOCK_TYPES, RALLY_CLEAR_RADIUS, COMBAT, RARITIES, MERGE,
@@ -103,7 +106,13 @@ export class GameState {
     this.blocksDestroyed = 0;
     this.monstersKilled = 0;
     this.bossesKilled = 0;
-    this.loot = {}; // 이번 판에 얻은 재료·룬 { id: 개수 }
+    this.loot = {}; // 이번 판에 얻은 재료 { id: 개수 }
+    // 6H 드롭 전용 장비·룬: 판이 끝나면 forgeLogic.addForgeLoot로 가방에 들어간다
+    this.gearLoot = []; // [{ recipe, rarity, sockets }]
+    this.runeLoot = []; // [{ id, tier }]
+    this.dropBand = raidDef ? RAID_BANDS[this.stage.raid.id] ?? 0 : stageBand(this.stage.number); // 희귀도·룬 등급 구간
+    // 6H 룬 사용 경험치: 병종마다 쌓아 두고 판이 끝나면 그 병종 무기의 룬에 준다 (forgeLogic.applyRuneUse)
+    this.runeUse = {};
     this.vents = []; // 경고 중인 지열 분출 { x, y, leftSec }
     this._gimmickSec = 0;
     this._coreRing = coreRing(this.grid);
@@ -510,7 +519,8 @@ export class GameState {
 
   /** 화염: 맞은 자리 반경 1.1칸(가운데와 상하좌우 칸) 소폭발 35% */
   _fireBurst(attacker, aim) {
-    const { radius, ratio } = FIRE_BURST;
+    const { radius } = FIRE_BURST;
+    const ratio = FIRE_BURST.ratio * (attacker.stats.firePower ?? 1); // 6H 화염 각인 룬
     const cx = Math.round(aim.x);
     const cy = Math.round(aim.y);
     this._events.push({ type: 'elementBurst', element: 'fire', x: aim.x, y: aim.y, radius, ...vfxOf(attacker) });
@@ -539,14 +549,14 @@ export class GameState {
     }
     if (!best) return;
     this._events.push({ type: 'elementArc', element: 'lightning', fromX: aim.x, fromY: aim.y, x: best.x, y: best.y });
-    this._damageMonster(best, attacker.stats.monsterDamage * ratio, attacker);
+    this._damageMonster(best, attacker.stats.monsterDamage * ratio * (attacker.stats.arcPower ?? 1), attacker);
   }
 
   /** 빙결: 5번째 적중마다 최대 체력 5% 보호막 (4초에 한 번, 쌓여도 원래 보호막 + 한 번 크기까지) */
   _iceShield(unit) {
     if (!unit.alive || this.elapsedMs < (unit.iceShieldReadyMs ?? 0)) return;
     unit.iceShieldReadyMs = this.elapsedMs + ICE_SHIELD.cooldownSec * 1000;
-    const add = iceShieldOf(unit.stats.maxHp);
+    const add = iceShieldOf(unit.stats.maxHp) * (unit.stats.icePower ?? 1);
     unit.shield = Math.min(unit.shield + add, (unit.stats.shield ?? 0) + add);
     this._events.push({ type: 'elementShield', element: 'ice', unitId: unit.id, x: unit.x, y: unit.y, amount: add });
   }
@@ -555,10 +565,10 @@ export class GameState {
   _elementStatus(monster, element, baseHit, attacker) {
     if (!monster.alive || this._dotting) return;
     if (element === 'fire') {
-      const b = burnOf(baseHit);
+      const b = burnOf(baseHit, attacker.stats.firePower);
       const old = monster.burn; // 갱신: 시간은 새로, 피해는 더 센 쪽
       monster.burn = { left: b.sec, dps: Math.max(b.dps, old?.dps ?? 0), tickSec: b.tickSec, tickLeft: old?.tickLeft ?? b.tickSec, attacker };
-    } else if (element === 'ice') monster.chill(chillOf(monster.isBoss));
+    } else if (element === 'ice') monster.chill(chillOf(monster.isBoss, attacker.stats.icePower));
   }
 
   /** 화상 피해는 tickSec마다. 기절·그로기 중에도 탄다 */
@@ -621,7 +631,7 @@ export class GameState {
     const { layer } = type;
     let dealt = amount;
     const element = this._elementOf(attacker);
-    if (layer === 'core') dealt *= this.globals.coreDamageMul;
+    if (layer === 'core') dealt *= this.globals.coreDamageMul * (attacker.stats.coreHitMul ?? 1);
     if (type.turret) dealt *= (attacker.stats.turretDamageMul ?? 1) * strongTargetMul(element, true); // 6B 심연: 포탑은 강적
     if (ROCK_BLOCKS.has(target.type)) dealt *= rockMineMul(element); // 6B 물리: 일반·단단한 암반
     const before = target.hp;
@@ -635,8 +645,13 @@ export class GameState {
     this._gainShards(type.shards);
     if (this.rng() < attacker.stats.bonusShardChance) this.shards += 1;
     this._trainBy(attacker, 'blocks');
-    if (layer === 'mid') this._rollDrops(DROPS.midBlock, block);
-    if (block.type === 'relic') this._rollDrops(DROPS.relicBlock, block);
+    this._useRunes(attacker, 'block');
+    const bonus = 1 + (attacker.stats.dropBonus ?? 0); // 6H 행운 유물 룬
+    if (layer === 'mid') this._rollDrops(DROPS.midBlock, block, { bonus });
+    if (block.type === 'relic') {
+      this._rollDrops(DROPS.relicBlock, block, { bonus });
+      this._rollGear('relicBlock', block, { bonus });
+    }
     this._noteCoreDig(block);
     if (this._buried.length) this._buriedHint(block);
     const { breakChainChance, blockDamage, shatter } = attacker.stats;
@@ -681,7 +696,7 @@ export class GameState {
   _damageMonster(monster, amount, attacker) {
     if (!monster.alive || this.isOver) return;
     const element = this._elementOf(attacker);
-    const bossMul = monster.isBoss ? this.globals.bossDamageMul * (attacker.stats.bossDamageMul ?? 1) * this._raidGuardMul(monster, element) : 1;
+    const bossMul = monster.isBoss ? this.globals.bossDamageMul * (attacker.stats.bossDamageMul ?? 1) * this._raidGuardMul(monster, element, attacker.stats.shieldPierce) : 1;
     // 6B 심연: 보스·정예에게 +12% (상성 배율이 아니라 공격 속성의 특징. 몬스터 종류·테마와 무관)
     const strongMul = strongTargetMul(element, monster.isBoss || monster.elite);
     // 6G 암석 껍질: 껍질이 먼저 닳고, 깨고 남은 피해만 체력으로 간다
@@ -695,6 +710,7 @@ export class GameState {
     if (attacker.stats.stun) this._stun(monster, attacker);
     this._elementStatus(monster, element, amount, attacker);
     this._trainBy(attacker, 'monsterDamage', dealt + absorbed);
+    if (!this._dotting) this._useRunes(attacker, 'hit');
     if (monster.alive) return;
 
     this.monstersKilled++;
@@ -702,9 +718,10 @@ export class GameState {
     this._events.push({ type: 'monsterDied', monster });
     this._gainShards(monster.def.shards);
     this._trainBy(attacker, 'kills');
+    this._useRunes(attacker, monster.isBoss ? 'boss' : 'kill');
     // 토벌전 보스는 처치 드롭 대신 클리어 보상(RAIDS.drops)을 준다
     // 6G 수호자가 부른 증원은 재료를 떨어뜨리지 않는다 (보스를 살려 두고 모으는 것 방지)
-    if (!(this.isRaid && monster.isBoss) && !monster.reinforcement) this._rollDrops(DROPS.monsters[monster.def.id] ?? [], monster);
+    if (!(this.isRaid && monster.isBoss) && !monster.reinforcement) this._monsterDrops(monster, attacker);
     if (attacker instanceof Unit) attacker.heal(attacker.stats.healOnKill);
     const chance = this.globals.spawnOnKillChance;
     const free = Math.floor(chance) + (this.rng() < chance % 1 ? 1 : 0);
@@ -715,10 +732,10 @@ export class GameState {
   // ── 보스 토벌전 페이즈 (MVP 4.5C) ───────────────────────
 
   /** 토벌전 보스가 받는 피해 배율: 동력 수정이 살아 있으면 감소(6B 심연은 감소분 35% 관통), 그로기면 증가 */
-  _raidGuardMul(monster, element = DEFAULT_ELEMENT) {
+  _raidGuardMul(monster, element = DEFAULT_ELEMENT, pierce = 0) {
     if (!this.isRaid) return 1;
     let mul = 1;
-    if (this.crystals.length) mul *= pierceShield(element, RAID_PHASES.shieldMul);
+    if (this.crystals.length) mul *= pierceShield(element, RAID_PHASES.shieldMul, pierce);
     if (monster.groggyLeft > 0) mul *= RAID_PHASES.groggyDamageMul;
     return mul;
   }
@@ -873,8 +890,11 @@ export class GameState {
     this.result = 'clear';
     if (this.isRaid) {
       this._rollDrops(this.stage.raid.drops, null);
+      this._rollGear('raid', null, { bossByproduct: BOSS_BYPRODUCTS[this.stage.raid.id] ?? null });
     } else {
-      this._rollDrops(DROPS.clear, null);
+      const bonus = 1 + Math.max(0, ...this.units.filter((u) => u.alive).map((u) => u.stats.dropBonus ?? 0));
+      this._rollDrops(DROPS.clear, null, { bonus });
+      this._rollGear('clear', null, { bonus });
       if (this.stage.bosses.length === 0) this._rollDrops(DROPS.clearNoBoss, null);
     }
     this._events.push({ type: 'cleared' });
@@ -883,14 +903,41 @@ export class GameState {
   // ── 재료와 룬 ─────────────────────────────────────────
 
   /** 드롭 목록을 굴려 이번 판 전리품에 더한다. at은 떨어진 위치(블록·몬스터) 또는 null */
-  _rollDrops(table, at) {
+  _rollDrops(table, at, { bonus = 1, band = this.dropBand } = {}) {
     for (const { id, chance: base, count = 1 } of table) {
       // 5C [수정 그물] 룬 드롭 확률 +%p
-      const chance = isRuneDrop(id) && base < 1 ? Math.min(1, base + this.artifactField.runeChanceAdd) : base;
+      const chance = isRuneDrop(id) && base < 1 ? Math.min(1, (base + this.artifactField.runeChanceAdd) * bonus) : base * bonus;
       if (chance < 1 && this.rng() >= chance) continue;
-      const realId = id === 'theme.material' ? this.stage.theme.material : id === 'theme.rune' ? this.stage.theme.rune : id;
+      const { theme } = this.stage;
+      const realId = id === 'theme.material' ? theme.material : id === 'theme.rune' ? theme.runes[Math.floor(this.rng() * theme.runes.length)] : id;
+      if (RUNES[realId]) {
+        for (let i = 0; i < count; i++) this._gainRune(realId, rollRuneTier(this.rng, band), at);
+        continue;
+      }
       this.loot[realId] = (this.loot[realId] ?? 0) + count;
       this._events.push({ type: 'lootGained', id: realId, count, x: at?.x ?? null, y: at?.y ?? null });
+    }
+  }
+
+  /** 몬스터 처치 드롭: 보스는 한 구간 높은 희귀도·룬 등급으로 굴린다 */
+  _monsterDrops(monster, attacker) {
+    const band = clampBand(this.dropBand + (monster.isBoss ? BOSS_BAND_BONUS : 0));
+    const bonus = 1 + (attacker.stats.dropBonus ?? 0);
+    this._rollDrops(DROPS.monsters[monster.def.id] ?? [], monster, { bonus, band });
+    if (monster.isBoss) this._rollGear('boss', monster, { bonus, band, bossByproduct: BOSS_BYPRODUCTS[monster.def.id] ?? null });
+    else if (monster.elite) this._rollGear('elite', monster, { bonus, band });
+  }
+
+  _gainRune(id, tier, at) {
+    this.runeLoot.push({ id, tier });
+    this._events.push({ type: 'lootGained', kind: 'rune', id, tier, count: 1, x: at?.x ?? null, y: at?.y ?? null });
+  }
+
+  /** 6H 장비 드롭 (data/gearDrops.js의 자리 하나) */
+  _rollGear(place, at, { bonus = 1, band = this.dropBand, bossByproduct = null } = {}) {
+    for (const gear of rollGearDrops(this.rng, place, { band, region: this.stage.theme.material, bossByproduct, bonus })) {
+      this.gearLoot.push(gear);
+      this._events.push({ type: 'lootGained', kind: 'gear', id: gear.recipe, rarity: gear.rarity, sockets: gear.sockets, count: 1, x: at?.x ?? null, y: at?.y ?? null });
     }
   }
 
@@ -1183,6 +1230,13 @@ export class GameState {
   _trainBy(attacker, kind, amount = 1) {
     if (attacker.isAbyssHero) return;
     this._train(attacker.weapon.id, kind, amount);
+  }
+
+  /** 6H 룬 사용 경험치: 그 병종이 든 무기의 룬이 나눠 갖지 않고 모두 같은 양을 얻는다 */
+  _useRunes(attacker, kind) {
+    if (attacker.isAbyssHero) return;
+    const { id } = attacker.weapon;
+    this.runeUse[id] = (this.runeUse[id] ?? 0) + RUNE_GROWTH.gain[kind];
   }
 
   _train(weaponId, kind, amount = 1) {

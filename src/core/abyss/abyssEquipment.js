@@ -24,15 +24,21 @@ export function rollAbyssEquipment(rng, { depth = 0, tier = 1, slot = null, base
   const depthMul = 1 + d * ABYSS_EQUIP_RULES.statPerMeter;
   const stats = {};
   for (const [stat, v] of Object.entries(def.stats)) stats[stat] = Math.max(1, Math.round(v * T.statMul * depthMul));
+  return { base: id, slot: def.slot, tier: t, depth: d, stats, affixes: rerollAffixes(rng, { base: id, tier: t }), locked: false };
+}
+
+/** 그 장비의 특수 접사를 (다시) 굴린다: 종류와 값 모두 */
+export function rerollAffixes(rng, { base, tier }) {
+  const T = ABYSS_EQUIP_TIERS[tier];
   const affixes = {};
-  const choices = [...def.affixPool];
+  const choices = [...ABYSS_EQUIPMENT[base].affixPool];
   for (let i = 0; i < T.affixes && choices.length; i++) {
     const key = choices.splice(Math.floor(rng() * choices.length), 1)[0];
     const [lo, hi] = ABYSS_AFFIXES[key].range;
     const v = (lo + rng() * (hi - lo)) * T.affixMul;
     affixes[key] = round3(key.endsWith('Mul') ? 1 + v : v);
   }
-  return { base: id, slot: def.slot, tier: t, depth: d, stats, affixes, locked: false };
+  return affixes;
 }
 
 /** 장비 이름 (희귀도 포함) */

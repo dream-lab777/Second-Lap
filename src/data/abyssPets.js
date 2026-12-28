@@ -7,7 +7,7 @@
  * - levels[i] = Lv.(i+1)에 필요한 누적 포획 수 (Lv.1 = 1마리, Lv.5 = 15마리)
  * - powerPerLevel: 동행 펫 공격력·채굴력 +15%/레벨, artifactPerLevel: 원정 아티팩트 효과 +10%/레벨
  * - maxLevelEssence: 이미 Lv.5인 종을 또 잡으면 주는 심연의 정수
- * - baseSlots: 동행 칸 기본 수 (정수 특성 petSlots 1단계마다 +1, 최대 maxSlots)
+ * - baseSlots: 동행 칸 기본 수 (윤회 트리 petSlots 1단계마다 +1, 최대 maxSlots)
  */
 export const ABYSS_PET_RULES = {
   levels: [1, 3, 6, 10, 15],

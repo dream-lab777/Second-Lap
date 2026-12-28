@@ -1,15 +1,26 @@
 import { MATERIALS } from '../data/materials.js';
-import { MATERIAL_VIEW, RAID_VIEW, toWorld, cssColor } from './theme.js';
+import { RUNES } from '../data/runes.js';
+import { RECIPES } from '../data/forge.js';
+import { GEAR_RARITIES } from '../data/gearDrops.js';
+import { MATERIAL_VIEW, RAID_VIEW, RARITY_VIEW, toWorld, cssColor } from './theme.js';
 
 const $ = (id) => document.getElementById(id);
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** 재료 아이콘 색과 글자 (이름 첫 글자) */
+/** 재료·룬 이름 */
+export const lootName = (id) => (MATERIALS[id] ?? RUNES[id] ?? RECIPES[id])?.name ?? id;
+
+/** 재료·룬 아이콘 색과 글자 (이름 첫 글자) */
 export function materialIcon(id) {
-  const m = MATERIALS[id];
+  const m = MATERIALS[id] ?? { ...RUNES[id], kind: 'rune' };
   const color = MATERIAL_VIEW.ids[id] ?? MATERIAL_VIEW.kinds[m.kind];
   return `<i class="mat-icon ${m.kind}" style="--mat:${cssColor(color)}">${m.name[0]}</i>`;
 }
+
+const GEAR_KEY = /^gear[1-4]$/;
+/** 전리품 칸 아이콘: 재료·룬, 또는 'gear2'처럼 희귀도로 묶은 장비 */
+const lootIcon = (id) => (GEAR_KEY.test(id)
+  ? `<i class="mat-icon gear" style="--mat:${cssColor(RARITY_VIEW[Number(id.slice(4)) - 1].color)}">장</i>` : materialIcon(id));
 
 /**
  * 이번 판 전리품 표시 (MVP 4.5A).
@@ -26,8 +37,9 @@ export class LootView {
     this.list.replaceChildren();
   }
 
-  /** @param e core의 lootGained 이벤트 { id, count, x, y } */
-  gain(e) {
+  /** @param e core의 lootGained 이벤트 { id, count, x, y, kind?, rarity?, tier? }. 장비는 희귀도별로 한 칸에 모은다 */
+  gain(raw) {
+    const e = raw.kind === 'gear' ? { ...raw, id: `gear${raw.rarity}` } : raw;
     if (e.x === null || calm) {
       this._add(e.id, e.count);
       return;
@@ -35,7 +47,7 @@ export class LootView {
     const from = this._screenOf(e.x, e.y);
     const icon = document.createElement('span');
     icon.className = 'loot-drop';
-    icon.innerHTML = `${materialIcon(e.id)}${e.count > 1 ? `<b>×${e.count}</b>` : ''}`;
+    icon.innerHTML = `${lootIcon(e.id)}${e.count > 1 ? `<b>×${e.count}</b>` : ''}`;
     icon.style.left = `${from.x}px`;
     icon.style.top = `${from.y}px`;
     this.layer.append(icon);
@@ -110,8 +122,8 @@ export class LootView {
     if (!row) {
       row = document.createElement('li');
       row.dataset.id = id;
-      row.title = MATERIALS[id].name;
-      row.innerHTML = `${materialIcon(id)}<span>× <b></b></span>`;
+      row.title = GEAR_KEY.test(id) ? `${GEAR_RARITIES[id.slice(4)].name} 장비` : lootName(id);
+      row.innerHTML = `${lootIcon(id)}<span>× <b></b></span>`;
       this.list.append(row);
     }
     row.querySelector('b').textContent = this.counts[id];

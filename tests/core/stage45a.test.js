@@ -410,8 +410,9 @@ describe('보스 토벌전', () => {
     expect(state.result).toBe('clear');
     expect(state.loot.golemCore).toBeGreaterThanOrEqual(1);
     expect(state.loot.golemCore).toBeLessThanOrEqual(2);
-    expect(state.loot).toMatchObject({ runeExtractor: 1, runeAbyss: 1 });
-    expect(state.loot.runeFang).toBeUndefined();
+    expect(state.loot).toMatchObject({ runeExtractor: 1 });
+    expect(state.runeLoot.map((r) => r.id)).toEqual(['runeAbyss']);
+    expect(state.gearLoot.length).toBeGreaterThanOrEqual(1); // 6H: 보스 장비 1개 확정
   });
 
   it('보스를 잡을 때까지는 클리어되지 않는다', () => {

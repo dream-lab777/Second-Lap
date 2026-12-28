@@ -18,7 +18,7 @@ const v4Data = {
 
 describe('세이브 v5: 심연 기록 추가', () => {
   it('v4 세이브를 읽으면 원정·대장간·설정은 그대로 두고 abyss 기본값을 더한다', () => {
-    expect(SAVE_VERSION).toBe(5);
+    expect(SAVE_VERSION).toBe(6);
     const backend = memory({ 'tiny-breakers-save': JSON.stringify({ version: 4, data: v4Data }) });
     const save = new SaveStorage(backend);
     expect(save.get('mastery')).toEqual(v4Data.mastery);
@@ -28,17 +28,18 @@ describe('세이브 v5: 심연 기록 추가', () => {
     expect(save.get('forge').items).toHaveLength(1);
     expect(save.get('raids')).toEqual(v4Data.raids);
     expect(save.get('abyss')).toEqual(defaultAbyss());
-    // 옮긴 결과가 바로 v5로 다시 저장된다
-    expect(JSON.parse(backend.map.get('tiny-breakers-save')).version).toBe(5);
+    // 옮긴 결과가 바로 지금 버전으로 다시 저장된다
+    expect(JSON.parse(backend.map.get('tiny-breakers-save')).version).toBe(SAVE_VERSION);
   });
 
-  it('기본 abyss 모양: 레벨 1, 6스탯 0, 강타 채굴 젬 하나가 1번 소켓, 5B·5C 예약 칸', () => {
+  it('기본 abyss 모양: 레벨 1, 강타 채굴 젬 하나가 1번 소켓, 5B·5C 예약 칸', () => {
     const a = defaultAbyss();
-    expect(a).toMatchObject({ level: 1, exp: 0, statPoints: 0, essence: 0, rebirthCount: 0, bestDepth: 0, bestAct: 0, checkpointAct: 1, currentClass: 'novice' });
-    expect(a.stats).toEqual({ atk: 0, mining: 0, moveSpeed: 0, atkSpeed: 0, hp: 0, captureRate: 0 });
-    expect(a.upgrades).toEqual({ petSlots: 0, visionLevel: 0, expGainLevel: 0, essenceGainLevel: 0, chestNpcRateLevel: 0, portalRateLevel: 0 });
+    expect(a).toMatchObject({ level: 1, exp: 0, essence: 0, rebirthEssence: 0, bestLevel: 1, rebirthCount: 0, bestDepth: 0, bestAct: 0, checkpointAct: 1, currentClass: 'novice' });
+    expect(a.stats).toBeUndefined(); // 6H: 손으로 찍는 스탯은 없다
+    expect(Object.values(a.upgrades).every((v) => v === 0)).toBe(true);
+    expect(a.perks).toEqual({});
     expect(a.skillBoard.sockets).toEqual([1, null, null, null, null, null]);
-    expect(a.gems).toEqual([{ uid: 1, id: 'heavyStrike', level: 1 }]);
+    expect(a.gems).toEqual([{ uid: 1, id: 'heavyStrike', tier: 1, level: 1, exp: 0 }]);
     expect(a.equipment).toEqual({ weapon: null, charm: null, enchant: null, inventory: [] });
     expect(a.pets).toEqual({ captured: {}, activeSlots: [null, null, null] });
     expect(a.expeditionSummonCharges).toBe(0);
@@ -51,7 +52,7 @@ describe('세이브 v5: 심연 기록 추가', () => {
     expect(save.get('abyss').level).toBe(1);
   });
 
-  it('슬롯과 .json 백업: v4 슬롯을 불러오고, v5 내보내기를 다른 기기에서 그대로 받는다', () => {
+  it('슬롯과 .json 백업: v4 슬롯을 불러오고, v6 내보내기를 다른 기기에서 그대로 받는다', () => {
     const backend = memory({
       'tiny-breakers-slot-3': JSON.stringify({ game: 'tiny-breakers', version: 4, savedAt: 1, data: v4Data }),
     });
@@ -59,7 +60,7 @@ describe('세이브 v5: 심연 기록 추가', () => {
     expect(save.slotInfo(3)).toMatchObject({ slot: 3, best: 14, items: 1 });
     expect(save.loadSlot(3).ok).toBe(true);
     expect(save.get('abyss').currentClass).toBe('novice');
-    const abyss = { ...defaultAbyss(), level: 12, essence: 345, stats: { ...defaultAbyss().stats, atk: 9 } };
+    const abyss = { ...defaultAbyss(), level: 12, bestLevel: 12, essence: 345, rebirthEssence: 9 };
     save.set('abyss', abyss);
     const other = new SaveStorage(memory());
     expect(other.importText(save.exportText()).ok).toBe(true);
@@ -72,14 +73,13 @@ describe('세이브 v5: 심연 기록 추가', () => {
     const bad = JSON.stringify({ game: 'tiny-breakers', version: 5, data: { abyss: [1, 2] } });
     expect(save.importText(bad).ok).toBe(false);
     const messy = cleanAbyss({
-      level: -3, exp: 'x', stats: { atk: 4.7, hp: -2 }, currentClass: 'wizard', unlockedClasses: ['knight', 'zzz'],
+      level: -3, exp: 'x', perks: { 10: 'nope', 20: 'keenEye' }, currentClass: 'wizard', unlockedClasses: ['knight', 'zzz'],
       gems: [{ uid: 5, id: 'fireball', level: 99 }, { uid: 6, id: 'nope' }, { uid: 5, id: 'echo' }],
       skillBoard: { sockets: [5, 5, 9, null] }, nextGemId: 2,
     });
     expect(messy.level).toBe(1);
     expect(messy.exp).toBe(0);
-    expect(messy.stats.atk).toBe(4);
-    expect(messy.stats.hp).toBe(0);
+    expect(messy.perks).toEqual({}); // 모르는 퍽, 아직 닿지 않은 레벨의 퍽은 버린다
     expect(messy.currentClass).toBe('novice');
     expect(messy.unlockedClasses).toEqual(['novice', 'knight']);
     expect(messy.gems.map((g) => g.id)).toEqual(['fireball', 'echo']);

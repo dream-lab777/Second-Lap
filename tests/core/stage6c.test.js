@@ -24,8 +24,8 @@ describe('6C 그래픽 품질 설정', () => {
     for (const id of GRAPHICS_QUALITIES) expect(graphicsQualityOf({ graphicsQuality: id })).toBe(id);
   });
 
-  it('세이브 버전은 5 그대로이고 내보내기·불러오기에서 품질과 다른 설정이 남는다', () => {
-    expect(SAVE_VERSION).toBe(5);
+  it('세이브 버전은 그대로이고 내보내기·불러오기에서 품질과 다른 설정이 남는다', () => {
+    expect(SAVE_VERSION).toBe(6);
     const save = new SaveStorage(fakeBackend());
     save.set('settings', { muted: true, gameSpeed: 2, showDamageNumbers: false, graphicsQuality: 'low' });
     const other = new SaveStorage(fakeBackend());

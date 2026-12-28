@@ -1,9 +1,11 @@
 // MVP 5C 포획 기록 · 동행 칸 · 펫 유틸 · 원정 아티팩트 · 소환권. 순수 함수만 둔다
 import { ABYSS_PET_RULES, ABYSS_PETS, ABYSS_ARTIFACTS, ABYSS_SUMMON_CHARGES } from '../../data/abyssPets.js';
 import { ABYSS_MONSTERS } from '../../data/abyssMonsters.js';
+import { ABYSS_MILESTONES } from '../../data/abyssBalance.js';
 
 const isRecord = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const R = ABYSS_PET_RULES;
+const PET_LEVEL = ABYSS_MILESTONES.find((m) => m.pet).level;
 
 /** 포획할 수 있는 몬스터(펫이 되는 종) id 목록 */
 export const PET_IDS = Object.keys(ABYSS_PETS).filter((id) => ABYSS_MONSTERS[id]);
@@ -15,8 +17,9 @@ export function petLevelFor(count) {
   return level;
 }
 
-/** 동행 펫 칸 수: 기본 1칸 + 정수 특성 petSlots 단계 (최대 3칸) */
-export const petSlotCount = (profile) => Math.min(R.maxSlots, R.baseSlots + (profile?.upgrades?.petSlots || 0));
+/** 동행 펫 칸 수: 마일스톤 레벨에 열리는 기본 1칸 + 윤회 트리 petSlots 단계 (최대 3칸) */
+export const petSlotCount = (profile) => ((profile?.bestLevel ?? 1) < PET_LEVEL ? 0
+  : Math.min(R.maxSlots, R.baseSlots + (profile?.upgrades?.petSlots || 0)));
 
 /** 펫 레벨에 따른 동행 공격력·채굴력 배율 (Lv.1 = 1, 레벨마다 +15%) */
 export const petPower = (level) => 1 + R.powerPerLevel * Math.max(0, level - 1);
@@ -67,7 +70,7 @@ export function recordCapture(profile, id) {
 /** 동행 칸에 넣을 수 있는지 */
 export function canEquipPet(profile, slotIndex, id) {
   if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= R.maxSlots) return { ok: false, reason: '없는 펫 칸입니다' };
-  if (slotIndex >= petSlotCount(profile)) return { ok: false, reason: '잠긴 펫 칸입니다 ([정수 특성] 동행 펫 슬롯)' };
+  if (slotIndex >= petSlotCount(profile)) return { ok: false, reason: petSlotCount(profile) === 0 ? `Lv.${PET_LEVEL}에 열리는 펫 칸입니다` : '잠긴 펫 칸입니다 ([윤회 트리] 동행 펫 슬롯)' };
   if (!profile.pets.captured[id]) return { ok: false, reason: '포획하지 않은 몬스터입니다' };
   const at = profile.pets.activeSlots.indexOf(id);
   if (at === slotIndex) return { ok: false, reason: '이미 이 칸에 있습니다' };

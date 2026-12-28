@@ -5,7 +5,9 @@
 // - 액티브 2개: 1~3번 소켓은 Q, 4~6번 소켓은 E. 두 액티브는 서로 다른 쪽에 있어야 한다
 // - 액티브 3개째는 넣을 수 없다
 import { skillElement } from '../elementEffects.js';
-import { ABYSS_GEMS, SKILL_BOARD, SKILL_RUNEWORDS, ABYSS_SKILL_LIMITS } from '../../data/abyssSkills.js';
+import { GEM_GROWTH } from '../../data/growth.js';
+import { runewordPower } from '../growth.js';
+import { ABYSS_GEMS, SKILL_BOARD, SKILL_RUNEWORDS, RUNEWORD_FLAGS, RUNEWORD_COUNTS, ABYSS_SKILL_LIMITS } from '../../data/abyssSkills.js';
 import { ABYSS_GEM_LEVEL } from '../../data/abyssBalance.js';
 
 const halfOf = (index) => (index < SKILL_BOARD.half ? 0 : 1);
@@ -87,6 +89,25 @@ export function findRuneword(activeId, supportIds) {
 }
 
 /**
+ * 6H: 룬워드 효과를 조합에 쓴 젬의 가장 낮은 등급만큼 키우거나 줄인다 (T3가 데이터 값 그대로)
+ * 켜짐/꺼짐 값은 그대로, 개수(투사체·연쇄 …)는 반올림(최소 1), Mul은 1에서 벌어진 만큼
+ */
+export function runewordMods(runeword, tier) {
+  const k = runewordPower([tier]);
+  return Object.fromEntries(Object.entries(runeword.mods).map(([key, v]) => {
+    if (RUNEWORD_FLAGS.includes(key)) return [key, v];
+    if (RUNEWORD_COUNTS.includes(key)) return [key, Math.max(1, Math.round(v * k))];
+    return [key, key.endsWith('Mul') ? 1 + (v - 1) * k : v * k];
+  }));
+}
+
+/** 링크에서 룬워드 조합에 쓰인 젬들의 가장 낮은 등급 (같은 보조가 둘이면 높은 쪽) */
+export function runewordTier(runeword, link) {
+  const best = (id) => Math.max(...link.supports.filter((g) => g.id === id).map((g) => g.tier ?? 1));
+  return Math.min(link.active.tier ?? 1, ...runeword.supports.map(best));
+}
+
+/**
  * mods 하나를 누적 보정에 더한다. 이름이 Mul이면 곱, Add면 더하고,
  * 그 밖의 이름(echo, 6A 기능 값)은 큰 값을 쓴다 (둔화 pullSlow는 작을수록 세므로 작은 값)
  */
@@ -99,24 +120,26 @@ function applyMods(acc, mods) {
   }
 }
 
-/** 액티브 젬 레벨의 피해·채굴 배율 */
-const activeLevelMul = (level) => 1 + ABYSS_GEM_LEVEL.activeDamagePerLevel * (level - 1);
-/** linkDamage 보조 룬이 이 레벨에서 더하는 링크 스킬 피해 (0.15 = +15%) */
-const linkBonus = (level) => ABYSS_SKILL_LIMITS.flagSupportDamagePerLevel * (level - 1);
+/** 액티브 젬 등급·레벨의 피해·채굴 배율 */
+const activeLevelMul = (level, tier = 1) => (1 + ABYSS_GEM_LEVEL.activeDamagePerLevel * (level - 1)) * GEM_GROWTH.activeTierPower[tier - 1];
+/** linkDamage 보조 룬이 더하는 링크 스킬 피해 (0.15 = +15%): 레벨마다, 등급 한 단계는 레벨 둘만큼 */
+const linkBonus = (level, tier = 1) => ABYSS_SKILL_LIMITS.flagSupportDamagePerLevel * (level - 1 + (tier - 1) * 2);
 
 /**
  * 보조 룬이 이 레벨에서 실제로 주는 mods. 스킬 계산과 설명 문장이 모두 이 값을 쓴다
- * 배율(1이 기준인 값)은 1에서 벌어진 만큼, 나머지 grow 값은 값 자체가 레벨마다 +10%
+ * 배율(1이 기준인 값)은 1에서 벌어진 만큼, 나머지 grow 값은 값 자체가 레벨마다 +6%, 등급 배율(growth.js)만큼 커진다
  */
-export function supportMods(gemId, level = 1) {
+export function supportMods(gemId, level = 1, tier = 1) {
   const sd = ABYSS_GEMS[gemId];
-  const power = 1 + ABYSS_GEM_LEVEL.supportPowerPerLevel * (level - 1);
+  const power = (1 + ABYSS_GEM_LEVEL.supportPowerPerLevel * (level - 1)) * GEM_GROWTH.supportTierPower[tier - 1];
   const out = {};
   for (const [key, value] of Object.entries(sd.mods)) {
     if (key.endsWith('Mul') || (key === 'pullSlow' && sd.grow?.includes(key))) out[key] = 1 + (value - 1) * power;
     else out[key] = sd.grow?.includes(key) ? value * power : value;
   }
-  if (sd.linkDamage) out.damageMul = (out.damageMul ?? 1) * (1 + linkBonus(level));
+  if (out.echo) out.echo = Math.min(GEM_GROWTH.echoCap, out.echo);
+  if (out.cooldownMul) out.cooldownMul = Math.max(GEM_GROWTH.minCooldownMul, out.cooldownMul);
+  if (sd.linkDamage) out.damageMul = (out.damageMul ?? 1) * (1 + linkBonus(level, tier));
   return out;
 }
 
@@ -146,10 +169,11 @@ export function buildSkill(link, classDef, stats) {
       inert.push(s.uid);
       continue;
     }
-    applyMods(acc, supportMods(s.id, s.level));
+    applyMods(acc, supportMods(s.id, s.level, s.tier));
   }
   const runeword = findRuneword(def.id, link.supports.map((s) => s.id));
-  if (runeword) applyMods(acc, runeword.mods);
+  const wordTier = runeword ? runewordTier(runeword, link) : 0;
+  if (runeword) applyMods(acc, runewordMods(runeword, wordTier));
   let shield = 0;
   for (const p of classDef.passive) {
     if (!tagMatch(p.tags, def.tags)) continue;
@@ -158,15 +182,15 @@ export function buildSkill(link, classDef, stats) {
     applyMods(acc, mods);
   }
   // 젬 레벨과 심연 장비 접사 '스킬 피해'(5B)
-  const levelMul = activeLevelMul(link.active.level);
+  const levelMul = activeLevelMul(link.active.level, link.active.tier);
   const chainAdd = Math.floor((acc.chainAdd ?? 0) + 1e-9); // 튕김 횟수는 정수
   const gearMul = stats.skillDamageMul ?? 1;
   const radiusMul = acc.radiusMul ?? 1;
   const L = ABYSS_SKILL_LIMITS;
   const durMul = acc.summonDurationMul ?? 1;
   return {
-    slot: link.slot, gemId: def.id, uid: link.active.uid, level: link.active.level,
-    name: runeword ? runeword.name : def.name, runeword: runeword?.id ?? null,
+    slot: link.slot, gemId: def.id, uid: link.active.uid, level: link.active.level, tier: link.active.tier ?? 1, uids: [link.active.uid, ...link.supports.map((g) => g.uid)],
+    name: runeword ? runeword.name : def.name, runeword: runeword?.id ?? null, runewordTier: wordTier,
     // 6B: 5속성. [무기] 스킬('weapon')은 장착 무기 속성, 룬워드는 액티브 속성을 따른다
     tags: def.tags, shape: def.shape, element: skillElement(def.id, stats.weaponElement), sound: def.sound,
     weapon: !!def.weapon, inert,
@@ -182,7 +206,7 @@ export function buildSkill(link, classDef, stats) {
     explodeRadius: ((def.explodeRadius ?? 0) + (acc.explodeRadiusAdd ?? 0)) * (def.explodeRadius ? radiusMul : 1),
     chain: chainAdd,
     chainPower: acc.chainPower ?? 1, // 튕긴 타격 위력 배율 (연쇄 튕김 레벨)
-    echo: acc.echo ?? 0,
+    echo: Math.min(GEM_GROWTH.echoCap, acc.echo ?? 0),
     hits: (def.hits ?? 1) + (acc.hitsAdd ?? 0),
     hitGapMs: def.hitGapMs ?? 0,
     blockRadius: (def.blockRadius ?? 0) + (acc.blockRadiusAdd ?? 0),
@@ -249,21 +273,21 @@ const pct = (v) => `${num(v * 100)}%`;
  * 젬 설명 조각
  * @returns {{ main: string, bonus: string }} main: 현재 레벨의 실제 수치 문장, bonus: 링크 피해 보너스 (없으면 '')
  */
-export function gemEffectParts(gemId, level = 1) {
+export function gemEffectParts(gemId, level = 1, tier = 1) {
   const def = ABYSS_GEMS[gemId];
   if (def.kind === 'active') {
-    const k = activeLevelMul(level);
+    const k = activeLevelMul(level, tier);
     return { main: `공격 ×${Math.round(def.damage * k * 100)}% · 채굴 ×${Math.round(def.blockDamage * k * 100)}%`, bonus: '' };
   }
-  const main = def.text ? def.text(supportMods(gemId, level)) : def.desc;
+  const main = def.text ? def.text(supportMods(gemId, level, tier)) : def.desc;
   if (!def.linkDamage) return { main, bonus: '' };
   const per = `링크 스킬 피해 +${pct(ABYSS_SKILL_LIMITS.flagSupportDamagePerLevel)}/Lv`;
-  return { main, bonus: level > 1 ? `${per} · Lv.${level} 추가 효과: 링크 피해 +${pct(linkBonus(level))}` : `${per} (Lv.2부터)` };
+  return { main, bonus: level > 1 || tier > 1 ? `${per} · 지금 링크 피해 +${pct(linkBonus(level, tier))}` : `${per} (Lv.2부터)` };
 }
 
 /** 젬 설명 한 줄: 'Lv.3: 공격 ×273% · 채굴 ×322%' */
-export function formatGemEffect(gemId, level = 1) {
-  const { main, bonus } = gemEffectParts(gemId, level);
+export function formatGemEffect(gemId, level = 1, tier = 1) {
+  const { main, bonus } = gemEffectParts(gemId, level, tier);
   return `Lv.${level}: ${main}${bonus ? ` · ${bonus}` : ''}`;
 }
 
@@ -284,18 +308,18 @@ const MOD_ROWS = {
   damageMul: ['링크 피해', (v) => `+${pct(v - 1)}`],
 };
 
-/** 레벨업하면 바뀌는 수치 [{ label, from, to }]. 최대 레벨이면 빈 목록 */
-export function gemLevelPreview(gemId, level) {
-  if (level >= ABYSS_GEM_LEVEL.max) return [];
+/** 다음 등급으로 합성하면 바뀌는 수치 [{ label, from, to }] (레벨은 그대로). 최고 등급이면 빈 목록 */
+export function gemTierPreview(gemId, level, tier) {
+  if (tier >= GEM_GROWTH.activeTierPower.length) return [];
   const def = ABYSS_GEMS[gemId];
   if (def.kind === 'active') {
     const row = (label, base) => ({
-      label, from: `×${Math.round(base * activeLevelMul(level) * 100)}%`, to: `×${Math.round(base * activeLevelMul(level + 1) * 100)}%`,
+      label, from: `×${Math.round(base * activeLevelMul(level, tier) * 100)}%`, to: `×${Math.round(base * activeLevelMul(level, tier + 1) * 100)}%`,
     });
     return [row('공격', def.damage), row('채굴', def.blockDamage)];
   }
-  const now = supportMods(gemId, level);
-  const next = supportMods(gemId, level + 1);
+  const now = supportMods(gemId, level, tier);
+  const next = supportMods(gemId, level, tier + 1);
   return Object.keys(now).filter((key) => MOD_ROWS[key])
     .map((key) => ({ label: MOD_ROWS[key][0], from: MOD_ROWS[key][1](now[key]), to: MOD_ROWS[key][1](next[key]) }))
     .filter((r) => r.from !== r.to);

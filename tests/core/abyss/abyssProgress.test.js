@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import {
-  defaultAbyss, calculateCaptureChance, expRequired, addExp, heroStats, applyAbyssHubCommand, allocateStat,
-  buyUpgrade, changeClass, rebirth, rebirthEssence, settleRun, canRebirth,
+  defaultAbyss, calculateCaptureChance, expRequired, addExp, heroStats, applyAbyssHubCommand, choosePerk,
+  buyUpgrade, changeClass, rebirth, rebirthGain, settleRun, canRebirth,
 } from '../../../src/core/abyss/abyssProfile.js';
 import { AbyssState, depthScale } from '../../../src/core/abyss/AbyssState.js';
 import { AbyssMap, FOG, TILE_CODES as T } from '../../../src/core/abyss/AbyssMap.js';
-import { moveHero, returnToHub, castSkill, aimHero, allocateInRun } from '../../../src/core/abyss/abyssCommands.js';
+import { moveHero, returnToHub, castSkill, aimHero, choosePerkInRun } from '../../../src/core/abyss/abyssCommands.js';
 import { ABYSS_MONSTERS, ABYSS_BOSSES } from '../../../src/data/abyssMonsters.js';
-import { ABYSS_TILES, ABYSS_SCALING, ABYSS_LEVEL } from '../../../src/data/abyssBalance.js';
+import { ABYSS_TILES, ABYSS_SCALING, ABYSS_LEVEL, ABYSS_STATS } from '../../../src/data/abyssBalance.js';
 
 const freshState = (profile = defaultAbyss(), extra = {}) => {
   const s = new AbyssState({ profile, seed: 42, ...extra });
@@ -26,22 +26,22 @@ describe('포획 확률 공식', () => {
     expect(calculateCaptureChance(0.16, -20)).toBeCloseTo(0.16);
   });
 
-  it('포획 스탯은 포인트당 +4%', () => {
-    const p = { ...defaultAbyss(), stats: { ...defaultAbyss().stats, captureRate: 5 } };
-    expect(heroStats(p).captureStat).toBe(20);
+  it('장비의 포획 포인트 하나당 +4%', () => {
+    expect(heroStats(defaultAbyss()).captureStat).toBe(0);
+    expect(ABYSS_STATS.captureRate.per).toBe(4);
   });
 });
 
 describe('경험치와 레벨업', () => {
-  it('요구치를 넘으면 자동으로 레벨업하고 레벨당 스탯 포인트 3', () => {
+  it('요구치를 넘으면 자동으로 레벨업하고 기초 체급이 저절로 오른다 (6H: 스탯 포인트 없음)', () => {
     const p = defaultAbyss();
     const need = expRequired(1) + expRequired(2) + 5;
     expect(addExp(p, need)).toBe(2);
-    expect(p).toMatchObject({ level: 3, exp: 5, statPoints: 2 * ABYSS_LEVEL.pointsPerLevel });
-    const r = applyAbyssHubCommand(p, allocateStat('atk', 2));
-    expect(r.ok).toBe(true);
-    expect(heroStats(r.profile).atk).toBeGreaterThan(heroStats(p).atk);
-    expect(applyAbyssHubCommand(r.profile, allocateStat('atk', 9)).ok).toBe(false);
+    expect(p).toMatchObject({ level: 3, exp: 5, bestLevel: 3 });
+    expect(p.statPoints).toBeUndefined();
+    const [a, b] = [heroStats(defaultAbyss()), heroStats(p)];
+    expect(b.atk - a.atk).toBeCloseTo(2 * ABYSS_LEVEL.growth.atk);
+    expect(b.maxHp - a.maxHp).toBe(2 * ABYSS_LEVEL.growth.hp);
   });
 
   it('암석·특수 광맥·몬스터·보스가 깊이 비례 경험치를 준다 (광맥은 암석의 6~8배)', () => {
@@ -82,13 +82,15 @@ describe('경험치와 레벨업', () => {
     expect(eventsOf(s, 'expGain')[0].amount).toBe(Math.round(3 * depthScale(ABYSS_SCALING.monsterExpPerMeter, 10) * 1.4));
   });
 
-  it('탐사 중에도 스탯 포인트를 배분하면 바로 강해진다', () => {
-    const p = { ...defaultAbyss(), statPoints: 3 };
+  it('탐사 중에도 회차 특성을 고르면 바로 강해진다', () => {
+    const p = { ...defaultAbyss(), level: 30, bestLevel: 30 };
     const s = freshState(p);
     const before = s.stats.maxHp;
-    expect(s.applyCommand(allocateInRun('hp', 3)).ok).toBe(true);
-    expect(s.stats.maxHp).toBe(before + 36);
-    expect(s.hero.maxHp).toBe(before + 36);
+    expect(s.applyCommand(choosePerkInRun(30, 'ironBody')).ok).toBe(true);
+    expect(s.stats.maxHp / before).toBeCloseTo(1.25, 2);
+    expect(s.hero.maxHp).toBe(s.stats.maxHp);
+    expect(s.applyCommand(choosePerkInRun(30, 'battleRage')).ok).toBe(false); // 한 회차에 하나
+    expect(applyAbyssHubCommand(p, choosePerk(40, 'giantBane')).ok).toBe(false); // 아직 Lv.40이 아니다
   });
 });
 
@@ -100,8 +102,9 @@ describe('보스 처치와 체크포인트', () => {
     s._hitMonster(boss, 99999, 14, 44);
     expect(s.map.get(14, 50)).toBe(T.empty);
     expect(s.profile).toMatchObject({ bestAct: 1, checkpointAct: 2 });
-    expect(canRebirth(s.profile)).toBe(true);
-    expect(s.loot.gems).toContain('multiProjectile');
+    expect(canRebirth(s.profile)).toBe(false); // 6H: 이번 회차 Lv.20도 필요
+    expect(canRebirth({ ...s.profile, level: 20 })).toBe(true);
+    expect(s.loot.gems.map((g) => g.id)).toContain('multiProjectile');
     expect(s.loot.materials.rockShard).toBe(6);
     expect(s.loot.essence).toBeGreaterThanOrEqual(ABYSS_BOSSES.caveLord.essence);
   });
@@ -128,7 +131,7 @@ describe('보스 처치와 체크포인트', () => {
 });
 
 describe('죽음과 귀환', () => {
-  const run = (outcome) => ({ outcome, loot: { materials: { rockShard: 19, obsidian: 5 }, essence: 31, gems: ['echo', 'fireball'] }, maxDepth: 40 });
+  const run = (outcome) => ({ outcome, loot: { materials: { rockShard: 19, obsidian: 5 }, essence: 31, gems: [{ id: 'echo', tier: 1 }, { id: 'fireball', tier: 2 }] }, maxDepth: 40 });
 
   it('죽으면 쌓이는 재료·정수 10% 손실(내림), 젬은 보호, 경험치는 요구치의 15% 손실', () => {
     const p = { ...defaultAbyss(), level: 4, exp: 50 };
@@ -185,8 +188,8 @@ describe('환생', () => {
   const ready = () => {
     const p = defaultAbyss();
     return {
-      ...p, level: 15, statPoints: 2, bestDepth: 72, bestAct: 1, checkpointAct: 2, currentClass: 'knight', unlockedClasses: ['novice', 'knight'],
-      stats: { ...p.stats, atk: 10, hp: 6 }, classProgress: { ...p.classProgress, bossKills: 1, actsCleared: 1, kills: 40, maxDepth: 72 },
+      ...p, level: 25, bestLevel: 25, perks: { 10: 'swiftStep' }, cycleBossKills: 1, bestDepth: 72, bestAct: 1, checkpointAct: 2, currentClass: 'knight', unlockedClasses: ['novice', 'knight'],
+      classProgress: { ...p.classProgress, bossKills: 1, actsCleared: 1, kills: 40, maxDepth: 72 },
     };
   };
 
@@ -194,24 +197,27 @@ describe('환생', () => {
     expect(applyAbyssHubCommand(defaultAbyss(), rebirth(true)).ok).toBe(false);
   });
 
-  it('정수 = 최고 깊이 + Act × 50 (정수 특성 보너스), 레벨·스탯 유지, 깊이·체크포인트 초기화', () => {
+  it('윤회의 정수 = 레벨·깊이·보스 비례. 레벨 1·회차 특성 초기화, 깊이·체크포인트 초기화', () => {
     const p = ready();
-    expect(rebirthEssence(p)).toBe(72 + 50);
+    const expected = Math.floor(25 * 1.5 + 72 * 0.8 + 25);
+    expect(rebirthGain(p).total).toBe(expected);
     const r = applyAbyssHubCommand(p, rebirth(true));
-    expect(r.gained).toBe(122);
-    expect(r.profile).toMatchObject({ level: 15, essence: 122, rebirthCount: 1, bestDepth: 0, bestAct: 0, checkpointAct: 1, currentClass: 'knight', statPoints: 2 });
-    expect(r.profile.stats.atk).toBe(10);
+    expect(r.gained).toBe(expected);
+    expect(r.profile).toMatchObject({
+      level: 1, exp: 0, bestLevel: 25, perks: {}, cycleBossKills: 0, essence: 0, rebirthEssence: expected, rebirthCount: 1,
+      bestDepth: 0, bestAct: 0, checkpointAct: 1, currentClass: 'knight',
+    });
     expect(r.profile.classProgress.rebirths).toBe(1);
     expect(r.profile.classProgress.maxDepth).toBe(72); // 평생 기록은 남는다
     const bonus = { ...p, upgrades: { ...p.upgrades, essenceGainLevel: 5 } };
-    expect(rebirthEssence(bonus)).toBe(Math.floor(122 * 1.4));
+    expect(rebirthGain(bonus).total).toBe(Math.floor((25 * 1.5 + 72 * 0.8 + 25) * 1.4));
+    const cap = { ...p, level: 50 };
+    expect(rebirthGain(cap).total).toBe(Math.floor((50 * 1.5 + 72 * 0.8 + 25) * 1.25)); // 만렙 +25%
   });
 
-  it('[전직 초기화]: 초보로 돌아가고 스탯 포인트를 모두 돌려받는다', () => {
+  it('[전직 초기화]: 초보로 돌아가고 다시 고를 수 있다', () => {
     const r = applyAbyssHubCommand(ready(), rebirth(false));
     expect(r.profile.currentClass).toBe('novice');
-    expect(r.profile.statPoints).toBe(2 + 16);
-    expect(Object.values(r.profile.stats).every((v) => v === 0)).toBe(true);
     // 다시 다른 1차 직업을 고를 수 있다
     const swap = { ...r.profile, classProgress: { ...r.profile.classProgress, blocks: 300, maxDepth: 72 } };
     expect(applyAbyssHubCommand(swap, changeClass('earthshaker')).ok).toBe(true);
@@ -220,7 +226,7 @@ describe('환생', () => {
   it('1차 직업끼리는 환생 없이 바꿀 수 없고, 조건이 모자라면 전직할 수 없다', () => {
     expect(applyAbyssHubCommand(ready(), changeClass('archmage')).ok).toBe(false);
     expect(applyAbyssHubCommand(defaultAbyss(), changeClass('knight')).ok).toBe(false);
-    const p = defaultAbyss();
+    const p = { ...defaultAbyss(), level: 8, bestLevel: 8 };
     p.classProgress.kills = 30;
     p.classProgress.maxDepth = 25;
     expect(applyAbyssHubCommand(p, changeClass('knight')).ok).toBe(true);
@@ -229,10 +235,11 @@ describe('환생', () => {
     expect(applyAbyssHubCommand(hidden, changeClass('voidbreaker')).ok).toBe(true);
   });
 
-  it('정수 특성 구매 (5C부터 동행 펫 슬롯도 열림)', () => {
-    const p = { ...defaultAbyss(), essence: 100 };
+  it('윤회 트리 구매: 윤회의 정수만 쓰고 심연의 정수로는 살 수 없다 (5C부터 동행 펫 슬롯도 열림)', () => {
+    const p = { ...defaultAbyss(), essence: 9999, rebirthEssence: 100 };
+    expect(applyAbyssHubCommand({ ...p, rebirthEssence: 0 }, buyUpgrade('visionLevel')).ok).toBe(false);
     const r = applyAbyssHubCommand(p, buyUpgrade('visionLevel'));
-    expect(r.profile).toMatchObject({ essence: 70 });
+    expect(r.profile).toMatchObject({ essence: 9999, rebirthEssence: 70 });
     expect(heroStats(r.profile).vision).toBe(6);
     expect(applyAbyssHubCommand(p, buyUpgrade('petSlots')).ok).toBe(true); // 5C에서 열림
   });

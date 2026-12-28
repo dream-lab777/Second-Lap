@@ -1,41 +1,47 @@
 // 심연 탐사 영구 기록(세이브의 'abyss' 항목)과 거점 계산. 순수 함수만 둔다
 import {
   ABYSS_LEVEL, ABYSS_STATS, ABYSS_STAT_IDS, ABYSS_CAPTURE, ABYSS_UPGRADES, ABYSS_GEM_LEVEL,
-  ABYSS_REBIRTH, ABYSS_DEATH, ABYSS_VISION, ABYSS_MAP,
+  ABYSS_REBIRTH, ABYSS_DEATH, ABYSS_VISION, ABYSS_MAP, ABYSS_MILESTONES, ABYSS_PERKS, ABYSS_PERK_LEVELS, ABYSS_CRIT,
+  ABYSS_REROLL, ABYSS_V6_REFUND, REBIRTH_LEVEL_CAP,
 } from '../../data/abyssBalance.js';
 import { ABYSS_CLASSES, START_CLASS } from '../../data/abyssClasses.js';
-import { ABYSS_GEMS, START_GEMS, SKILL_BOARD } from '../../data/abyssSkills.js';
+import { ABYSS_GEMS, START_GEMS, SKILL_BOARD, SKILL_RUNEWORDS } from '../../data/abyssSkills.js';
 import { ABYSS_ACTS, ABYSS_ENDLESS_NAME } from '../../data/abyssStages.js';
-import { canSocketGem, swapSockets } from './abyssSkillEngine.js';
-import { cleanAbyssEquipment, equipmentBonus, dismantleValue } from './abyssEquipment.js';
+import { GEM_GROWTH, GROWTH } from '../../data/growth.js';
+import { clampTier, addUseExp, pickMergeSet, mergeResult } from '../growth.js';
+import { canSocketGem, swapSockets, resolveLinks, findRuneword } from './abyssSkillEngine.js';
+import { cleanAbyssEquipment, equipmentBonus, dismantleValue, rerollAffixes } from './abyssEquipment.js';
 import { ABYSS_EQUIP_SLOTS } from '../../data/abyssEquipment.js';
 import { ABYSS_PET_RULES, ABYSS_SUMMON_CHARGES } from '../../data/abyssPets.js';
 import { abyssWeaponElement, normalizeElement, attackSpeedMul } from '../elementEffects.js';
+import { createRng } from '../rng.js';
 import { cleanPets, canEquipPet, petSlotCount, petUtilBonus } from './abyssPets.js';
 
 const STAT_KEYS = ABYSS_STAT_IDS;
 const UPGRADE_KEYS = Object.keys(ABYSS_UPGRADES);
 const PROGRESS_KEYS = ['kills', 'blocks', 'skillCasts', 'maxDepth', 'rebirths', 'actsCleared', 'bossKills'];
 
-const zeroStats = () => Object.fromEntries(STAT_KEYS.map((k) => [k, 0]));
-
-/** 세이브 v5에서 처음 만드는 심연 기록 */
+/** 새 심연 기록 (세이브 v6 모양) */
 export function defaultAbyss() {
-  const gems = START_GEMS.map((id, i) => ({ uid: i + 1, id, level: 1 }));
+  const gems = START_GEMS.map((id, i) => ({ uid: i + 1, id, tier: 1, level: 1, exp: 0 }));
   const sockets = Array(SKILL_BOARD.sockets).fill(null);
   gems.forEach((g, i) => { sockets[i] = g.uid; });
   return {
-    level: 1, exp: 0, statPoints: 0, stats: zeroStats(),
-    essence: 0, rebirthCount: 0, bestDepth: 0, bestAct: 0, checkpointAct: 1,
+    level: 1, exp: 0,
+    bestLevel: 1, // 도달한 최고 레벨: 마일스톤 해금 기준 (환생해도 남는다)
+    perks: {}, // 6H 회차 특성 { [레벨]: 퍽 id } (환생하면 비운다)
+    cycleBossKills: 0, // 이번 회차에 잡은 보스 (환생 정산용)
+    essence: 0, rebirthEssence: 0, rebirthCount: 0, bestDepth: 0, bestAct: 0, checkpointAct: 1,
     upgrades: Object.fromEntries(UPGRADE_KEYS.map((k) => [k, 0])),
     currentClass: START_CLASS, unlockedClasses: [START_CLASS],
     classProgress: Object.fromEntries(PROGRESS_KEYS.map((k) => [k, 0])),
     skillBoard: { sockets },
     gems, nextGemId: gems.length + 1,
+    runewords: {}, // 6H 직접 맞춰 발견한 히든 룬워드 { id: true }
     // 5B: 장비 3칸. 칸에는 inventory 장비의 uid가 들어간다
     equipment: { weapon: null, charm: null, enchant: null, inventory: [] },
     nextEquipId: 1,
-    // 5C 펫: captured { 몬스터 id: { count, level } }, activeSlots 동행 3칸 (열린 칸 수는 정수 특성 petSlots)
+    // 5C 펫: captured { 몬스터 id: { count, level } }, activeSlots 동행 3칸 (열린 칸 수는 윤회 트리 petSlots)
     pets: { captured: {}, activeSlots: [null, null, null] },
     // 5C 원정 [심연 영웅 소환]권 (상한 99, 죽어도 잃지 않는다)
     expeditionSummonCharges: 0,
@@ -52,9 +58,15 @@ export function cleanAbyss(saved) {
   const out = { ...base, ...saved };
   out.level = int(saved.level, 1, ABYSS_LEVEL.maxLevel);
   out.exp = int(saved.exp);
-  out.statPoints = int(saved.statPoints);
-  out.stats = Object.fromEntries(STAT_KEYS.map((k) => [k, int(saved.stats?.[k])]));
-  for (const k of ['essence', 'rebirthCount', 'bestDepth', 'bestAct']) out[k] = int(saved[k]);
+  delete out.statPoints;
+  delete out.stats;
+  out.bestLevel = Math.max(out.level, int(saved.bestLevel, 1, ABYSS_LEVEL.maxLevel));
+  out.perks = {};
+  for (const lv of ABYSS_PERK_LEVELS) {
+    const id = saved.perks?.[lv];
+    if (lv <= out.level && ABYSS_PERKS[lv].some((p) => p.id === id)) out.perks[lv] = id;
+  }
+  for (const k of ['essence', 'rebirthEssence', 'cycleBossKills', 'rebirthCount', 'bestDepth', 'bestAct']) out[k] = int(saved[k]);
   out.checkpointAct = int(saved.checkpointAct, 1);
   out.upgrades = Object.fromEntries(UPGRADE_KEYS.map((k) => [k, int(saved.upgrades?.[k], 0, ABYSS_UPGRADES[k].max)]));
   out.currentClass = ABYSS_CLASSES[saved.currentClass] ? saved.currentClass : START_CLASS;
@@ -63,7 +75,10 @@ export function cleanAbyss(saved) {
   out.classProgress = Object.fromEntries(PROGRESS_KEYS.map((k) => [k, int(saved.classProgress?.[k])]));
   const gems = (Array.isArray(saved.gems) ? saved.gems : [])
     .filter((g) => isRecord(g) && ABYSS_GEMS[g.id] && Number.isInteger(g.uid))
-    .map((g) => ({ uid: g.uid, id: g.id, level: int(g.level, 1, ABYSS_GEM_LEVEL.max) }));
+    .map((g) => ({
+      uid: g.uid, id: g.id, tier: clampTier(g.tier), level: int(g.level, 1, ABYSS_GEM_LEVEL.max),
+      exp: Number.isFinite(g.exp) && g.exp > 0 ? g.exp : 0,
+    }));
   const uids = new Set(gems.map((g) => g.uid));
   out.gems = gems;
   out.nextGemId = Math.max(int(saved.nextGemId, 1), ...gems.map((g) => g.uid + 1), 1);
@@ -77,6 +92,9 @@ export function cleanAbyss(saved) {
       return uid;
     }),
   };
+  out.runewords = {};
+  for (const id of Object.keys(isRecord(saved.runewords) ? saved.runewords : {})) if (SKILL_RUNEWORDS[id]) out.runewords[id] = true;
+  noteRunewords(out);
   out.equipment = cleanAbyssEquipment(saved.equipment);
   // 5A 세이브에는 nextEquipId가 없다: 가방의 가장 큰 uid 다음으로 맞춘다
   out.nextEquipId = Math.max(int(saved.nextEquipId, 1), ...out.equipment.inventory.map((it) => it.uid + 1), 1);
@@ -86,12 +104,31 @@ export function cleanAbyss(saved) {
   return out;
 }
 
+/**
+ * 세이브 v5 → v6 (6H). 잃는 것이 없게 옮긴다
+ * - 영구 특성(upgrades)은 윤회의 정수 트리로 단계 그대로 승계, 심연의 정수·젬 레벨·장비·펫·기록은 그대로
+ * - 손으로 찍은 스탯과 남은 포인트는 1포인트마다 윤회의 정수 1개로 환급 (만렙 50을 넘던 레벨도 그 포인트로 환급된다)
+ * - 이미 쓰던 6소켓·펫 칸·전직·환생이 다시 잠기지 않도록 최고 레벨을 legacyBestLevel 이상으로 인정
+ */
+export function migrateAbyssV5(saved) {
+  if (!isRecord(saved)) return defaultAbyss();
+  const points = int(saved.statPoints) + STAT_KEYS.reduce((sum, k) => sum + int(saved.stats?.[k]), 0);
+  const level = int(saved.level, 1);
+  const played = level > 1 || int(saved.classProgress?.blocks) + int(saved.classProgress?.kills) > 0;
+  return cleanAbyss({
+    ...saved,
+    rebirthEssence: int(saved.rebirthEssence) + points * ABYSS_V6_REFUND.essencePerStatPoint,
+    bestLevel: Math.max(level, played ? ABYSS_V6_REFUND.legacyBestLevel : 1),
+    cycleBossKills: int(saved.bestAct),
+  });
+}
+
 // ── 성장 ───────────────────────────────────────────────
 
 /** 이 레벨에서 다음 레벨까지 필요한 경험치 */
 export const expRequired = (level) => Math.floor(ABYSS_LEVEL.base * level ** ABYSS_LEVEL.power);
 
-/** 경험치 획득 보너스 배율 (정수 특성) */
+/** 경험치 획득 보너스 배율 (윤회 트리) */
 export const expGainMul = (profile) => 1 + (profile.upgrades.expGainLevel || 0) * ABYSS_UPGRADES.expGainLevel.per;
 
 /**
@@ -105,9 +142,10 @@ export function addExp(profile, amount) {
   while (profile.level < ABYSS_LEVEL.maxLevel && profile.exp >= expRequired(profile.level)) {
     profile.exp -= expRequired(profile.level);
     profile.level += 1;
-    profile.statPoints += ABYSS_LEVEL.pointsPerLevel;
     gained += 1;
   }
+  if (profile.level >= ABYSS_LEVEL.maxLevel) profile.exp = 0;
+  if (profile.level > profile.bestLevel) profile.bestLevel = profile.level;
   return gained;
 }
 
@@ -129,6 +167,8 @@ export function applyLootPenalty(loot) {
     essence: lose(Math.max(0, loot.essence)),
     gems: [...loot.gems],
     equipment: [...(loot.equipment ?? [])],
+    runes: [...(loot.runes ?? [])],
+    gear: [...(loot.gear ?? [])],
   };
 }
 
@@ -138,14 +178,82 @@ export function calculateCaptureChance(baseRate, captureStat) {
   return Math.min(ABYSS_CAPTURE.cap, rate);
 }
 
+// ── 6H 마일스톤 · 회차 특성 · 사용 레벨 ─────────────────
+
+const reached = (profile) => ABYSS_MILESTONES.filter((m) => m.level <= profile.bestLevel);
+/** 열린 6소켓 수 (1번부터) */
+export const openSockets = (profile) => Math.max(...reached(profile).map((m) => m.sockets ?? 0));
+/** 최고 레벨이 from에서 to로 오르며 새로 열린 마일스톤 문장 */
+export const milestonesBetween = (from, to) => ABYSS_MILESTONES.filter((m) => m.level > from && m.level <= to).map((m) => m.text);
+export const milestoneOpen = (profile, key) => reached(profile).some((m) => m[key]);
+/** 그 기능이 열리는 레벨 */
+export const milestoneLevel = (key) => ABYSS_MILESTONES.find((m) => m[key])?.level ?? 1;
+/** i번(0부터) 소켓이 열리는 레벨 */
+export const socketOpenLevel = (i) => ABYSS_MILESTONES.find((m) => (m.sockets ?? 0) > i)?.level ?? 1;
+
+/** 아직 고르지 않은 회차 특성 레벨 (낮은 것부터) */
+export const pendingPerks = (profile) => ABYSS_PERK_LEVELS.filter((lv) => lv <= profile.level && !profile.perks[lv]);
+/** 고른 회차 특성 [{ level, ...퍽 }] */
+export const chosenPerks = (profile) => ABYSS_PERK_LEVELS.filter((lv) => profile.perks[lv])
+  .map((lv) => ({ level: lv, ...ABYSS_PERKS[lv].find((p) => p.id === profile.perks[lv]) }));
+
+/** 회차 특성 합계: Mul은 곱하고 나머지는 더한다 */
+export function perkBonus(profile) {
+  const out = {
+    dashCooldownMul: 1, useExpMul: 1, dropMul: 1, critChance: 0, critDamage: 0, mineSplash: 0, shieldEveryMs: 0, shieldPct: 0,
+    atkMul: 1, hpMul: 1, skillCooldownMul: 1, bossDamageMul: 1, damageTakenMul: 1, miningMul: 1, moveSpeedMul: 1, skillDamageMul: 1, revive: 0,
+  };
+  for (const { mods } of chosenPerks(profile)) {
+    for (const [key, v] of Object.entries(mods)) out[key] = key.endsWith('Mul') ? out[key] * v : out[key] + v;
+  }
+  return out;
+}
+
+/** 젬 목록에 사용 경험치를 준다 (profile.gems를 바꾼다). @returns 레벨이 오른 젬 */
+export function useGems(gems, amount) {
+  return gems.filter((g) => addUseExp(g, amount, GEM_GROWTH.expBase) > 0);
+}
+
+/** 지금 보드에서 발동 중인 히든 룬워드를 발견 기록에 적는다 (profile을 바꾼다). @returns 처음 발견한 id 목록 */
+export function noteRunewords(profile) {
+  const links = resolveLinks(profile.skillBoard.sockets, profile.gems);
+  const found = [];
+  for (const link of [links.q, links.e]) {
+    const rw = link && findRuneword(link.active.id, link.supports.map((g) => g.id));
+    if (rw && !profile.runewords[rw.id]) {
+      profile.runewords[rw.id] = true;
+      found.push(rw.id);
+    }
+  }
+  return found;
+}
+
+/** 합성할 수 있는 젬 묶음 [{ id, tier, count }]. 소켓에 낀 젬은 재료로 쓰지 않는다 */
+export function mergeableGems(profile) {
+  const on = new Set(profile.skillBoard.sockets);
+  const counts = new Map();
+  for (const g of profile.gems) {
+    if (on.has(g.uid) || g.tier >= GROWTH.maxTier) continue;
+    const key = `${g.id}:${g.tier}`;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return [...counts].filter(([, n]) => n >= GROWTH.mergeCount).map(([key, count]) => ({ id: key.split(':')[0], tier: Number(key.split(':')[1]), count }));
+}
+
+/** 윤회 트리 한 항목의 배율 (1 + 단계 × per) */
+const treeMul = (profile, key) => 1 + (profile.upgrades[key] || 0) * ABYSS_UPGRADES[key].per;
+
 /**
- * 스탯 포인트·장착 장비(5B)·동행 펫 유틸(5C)을 반영한 영웅 최종 수치. 심연 영웅 스탯은 여기서만 계산한다
+ * 레벨 기초 체급(6H)·윤회 트리·회차 특성·장착 장비(5B)·동행 펫 유틸(5C)을 반영한 영웅 최종 수치. 심연 영웅 스탯은 여기서만 계산한다
  * @param buffs 탐사 중 소모품 효과 { visionAdd, miningMul } (없으면 생략)
  */
 export function heroStats(profile, buffs = null) {
   const gear = equipmentBonus(profile.equipment);
   const pet = petUtilBonus(profile);
-  const p = Object.fromEntries(STAT_KEYS.map((k) => [k, (profile.stats[k] || 0) + gear.points[k]]));
+  const perk = perkBonus(profile);
+  const p = gear.points;
+  const lv = profile.level - 1;
+  const G = ABYSS_LEVEL.growth;
   const cls = ABYSS_CLASSES[profile.currentClass] ?? ABYSS_CLASSES[START_CLASS];
   const S = ABYSS_STATS;
   // 6B 5속성: 장착 무기 속성(미장착이면 물리)과 기본 공격 속성(직업이 'weapon'이면 무기 속성)
@@ -154,27 +262,36 @@ export function heroStats(profile, buffs = null) {
   const base = {
     weaponElement,
     basicElement,
-    atk: (S.atk.base + S.atk.per * p.atk) * pet.atkMul,
-    mining: (S.mining.base + S.mining.per * p.mining) * pet.miningMul,
-    moveSpeed: S.moveSpeed.base * (1 + S.moveSpeed.per * p.moveSpeed),
+    atk: (S.atk.base + G.atk * lv + S.atk.per * p.atk) * treeMul(profile, 'mightLevel') * perk.atkMul * pet.atkMul,
+    mining: (S.mining.base + G.mining * lv + S.mining.per * p.mining) * treeMul(profile, 'miningLevel') * perk.miningMul * pet.miningMul,
+    moveSpeed: S.moveSpeed.base * (1 + S.moveSpeed.per * p.moveSpeed) * perk.moveSpeedMul,
     attackIntervalMs: Math.round((1000 * S.atkSpeed.base * cls.basic.intervalMul) / (1 + S.atkSpeed.per * p.atkSpeed) / attackSpeedMul(basicElement)),
-    maxHp: Math.round(S.hp.base + S.hp.per * p.hp),
+    maxHp: Math.round((S.hp.base + G.hp * lv + S.hp.per * p.hp) * treeMul(profile, 'vitalityLevel') * perk.hpMul),
     captureStat: S.captureRate.base + S.captureRate.per * p.captureRate,
     vision: ABYSS_VISION.base + ABYSS_VISION.perLevel * (profile.upgrades.visionLevel || 0) + gear.visionAdd + pet.visionAdd,
     expGainMul: expGainMul(profile) * gear.expGainMul,
     // 5B 장비 접사
-    skillDamageMul: gear.skillDamageMul,
-    bossDamageMul: gear.bossDamageMul,
+    skillDamageMul: gear.skillDamageMul * perk.skillDamageMul,
+    bossDamageMul: gear.bossDamageMul * perk.bossDamageMul,
     essenceGainMul: gear.essenceGainMul,
     damageReduction: gear.damageReduction,
     gearPoints: gear.points,
     // 5C 동행 펫 유틸
-    damageTakenMul: pet.damageTakenMul,
-    skillCooldownMul: pet.skillCooldownMul,
-    lootMul: pet.lootMul,
-    gemDropMul: pet.gemDropMul,
+    damageTakenMul: pet.damageTakenMul * perk.damageTakenMul,
+    skillCooldownMul: pet.skillCooldownMul * perk.skillCooldownMul,
+    lootMul: pet.lootMul * perk.dropMul,
+    gemDropMul: pet.gemDropMul * perk.dropMul,
     rareDropMul: pet.rareDropMul,
     pulse: pet.pulse,
+    // 6H 회차 특성
+    dashCooldownMul: perk.dashCooldownMul,
+    useExpMul: perk.useExpMul,
+    veinDropMul: perk.dropMul,
+    critChance: perk.critChance,
+    critMul: ABYSS_CRIT.damage + perk.critDamage,
+    mineSplash: perk.mineSplash,
+    ward: perk.shieldEveryMs ? { everyMs: perk.shieldEveryMs, pct: perk.shieldPct } : null,
+    revive: perk.revive,
   };
   if (buffs) {
     base.vision += buffs.visionAdd || 0;
@@ -183,9 +300,9 @@ export function heroStats(profile, buffs = null) {
   return base;
 }
 
-/** 상자·상인 등장 배율 (정수 특성) */
+/** 상자·상인 등장 배율 (윤회 트리) */
 export const chestNpcRateMul = (profile) => 1 + (profile.upgrades.chestNpcRateLevel || 0) * ABYSS_UPGRADES.chestNpcRateLevel.per;
-/** 차원 포탈 등장 배율 (정수 특성) */
+/** 차원 포탈 등장 배율 (윤회 트리) */
 export const portalRateMul = (profile) => 1 + (profile.upgrades.portalRateLevel || 0) * ABYSS_UPGRADES.portalRateLevel.per;
 
 // ── Act·깊이 ───────────────────────────────────────────
@@ -211,7 +328,7 @@ export const actStartDepth = (act) => (act - 1) * ABYSS_MAP.bossEvery;
 // ── 거점 명령 ──────────────────────────────────────────
 
 export const AbyssHubCommandType = {
-  ALLOCATE: 'ALLOCATE', BUY_UPGRADE: 'BUY_UPGRADE', LEVEL_GEM: 'LEVEL_GEM', SOCKET: 'SOCKET', UNSOCKET: 'UNSOCKET',
+  CHOOSE_PERK: 'CHOOSE_PERK', BUY_UPGRADE: 'BUY_UPGRADE', MERGE_GEM: 'MERGE_GEM', REROLL_ABYSS_ITEM: 'REROLL_ABYSS_ITEM', SOCKET: 'SOCKET', UNSOCKET: 'UNSOCKET',
   CHANGE_CLASS: 'CHANGE_CLASS', REBIRTH: 'REBIRTH',
   EQUIP_ABYSS_ITEM: 'EQUIP_ABYSS_ITEM', UNEQUIP_ABYSS_ITEM: 'UNEQUIP_ABYSS_ITEM', DISMANTLE_ABYSS_ITEM: 'DISMANTLE_ABYSS_ITEM',
   // 5C
@@ -219,15 +336,19 @@ export const AbyssHubCommandType = {
   // 5B 핫픽스
   SWAP_ABYSS_SOCKETS: 'SWAP_ABYSS_SOCKETS',
 };
-export const allocateStat = (stat, amount = 1) => ({ type: AbyssHubCommandType.ALLOCATE, stat, amount });
+/** 6H 회차 특성: 레벨(10·20·30·40·50)의 셋 중 하나. 한 회차에 바꿀 수 없다 */
+export const choosePerk = (level, perkId) => ({ type: AbyssHubCommandType.CHOOSE_PERK, level, perkId });
 export const buyUpgrade = (key) => ({ type: AbyssHubCommandType.BUY_UPGRADE, key });
-export const levelGem = (uid) => ({ type: AbyssHubCommandType.LEVEL_GEM, uid });
+/** 6H 같은 젬·같은 등급 3개 → 다음 등급 1개 */
+export const mergeGem = (gemId, tier) => ({ type: AbyssHubCommandType.MERGE_GEM, gemId, tier });
+/** 6H 특수 재굴림: 심연의 정수로 장비 접사를 다시 굴린다 (seed: 화면이 넘기는 난수 시드) */
+export const rerollAbyssItem = (uid, seed) => ({ type: AbyssHubCommandType.REROLL_ABYSS_ITEM, uid, seed });
 export const socketGem = (index, uid) => ({ type: AbyssHubCommandType.SOCKET, index, uid });
 export const unsocketGem = (index) => ({ type: AbyssHubCommandType.UNSOCKET, index });
 /** 5B 핫픽스: 소켓 a와 b의 젬 자리를 맞바꾼다 (빈 소켓이면 옮기기) */
 export const swapAbyssSockets = (a, b) => ({ type: AbyssHubCommandType.SWAP_ABYSS_SOCKETS, a, b });
 export const changeClass = (classId) => ({ type: AbyssHubCommandType.CHANGE_CLASS, classId });
-/** keepClass: true면 [전직 유지], false면 [전직 초기화 + 무료 스탯 리셋] */
+/** keepClass: true면 [전직 유지], false면 [전직 초기화] */
 export const rebirth = (keepClass) => ({ type: AbyssHubCommandType.REBIRTH, keepClass });
 /** 심연 장비: 가방의 uid를 그 칸에 장착 (있던 장비는 가방으로) */
 export const equipAbyssItem = (uid) => ({ type: AbyssHubCommandType.EQUIP_ABYSS_ITEM, uid });
@@ -248,13 +369,14 @@ export function applyAbyssHubCommand(profile, command) {
   const next = structuredClone(profile);
   const fail = (reason) => ({ ok: false, reason });
   switch (command.type) {
-    case AbyssHubCommandType.ALLOCATE: {
-      const amount = int(command.amount, 1);
-      if (!ABYSS_STATS[command.stat]) return fail('없는 스탯입니다');
-      if (next.statPoints < amount) return fail('스탯 포인트가 부족합니다');
-      next.statPoints -= amount;
-      next.stats[command.stat] += amount;
-      return { ok: true, profile: next };
+    case AbyssHubCommandType.CHOOSE_PERK: {
+      const lv = command.level;
+      const perk = ABYSS_PERKS[lv]?.find((p) => p.id === command.perkId);
+      if (!perk) return fail('없는 특성입니다');
+      if (next.level < lv) return fail(`Lv.${lv}에 고를 수 있습니다`);
+      if (next.perks[lv]) return fail('이번 회차에 이미 골랐습니다');
+      next.perks[lv] = perk.id;
+      return { ok: true, profile: next, perk };
     }
     case AbyssHubCommandType.BUY_UPGRADE: {
       const def = ABYSS_UPGRADES[command.key];
@@ -263,30 +385,40 @@ export function applyAbyssHubCommand(profile, command) {
       const lv = next.upgrades[command.key];
       if (lv >= def.max) return fail('최대 단계입니다');
       const cost = upgradeCost(command.key, lv);
-      if (next.essence < cost) return fail('심연의 정수가 부족합니다');
-      next.essence -= cost;
+      if (next.rebirthEssence < cost) return fail('윤회의 정수가 부족합니다 (환생으로 얻습니다)');
+      next.rebirthEssence -= cost;
       next.upgrades[command.key] = lv + 1;
       return { ok: true, profile: next };
     }
-    case AbyssHubCommandType.LEVEL_GEM: {
-      const gem = next.gems.find((g) => g.uid === command.uid);
-      if (!gem) return fail('없는 젬입니다');
-      if (gem.level >= ABYSS_GEM_LEVEL.max) return fail('최대 레벨입니다');
-      const cost = gemLevelCost(gem.level);
+    case AbyssHubCommandType.MERGE_GEM: {
+      const on = new Set(next.skillBoard.sockets);
+      const parts = pickMergeSet(next.gems, command.gemId, command.tier, (uid) => on.has(uid));
+      const r = mergeResult(parts);
+      if (!r.ok) return fail(r.reason);
+      next.gems = next.gems.filter((g) => !parts.includes(g));
+      const uid = addGem(next, r.id, r.tier, r.level, r.exp);
+      return { ok: true, profile: next, gem: next.gems.find((g) => g.uid === uid) };
+    }
+    case AbyssHubCommandType.REROLL_ABYSS_ITEM: {
+      const item = next.equipment.inventory.find((it) => it.uid === command.uid);
+      if (!item) return fail('없는 장비입니다');
+      if (!Object.keys(item.affixes).length) return fail('특수 접사가 없는 장비입니다');
+      const cost = rerollCost(item);
       if (next.essence < cost) return fail('심연의 정수가 부족합니다');
       next.essence -= cost;
-      gem.level += 1;
-      return { ok: true, profile: next };
+      item.affixes = rerollAffixes(createRng(command.seed >>> 0), item);
+      return { ok: true, profile: next, item };
     }
     case AbyssHubCommandType.SOCKET: {
       const gem = next.gems.find((g) => g.uid === command.uid);
       if (!gem) return fail('없는 젬입니다');
+      if (command.index >= openSockets(next)) return fail(`Lv.${socketOpenLevel(command.index)}에 열리는 소켓입니다`);
       const sockets = next.skillBoard.sockets.map((uid) => (uid === command.uid ? null : uid));
       const check = canSocketGem(sockets, next.gems, command.index, gem);
       if (!check.ok) return fail(check.reason);
       sockets[command.index] = gem.uid;
       next.skillBoard.sockets = sockets;
-      return { ok: true, profile: next };
+      return { ok: true, profile: next, discovered: noteRunewords(next) };
     }
     case AbyssHubCommandType.UNSOCKET: {
       if (!Number.isInteger(command.index) || command.index < 0 || command.index >= SKILL_BOARD.sockets) return fail('없는 소켓입니다');
@@ -294,10 +426,12 @@ export function applyAbyssHubCommand(profile, command) {
       return { ok: true, profile: next };
     }
     case AbyssHubCommandType.SWAP_ABYSS_SOCKETS: {
+      const lock = [command.a, command.b].find((i) => i >= openSockets(next));
+      if (lock !== undefined) return fail(`Lv.${socketOpenLevel(lock)}에 열리는 소켓입니다`);
       const r = swapSockets(next.skillBoard.sockets, next.gems, command.a, command.b);
       if (!r.ok) return r;
       next.skillBoard.sockets = r.sockets;
-      return { ok: true, profile: next };
+      return { ok: true, profile: next, discovered: noteRunewords(next) };
     }
     case AbyssHubCommandType.CHANGE_CLASS: {
       const check = canChangeClass(next, command.classId);
@@ -307,20 +441,21 @@ export function applyAbyssHubCommand(profile, command) {
       return { ok: true, profile: next };
     }
     case AbyssHubCommandType.REBIRTH: {
-      if (!canRebirth(next)) return fail('첫 Act 1 보스를 잡으면 환생할 수 있습니다');
-      const gained = rebirthEssence(next);
-      next.essence += gained;
+      const check = rebirthCheck(next);
+      if (!check.ok) return check;
+      const gained = rebirthGain(next).total;
+      next.rebirthEssence += gained;
       next.rebirthCount += 1;
       next.classProgress.rebirths += 1;
       next.bestDepth = 0;
       next.bestAct = 0;
       next.checkpointAct = 1;
-      if (!command.keepClass) {
-        // 전직 초기화 + 무료 스탯 리셋: 다시 1차 전직을 고를 수 있다
-        next.currentClass = START_CLASS;
-        next.statPoints += Object.values(next.stats).reduce((a, b) => a + b, 0);
-        next.stats = zeroStats();
-      }
+      // 6H: 레벨과 회차 특성은 처음부터. 장비·젬·펫·윤회 트리·마일스톤 해금은 남는다
+      next.level = 1;
+      next.exp = 0;
+      next.perks = {};
+      next.cycleBossKills = 0;
+      if (!command.keepClass) next.currentClass = START_CLASS; // 전직 초기화: 다시 1차 전직을 고를 수 있다
       return { ok: true, profile: next, gained };
     }
     case AbyssHubCommandType.EQUIP_ABYSS_ITEM: {
@@ -372,16 +507,30 @@ export function applyAbyssHubCommand(profile, command) {
 }
 
 export const upgradeCost = (key, level) => ABYSS_UPGRADES[key].costBase * (level + 1);
-export const gemLevelCost = (level) => ABYSS_GEM_LEVEL.costPerLevel * level;
+/** 접사 재굴림 비용 (심연의 정수) */
+export const rerollCost = (item) => Math.ceil(dismantleValue(item) * ABYSS_REROLL.costMul);
 
-/** 첫 Act 1 보스를 잡았으면 환생할 수 있다 (평생 기록) */
-export const canRebirth = (profile) => (profile.classProgress.bossKills || 0) > 0;
+/** 환생할 수 있는지: Act 1 보스를 잡은 적이 있고 이번 회차 레벨이 마일스톤 이상 */
+export function rebirthCheck(profile) {
+  if (!((profile.classProgress.bossKills || 0) > 0)) return { ok: false, reason: '첫 Act 1 보스를 잡으면 환생할 수 있습니다' };
+  const need = milestoneLevel('rebirth');
+  if (profile.level < need) return { ok: false, reason: `이번 회차에 Lv.${need}까지 올리면 환생할 수 있습니다` };
+  return { ok: true };
+}
+export const canRebirth = (profile) => rebirthCheck(profile).ok;
 
-/** 환생으로 받을 정수 = floor((최고 깊이 + 깬 Act × 50) × 정수 보너스) */
-export function rebirthEssence(profile) {
-  const raw = profile.bestDepth * ABYSS_REBIRTH.perMeter + profile.bestAct * ABYSS_REBIRTH.perAct;
-  const mul = 1 + (profile.upgrades.essenceGainLevel || 0) * ABYSS_UPGRADES.essenceGainLevel.per;
-  return Math.floor(raw * mul);
+/**
+ * 환생으로 받을 윤회의 정수 내역: 레벨·최고 깊이·처치 보스에 비례, 만렙이면 +25%
+ * @returns {{ level, depth, boss, treeMul, capped, total }}
+ */
+export function rebirthGain(profile) {
+  const R = ABYSS_REBIRTH;
+  const level = profile.level * R.perLevel;
+  const depth = profile.bestDepth * R.perMeter;
+  const boss = Math.min(R.maxBosses, profile.cycleBossKills) * R.perBoss;
+  const mul = treeMul(profile, 'essenceGainLevel');
+  const capped = profile.level >= REBIRTH_LEVEL_CAP;
+  return { level, depth, boss, treeMul: mul, capped, total: Math.floor((level + depth + boss) * mul * (capped ? 1 + R.capBonus : 1)) };
 }
 
 /** 전직 조건을 채웠는지 (평생 기록 classProgress 기준). 진행도 목록도 함께 */
@@ -406,6 +555,7 @@ export function canChangeClass(profile, classId) {
   if (classId === profile.currentClass) return { ok: false, reason: '이미 그 직업입니다' };
   const current = ABYSS_CLASSES[profile.currentClass];
   if (target.tier <= current.tier) return { ok: false, reason: '환생의 [전직 초기화]로 다시 고를 수 있습니다' };
+  if (!milestoneOpen(profile, 'classChange')) return { ok: false, reason: `Lv.${milestoneLevel('classChange')}에 전직할 수 있습니다` };
   if (!classRequirementStatus(profile, classId).met) return { ok: false, reason: '전직 조건이 부족합니다' };
   return { ok: true };
 }
@@ -424,16 +574,16 @@ export function settleRun(profile, materials, run) {
   const kept = dead ? applyLootPenalty(run.loot) : run.loot;
   const expLost = dead ? applyExpPenalty(next) : 0;
   next.essence += Math.max(0, kept.essence);
-  for (const id of kept.gems) addGem(next, id);
+  for (const g of kept.gems) addGem(next, g.id, g.tier);
   const mats = { ...materials };
   for (const [id, n] of Object.entries(kept.materials)) mats[id] = (mats[id] || 0) + n;
   return { profile: next, materials: mats, kept, expLost };
 }
 
 /** 젬 하나를 가방에 넣고 uid를 돌려준다 */
-export function addGem(profile, id, level = 1) {
+export function addGem(profile, id, tier = 1, level = 1, exp = 0) {
   const uid = profile.nextGemId++;
-  profile.gems.push({ uid, id, level });
+  profile.gems.push({ uid, id, tier, level, exp });
   return uid;
 }
 
@@ -447,6 +597,7 @@ export function recordDepth(profile, depth) {
 /** Act 보스 처치 기록. 다음 Act 체크포인트가 열린다 */
 export function recordActCleared(profile, act) {
   profile.classProgress.bossKills += 1;
+  profile.cycleBossKills += 1;
   if (act > profile.bestAct) profile.bestAct = act;
   if (act > profile.classProgress.actsCleared) profile.classProgress.actsCleared = act;
   profile.checkpointAct = Math.max(profile.checkpointAct, act + 1);

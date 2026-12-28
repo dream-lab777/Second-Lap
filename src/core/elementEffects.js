@@ -53,10 +53,12 @@ export const strongTargetMul = (element, strong) => (element === 'abyss' && stro
 /**
  * 심연: 피해 감소 보호막 관통. shieldMul(받는 피해 배율, 예: 동력 수정 0.6)의 감소분을 35% 무시한다
  * 0.6 → 0.74, 0.4 → 0.61
+ * extra: 6H 파쇄 관통 룬 같은 추가 관통 (속성과 무관, 합쳐서 90%까지)
  */
-export function pierceShield(element, shieldMul) {
-  if (element !== 'abyss' || shieldMul >= 1) return shieldMul;
-  return 1 - (1 - shieldMul) * (1 - ELEMENTS.abyss.shieldPierce);
+export function pierceShield(element, shieldMul, extra = 0) {
+  const pierce = Math.min(0.9, (element === 'abyss' ? ELEMENTS.abyss.shieldPierce : 0) + extra);
+  if (pierce <= 0 || shieldMul >= 1) return shieldMul;
+  return 1 - (1 - shieldMul) * (1 - pierce);
 }
 
 /**
@@ -71,17 +73,18 @@ export function countHit(counters, element) {
   };
 }
 
-/** 화염: 원래 타격 피해로 화상 { sec, dps, tickSec } (다시 맞으면 시간·피해를 새로 쓴다) */
-export function burnOf(baseHit) {
+/** 화염: 원래 타격 피해로 화상 { sec, dps, tickSec } (다시 맞으면 시간·피해를 새로 쓴다). power: 6H 화염 각인 룬 배율 */
+export function burnOf(baseHit, power = 1) {
   const B = ELEMENTS.fire.burn;
-  return { sec: B.sec, dps: baseHit * B.ratioPerSec, tickSec: B.tickSec };
+  return { sec: B.sec, dps: baseHit * B.ratioPerSec * power, tickSec: B.tickSec };
 }
 
-/** 빙결: 감속 { sec, moveMul, attackSpeedMul }. 보스는 효과가 절반 */
-export function chillOf(isBoss) {
+/** 빙결: 감속 { sec, moveMul, attackSpeedMul }. 보스는 효과가 절반. power: 6H 빙결 서리 룬 배율 (감속은 최대 60%) */
+export function chillOf(isBoss, power = 1) {
   const C = ELEMENTS.ice.chill;
-  const f = isBoss ? C.bossFactor : 1;
-  return { sec: C.sec, moveMul: 1 - (1 - C.moveMul) * f, attackSpeedMul: 1 - (1 - C.attackSpeedMul) * f };
+  const f = (isBoss ? C.bossFactor : 1) * power;
+  const slow = (mul) => 1 - Math.min(0.6, (1 - mul) * f);
+  return { sec: C.sec, moveMul: slow(C.moveMul), attackSpeedMul: slow(C.attackSpeedMul) };
 }
 
 /** 빙결 보호막 크기 */

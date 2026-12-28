@@ -286,17 +286,18 @@ for (const raid of Object.values(RAIDS)) {
 
 // 6) MVP 5C 고난도 (21스테이지+ 배율): 무장비 / 보스+8 / 보스+8 + 아티팩트 8종 + 심연 영웅 1회 소환
 if (runs('c5')) {
-  // 심연을 꾸준히 한 중반 영웅: Lv.40 기사, 스탯 117포인트, 에픽 장비 3칸, 액티브 젬 2개 (영웅 전투력 약 4)
+  // 심연을 꾸준히 한 중반 영웅: Lv.40 기사(6H 회차 특성 3개), 윤회 트리 힘·육신 5단계, 에픽 장비 3칸, 액티브 젬 2개 (영웅 전투력 약 4)
   const heroProfile = (() => {
     const p = defaultAbyss();
     Object.assign(p, { level: 40, currentClass: 'knight', unlockedClasses: ['novice', 'knight'] });
-    Object.assign(p.stats, { atk: 45, mining: 20, hp: 30, atkSpeed: 15, moveSpeed: 5, captureRate: 2 });
+    p.perks = { 20: 'keenEye', 30: 'battleRage', 40: 'giantBane' };
+    Object.assign(p.upgrades, { mightLevel: 5, vitalityLevel: 5 });
     const rng = createRng(5);
     p.equipment.inventory = ['weapon', 'charm', 'enchant'].map((slot, i) => ({ ...rollAbyssEquipment(rng, { depth: 100, tier: 3, slot }), uid: i + 1 }));
     p.equipment.weapon = 1;
     p.equipment.charm = 2;
     p.equipment.enchant = 3;
-    p.gems.push({ uid: 9, id: 'spinSlash', level: 5 });
+    p.gems.push({ uid: 9, id: 'spinSlash', tier: 2, level: 5 });
     p.skillBoard.sockets = [p.gems[0].uid, null, null, 9, null, null];
     return cleanAbyss(p);
   })();

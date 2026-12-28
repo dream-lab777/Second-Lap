@@ -5,7 +5,7 @@ import { cleanAbyss } from '../core/abyss/abyssProfile.js';
 import { artifactBonus } from '../core/abyss/abyssPets.js';
 import { buildAbyssHero } from '../core/abyssHero.js';
 import { cleanProgress, afterRun, afterRaid, chooseStage, addLoot } from '../core/metaProgress.js';
-import { cleanForge, buildEquipment } from '../core/forgeLogic.js';
+import { cleanForge, buildEquipment, applyRuneUse, addForgeLoot } from '../core/forgeLogic.js';
 import { unlockedRaids } from '../core/stageProgress.js';
 import { showsDamageNumbers, gameSpeedOf, nextGameSpeed } from '../core/saveStorage.js';
 import { getSave } from './sharedSave.js';
@@ -337,7 +337,7 @@ export class GameScene extends Phaser.Scene {
         case 'lootGained':
           this.loot.gain(e);
           // 룬과 보스 재료는 알림도 띄운다
-          if (['rune', 'special'].includes(MATERIALS[e.id].kind) || MATERIALS[e.id].boss) this.hud.toastLoot(e);
+          if (e.kind || MATERIALS[e.id].kind === 'special' || MATERIALS[e.id].boss) this.hud.toastLoot(e);
           break;
         case 'damage':
           this.damageNumbers.add(e);
@@ -508,10 +508,15 @@ export class GameScene extends Phaser.Scene {
     if (this.state.isRaid) this.save.set('raids', afterRaid(this.save.get('raids'), this.state.stage.raid.id, this.state.result));
     else this.save.set('progress', afterRun(this.save.get('progress'), this.state.stage.number, this.state.result));
     this.save.set('materials', addLoot(this.save.get('materials'), this.state.loot));
+    // 6H: 룬 사용 경험치를 먼저 주고(출격 때 낀 장비 기준) 얻은 장비·룬을 넣는다
+    const used = applyRuneUse(cleanForge(this.save.get('forge')), this.state.runeUse);
+    const { forge, discovered } = addForgeLoot(used.forge, { gear: this.state.gearLoot, runes: this.state.runeLoot });
+    this.save.set('forge', forge);
+    this.growth = { discovered, levelUps: used.levelUps };
   }
 
   _showResult() {
-    this.hud.showResult(this.state, this.save.get('materials', {}));
+    this.hud.showResult(this.state, this.save.get('materials', {}), this.growth);
   }
 
   _playClear() {

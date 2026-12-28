@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { canSocketGem, resolveLinks, findRuneword, buildSkill, buildSkills } from '../../../src/core/abyss/abyssSkillEngine.js';
-import { defaultAbyss, applyAbyssHubCommand, socketGem, unsocketGem, levelGem, heroStats } from '../../../src/core/abyss/abyssProfile.js';
+import { defaultAbyss, applyAbyssHubCommand, socketGem, unsocketGem, heroStats } from '../../../src/core/abyss/abyssProfile.js';
 import { ABYSS_CLASSES } from '../../../src/data/abyssClasses.js';
 
 const gem = (uid, id, level = 1) => ({ uid, id, level });
@@ -43,7 +43,7 @@ describe('6소켓 링크 규칙', () => {
   });
 
   it('거점 명령으로 소켓을 바꾸면 같은 젬은 원래 자리에서 빠지고, 규칙 위반은 거절된다', () => {
-    let p = { ...defaultAbyss(), gems: [...gems], nextGemId: 9 };
+    let p = { ...defaultAbyss(), bestLevel: 15, gems: [...gems], nextGemId: 9 };
     p.skillBoard = { sockets: [1, null, null, null, null, null] };
     let r = applyAbyssHubCommand(p, socketGem(4, 2));
     expect(r.ok).toBe(true);
@@ -79,9 +79,9 @@ describe('숨은 스킬 룬워드와 최종 수치', () => {
     const link = (active, supports) => ({ slot: 'q', active, supports, indices: [] });
     const base = buildSkill(link(gem(1, 'heavyStrike'), []), ABYSS_CLASSES.novice, stats);
     const boosted = buildSkill(link(gem(1, 'heavyStrike', 3), [gem(2, 'heavyPower'), gem(3, 'quickCast'), gem(4, 'miningFocus')]), ABYSS_CLASSES.novice, stats);
-    expect(boosted.damage).toBeCloseTo(base.damage * 1.24 * 1.35);
+    expect(boosted.damage).toBeCloseTo(base.damage * 1.16 * 1.35);
     expect(boosted.cooldownMs).toBe(Math.round(base.cooldownMs * 0.8));
-    expect(boosted.blockDamage).toBeCloseTo(base.blockDamage * 1.24 * 1.8 * 1.35);
+    expect(boosted.blockDamage).toBeCloseTo(base.blockDamage * 1.16 * 1.8 * 1.35);
   });
 
   it('직업 보정: 대마법사 투사체 +1·대기 -15%, 대지파괴자 타일 반경 +1, 기사 근접 보호막', () => {
@@ -90,14 +90,5 @@ describe('숨은 스킬 룬워드와 최종 수치', () => {
     expect(buildSkill(link('earthSlam'), ABYSS_CLASSES.earthshaker, stats).blockRadius).toBe(1);
     expect(buildSkill(link('heavyStrike'), ABYSS_CLASSES.knight, stats).shield).toBeGreaterThan(0);
     expect(buildSkill(link('fireball'), ABYSS_CLASSES.knight, stats).shield).toBe(0);
-  });
-
-  it('젬 레벨업은 정수를 쓴다', () => {
-    const p = { ...defaultAbyss(), essence: 25 };
-    const r = applyAbyssHubCommand(p, levelGem(1));
-    expect(r.ok).toBe(true);
-    expect(r.profile.gems[0].level).toBe(2);
-    expect(r.profile.essence).toBe(5);
-    expect(applyAbyssHubCommand(r.profile, levelGem(1)).ok).toBe(false);
   });
 });

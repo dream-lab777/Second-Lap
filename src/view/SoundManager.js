@@ -164,14 +164,10 @@ const RECIPES = {
     s.tone(t, { freq: 2637, ms: 180, type: 'sine', gain: 0.06 });
     s.hiss(t, { ms: 90, freq: 4000, gain: 0.12 });
   } },
-  // 체험형 대장간 (MVP 4.5B): 재료 투입 → 불 → 깡깡깡 → 띠링 / 퍽
+  // 체험형 대장간 (MVP 4.5B): 전리품 획득음(feed) · 모루 깡깡깡 → 띠링 / 퍽
   feed: { ms: 120, make: (s, t) => {
     s.tone(t, { freq: 320, slide: 140, ms: 110, type: 'square', gain: 0.06 });
     s.hiss(t + 0.02, { ms: 80, freq: 900, gain: 0.08 });
-  } },
-  ignite: { ms: 700, make: (s, t) => {
-    s.hiss(t, { ms: 650, freq: 300, slide: 2400, q: 0.6, gain: 0.3 });
-    s.tone(t, { freq: 90, slide: 140, ms: 600, type: 'sawtooth', gain: 0.06, attack: 0.1 });
   } },
   clang1: { ms: 90, make: (s, t) => clang(s, t, 1480) },
   clang2: { ms: 90, make: (s, t) => clang(s, t, 1660) },

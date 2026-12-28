@@ -83,9 +83,9 @@ describe('6A 데이터: 액티브 10 · 보조 16 · 룬워드 12', () => {
     expect(ACTIVE_GEM_IDS.some((id) => NEW_IDS.includes(id))).toBe(false);
   });
 
-  it('룬워드 12종은 모두 액티브 1 + 보조 2이고 태그 이름이 있다', () => {
+  it('룬워드 17종(6H에서 +5)은 모두 액티브 1 + 보조 2이고 태그 이름이 있다', () => {
     const rws = Object.values(SKILL_RUNEWORDS);
-    expect(rws).toHaveLength(12);
+    expect(rws).toHaveLength(17);
     for (const rw of rws) {
       expect(ABYSS_GEMS[rw.active].kind).toBe('active');
       expect(rw.supports).toHaveLength(2);
@@ -94,8 +94,8 @@ describe('6A 데이터: 액티브 10 · 보조 16 · 룬워드 12', () => {
     for (const id of ALL_GEMS) for (const t of ABYSS_GEMS[id].tags ?? []) expect(SKILL_TAG_NAMES[t]).toBeTruthy();
   });
 
-  it('세이브는 v5 그대로이고, 새 젬 id는 정리·JSON 왕복 뒤에도 남는다 (모르는 id만 빠진다)', () => {
-    expect(SAVE_VERSION).toBe(5);
+  it('새 젬 id는 정리·JSON 왕복 뒤에도 남는다 (모르는 id만 빠진다)', () => {
+    expect(SAVE_VERSION).toBe(6);
     const p = boardProfile(['weaponClone', 'autoTrigger', 'extraSummon', 'chainLightning', 'chainBounce', 'echo']);
     p.gems.push({ uid: 99, id: 'notAGem', level: 1 });
     const back = cleanAbyss(JSON.parse(JSON.stringify(p)));
@@ -109,11 +109,11 @@ describe('6A 데이터: 액티브 10 · 보조 16 · 룬워드 12', () => {
 
 // ── 룬워드 ─────────────────────────────────────────────
 
-describe('숨은 룬워드 12종 발동', () => {
+describe('숨은 룬워드 발동', () => {
   const stats = heroStats(cleanAbyss(defaultAbyss()));
   const gem = (uid, id) => ({ uid, id, level: 1 });
 
-  it('12종 전부 한 링크에서 깨어난다', () => {
+  it('전부 한 링크에서 깨어난다', () => {
     for (const rw of Object.values(SKILL_RUNEWORDS)) {
       const gems = [gem(1, rw.active), gem(2, rw.supports[0]), gem(3, rw.supports[1])];
       const built = buildSkills([1, 2, 3, null, null, null], gems, ABYSS_CLASSES.novice, stats);
@@ -123,7 +123,7 @@ describe('숨은 룬워드 12종 발동', () => {
     }
   });
 
-  it('Q/E 3+3 분할로 두 룬워드가 동시에 깨어난다 (12종을 6쌍으로)', () => {
+  it('Q/E 3+3 분할로 두 룬워드가 동시에 깨어난다 (모든 룬워드를 짝지어)', () => {
     const list = Object.values(SKILL_RUNEWORDS);
     // 같은 액티브를 쓰는 룬워드끼리는 짝을 짓지 않는다 (액티브는 2개까지이고 서로 달라야 보기 좋다)
     const pairs = [];
@@ -131,9 +131,9 @@ describe('숨은 룬워드 12종 발동', () => {
     while (left.length) {
       const a = left.shift();
       const i = left.findIndex((b) => b.active !== a.active);
-      pairs.push([a, left.splice(i, 1)[0]]);
+      pairs.push([a, i < 0 ? list.find((b) => b.active !== a.active) : left.splice(i, 1)[0]]);
     }
-    expect(pairs).toHaveLength(6);
+    expect(pairs.length).toBeGreaterThanOrEqual(9);
     for (const [a, b] of pairs) {
       const ids = [a.active, ...a.supports, b.active, ...b.supports];
       const gems = ids.map((id, i) => gem(i + 1, id));
@@ -460,10 +460,10 @@ describe('6A 젬 드롭 배분', () => {
   it('특수 광맥은 40m부터 확장팩 젬을 준다 (얕은 곳은 기본 젬만)', () => {
     const s = room(['heavyStrike']);
     for (let i = 0; i < 1500; i++) s._veinDrops(CX, 10);
-    expect(s.loot.gems.some((id) => NEW_IDS.includes(id))).toBe(false);
+    expect(s.loot.gems.some((g) => NEW_IDS.includes(g.id))).toBe(false);
     s.loot.gems = [];
     for (let i = 0; i < 1500; i++) s._veinDrops(CX, ABYSS_DROPS.sixA.fromDepth + 5);
-    const got = new Set(s.loot.gems.filter((id) => NEW_IDS.includes(id)));
+    const got = new Set(s.loot.gems.map((g) => g.id).filter((id) => NEW_IDS.includes(id)));
     expect(got.size).toBeGreaterThanOrEqual(8); // 고르게 모인다
   });
 
@@ -472,16 +472,16 @@ describe('6A 젬 드롭 배분', () => {
     const boss = mon(s, CX + 2, CY, 10);
     Object.assign(boss, { boss: true, def: ABYSS_BOSSES.caveLord, act: 1, gateY: 50 });
     s._bossDown(boss);
-    expect(s.loot.gems.filter((id) => ACTIVE_6A_IDS.includes(id))).toHaveLength(1);
+    expect(s.loot.gems.filter((g) => ACTIVE_6A_IDS.includes(g.id))).toHaveLength(1);
     const before = s.loot.gems.length;
     s._hiddenBossDown({ def: { id: 'voidDevourer', name: 'x', essence: 10 }, x: CX, y: CY, essenceMul: 1 });
     const added = s.loot.gems.slice(before);
-    expect(added.filter((id) => RARE_SUPPORT_6A_IDS.includes(id))).toHaveLength(1);
+    expect(added.filter((g) => RARE_SUPPORT_6A_IDS.includes(g.id))).toHaveLength(1);
     // 6번 잡으면 확장팩 액티브 6종이 하나씩
     const s2 = room(['heavyStrike']);
     for (let i = 0; i < 5; i++) s2._dropGem(s2._pickFair(ACTIVE_6A_IDS), 0, 0);
     s2._dropGem(s2._pickFair(ACTIVE_6A_IDS), 0, 0);
-    expect(new Set(s2.loot.gems).size).toBe(6);
+    expect(new Set(s2.loot.gems.map((g) => g.id)).size).toBe(6);
   });
 });
 
@@ -492,7 +492,7 @@ describe('원정 [심연 영웅 소환] 6A 호환', () => {
     p.level = 30;
     p.currentClass = cls;
     p.unlockedClasses = ['novice', cls];
-    p.stats.atk = 30;
+    p.upgrades.mightLevel = 10;
   }));
 
   it('새 액티브 6종 + 보조·룬워드를 원정 광역 타격으로 해석한다 (배율 1~상한, 대기 ≥ 최소)', () => {
@@ -531,21 +531,22 @@ describe('원정 [심연 영웅 소환] 6A 호환', () => {
 
 // ── 룬워드 고유 효과 ───────────────────────────────────
 
+// 6H: 1등급 젬으로 맞춘 룬워드는 효과가 ×0.65다 (조합에서 가장 낮은 등급 기준)
 describe('6A 룬워드 고유 효과', () => {
-  it('천검진: 분신 +1자루(추가 소환과 합쳐 5), 공격 속도 +30%', () => {
+  it('천검진: 분신 +1자루(추가 소환과 합쳐 5), 공격 속도 상승', () => {
     const sk = room(['weaponClone', 'autoTrigger', 'extraSummon']).skills.q;
     expect(sk.runeword).toBe('thousandBlades');
     expect(sk.count).toBe(5);
-    expect(sk.hitEveryMs).toBe(Math.round(550 / 1.3));
+    expect(sk.hitEveryMs).toBe(Math.round(550 / (1 + 0.21 * 0.65)));
     expect(sk.trail).toBe(true);
   });
 
-  it('섬광 쇄도: 연쇄마다 이동·공격 속도 +6% 중첩 (최대 5)', () => {
+  it('섬광 쇄도: 연쇄마다 이동·공격 속도 중첩 (최대 5)', () => {
     const s = room(['flickerStrike', 'shatterBlast', 'chainHop']);
     for (let i = 0; i < 8; i++) mon(s, CX - 4 + i, CY + (i % 2 ? 2 : -2), 1);
     cast(s, 'q', 20);
     expect(s.hero.haste.stacks).toBe(5);
-    expect(s._hasteMul()).toBeCloseTo(1.3);
+    expect(s._hasteMul()).toBeCloseTo(1 + 0.05 * 0.65 * 5);
   });
 
   it('무기 폭풍: 갈라진 무기까지 모두 돌아온다', () => {
@@ -567,9 +568,9 @@ describe('6A 룬워드 고유 효과', () => {
     expect(new Set(s.summons.map((w) => w.dir))).toEqual(new Set([1, -1]));
   });
 
-  it('뇌신 강림: 연쇄 +4(+연쇄 튕김 2), 마지막 대상 자리에 낙뢰 폭발', () => {
+  it('뇌신 강림: 연쇄 +2(1등급, +연쇄 튕김 2), 마지막 대상 자리에 낙뢰 폭발', () => {
     const s = room(['chainLightning', 'chainBounce', 'echo']);
-    expect(s.skills.q.chains).toBe(5 + 2 + 4);
+    expect(s.skills.q.chains).toBe(5 + 2 + 2);
     s.applyCommand(aimHero(1, 0));
     mon(s, CX + 3, CY);
     const ev = cast(s, 'q', 1);
@@ -581,6 +582,7 @@ describe('6A 룬워드 고유 효과', () => {
     s.applyCommand(aimHero(1, 0));
     mon(s, CX + 4, CY);
     const far = mon(s, CX + 4, CY + 4, 99999);
+    far.y = far.prevY = CY + 2.5; // 1등급이면 끌어당김 반경 4.5 × 0.65
     const y0 = far.y;
     cast(s, 'q', 8);
     expect(far.y).toBeLessThan(y0);

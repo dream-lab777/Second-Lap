@@ -1,4 +1,4 @@
-// 6소켓 스킬 보드 HTML. 로비 심연 탭과 탐사 중 [스탯/스킬] 창이 같이 쓴다 (MVP 5A)
+// 6소켓 스킬 보드 HTML. 로비 심연 탭과 탐사 중 [정비] 창이 같이 쓴다 (MVP 5A)
 import { ABYSS_GEMS } from '../data/abyssSkills.js';
 import { elementBadge, elementIcon } from './elementBadge.js';
 import { spriteIcon } from './assetLoader.js';
@@ -6,8 +6,10 @@ import { abyssEquipElement } from '../core/elementEffects.js';
 import { ELEMENTS, ELEMENT_IDS } from '../data/elements.js';
 import { flatDamageMul } from '../core/elementEffects.js';
 import { abyssGearIcon } from './gearArt.js';
-import { ABYSS_STATS, ABYSS_STAT_IDS } from '../data/abyssBalance.js';
-import { heroStats } from '../core/abyss/abyssProfile.js';
+import {
+  ABYSS_STATS, ABYSS_STAT_IDS, ABYSS_LEVEL, ABYSS_PERKS, ABYSS_PERK_LEVELS, ABYSS_MILESTONES,
+} from '../data/abyssBalance.js';
+import { heroStats, pendingPerks, chosenPerks, rerollCost, milestoneLevel } from '../core/abyss/abyssProfile.js';
 import { ABYSS_EQUIP_SLOTS, ABYSS_EQUIP_SLOT_IDS, ABYSS_EQUIP_RULES, ABYSS_AFFIXES } from '../data/abyssEquipment.js';
 import { equipmentName, dismantleValue, bagCount } from '../core/abyss/abyssEquipment.js';
 import { RARITY_VIEW } from './theme.js';
@@ -15,24 +17,40 @@ import { ABYSS_PETS, ABYSS_ARTIFACTS, ABYSS_PET_RULES, ABYSS_SUMMON_CHARGES } fr
 import { ABYSS_MONSTERS } from '../data/abyssMonsters.js';
 import { PET_IDS, petSlotCount, petPower, artifactScale } from '../core/abyss/abyssPets.js';
 
-export const gemLabel = (gem) => `${ABYSS_GEMS[gem.id].name}${gem.level > 1 ? ` Lv${gem.level}` : ''}`;
 export const gemKindClass = (id) => {
   const g = ABYSS_GEMS[id];
   return g.kind === 'active' ? 'active' : g.rare ? 'rare' : 'support';
 };
 
-/** 6스탯 줄. canAdd면 +1·+5 버튼 */
-export function statsHtml(profile, { canAdd = true, action = 'abyss-stat', note = true } = {}) {
+/** 6스탯 줄 (6H: 찍는 포인트 없이 레벨·장비·윤회 트리로 자란다) */
+export function statsHtml(profile, { note = true } = {}) {
   const s = heroStats(profile);
   const value = {
     atk: s.atk.toFixed(1), mining: s.mining.toFixed(1), moveSpeed: `${s.moveSpeed.toFixed(2)}칸/초`,
     atkSpeed: `${(s.attackIntervalMs / 1000).toFixed(2)}초`, hp: s.maxHp, captureRate: `+${s.captureStat}%`,
   };
-  const rows = ABYSS_STAT_IDS.map((id) => `<li><span>${ABYSS_STATS[id].name}</span><b>${profile.stats[id]}</b><em data-live="stat-${id}">${value[id]}</em>
-    ${canAdd ? `<button type="button" data-action="${action}" data-stat="${id}" data-amount="1" ${profile.statPoints < 1 ? 'disabled' : ''}>+1</button>
-    <button type="button" data-action="${action}" data-stat="${id}" data-amount="5" ${profile.statPoints < 5 ? 'disabled' : ''}>+5</button>` : ''}</li>`).join('');
-  return `<p>남은 스탯 포인트 <b class="gold">${profile.statPoints}</b></p><ul class="stat-list">${rows}</ul>
-    ${note ? '<p class="muted small">포획 확률 = min(95%, 기본 확률 × (1 + 포획 스탯/100)) · 일반 몬스터 8종을 쓰러뜨리면 판정 ([펫 &amp; 아티팩트])</p>' : ''}`;
+  const rows = ABYSS_STAT_IDS.map((id) => `<li><span>${ABYSS_STATS[id].name}</span><small>${s.gearPoints[id] ? `장비 +${s.gearPoints[id]}` : ''}</small><em data-live="stat-${id}">${value[id]}</em></li>`).join('');
+  const G = ABYSS_LEVEL.growth;
+  return `<ul class="stat-list">${rows}</ul>
+    ${note ? `<p class="muted small">레벨마다 공격 +${G.atk} · 채굴 +${G.mining} · 체력 +${G.hp} 자동 성장. 포획 확률 = min(95%, 기본 확률 × (1 + 포획 스탯/100))</p>` : ''}`;
+}
+
+/** 6H 회차 특성: 고를 것이 있으면 세 장의 카드, 그 아래 이미 고른 것과 다음 레벨·해금 안내 */
+export function perksHtml(profile, { action = 'abyss-perk' } = {}) {
+  const pending = pendingPerks(profile);
+  const chosen = chosenPerks(profile);
+  const lv = pending[0];
+  const next = ABYSS_PERK_LEVELS.find((l) => l > profile.level);
+  const unlock = ABYSS_MILESTONES.find((m) => m.level > profile.bestLevel);
+  const cards = lv ? `<div class="perk-pick"><p class="gold">Lv.${lv} 회차 특성을 고르세요${pending.length > 1 ? ` (${pending.length}개 남음)` : ''}</p>
+    <div class="perk-cards">${ABYSS_PERKS[lv].map((p) => `<button type="button" class="perk-card" data-action="${action}" data-level="${lv}" data-id="${p.id}"><b>${p.name}</b><small>${p.desc}</small></button>`).join('')}</div></div>` : '';
+  const line = [
+    next ? `다음 특성 Lv.${next}` : lv ? '' : '이번 회차 특성을 모두 골랐습니다',
+    unlock ? `Lv.${unlock.level} 해금: ${unlock.text}` : '',
+  ].filter(Boolean).join(' · ');
+  return `<div class="perks">${cards}<h3>회차 특성 ${chosen.length}/${ABYSS_PERK_LEVELS.length} <small>Lv.10마다 하나 · 환생하면 초기화</small></h3>
+    ${chosen.length ? `<ul class="perk-list">${chosen.map((p) => `<li title="${p.desc}"><small>Lv.${p.level}</small><b>${p.name}</b><span>${p.desc}</span></li>`).join('')}</ul>` : ''}
+    ${line ? `<p class="muted small">${line}</p>` : ''}</div>`;
 }
 
 // ── 심연 장비 3칸과 가방 (MVP 5B). 로비 심연 탭과 탐사 중 창이 같이 쓴다 ──
@@ -70,6 +88,10 @@ function deltaText(profile, item) {
     .join(' ') || '<span class="muted">변화 없음</span>';
 }
 
+/** [재굴림] 버튼: 거점에서만, 특수 접사가 있는 장비만 */
+const rerollBtn = (profile, it, action) => (action === 'abyss' && Object.keys(it.affixes).length
+  ? `<button type="button" class="aux" data-action="abyss-reroll" data-uid="${it.uid}" ${profile.essence < rerollCost(it) ? 'disabled' : ''} title="특수 접사의 종류와 값을 다시 굴립니다">재굴림 ◆${rerollCost(it)}</button>` : '');
+
 /**
  * 장비 3칸과 가방
  * @param action 'abyss'(로비) 또는 'run'(탐사 중): data-action 접두어
@@ -82,7 +104,7 @@ export function equipmentHtml(profile, { action = 'abyss' } = {}) {
   const slots = ABYSS_EQUIP_SLOT_IDS.map((slot) => {
     const item = byUid.get(eq[slot]);
     return `<li class="equip-slot ${item ? `tier-${item.tier}` : 'empty'}"><span class="slot-name">${ABYSS_EQUIP_SLOTS[slot].name}</span>
-      ${item ? `${card(item)}<button type="button" data-action="${action}-unequip" data-slot="${slot}">해제</button>` : '<small class="muted">비어 있음</small>'}</li>`;
+      ${item ? `${card(item)}${rerollBtn(profile, item, action)}<button type="button" data-action="${action}-unequip" data-slot="${slot}">해제</button>` : '<small class="muted">비어 있음</small>'}</li>`;
   }).join('');
   const equipped = new Set(ABYSS_EQUIP_SLOT_IDS.map((slot) => eq[slot]));
   const order = (it) => ABYSS_EQUIP_SLOT_IDS.indexOf(it.slot) * 10 - it.tier;
@@ -91,9 +113,9 @@ export function equipmentHtml(profile, { action = 'abyss' } = {}) {
       <small class="delta">${deltaText(profile, it)}</small></div>
       <div class="equip-actions"><button type="button" class="primary" data-action="${action}-equip" data-uid="${it.uid}">장착</button>
       <button type="button" class="lock${it.locked ? ' on' : ''}" data-action="${action}-lock" data-uid="${it.uid}" title="잠근 장비는 분해·자동 분해되지 않습니다">${it.locked ? '🔒 잠김' : '🔓 잠금'}</button>
-      <button type="button" data-action="${action}-dismantle" data-uid="${it.uid}" ${it.locked ? 'disabled title="[잠김]을 풀어야 분해할 수 있습니다"' : ''}>분해 ◆${dismantleValue(it)}</button></div></li>`).join('');
+      ${rerollBtn(profile, it, action)}<button type="button" data-action="${action}-dismantle" data-uid="${it.uid}" ${it.locked ? 'disabled title="[잠김]을 풀어야 분해할 수 있습니다"' : ''}>분해 ◆${dismantleValue(it)}</button></div></li>`).join('');
   return `<ul class="equip-slots">${slots}</ul>
-    <p class="muted small">가방 ${bagCount(eq)} / ${ABYSS_EQUIP_RULES.bagMax} · 가득 차면 잠그지 않은 가장 낮은 등급·깊이의 장비가 자동으로 정수로 분해됩니다 · 장비 스탯은 스탯 포인트와 같은 값어치</p>
+    <p class="muted small">가방 ${bagCount(eq)} / ${ABYSS_EQUIP_RULES.bagMax} · 가득 차면 잠그지 않은 가장 낮은 등급·깊이의 장비가 자동으로 정수로 분해됩니다 · 고급 이상 장비의 특수 접사는 거점에서 정수로 다시 굴릴 수 있습니다</p>
     <ul class="equip-bag">${rows || '<li class="muted">가방이 비어 있습니다. 심연의 상자·상인·보스에게서 얻습니다</li>'}</ul>`;
 }
 
@@ -103,7 +125,7 @@ export function equipmentHtml(profile, { action = 'abyss' } = {}) {
 export function miniStatsHtml(profile) {
   const s = heroStats(profile);
   const cell = (key, name, v) => `<li><small>${name}</small><b data-live="mini-${key}">${v}</b></li>`;
-  return `<ul class="mini-stats" aria-label="핵심 스탯">${cell('atk', '공격', s.atk.toFixed(1))}${cell('mining', '채굴', s.mining.toFixed(1))}${cell('hp', '체력', s.maxHp)}${profile.statPoints ? `<li class="pts"><small>포인트</small><b>${profile.statPoints}</b></li>` : ''}</ul>`;
+  return `<ul class="mini-stats" aria-label="핵심 스탯">${cell('atk', '공격', s.atk.toFixed(1))}${cell('mining', '채굴', s.mining.toFixed(1))}${cell('hp', '체력', s.maxHp)}${pendingPerks(profile).length ? `<li class="pts"><small>특성 선택</small><b>${pendingPerks(profile).length}</b></li>` : ''}</ul>`;
 }
 
 /** 속성별 스킬 피해 배율 (장비 접사 × 속성 기본 배율). 장착 무기 속성을 밝힌다. 나머지 특징은 title로 */
@@ -112,6 +134,9 @@ export function elementMulHtml(profile) {
   return `<ul class="el-mul" aria-label="속성별 스킬 피해 배율">${ELEMENT_IDS.map((id) => `<li class="${id === s.weaponElement ? 'on' : ''}" style="--el:${ELEMENTS[id].color}" title="${ELEMENTS[id].name}·${ELEMENTS[id].theme}: ${ELEMENTS[id].desc}">${elementIcon(id)}<b data-live="el-${id}">×${(s.skillDamageMul * flatDamageMul(id)).toFixed(2)}</b></li>`).join('')}</ul>`;
 }
 
+/** 잠긴 펫 칸 안내 */
+const lockText = (profile) => (petSlotCount(profile) ? '[윤회 트리] 동행 펫 슬롯에서 열립니다' : `Lv.${milestoneLevel('pet')}에 열립니다`);
+
 /** 동행 펫 미니 칸 3개. 누르면 펫 창이 열린다 */
 export function petMiniHtml(profile, { icons = {} } = {}) {
   const { captured, activeSlots } = profile.pets;
@@ -119,7 +144,7 @@ export function petMiniHtml(profile, { icons = {} } = {}) {
   return `<div class="pet-mini" role="group" aria-label="동행 펫">${activeSlots.map((id, i) => {
     const locked = i >= open;
     const face = locked ? '<i>잠김</i>' : id ? spriteIcon('abyssMonster', id, 'pet') || `<img class="pet-icon" src="${icons[id] ?? ''}" alt="" />` : '<i>+</i>';
-    return `<button type="button" data-action="abyss-modal" data-id="grow" class="${locked ? 'locked' : id ? 'filled' : 'empty'}" title="${locked ? '[정수 특성]에서 열립니다' : id ? `${ABYSS_MONSTERS[id].name} Lv.${captured[id].level}: ${ABYSS_PETS[id].utilDesc}` : '비어 있음'}">${face}${!locked && id ? `<small>Lv.${captured[id].level}</small>` : ''}</button>`;
+    return `<button type="button" data-action="abyss-modal" data-id="grow" class="${locked ? 'locked' : id ? 'filled' : 'empty'}" title="${locked ? lockText(profile) : id ? `${ABYSS_MONSTERS[id].name} Lv.${captured[id].level}: ${ABYSS_PETS[id].utilDesc}` : '비어 있음'}">${face}${!locked && id ? `<small>Lv.${captured[id].level}</small>` : ''}</button>`;
   }).join('')}</div>`;
 }
 
@@ -135,7 +160,7 @@ export function equipmentCompact(profile, { selected = null } = {}) {
   const slots = ABYSS_EQUIP_SLOT_IDS.map((slot) => {
     const it = byUid.get(eq[slot]);
     return it
-      ? `<li class="wear tier-${it.tier}">${face(it)}<button type="button" data-action="abyss-unequip" data-slot="${slot}" aria-label="${ABYSS_EQUIP_SLOTS[slot].name} 해제">해제</button></li>`
+      ? `<li class="wear tier-${it.tier}">${face(it)}${rerollBtn(profile, it, 'abyss')}<button type="button" data-action="abyss-unequip" data-slot="${slot}" aria-label="${ABYSS_EQUIP_SLOTS[slot].name} 해제">해제</button></li>`
       : `<li class="wear empty"><span class="thumb"></span><span class="item-main"><b>${ABYSS_EQUIP_SLOTS[slot].name}</b><small>비어 있음</small></span></li>`;
   }).join('');
   const equipped = new Set(ABYSS_EQUIP_SLOT_IDS.map((slot) => eq[slot]));
@@ -145,7 +170,7 @@ export function equipmentCompact(profile, { selected = null } = {}) {
     return `<li class="bag-item tier-${it.tier}${on ? ' on' : ''}"><button type="button" class="item-card${on ? ' on' : ''}" data-action="abyss-pick" data-uid="${it.uid}" aria-expanded="${on}">${face(it)}</button>
       ${on ? `<div class="bag-more"><p class="delta">${deltaText(profile, it)}</p><div class="btn-row"><button type="button" class="primary" data-action="abyss-equip" data-uid="${it.uid}">장착</button>
         <button type="button" class="aux" data-action="abyss-lock" data-uid="${it.uid}">${it.locked ? '잠금 풀기' : '잠금'}</button>
-        <button type="button" class="danger-btn" data-action="abyss-dismantle" data-uid="${it.uid}" ${it.locked ? 'disabled title="잠금을 풀어야 분해할 수 있습니다"' : ''}>분해 ◆${dismantleValue(it)}</button></div></div>` : ''}</li>`;
+        ${rerollBtn(profile, it, 'abyss')}<button type="button" class="danger-btn" data-action="abyss-dismantle" data-uid="${it.uid}" ${it.locked ? 'disabled title="잠금을 풀어야 분해할 수 있습니다"' : ''}>분해 ◆${dismantleValue(it)}</button></div></div>` : ''}</li>`;
   }).join('');
   return { slots: `<ul class="wears">${slots}</ul>`, bag: `<ul class="bag-list">${bag || '<li class="muted">가방이 비어 있습니다. 심연의 상자·상인·보스에게서 얻습니다</li>'}</ul>`, count: `${bagCount(eq)} / ${ABYSS_EQUIP_RULES.bagMax}` };
 }
@@ -165,7 +190,7 @@ export function petsHtml(profile, { action = 'abyss', icons = {} } = {}) {
   const R = ABYSS_PET_RULES;
   const icon = (id) => spriteIcon('abyssMonster', id, 'pet') || `<img class="pet-icon" src="${icons[id] ?? ''}" alt="" draggable="false" />`;
   const slots = activeSlots.map((id, i) => {
-    if (i >= open) return `<li class="pet-slot locked"><span class="slot-name">${i + 1}번 칸</span><small class="muted">잠김 · [정수 특성] 동행 펫 슬롯</small></li>`;
+    if (i >= open) return `<li class="pet-slot locked"><span class="slot-name">${i + 1}번 칸</span><small class="muted">잠김 · ${lockText(profile)}</small></li>`;
     if (!id) return `<li class="pet-slot empty"><span class="slot-name">${i + 1}번 칸</span><small class="muted">비어 있음 · 아래 도감에서 [동행]</small></li>`;
     const c = captured[id];
     return `<li class="pet-slot on">${icon(id)}<div><b>${ABYSS_MONSTERS[id].name}</b> <small>Lv.${c.level} · 공격·채굴 ×${petPower(c.level).toFixed(2)}</small>

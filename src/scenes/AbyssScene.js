@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { AbyssState } from '../core/abyss/AbyssState.js';
 import { cleanAbyss, settleRun, actInfo, actOfDepth } from '../core/abyss/abyssProfile.js';
 import {
-  moveHero, aimHero, holdAttack, castSkill, dash, returnToHub, allocateInRun,
+  moveHero, aimHero, holdAttack, castSkill, dash, returnToHub, choosePerkInRun,
   interact, enterPortal, buyItem, closeShop, equipInRun, unequipInRun, dismantleInRun,
   toggleLockInRun, equipPetInRun, unequipPetInRun, holdAutoCast,
 } from '../core/abyss/abyssCommands.js';
@@ -11,8 +11,10 @@ import { ABYSS_ACTION_KEYS } from '../data/abyssControls.js';
 import { cleanMaterials } from '../core/metaProgress.js';
 import { TILE_CODES as T } from '../core/abyss/AbyssMap.js';
 import { getSave } from './sharedSave.js';
-import { ABYSS_GEMS } from '../data/abyssSkills.js';
-import { MATERIALS } from '../data/materials.js';
+import { ABYSS_GEMS, SKILL_RUNEWORDS } from '../data/abyssSkills.js';
+import { cleanForge, addForgeLoot } from '../core/forgeLogic.js';
+import { GEAR_RARITIES } from '../data/gearDrops.js';
+import { lootName } from '../view/LootView.js';
 import { TILE, ABYSS_VIEW, BOSS_VIEW, COLORS, toCell } from '../view/theme.js';
 import { createTextures } from '../view/textures.js';
 import { createAbyssTextures } from '../view/abyssTextures.js';
@@ -57,6 +59,7 @@ export class AbyssScene extends Phaser.Scene {
     this.levelBefore = profile.level;
     // 정산 기준 재료: 판을 시작할 때의 원정 재료. 정산을 몇 번 해도 같은 결과가 나오게 (임시 정산 → 최종 정산 덮어쓰기)
     this.baseMaterials = cleanMaterials(this.save.get('materials'));
+    this.baseForge = cleanForge(this.save.get('forge')); // 심연에서 얻은 원정 룬·장비를 넣을 대장간
     this.aimMode = pcAimModeOf(this.save.get('settings')); // 6F PC 조준: 'facing' | 'mouse'
     // 새 판의 지형 시드 (Math.random 예외)
     this.state = new AbyssState({ profile, seed: Math.floor(Math.random() * 2 ** 32), startAct: data?.act ?? 1, aimMode: this.aimMode });
@@ -84,9 +87,11 @@ export class AbyssScene extends Phaser.Scene {
       onSkill: (slot) => !this.paused && this.state.applyCommand(castSkill(slot)),
       onDash: () => !this.paused && this.state.applyCommand(dash()),
       onReturn: () => this.state.applyCommand(returnToHub()),
-      onAllocate: (stat, amount) => {
-        const r = this.state.applyCommand(allocateInRun(stat, amount));
-        if (r.ok) this.sfx.play('click');
+      onPerk: (level, perkId) => {
+        const r = this.state.applyCommand(choosePerkInRun(level, perkId));
+        if (!r.ok) return this.hud.toast(r.reason, 'danger');
+        this.sfx.play('relic');
+        return this.hud.toast(`회차 특성 [${r.perk.name}] ${r.perk.desc}`, 'gold');
       },
       onPause: (on) => {
         this.paused = on;
@@ -114,7 +119,7 @@ export class AbyssScene extends Phaser.Scene {
         if (!r.ok) this.hud.toast(r.reason, 'danger');
       },
       onCloseShop: () => this.state.applyCommand(closeShop()),
-      // 5B 핫픽스: Tab 창 6소켓 보드 (소켓·교체·해제·젬 레벨업)
+      // 5B 핫픽스: Tab 창 6소켓 보드 (소켓·교체·해제·젬 3합성)
       onBoard: (command) => this.state.applyCommand(command),
       onSfx: (name) => this.sfx.play(name),
       onEquipment: (action, d) => {
@@ -456,7 +461,21 @@ export class AbyssScene extends Phaser.Scene {
         case 'levelUp':
           this.effects.shockwave(hero.x, hero.y, TILE * 4, 480, 0xffd23f);
           this.sfx.play('legendSummon');
-          this.hud.toast(`레벨 업! Lv ${e.level} · 스탯 포인트 ${e.points} ([스탯/스킬] 또는 Tab)`, 'gold');
+          this.hud.toast(`레벨 업! Lv ${e.level}${e.perkReady ? ' · 회차 특성을 고를 수 있습니다 ([정비] 또는 Tab)' : ''}`, 'gold');
+          for (const text of e.milestones) this.hud.toast(`해금: ${text}`, 'gold');
+          break;
+        case 'gemLevelUp':
+          this.hud.toast(`${ABYSS_GEMS[e.id].name} 사용 레벨 ${e.level}`, 'gold');
+          this.sfx.play('ding');
+          break;
+        case 'runewordFound':
+          this.hud.toast(`히든 룬워드 발견! [${SKILL_RUNEWORDS[e.id].name}] 도감에 기록했습니다`, 'big');
+          this.sfx.play('runeword');
+          break;
+        case 'heroRevived':
+          this.effects.shockwave(e.x, e.y, TILE * 4, 600, 0xffd23f);
+          this.sfx.play('legendSummon');
+          this.hud.toast('[불굴] 다시 일어섰습니다!', 'gold');
           break;
         case 'loot':
           this._lootToast(e);
@@ -699,15 +718,19 @@ export class AbyssScene extends Phaser.Scene {
   _lootToast(e) {
     if (e.kind === 'gem') {
       const g = ABYSS_GEMS[e.id];
-      this.hud.toast(`${g.rare ? '희귀 ' : ''}젬 획득: ${g.name}`, g.rare ? 'gold' : '');
+      this.hud.toast(`${g.rare ? '희귀 ' : ''}젬 획득: ${g.name}${e.tier > 1 ? ` T${e.tier}` : ''}`, g.rare ? 'gold' : '');
       this.sfx.play(g.rare ? 'rareSummon' : 'feed');
       this.effects.shockwave(e.x, e.y, TILE * 2, 300, ABYSS_VIEW.crystal.base);
     } else if (e.kind === 'equip') {
       this.hud.toast(`장비 획득: ${e.name}`, e.tier >= 3 ? 'gold' : '');
       this.sfx.play(e.tier >= 3 ? 'rareSummon' : 'feed');
       this.effects.shockwave(e.x, e.y, TILE * 2, 300, 0xffd23f);
+    } else if (e.kind === 'rune' || e.kind === 'gear') {
+      this.hud.toast(e.kind === 'rune' ? `원정 룬 획득: ${lootName(e.id)} T${e.tier}` : `원정 장비 획득: [${GEAR_RARITIES[e.rarity].name}] ${lootName(e.id)}`, (e.tier ?? e.rarity) >= 3 ? 'gold' : '');
+      this.sfx.play((e.tier ?? e.rarity) >= 3 ? 'rareSummon' : 'feed');
+      this.effects.shockwave(e.x, e.y, TILE * 2, 300, 0xb57bff);
     } else if (e.kind === 'material' && e.count > 1) {
-      this.hud.toast(`${MATERIALS[e.id]?.name ?? e.id} ×${e.count}`);
+      this.hud.toast(`${lootName(e.id)} ×${e.count}`);
     }
   }
 
@@ -721,8 +744,7 @@ export class AbyssScene extends Phaser.Scene {
     if (!this.state.outcome) this.state.outcome = outcome;
     const summary = { ...this.state.summary(), outcome };
     const settled = settleRun(this.state.profile, this.baseMaterials, summary);
-    this.save.set('abyss', settled.profile);
-    this.save.set('materials', settled.materials);
+    this._store(settled);
     if (show) this.hud.showResult({ outcome, summary, settled, levelBefore: this.levelBefore });
   }
 
@@ -730,7 +752,12 @@ export class AbyssScene extends Phaser.Scene {
   _provisionalSave() {
     if (this.settled) return;
     const settled = settleRun(this.state.profile, this.baseMaterials, { ...this.state.summary(), outcome: 'dead' });
+    this._store(settled);
+  }
+
+  _store(settled) {
     this.save.set('abyss', settled.profile);
     this.save.set('materials', settled.materials);
+    this.save.set('forge', addForgeLoot(this.baseForge, settled.kept).forge);
   }
 }

@@ -1,13 +1,15 @@
 // 심연 탐사 중 플레이어 입력. 모두 명령 객체로 바꿔 AbyssState.applyCommand()에 전달한다
 export const AbyssCommandType = {
-  MOVE: 'MOVE', AIM: 'AIM', ATTACK: 'ATTACK', SKILL: 'SKILL', DASH: 'DASH', RETURN: 'RETURN', ALLOCATE: 'ALLOCATE',
+  MOVE: 'MOVE', AIM: 'AIM', ATTACK: 'ATTACK', SKILL: 'SKILL', DASH: 'DASH', RETURN: 'RETURN',
   // 5B
   INTERACT: 'INTERACT', ENTER_PORTAL: 'ENTER_PORTAL', BUY: 'BUY', CLOSE_SHOP: 'CLOSE_SHOP',
   EQUIP_ABYSS_ITEM: 'EQUIP_ABYSS_ITEM', UNEQUIP_ABYSS_ITEM: 'UNEQUIP_ABYSS_ITEM', DISMANTLE_ABYSS_ITEM: 'DISMANTLE_ABYSS_ITEM',
   // 5C
   TOGGLE_LOCK_ABYSS_ITEM: 'TOGGLE_LOCK_ABYSS_ITEM', EQUIP_ABYSS_PET: 'EQUIP_ABYSS_PET', UNEQUIP_ABYSS_PET: 'UNEQUIP_ABYSS_PET',
   // 5B 핫픽스: 탐사 중 Tab 창에서도 스킬 보드를 직접 고친다 (거점 명령과 이름·규칙이 같다)
-  SOCKET: 'SOCKET', UNSOCKET: 'UNSOCKET', SWAP_ABYSS_SOCKETS: 'SWAP_ABYSS_SOCKETS', LEVEL_GEM: 'LEVEL_GEM',
+  SOCKET: 'SOCKET', UNSOCKET: 'UNSOCKET', SWAP_ABYSS_SOCKETS: 'SWAP_ABYSS_SOCKETS', MERGE_GEM: 'MERGE_GEM',
+  // 6H 회차 특성
+  CHOOSE_PERK: 'CHOOSE_PERK',
   // 6A: 자동 영창 멈춤 (지도·Tab 창이 열려 있는 동안)
   HOLD_AUTO_CAST: 'HOLD_AUTO_CAST',
 };
@@ -24,8 +26,8 @@ export const castSkill = (slot) => ({ type: AbyssCommandType.SKILL, slot });
 export const dash = () => ({ type: AbyssCommandType.DASH });
 /** [귀환]: 전리품을 모두 들고 안전하게 돌아간다 */
 export const returnToHub = () => ({ type: AbyssCommandType.RETURN });
-/** 탐사 중 스탯 포인트 배분 */
-export const allocateInRun = (stat, amount = 1) => ({ type: AbyssCommandType.ALLOCATE, stat, amount });
+/** 6H 탐사 중 회차 특성 고르기 (거점과 같은 규칙) */
+export const choosePerkInRun = (level, perkId) => ({ type: AbyssCommandType.CHOOSE_PERK, level, perkId });
 
 // ── 5B 탐험 보상 ──────────────────────────────────────
 
@@ -55,8 +57,8 @@ export const unequipPetInRun = (slotIndex) => ({ type: AbyssCommandType.UNEQUIP_
 export const socketInRun = (index, uid) => ({ type: AbyssCommandType.SOCKET, index, uid });
 export const unsocketInRun = (index) => ({ type: AbyssCommandType.UNSOCKET, index });
 export const swapSocketsInRun = (a, b) => ({ type: AbyssCommandType.SWAP_ABYSS_SOCKETS, a, b });
-/** 탐사 중 젬 레벨업: 거점 보유 정수로 낸다 (이번 판 정수는 쓰지 않는다) */
-export const levelGemInRun = (uid) => ({ type: AbyssCommandType.LEVEL_GEM, uid });
+/** 6H 탐사 중 젬 3합성: 거점 가방의 젬만 쓴다 (이번 판에 주운 젬은 돌아가야 들어온다) */
+export const mergeGemInRun = (gemId, tier) => ({ type: AbyssCommandType.MERGE_GEM, gemId, tier });
 
 /** 6A 자동 영창 멈춤/재개. 지도·Tab 창을 열면 true, 닫으면 false */
 export const holdAutoCast = (held) => ({ type: AbyssCommandType.HOLD_AUTO_CAST, held });

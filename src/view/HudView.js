@@ -2,6 +2,8 @@ import { WEAPONS } from '../data/weapons.js';
 import { RELICS, RELIC_STARS } from '../data/relics.js';
 import { MASTERY, MASTERY_PER_LEVEL } from '../data/mastery.js';
 import { MATERIALS } from '../data/materials.js';
+import { GEAR_RARITIES } from '../data/gearDrops.js';
+import { lootName } from './LootView.js';
 import { RARITIES, SUMMON } from '../data/balance.js';
 import { RAID_PHASES } from '../data/stages.js';
 import { relicMods, abilitiesOf } from '../core/statCalculator.js';
@@ -396,8 +398,9 @@ export class HudView {
     this._toast('#ff5d5d', '보스 출현!', `${monsters.map((m) => m.def.name).join(', ')} — 처치하면 전용 재료와 룬 확정`);
   }
 
-  toastLoot({ id, count }) {
-    this._toast('#c79bff', '획득', `${MATERIALS[id].name}${count > 1 ? ` ×${count}` : ''}`);
+  toastLoot({ id, count, kind, rarity, tier }) {
+    const name = kind === 'gear' ? `[${GEAR_RARITIES[rarity].name}] ${lootName(id)}` : `${lootName(id)}${tier > 1 ? ` T${tier}` : ''}${count > 1 ? ` ×${count}` : ''}`;
+    this._toast(kind === 'gear' ? cssColor(RARITY_VIEW[rarity - 1].color) : '#c79bff', '획득', name);
   }
 
   /** 잠깐 떴다 사라지는 알림 */
@@ -415,8 +418,11 @@ export class HudView {
     $('hint').classList.add('gone');
   }
 
-  /** @param totals 판이 끝난 뒤의 재료 총 보유량 */
-  showResult(state, totals) {
+  /**
+   * @param totals 판이 끝난 뒤의 재료 총 보유량
+   * @param growth 6H { discovered: 처음 얻은 장비·룬 id, levelUps: 사용 레벨이 오른 룬 }
+   */
+  showResult(state, totals, { discovered = [], levelUps = [] } = {}) {
     const won = state.result === 'clear';
     const { raid } = state.stage;
     $('mastery-modal').hidden = true;
@@ -438,8 +444,19 @@ export class HudView {
     $('result-stats').innerHTML = stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
 
     const got = Object.entries(state.loot).filter(([, n]) => n > 0);
-    $('result-loot').innerHTML = got.length
-      ? `<h3>이번 판 획득</h3><ul>${got.map(([id, n]) => `<li class="${MATERIALS[id].kind}"><b>${MATERIALS[id].name}</b> +${n}`
+    const fresh = (id) => (discovered.includes(id) ? ' <em class="new-tag">첫 획득</em>' : '');
+    const gear = [...state.gearLoot].sort((a, b) => b.rarity - a.rarity)
+      .map((g) => `<li class="gear" style="border-color:${cssColor(RARITY_VIEW[g.rarity - 1].color)}"><b>${lootName(g.recipe)}</b> <small>${GEAR_RARITIES[g.rarity].name}${g.sockets ? ` · 소켓 ${g.sockets}` : ''}</small>${fresh(g.recipe)}</li>`);
+    const count = new Map();
+    for (const r of state.runeLoot) count.set(`${r.id}:${r.tier}`, (count.get(`${r.id}:${r.tier}`) ?? 0) + 1);
+    const runes = [...count].map(([key, n]) => {
+      const [id, tier] = key.split(':');
+      return `<li class="rune"><b>${lootName(id)}</b> <small>T${tier}</small> +${n}${fresh(id)}</li>`;
+    });
+    const grown = levelUps.map((r) => `<li class="rune"><b>${lootName(r.id)}</b> <small>사용 레벨 ${r.from} → ${r.to}</small></li>`);
+    const extra = [...gear, ...runes, ...grown].join('');
+    $('result-loot').innerHTML = got.length || extra
+      ? `<h3>이번 판 획득</h3><ul>${extra}${got.map(([id, n]) => `<li class="${MATERIALS[id].kind}"><b>${MATERIALS[id].name}</b> +${n}`
         + ` <small>보유 ${totals[id] ?? n}</small></li>`).join('')}</ul>`
       : '<h3>이번 판 획득</h3><p>얻은 재료가 없습니다</p>';
 

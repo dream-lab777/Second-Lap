@@ -1,11 +1,14 @@
 // 원정 대장간 장비의 HTML 조각 (MVP 6F). 대장간 탭과 장비 탭이 같이 쓴다. 상태는 읽기만 한다
 import { WEAPONS } from '../data/weapons.js';
-import { MATERIALS } from '../data/materials.js';
+import { RUNES } from '../data/runes.js';
+import { GEAR_RARITIES } from '../data/gearDrops.js';
+import { TIER_NAMES, TIER_COLORS } from '../data/growth.js';
+import { useExpNeed } from '../core/growth.js';
 import { ENHANCE } from '../data/forge.js';
 import { ELEMENTS } from '../data/elements.js';
 import { forgeWeaponElement } from '../core/elementEffects.js';
 import { recipeOf, itemMods, itemVfxTier, formatRuneEffect } from '../core/forgeLogic.js';
-import { WEAPON_COLORS, cssColor } from './theme.js';
+import { WEAPON_COLORS, RARITY_VIEW, cssColor } from './theme.js';
 import { elementIcon } from './elementBadge.js';
 import { spriteIcon } from './assetLoader.js';
 import { gearIcon, runeColor } from './gearArt.js';
@@ -30,6 +33,14 @@ const MODS = {
   blastRatioAdd: { name: '마법 폭발', num: (v) => v * 100 },
   bossHitPctAdd: { name: '보스 피해', num: (v) => v * 100 },
   healOnKillAdd: { name: '처치 시 체력', num: (v) => v, unit: '', digits: 1 },
+  firePowerAdd: { name: '화상·소폭발', num: (v) => v * 100 },
+  icePowerAdd: { name: '빙결 특징', num: (v) => v * 100 },
+  arcPowerAdd: { name: '전격', num: (v) => v * 100 },
+  shieldPierceAdd: { name: '보호막 관통', num: (v) => v * 100 },
+  coreHitPctAdd: { name: '코어 피해', num: (v) => v * 100 },
+  shieldPctAdd: { name: '시작 보호막', num: (v) => v * 100 },
+  bonusShardChanceAdd: { name: '추가 파편', num: (v) => v * 100 },
+  dropBonusAdd: { name: '드롭 확률', num: (v) => v * 100 },
   vfxTier: { name: '이펙트 Tier', num: (v) => v, sign: '', unit: '' },
 };
 const modValue = (m, v, digits = m.digits ?? 0) => `${m.sign ?? '+'}${+m.num(v).toFixed(digits)}${m.unit ?? '%'}`;
@@ -37,12 +48,23 @@ export const modsText = (mods) => Object.entries(mods).filter(([k]) => MODS[k]).
 
 export const itemName = (item) => `${recipeOf(item).name}${item.level ? ` +${item.level}` : ''}`;
 /** 속성 아이콘 + 이름 + 녹색 +N */
-export const itemTitle = (item) => `${elementIcon(forgeWeaponElement(recipeOf(item)))}<span class="nm">${recipeOf(item).name}</span>${item.level ? `<em class="plus">+${item.level}</em>` : ''}`;
+export const itemTitle = (item) => `${elementIcon(forgeWeaponElement(recipeOf(item)))}<span class="nm" style="color:${rarityColor(item.rarity)}">${recipeOf(item).name}</span>${item.level ? `<em class="plus">+${item.level}</em>` : ''}`;
 
 /** 강화 단계 막대: 한눈에 +몇인지 */
 export const levelPips = (item) => `<span class="lv-pips" title="강화 ${item.level}/${ENHANCE.maxLevel}">${Array.from({ length: ENHANCE.maxLevel }, (_, i) => `<i class="${i < item.level ? 'on' : ''}"></i>`).join('')}</span>`;
+/** 룬 이름표: '돌 룬 T2 Lv.3' */
+export const runeTitle = (r) => `<b>${RUNES[r.id].name}</b> ${tierTag(r.tier)} <small>Lv.${r.level}</small>`;
+/** 등급 딱지 T1~T5 (룬과 젬이 같이 쓴다) */
+export const tierTag = (tier) => `<em class="tier-tag" style="--tier:${TIER_COLORS[tier - 1]}" title="${TIER_NAMES[tier - 1]} 등급">T${tier}</em>`;
+/** 사용 경험치 막대 */
+export function useExpBar(thing, expBase) {
+  const need = useExpNeed(thing.level, expBase);
+  return `<div class="use-exp"><span class="bar"><i style="width:${need ? Math.min(100, (thing.exp / need) * 100) : 100}%"></i></span><small>${need ? `사용 경험치 ${Math.floor(thing.exp)} / ${need}` : '최대 레벨'}</small></div>`;
+}
+export const rarityName = (rarity) => `<em class="rarity" style="--tier:${rarityColor(rarity)}">${GEAR_RARITIES[rarity].name}</em>`;
+export const rarityColor = (rarity) => cssColor(RARITY_VIEW[rarity - 1].color);
 /** 소켓 그림: 박힌 룬은 채운 보석, 빈 소켓은 빈 테두리 */
-export const socketGems = (item) => (item.sockets ? `<span class="socket-gems">${item.sockets.map((r) => (r ? `<i class="on" style="--gem:${runeColor(r)}" title="${MATERIALS[r].name}: ${formatRuneEffect(r, item.level)}"></i>` : '<i title="빈 소켓"></i>')).join('')}</span>` : '');
+export const socketGems = (item) => (item.sockets ? `<span class="socket-gems">${item.sockets.map((r) => (r ? `<i class="on" style="--gem:${runeColor(r.id)}" title="${RUNES[r.id].name} T${r.tier} Lv.${r.level}: ${formatRuneEffect(r)}"></i>` : '<i title="빈 소켓"></i>')).join('')}</span>` : '');
 
 const elementColor = (recipe) => ELEMENTS[forgeWeaponElement(recipe)]?.color ?? CHARM_COLOR;
 /** 그 장비를 쓰는 병종의 도트 썸네일 (부적은 부적 도트) */
@@ -52,7 +74,7 @@ export const itemThumb = (recipe) => `<span class="thumb">${recipe.kind === 'wea
 export function itemCard(item, { action, on = false, note = '' }) {
   const recipe = recipeOf(item);
   return `<button type="button" data-action="${action}" data-item="${item.id}" class="item-card${on ? ' on' : ''}${recipe.boss ? ' boss' : ''}" aria-pressed="${on}" style="--weapon:${recipe.kind === 'weapon' ? weaponColor(recipe.frame) : '#a9bfb3'}">
-    ${itemThumb(recipe)}<span class="item-main"><b>${itemTitle(item)}${socketGems(item)}</b><small>${modsText(itemMods(item))}</small></span>${note}</button>`;
+    ${itemThumb(recipe)}<span class="item-main"><b>${itemTitle(item)}${socketGems(item)}</b><small>${rarityName(item.rarity)} · ${modsText(itemMods(item))}</small></span>${note}</button>`;
 }
 
 /**

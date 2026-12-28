@@ -50,11 +50,69 @@ export const ABYSS_SCALING = {
 /** 시야. 기본 반경 + 강화 단계당 */
 export const ABYSS_VISION = { base: 5.5, perLevel: 0.5 };
 
-/** 성장: 레벨업 요구 경험치 floor(base × L^power), 레벨당 스탯 포인트 */
-export const ABYSS_LEVEL = { base: 20, power: 1.5, pointsPerLevel: 3, maxLevel: 200 };
+/** 6H 만렙: 여기까지 자라고 환생하면 보너스를 받는다 (경험치·퍽·환생 계산이 모두 이 값을 쓴다) */
+export const REBIRTH_LEVEL_CAP = 50;
 
 /**
- * 6스탯. base는 0포인트일 때 값, per는 포인트당.
+ * 성장: 레벨업 요구 경험치 floor(base × L^power). 6H부터 스탯 포인트는 없고 레벨마다 기초 체급이 저절로 조금 오른다
+ * healOnLevelUp: 레벨업하면 회복하는 최대 체력 비율
+ * growth: 레벨 1을 넘을 때마다 더하는 값 (공격력, 같은 도구로 치는 채굴력, 최대 체력)
+ */
+export const ABYSS_LEVEL = { base: 20, power: 1.5, maxLevel: REBIRTH_LEVEL_CAP, growth: { atk: 0.9, mining: 0.7, hp: 7 }, healOnLevelUp: 1 };
+
+/**
+ * 6H 레벨 구간 해금. 도달한 최고 레벨(bestLevel) 기준이라 환생해도 다시 잠기지 않는다
+ * sockets: 열린 6소켓 수, pet: 동행 펫 기본 칸, classChange: 1차 전직, rebirth: 환생(이번 회차 레벨도 이 이상이어야 한다)
+ */
+export const ABYSS_MILESTONES = [
+  { level: 1, sockets: 3, text: '6소켓 보드 1~3번 (Q 스킬)' },
+  { level: 3, pet: 1, text: '동행 펫 칸' },
+  { level: 5, sockets: 4, text: '4번 소켓 (E 스킬)' },
+  { level: 8, classChange: true, text: '1차 전직' },
+  { level: 10, sockets: 5, text: '5번 소켓' },
+  { level: 15, sockets: 6, text: '6번 소켓' },
+  { level: 20, rebirth: true, text: '환생' },
+];
+
+/**
+ * 6H 회차 특성(퍽): 이 레벨에 닿을 때마다 셋 중 하나. 정확히 5번이고 환생하면 레벨과 함께 사라진다
+ * mods 해석은 abyssProfile.perkBonus → heroStats (Mul은 곱하고 나머지는 더한다)
+ *   dashCooldownMul 대시 대기, useExpMul 룬·젬 사용 경험치, dropMul 정수·재료·젬 드롭 확률, critChance·critDamage 치명타,
+ *   mineSplash 기본 채굴이 옆 칸에도 주는 피해 비율, shieldEveryMs·shieldPct 주기 보호막, revive 한 판 한 번 부활(최대 체력 비율)
+ */
+export const ABYSS_PERKS = {
+  10: [
+    { id: 'swiftStep', name: '질풍 발놀림', desc: '대시 재사용 대기 -35%', mods: { dashCooldownMul: 0.65 } },
+    { id: 'runeScholar', name: '룬 학자', desc: '룬·젬 사용 경험치 +60%', mods: { useExpMul: 1.6 } },
+    { id: 'treasureNose', name: '보물 사냥꾼', desc: '정수·재료·젬 드롭 확률 +25%', mods: { dropMul: 1.25 } },
+  ],
+  20: [
+    { id: 'keenEye', name: '급소 간파', desc: '치명타 확률 +15% (피해 ×1.6)', mods: { critChance: 0.15 } },
+    { id: 'wideSwing', name: '갱도 확장', desc: '기본 채굴이 양옆 칸에도 50% 피해', mods: { mineSplash: 0.5 } },
+    { id: 'stoneWard', name: '암반 가호', desc: '12초마다 최대 체력 15% 보호막', mods: { shieldEveryMs: 12000, shieldPct: 0.15 } },
+  ],
+  30: [
+    { id: 'battleRage', name: '투쟁심', desc: '공격력 +18%', mods: { atkMul: 1.18 } },
+    { id: 'ironBody', name: '강철 육체', desc: '최대 체력 +25%', mods: { hpMul: 1.25 } },
+    { id: 'quickMind', name: '빠른 사고', desc: '스킬 재사용 대기 -14%', mods: { skillCooldownMul: 0.86 } },
+  ],
+  40: [
+    { id: 'giantBane', name: '거신 사냥', desc: '보스 피해 +22%', mods: { bossDamageMul: 1.22 } },
+    { id: 'thickSkin', name: '두꺼운 가죽', desc: '받는 피해 -12%', mods: { damageTakenMul: 0.88 } },
+    { id: 'deepMiner', name: '심층 광부', desc: '채굴력 +35%, 이동 속도 +8%', mods: { miningMul: 1.35, moveSpeedMul: 1.08 } },
+  ],
+  50: [
+    { id: 'executioner', name: '처형자', desc: '치명타 확률 +12%, 치명타 피해 +80%', mods: { critChance: 0.12, critDamage: 0.8 } },
+    { id: 'archSkill', name: '대마도', desc: '스킬 피해 +25%', mods: { skillDamageMul: 1.25 } },
+    { id: 'secondLife', name: '불굴', desc: '한 탐사에 한 번, 쓰러지면 체력 40%로 다시 일어선다', mods: { revive: 0.4 } },
+  ],
+};
+export const ABYSS_PERK_LEVELS = Object.keys(ABYSS_PERKS).map(Number);
+/** 치명타 기본 배율 (퍽 critDamage를 더한다) */
+export const ABYSS_CRIT = { damage: 1.6 };
+
+/**
+ * 6스탯. base는 Lv.1 값, per는 장비가 주는 포인트 하나당 (6H: 손으로 찍는 포인트는 없다).
  * atkSpeed는 공격 간격(초) = base ÷ (1 + per × p), moveSpeed는 base × (1 + per × p)
  * captureRate는 포획 스탯(%)이며 calculateCaptureChance의 captureStat으로 들어간다
  */
@@ -83,31 +141,55 @@ export const ABYSS_HERO = {
 export const ABYSS_DEATH = { lootLoss: 0.1, expLoss: 0.15 };
 
 /**
- * 환생: 첫 Act 1 보스를 잡은 뒤 열린다.
- * 정수 = floor((최고 깊이 × perMeter + 깬 Act × perAct) × (1 + 정수 보너스))
+ * 환생 (6H): 레벨 1·회차 특성 초기화를 대가로 영구 트리 전용 재화 '윤회의 정수'(rebirthEssence)를 받는다
+ * 윤회의 정수 = floor((레벨 × perLevel + 이번 회차 최고 깊이 × perMeter + 이번 회차 보스 처치 × perBoss) × 트리 보너스 × 만렙 보너스)
+ * capBonus: Lv.REBIRTH_LEVEL_CAP에서 환생하면 +25%. maxBosses: 한 회차에 세는 보스 수 상한 (Act 1 보스 반복 사냥 방지)
  */
-export const ABYSS_REBIRTH = { perMeter: 1, perAct: 50 };
+export const ABYSS_REBIRTH = { perLevel: 1.5, perMeter: 0.8, perBoss: 25, maxBosses: 12, capBonus: 0.25 };
 
 /**
- * 심연의 정수로 사는 영구 특성. cost = costBase × (현재 단계 + 1)
- * locked: 이후 단계에서 열린다. 화면에 잠김으로만 보인다 (5C부터 모두 열림)
+ * 윤회의 정수로만 찍는 영구 트리. cost = costBase × (현재 단계 + 1). 일반 '심연의 정수'로는 살 수 없다 (6H)
+ * per: 단계마다 더하는 비율
  */
 export const ABYSS_UPGRADES = {
+  mightLevel: { name: '윤회의 힘', desc: '공격력 +5%', max: 10, costBase: 20, per: 0.05 },
+  miningLevel: { name: '윤회의 곡괭이', desc: '채굴력 +6%', max: 10, costBase: 20, per: 0.06 },
+  vitalityLevel: { name: '윤회의 육신', desc: '최대 체력 +5%', max: 10, costBase: 20, per: 0.05 },
   visionLevel: { name: '시야', desc: '시야 반경 +0.5칸', max: 5, costBase: 30 },
   expGainLevel: { name: '경험치 획득', desc: '경험치 +8%', max: 10, costBase: 25, per: 0.08 },
-  essenceGainLevel: { name: '정수 획득', desc: '환생 정수 +8%', max: 10, costBase: 25, per: 0.08 },
+  essenceGainLevel: { name: '윤회 정수 획득', desc: '환생할 때 윤회의 정수 +8%', max: 10, costBase: 25, per: 0.08 },
   chestNpcRateLevel: { name: '상자·상인 확률', desc: '보물 상자와 떠돌이 상인 등장 +12%', max: 10, costBase: 30, per: 0.12 },
   portalRateLevel: { name: '포털 확률', desc: '차원 포탈 등장 +15% (환생 1회 이상)', max: 10, costBase: 30, per: 0.15 },
   // 5C: 동행 펫 칸 기본 1 → 1단계 2칸 → 2단계 3칸
   petSlots: { name: '동행 펫 슬롯', desc: '동행 펫 칸 +1 (기본 1칸, 최대 3칸)', max: 2, costBase: 80 },
 };
 
-/** 젬·룬 레벨업: 비용 = costPerLevel × 현재 레벨, 최대 레벨 */
+/**
+ * 6H 특수 재굴림: 심연의 정수로 고급 이상 심연 장비의 특수 접사를 다시 굴린다 (종류와 값 모두)
+ * 비용 = 분해 정수 × costMul
+ */
+export const ABYSS_REROLL = { costMul: 1.5 };
+
+/** v5 이하 세이브: 손으로 찍은(또는 남은) 스탯 포인트 1개를 윤회의 정수로 바꿔 준다 (저장된 해금은 최소 legacyBestLevel까지 인정) */
+export const ABYSS_V6_REFUND = { essencePerStatPoint: 1, legacyBestLevel: 20 };
+
+/** 젬·룬 사용 레벨 (1~10). 등급과 경험치는 growth.js. 6H: 정수로 올리지 않는다 */
 export const ABYSS_GEM_LEVEL = {
-  costPerLevel: 20, max: 10,
-  activeDamagePerLevel: 0.12, // 액티브 피해 +12%/레벨
-  supportPowerPerLevel: 0.1, // 보조 룬 효과 +10%/레벨
+  max: 10,
+  activeDamagePerLevel: 0.08, // 액티브 피해 +8%/레벨
+  supportPowerPerLevel: 0.06, // 보조 룬 효과 +6%/레벨
 };
+
+/**
+ * 6H 젬 드롭 등급: 깊이 from(m)부터 그 줄의 T1~T5 확률. bonus(보스·심연 상자)는 한 줄 아래(더 깊은 쪽) 확률로 굴린다
+ */
+export const ABYSS_GEM_TIERS = [
+  { from: 0, chances: [1, 0, 0, 0, 0] },
+  { from: 50, chances: [0.9, 0.1, 0, 0, 0] },
+  { from: 100, chances: [0.74, 0.23, 0.03, 0, 0] },
+  { from: 150, chances: [0.55, 0.34, 0.1, 0.01, 0] },
+  { from: 250, chances: [0.36, 0.4, 0.2, 0.04, 0] },
+];
 
 /**
  * 드롭. chance는 0~1
@@ -183,7 +265,7 @@ export const ABYSS_MERCHANT = {
   chance: 0.14, fromDepth: 12, maxPerRun: 2,
   stock: { equip: [2, 3], gem: [1, 2], consumable: [1, 2] },
   equipTierWeights: { 2: 5, 3: 3, 4: 1 },
-  pricePerMeter: 0.01, equipPriceMul: 4, activeGemPrice: 60, rareRunePrice: 90,
+  pricePerMeter: 0.01, equipPriceMul: 4, activeGemPrice: 60, rareRunePrice: 90, tierPriceMul: [1, 2.2, 4.5, 9, 18],
 };
 
 /**

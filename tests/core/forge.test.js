@@ -1,17 +1,19 @@
 import { describe, it, expect } from 'vitest';
 import {
-  WEAPON_RECIPES, CHARM_RECIPES, RECIPES, SOCKET_CHANCES, ENHANCE, weaponRecipeId,
+  WEAPON_RECIPES, CHARM_RECIPES, RECIPES, ENHANCE, weaponRecipeId,
 } from '../../src/data/forge.js';
 import { RUNES } from '../../src/data/runes.js';
+import { GEAR_RARITIES } from '../../src/data/gearDrops.js';
+import { rollGear } from '../../src/core/gearDrops.js';
 import { MATERIALS, DROPS } from '../../src/data/materials.js';
 import { WEAPONS } from '../../src/data/weapons.js';
 import { STAGES, DEFAULT_STAGE } from '../../src/data/stages.js';
 import {
   defaultForge, cleanForge, applyForgeCommand, enhanceChance, enhanceCost, dismantleRefund,
-  itemVfxTier, itemMods, runeMods, formatRuneEffect, buildEquipment, hintUnlocked, findItem,
+  dismantleRunes, itemVfxTier, itemMods, runeMods, formatRuneEffect, buildEquipment, findItem, addGear, addRune,
 } from '../../src/core/forgeLogic.js';
 import {
-  craftItem, enhanceItem, socketRune, extractRune, dismantleItem, equipItem, unequipItem,
+  enhanceItem, socketRune, extractRune, dismantleItem, equipItem, unequipItem,
 } from '../../src/core/commands.js';
 import { calcUnitStats } from '../../src/core/statCalculator.js';
 import { SaveStorage, SAVE_VERSION } from '../../src/core/saveStorage.js';
@@ -39,12 +41,16 @@ function run(meta, command, rng = seq()) {
 const NORMAL = weaponRecipeId('pickaxe', 'iceCrystal', 'beetleShell');
 const BOSS = weaponRecipeId('hammer', 'obsidian', 'guardianHeart');
 
-/** 무기 하나를 만든 상태. rng 첫 값이 소켓 수를 정한다 */
-function withItem(recipeId = NORMAL, socketRoll = 0.99) {
-  const meta = { forge: defaultForge(), materials: rich() };
-  const r = run(meta, craftItem(recipeId), seq(socketRoll));
-  return { meta: { forge: r.forge, materials: r.materials }, item: r.event.item };
+/** 무기 하나와 룬 12종(1등급 하나씩)을 가진 상태 */
+function withItem(recipe = NORMAL, sockets = 3, rarity = 1) {
+  const forge = defaultForge();
+  const { item } = addGear(forge, { recipe, rarity, sockets });
+  for (const id of Object.keys(RUNES)) addRune(forge, id);
+  return { meta: { forge, materials: rich() }, item };
 }
+const next = (r) => ({ forge: r.forge, materials: r.materials });
+const uidOf = (meta, id) => meta.forge.runes.find((r) => r.id === id).uid;
+const rune = (id, tier = 1, level = 1) => ({ uid: 1, id, tier, level, exp: 0 });
 
 describe('대장간 데이터', () => {
   it('무기는 틀 4 × 주재료 4 × 부산물 4 = 64종이고 이름·id가 겹치지 않는다', () => {
@@ -59,7 +65,7 @@ describe('대장간 데이터', () => {
     }
   });
 
-  it('제작 비용: 일반 부산물은 주재료 6 + 부산물 3, 보스 부산물은 주재료 10 + 1', () => {
+  it('장비 기준 재료(분해·강화 계산용): 일반 부산물은 주재료 6 + 부산물 3, 보스 부산물은 주재료 10 + 1', () => {
     expect(WEAPON_RECIPES[NORMAL].cost).toEqual({ iceCrystal: 6, beetleShell: 3 });
     expect(WEAPON_RECIPES[BOSS].cost).toEqual({ obsidian: 10, guardianHeart: 1 });
   });
@@ -72,9 +78,12 @@ describe('대장간 데이터', () => {
     }
   });
 
-  it('룬 6종 모두 장착 효과가 있다', () => {
-    const runeIds = Object.values(MATERIALS).filter((m) => m.kind === 'rune').map((m) => m.id);
-    expect(Object.keys(RUNES).sort()).toEqual(runeIds.sort());
+  it('룬 12종 모두 장착 효과가 있고, 룬은 더 이상 재료가 아니다 (6H)', () => {
+    expect(Object.keys(RUNES)).toHaveLength(12);
+    for (const [id, def] of Object.entries(RUNES)) {
+      expect(Object.keys(def.mods).length, id).toBeGreaterThan(0);
+      expect(MATERIALS[id]).toBeUndefined();
+    }
   });
 });
 
@@ -88,40 +97,29 @@ describe('재료 드롭 보정 (4단계)', () => {
 
   it('테마 룬: 클리어 60%, 유물 블록 15%', () => {
     expect(DROPS.clear).toContainEqual({ id: 'theme.rune', chance: 0.6 });
-    expect(DROPS.relicBlock).toEqual([{ id: 'theme.rune', chance: 0.15 }]);
+    expect(DROPS.relicBlock).toContainEqual({ id: 'theme.rune', chance: 0.15 });
   });
 });
 
-describe('제작과 소켓 뽑기', () => {
-  it('재료를 쓰고 장비·도감이 생긴다. 재료가 모자라면 거절', () => {
-    const meta = { forge: defaultForge(), materials: { iceCrystal: 6, beetleShell: 3 } };
-    const r = run(meta, craftItem(NORMAL));
-    expect(r.materials).toEqual({});
-    expect(r.forge.items).toHaveLength(1);
-    expect(r.forge.codex[NORMAL]).toBe(true);
-    expect(r.event.discovered).toBe(true);
-    expect(meta.forge.items).toHaveLength(0); // 원본은 그대로
-    expect(applyForgeCommand({ forge: r.forge, materials: r.materials }, craftItem(NORMAL), seq()).ok).toBe(false);
-  });
-
-  it('소켓 수 확률이 일반 55/33/12%, 보스 20/45/35%에 맞는다', () => {
-    for (const [recipe, expected] of [[NORMAL, SOCKET_CHANCES.normal], [BOSS, SOCKET_CHANCES.boss]]) {
-      const rng = createRng(42);
-      const counts = [0, 0, 0];
-      let meta = { forge: defaultForge(), materials: { iceCrystal: 1e6, beetleShell: 1e6, obsidian: 1e6, guardianHeart: 1e6 } };
-      const N = 3000;
-      for (let i = 0; i < N; i++) {
-        const r = applyForgeCommand(meta, craftItem(recipe), rng);
-        counts[r.event.item.sockets.length - 1]++;
-        meta = { forge: { ...r.forge, items: [] }, materials: r.materials };
-      }
-      counts.forEach((c, i) => expect(c / N).toBeCloseTo(expected[i], 1));
+describe('드롭 장비 굴리기 (6H: 제작 대신)', () => {
+  it('소켓 수 확률이 희귀도 표를 따른다', () => {
+    const rng = createRng(42);
+    const counts = { 1: [0, 0, 0], 3: [0, 0, 0] };
+    for (let i = 0; i < 12000; i++) {
+      const g = rollGear(rng, { band: 2, charmShare: 0 });
+      if (counts[g.rarity]) counts[g.rarity][g.sockets - 1] += 1;
+    }
+    for (const r of [1, 3]) {
+      const n = counts[r].reduce((a, b) => a + b, 0);
+      counts[r].forEach((c, i) => expect(Math.abs(c / n - GEAR_RARITIES[r].sockets[i])).toBeLessThan(0.05));
     }
   });
 
-  it('부적은 소켓이 없다', () => {
-    const { item } = withItem('charmFrost');
+  it('부적은 소켓이 없고, 처음 얻으면 도감에 적힌다', () => {
+    const { meta, item } = withItem('charmFrost');
     expect(item.sockets).toBeUndefined();
+    expect(meta.forge.codex.charmFrost).toBe(true);
+    expect(addGear(meta.forge, { recipe: 'charmFrost', rarity: 2, sockets: 0 }).discovered).toBe(false);
   });
 });
 
@@ -175,54 +173,45 @@ describe('강화', () => {
 });
 
 describe('룬 장착과 추출', () => {
-  it('빈 소켓에는 무료로 박고, 꺼낼 때는 추출석 1개를 쓰고 룬을 돌려받는다', () => {
-    const { meta, item } = withItem(NORMAL, 0.99); // 3소켓
+  it('빈 소켓에는 무료로 박고, 꺼낼 때는 추출석 1개를 쓰고 룬을 그대로 돌려받는다', () => {
+    const { meta, item } = withItem();
     expect(item.sockets).toEqual([null, null, null]);
-    let r = run(meta, socketRune(item.id, 1, 'runeFlame'));
-    expect(r.materials.runeFlame).toBe(499);
-    r = run({ forge: r.forge, materials: r.materials }, socketRune(item.id, 0, 'runeStone'));
-    expect(findItem(r.forge, item.id).sockets).toEqual(['runeStone', 'runeFlame', null]); // 순서 유지
-    expect(applyForgeCommand({ forge: r.forge, materials: r.materials }, socketRune(item.id, 0, 'runeWind'), seq()).ok).toBe(false);
-    r = run({ forge: r.forge, materials: r.materials }, extractRune(item.id, 1));
+    const flame = uidOf(meta, 'runeFlame');
+    let r = run(meta, socketRune(item.id, 1, flame));
+    expect(r.forge.runes).toHaveLength(11);
+    r = run(next(r), socketRune(item.id, 0, uidOf(r, 'runeStone')));
+    expect(findItem(r.forge, item.id).sockets.map((x) => x?.id ?? null)).toEqual(['runeStone', 'runeFlame', null]); // 순서 유지
+    expect(applyForgeCommand(next(r), socketRune(item.id, 0, uidOf(r, 'runeWind')), seq()).ok).toBe(false);
+    expect(applyForgeCommand(next(r), socketRune(item.id, 2, flame), seq()).ok).toBe(false); // 이미 박힌 룬
+    r = run(next(r), extractRune(item.id, 1));
     expect(r.materials.runeExtractor).toBe(499);
-    expect(r.materials.runeFlame).toBe(500);
-    expect(findItem(r.forge, item.id).sockets).toEqual(['runeStone', null, null]);
+    expect(r.forge.runes.at(-1)).toEqual({ uid: flame, id: 'runeFlame', tier: 1, level: 1, exp: 0 });
+    expect(findItem(r.forge, item.id).sockets.map((x) => x?.id ?? null)).toEqual(['runeStone', null, null]);
   });
 
   it('추출석이 없으면 꺼낼 수 없다', () => {
     const { meta, item } = withItem();
-    const r = run(meta, socketRune(item.id, 0, 'runeIron'));
+    const r = run(meta, socketRune(item.id, 0, uidOf(meta, 'runeIron')));
     delete r.materials.runeExtractor;
-    expect(applyForgeCommand({ forge: r.forge, materials: r.materials }, extractRune(item.id, 0), seq()).ok).toBe(false);
+    expect(applyForgeCommand(next(r), extractRune(item.id, 0), seq()).ok).toBe(false);
   });
 
-  it('박힌 룬의 효과가 장비 보정에 더해진다', () => {
-    const plain = itemMods({ recipe: NORMAL, level: 0, sockets: [null], spent: {} });
-    const withRune = itemMods({ recipe: NORMAL, level: 0, sockets: ['runeStone', 'runeStone'], spent: {} });
-    expect(withRune.blockDamageMul / (plain.blockDamageMul ?? 1)).toBeCloseTo(1.12 ** 2);
-  });
-
-  it('무기 강화 1단계마다 룬 효과가 5%씩 커진다 (+10이면 1.5배)', () => {
-    expect(runeMods('runeStone', 0)).toEqual(RUNES.runeStone.mods);
-    expect(runeMods('runeStone', 10).blockDamageMul).toBeCloseTo(1.18);
-    expect(runeMods('runeIron', 10)).toEqual({ hpPctAdd: expect.closeTo(0.18), damageTakenMul: expect.closeTo(0.925) });
-    expect(runeMods('runeFang', 5).healOnKillAdd).toBeCloseTo(5);
+  it('박힌 룬의 효과가 장비 보정에 더해지고, 무기 강화는 룬을 키우지 않는다 (6H)', () => {
     for (const level of [0, 4, 10]) {
       const plain = itemMods({ recipe: NORMAL, level, sockets: [null], spent: {} });
-      const runed = itemMods({ recipe: NORMAL, level, sockets: ['runeStone', 'runeAbyss'], spent: {} });
-      expect(runed.blockDamageMul / (plain.blockDamageMul ?? 1)).toBeCloseTo(1 + 0.12 * (1 + 0.05 * level));
-      expect(runed.bossHitPctAdd - (plain.bossHitPctAdd ?? 0)).toBeCloseTo(0.15 * (1 + 0.05 * level));
+      const runed = itemMods({ recipe: NORMAL, level, sockets: [rune('runeStone'), rune('runeStone')], spent: {} });
+      expect(runed.blockDamageMul / (plain.blockDamageMul ?? 1)).toBeCloseTo(1.12 ** 2);
     }
   });
 
-  it('룬 설명은 +0에서 기본 문장과 같고, 강화할 때마다 실제 수치로 바뀐다', () => {
+  it('룬 효과는 등급과 사용 레벨로만 커지고, 설명은 1등급 Lv.1에서 기본 문장과 같다', () => {
+    expect(runeMods(rune('runeStone'))).toEqual({ blockDamageMul: expect.closeTo(1.12) });
+    expect(runeMods(rune('runeStone', 1, 10)).blockDamageMul).toBeCloseTo(1 + 0.12 * 1.45);
+    expect(runeMods(rune('runeFang', 3)).healOnKillAdd).toBeCloseTo(7);
     for (const id of Object.keys(RUNES)) {
-      expect(formatRuneEffect(id, 0)).toBe(RUNES[id].desc);
-      const texts = Array.from({ length: 11 }, (_, level) => formatRuneEffect(id, level));
-      expect(new Set(texts).size).toBe(11);
+      expect(formatRuneEffect(rune(id))).toBe(RUNES[id].desc);
+      expect(new Set([1, 2, 3, 4, 5].map((t) => formatRuneEffect(rune(id, t)))).size, id).toBe(5);
     }
-    expect(formatRuneEffect('runeStone', 10)).toBe('블록 피해 +18%');
-    expect(formatRuneEffect('runeIron', 10)).toBe('최대 체력 +18%, 받는 피해 7.5% 감소');
   });
 });
 
@@ -233,23 +222,22 @@ describe('분해', () => {
   });
 
   it('보스 부산물은 돌려주지 않고 심연 룬으로 바꿔 준다', () => {
-    const refund = dismantleRefund({ recipe: BOSS, level: 0, spent: {} });
-    expect(refund).toEqual({ obsidian: 5, runeAbyss: 1 });
-    expect(refund.guardianHeart).toBeUndefined();
+    const item = { recipe: BOSS, rarity: 1, level: 0, spent: {} };
+    expect(dismantleRefund(item)).toEqual({ obsidian: 5 });
+    expect(dismantleRunes(item)).toEqual(['runeAbyss']);
   });
 
   it('장착 중이면 거절하고, 룬이 박혀 있으면 확인(destroyRunes) 없이는 거절한다', () => {
     const { meta, item } = withItem();
     let r = run(meta, equipItem('pickaxe', item.id));
-    expect(applyForgeCommand({ forge: r.forge, materials: r.materials }, dismantleItem(item.id), seq())).toMatchObject({ ok: false, code: 'equipped' });
-    r = run({ forge: r.forge, materials: r.materials }, unequipItem('pickaxe', 'weapon'));
-    r = run({ forge: r.forge, materials: r.materials }, socketRune(item.id, 0, 'runeWind'));
-    expect(applyForgeCommand({ forge: r.forge, materials: r.materials }, dismantleItem(item.id), seq())).toMatchObject({ ok: false, code: 'hasRunes' });
-    const before = r.materials.runeWind;
-    r = run({ forge: r.forge, materials: r.materials }, dismantleItem(item.id, true));
+    expect(applyForgeCommand(next(r), dismantleItem(item.id), seq())).toMatchObject({ ok: false, code: 'equipped' });
+    r = run(next(r), unequipItem('pickaxe', 'weapon'));
+    r = run(next(r), socketRune(item.id, 0, uidOf(r, 'runeWind')));
+    expect(applyForgeCommand(next(r), dismantleItem(item.id), seq())).toMatchObject({ ok: false, code: 'hasRunes' });
+    r = run(next(r), dismantleItem(item.id, true));
     expect(r.forge.items).toHaveLength(0);
-    expect(r.event.lostRunes).toEqual(['runeWind']);
-    expect(r.materials.runeWind).toBe(before); // 룬은 함께 사라진다
+    expect(r.event.lostRunes.map((x) => x.id)).toEqual(['runeWind']);
+    expect(r.forge.runes.some((x) => x.id === 'runeWind')).toBe(false); // 룬은 함께 사라진다
   });
 });
 
@@ -257,9 +245,8 @@ describe('장착과 스탯·이펙트 연동', () => {
   it('무기는 같은 병종에만, 부적은 어느 병종에나 낀다. 다른 칸으로 옮기면 원래 칸은 빈다', () => {
     const { meta, item } = withItem();
     expect(applyForgeCommand(meta, equipItem('sword', item.id), seq()).ok).toBe(false);
-    let r = run(meta, craftItem('charmEmber'));
-    const charm = r.event.item;
-    r = run({ forge: r.forge, materials: r.materials }, equipItem('mage', charm.id));
+    const { item: charm } = addGear(meta.forge, { recipe: 'charmEmber', rarity: 1, sockets: 0 });
+    let r = run(meta, equipItem('mage', charm.id));
     r = run({ forge: r.forge, materials: r.materials }, equipItem('sword', charm.id));
     expect(r.forge.equipped.mage.charm).toBeNull();
     expect(r.forge.equipped.sword.charm).toBe(charm.id);
@@ -303,11 +290,6 @@ describe('장착과 스탯·이펙트 연동', () => {
     expect(state.units[0].stats.vfxTier).toBe(3);
     expect(state.units[0].stats.breakChainChance).toBeGreaterThan(0.1);
   });
-
-  it('도감 힌트는 관련 재료를 하나라도 가지고 있으면 열린다', () => {
-    expect(hintUnlocked(WEAPON_RECIPES[NORMAL], {})).toBe(false);
-    expect(hintUnlocked(WEAPON_RECIPES[NORMAL], { beetleShell: 1 })).toBe(true);
-  });
 });
 
 describe('세이브 버전 3 → 4', () => {
@@ -319,18 +301,19 @@ describe('세이브 버전 3 → 4', () => {
       },
     };
     const save = new SaveStorage(fakeBackend(JSON.stringify(v2)));
-    expect(SAVE_VERSION).toBe(5);
+    expect(SAVE_VERSION).toBe(6);
     expect(save.get('mastery')).toEqual({ pickaxe: 300 });
     expect(save.get('progress')).toEqual({ best: 7, current: 4 });
-    expect(save.get('materials')).toEqual({ rockShard: 9, runeFang: 2 });
+    expect(save.get('materials')).toEqual({ rockShard: 9 });
     expect(save.get('settings')).toEqual({ muted: true, showDamageNumbers: true });
-    expect(save.get('forge')).toEqual(defaultForge());
+    // 6H: 재료였던 룬은 1등급 Lv.1 룬으로 옮겨진다
+    expect(save.get('forge').runes.map((r) => [r.id, r.tier, r.level])).toEqual([['runeFang', 1, 1], ['runeFang', 1, 1]]);
     expect(save.get('raids')).toEqual({ cleared: {} });
   });
 
   it('장비·소켓·강화·장착·도감까지 내보내고 그대로 불러온다', () => {
     const { meta, item } = withItem();
-    let r = run(meta, socketRune(item.id, 2, 'runeAbyss'));
+    let r = run(meta, socketRune(item.id, 2, uidOf(meta, 'runeAbyss')));
     r = run({ forge: r.forge, materials: r.materials }, enhanceItem(item.id), seq(0.5, 0.9));
     r = run({ forge: r.forge, materials: r.materials }, equipItem('pickaxe', item.id));
     const a = new SaveStorage(fakeBackend());
@@ -359,10 +342,10 @@ describe('세이브 버전 3 → 4', () => {
     const save = new SaveStorage(fakeBackend());
     expect(save.importText(text).ok).toBe(true);
     const forge = save.get('forge');
-    expect(forge.items).toEqual([{ id: 2, recipe: NORMAL, level: 10, failBonus: 0, spent: {}, sockets: ['runeStone', null, null] }]);
+    expect(forge.items).toEqual([{ id: 2, recipe: NORMAL, rarity: 1, level: 10, failBonus: 0, spent: {}, sockets: [{ uid: 1, id: 'runeStone', tier: 1, level: 1, exp: 0 }, null, null] }]);
     expect(forge.equipped.sword.weapon).toBeNull();
     expect(forge.equipped.pickaxe.weapon).toBe(2);
-    expect(forge.codex).toEqual({ [NORMAL]: true });
+    expect(forge.codex).toEqual({ [NORMAL]: true, runeStone: true });
     expect(forge.nextItemId).toBe(3);
     expect(cleanForge(null)).toEqual(defaultForge());
   });
