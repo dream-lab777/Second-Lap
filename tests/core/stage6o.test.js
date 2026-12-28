@@ -8,7 +8,7 @@ import { CORE_HINT, EXPEDITION_BOSS, STAGES } from '../../src/data/stages.js';
 import { MATERIALS } from '../../src/data/materials.js';
 import { WEAPONS } from '../../src/data/weapons.js';
 import { ToastStack } from '../../src/view/toastStack.js';
-import { dropSpriteName, dropTint } from '../../src/view/dropArt.js';
+import { dropSpriteName } from '../../src/view/dropArt.js';
 import { LOOT_TOAST } from '../../src/view/theme.js';
 import { gridFrom } from './helpers.js';
 
@@ -165,8 +165,8 @@ describe('획득 칩 (ToastStack)', () => {
 });
 
 describe('드롭 그림 구분', () => {
-  it('재료마다 그림과 색의 짝이 모두 다르다 (은색 주괴 중복)', () => {
-    const looks = Object.keys(MATERIALS).map((id) => `${dropSpriteName({ kind: 'material', id })}:${dropTint({ kind: 'material', id })}`);
+  it('재료마다 그림이 모두 다르다 (6R 색 입히기 대신 그림 한 장씩)', () => {
+    const looks = Object.keys(MATERIALS).map((id) => dropSpriteName({ kind: 'material', id }));
     expect(new Set(looks).size).toBe(looks.length);
   });
 });

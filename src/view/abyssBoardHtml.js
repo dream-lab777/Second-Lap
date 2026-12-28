@@ -2,7 +2,7 @@
 import { emphasize, perkIconName, pictureIcon } from './dropArt.js';
 import { ABYSS_GEMS } from '../data/abyssSkills.js';
 import { elementIcon } from './elementBadge.js';
-import { spriteIcon } from './assetLoader.js';
+import { iconHtml, spriteIcon } from './assetLoader.js';
 import { abyssEquipElement } from '../core/elementEffects.js';
 import { ELEMENTS, ELEMENT_IDS } from '../data/elements.js';
 import { flatDamageMul } from '../core/elementEffects.js';
@@ -133,7 +133,7 @@ export function abyssItemModal(profile, item, { action = 'abyss' } = {}) {
   const cost = rerollCost(item);
   const affixes = Object.keys(item.affixes).length > 0;
   const hub = action === 'abyss';
-  f.right += `<button type="button" class="im-tag lock-btn${item.locked ? ' on' : ''}" data-action="${action}-lock" data-uid="${item.uid}" title="잠근 장비는 분해되지 않습니다" aria-label="${item.locked ? '잠금 풀기' : '잠금'}" aria-pressed="${!!item.locked}">${item.locked ? '🔒' : '🔓'}</button>`;
+  f.right += `<button type="button" class="im-tag lock-btn${item.locked ? ' on' : ''}" data-action="${action}-lock" data-uid="${item.uid}" title="잠근 장비는 분해되지 않습니다" aria-label="${item.locked ? '잠금 풀기' : '잠금'}" aria-pressed="${!!item.locked}">${iconHtml('ui_lock', item.locked ? '🔒' : '🔓')}</button>`;
   return itemModalHtml({
     ...f, cost: hub && affixes ? `<span class="${profile.essence >= cost ? 'have' : 'lack'}">재굴림 ◆${cost}</span><span class="have">보유 ◆${profile.essence}</span>` : '',
     buttons: (worn ? modalButton(`${action}-unequip`, '해제', { data: { slot: item.slot } }) : modalButton(`${action}-equip`, '장착', { cls: 'primary', data: uid }))

@@ -14,6 +14,7 @@ npm run dev      # 개발 서버 http://localhost:5173
 npm test         # core 단위 테스트
 npm run build    # dist/ 빌드
 npm run assets:build   # assets-raw/ 원본 그림 → public/assets/
+npm run items:build    # 코드로 그리는 아이템 그림 (assets:build 뒤에 다시 돌린다)
 npm run fonts:build    # 글꼴 서브셋 (소스에 새 글자를 쓴 뒤)
 node scripts/simulate.mjs 10   # 난이도·숙련도 시뮬레이션 (조건마다 10판)
 ```

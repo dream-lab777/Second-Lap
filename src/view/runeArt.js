@@ -28,11 +28,11 @@ export const TRINKET_SPRITE = {
   goldLump: 'ench_iron_ring', crystalCore: 'ench_frost_seal', obsidianShard: 'ench_flame_seal', abyssPearl: 'ench_void_crystal',
   stormSigil: 'ench_volt_seal', voidEmber: 'ench_berserk_fang', deepAmber: 'ench_guardian_crown',
 };
-/** 원정 부적 10종. 그림이 8종이라 심장·심연 그림은 둘이 나눠 쓴다 */
+/** 원정 부적 10종. 6R부터 하나씩 다른 그림을 쓴다 */
 export const CHARM_SPRITE = {
   charmQuarry: 'charm_miner_stone', charmFrost: 'charm_ice_drop', charmCog: 'charm_clockwork_spark', charmEmber: 'charm_magma_heart',
-  charmGale: 'charm_lucky_clover', charmLeech: 'charm_abyss_eye', charmBulwark: 'charm_iron_shield', charmShatter: 'charm_ancient_rune',
-  charmGolem: 'charm_magma_heart', charmWarden: 'charm_abyss_eye',
+  charmGale: 'charm_gale_feather', charmLeech: 'charm_blood_fang', charmBulwark: 'charm_iron_shield', charmShatter: 'charm_ancient_rune',
+  charmGolem: 'charm_golem_heart', charmWarden: 'charm_warden_seal',
 };
 /** 룬워드가 깨어났을 때의 그림 */
 export const RUNEWORD_SPRITE = 'gem_runeword_core';

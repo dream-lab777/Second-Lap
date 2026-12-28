@@ -35,7 +35,7 @@ const STICK_RADIUS = 46; // 가상 조이스틱이 움직이는 반경(px)
 // [F] 안내 버튼 글자 (가까운 오브젝트 종류별)
 const INTERACT_LABEL = { chest: '상자 열기', merchant: '상인과 거래', portal: '포탈 진입', retreat: '후퇴 포탈', exit: '복귀 포탈',
   tablet: '석판 읽기', signpost: '이정표 읽기', elder: '장로와 대화', scholar: '학자와 대화', keeper: '보급품 거래', spring: '샘물 마시기' };
-const CONSUMABLE_ART = { healPotion: 'obj_healing_spring', minerLantern: 'obj_village_campfire' }; // 상인 소모품 그림
+const CONSUMABLE_ART = { healPotion: 'item_heal_potion', minerLantern: 'item_miner_lantern' }; // 상인 소모품 그림
 const MAP_ART = { ...TALK_ART, village: 'obj_village_campfire' }; // 6M 지도 아이콘
 
 /**

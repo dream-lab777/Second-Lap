@@ -450,18 +450,18 @@ export const SPRITE_VIEW = {
 /**
  * 6L 빈손 몸통에서 무기를 쥔 손의 자리 (64×64 프레임 안의 도트 좌표, 오른쪽을 볼 때). 그림을 바꾸면 여기만 고친다
  * idle 대기 프레임, act 행동 프레임의 주먹 한가운데 (6N: 도트를 찍어 보며 1:1로 맞췄다)
- * fist: 손잡이 위에 덧그리는 주먹 [밝은 색, 그늘 색, 테두리 색]. 맨손은 살색, 장갑은 장갑 색
+ * grab: 손잡이 위에 다시 얹을 손의 반지름 [대기, 행동] (도트). 6R: 몸 그림의 진짜 손을 이만큼 둥글게 오린다
  */
 export const HANDS = {
-  unit_base_miner: { idle: [45, 48], act: [55, 32], fist: [0xf1b08b, 0xc97a5a, 0x5e2c20] },
-  unit_base_knight: { idle: [43, 48], act: [54, 34], fist: [0x9daab2, 0x6c707b, 0x322432] },
-  unit_base_wizard: { idle: [43, 51], act: [55, 35], fist: [0xf0b896, 0xbd7057, 0x5a2e2c] },
-  unit_base_warrior: { idle: [47, 49], act: [57, 29], fist: [0xf3b08c, 0xc98064, 0x4e2e24] },
-  abyss_base_novice: { idle: [43, 48], act: [55, 36], fist: [0xf6c997, 0xd07e59, 0x50322a] },
-  abyss_base_knight: { idle: [47, 49], act: [54, 37], fist: [0xabb7b2, 0x71717f, 0x29222b] },
-  abyss_base_mage: { idle: [45, 50], act: [56, 35], fist: [0xf1cea2, 0xc58f5c, 0x412033] },
-  abyss_base_breaker: { idle: [47, 49], act: [57, 33], fist: [0x87736c, 0x62504c, 0x271c1f] },
-  abyss_base_void: { idle: [46, 48], act: [58, 37], fist: [0x6a5290, 0x44386a, 0x17131f] },
+  unit_base_miner: { idle: [45, 48], act: [55, 32], grab: [4, 6] },
+  unit_base_knight: { idle: [43, 48], act: [54, 34], grab: [4, 5] },
+  unit_base_wizard: { idle: [43, 51], act: [55, 35], grab: [3, 4] },
+  unit_base_warrior: { idle: [47, 49], act: [57, 29], grab: [4, 6] },
+  abyss_base_novice: { idle: [43, 48], act: [55, 36], grab: [4, 4] },
+  abyss_base_knight: { idle: [47, 49], act: [54, 37], grab: [4, 4] },
+  abyss_base_mage: { idle: [45, 50], act: [56, 35], grab: [4, 4] },
+  abyss_base_breaker: { idle: [47, 49], act: [57, 33], grab: [4, 5] },
+  abyss_base_void: { idle: [46, 48], act: [58, 37], grab: [4, 4] },
 };
 /**
  * 손에 든 무기. 각도는 손목 회전(라디안): 0이면 그림처럼 오른쪽 위 45도, -0.785면 똑바로 선다. 더 작으면 등 뒤로 눕는다
@@ -473,8 +473,8 @@ export const HANDS = {
 export const HELD = {
   pickaxe: { grip: [0.25, 0.75], size: 0.65, head: 0.72, idle: -0.82, walk: [-0.88, -0.74], ready: -1.05, strike: 0.85, front: ['strike'] },
   sword: { grip: [0.2, 0.8], size: 0.7, head: 0.85, idle: -0.62, walk: [-0.7, -0.54], ready: -1.1, strike: 0.95, front: ['strike'] },
-  mage: { grip: [0.25, 0.75], size: 0.8, head: 0.72, idle: -0.55, walk: [-0.62, -0.48], ready: -0.95, strike: 0.15, front: ['idle', 'walk0', 'walk1', 'strike'] },
-  hammer: { grip: [0.23, 0.77], size: 0.75, head: 0.66, idle: -0.86, walk: [-0.92, -0.78], ready: -1.1, strike: 0.9, front: ['strike'] },
+  mage: { grip: [0.25, 0.75], size: 0.68, head: 0.72, idle: -0.5, walk: [-0.57, -0.45], ready: -0.95, strike: 0.15, front: ['idle', 'walk0', 'walk1', 'strike'] },
+  hammer: { grip: [0.23, 0.77], size: 0.7, head: 0.66, idle: -0.86, walk: [-0.92, -0.78], ready: -1.1, strike: 0.9, front: ['strike'] },
 };
 /**
  * 6Q 컷마다 몸 전체(몸통·무기·주먹 한 덩어리)에 똑같이 거는 변형. frame 시트 프레임, tilt 기울기(라디안, 앞이 +),
@@ -491,12 +491,12 @@ export const BODY_SNAP = {
  * 컷을 바꾸는 때. s는 맞은 순간 1 → 동작 끝 0
  * strikeUntil: 맞은 뒤 타격 컷을 붙잡는 비율(hit-hold), arcUntil: 베기 잔상이 보이는 비율,
  * castReady·castStrike: 준비 시간 없이 때리는 심연 영웅이 젖힘·타격 컷을 끝내는 때
- * walkMs·idleMs: 걸음과 숨 쉬기 두 컷의 길이, idleDip: 숨 쉴 때 낮아지는 키, fistDots: 주먹 지름(몸 도트)
+ * walkMs·idleMs: 걸음과 숨 쉬기 두 컷의 길이, idleDip: 숨 쉴 때 낮아지는 키
  * arc*: 잔상의 길이(라디안)·가장 두꺼운 곳(도트)·투명도
  */
 export const SWING = {
   strikeUntil: 0.6, arcUntil: 0.4, castReady: 0.25, castStrike: 0.75, castArc: 0.55,
-  walkMs: 130, idleMs: 620, idleDip: 0.982, fistDots: 5,
+  walkMs: 130, idleMs: 620, idleDip: 0.982,
   arcSpan: 1.35, arcDots: 3, arcAlpha: 0.75,
   loop: [['idle', 700], ['dip', 620], ['idle', 700], ['dip', 420], ['ready', 240], ['arc', 90], ['strike', 170]], // 페이퍼돌이 되풀이하는 컷과 ms
 };

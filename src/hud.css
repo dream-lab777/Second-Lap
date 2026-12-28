@@ -167,7 +167,6 @@
 #loot-hud .mat-icon.art { width: 20px; height: 20px; }
 #loot-hud li.out { opacity: 0; translate: 8px 0; transition: opacity 0.4s, translate 0.4s; }
 /* 그림을 같이 쓰는 재료는 색을 입혀 구분한다 (dropArt.js SPRITE_TINT) */
-.mat-icon.art.dyed { background-color: var(--dye); background-blend-mode: multiply; -webkit-mask: var(--pic) center / contain no-repeat; mask: var(--pic) center / contain no-repeat; }
 body:is(.in-lobby, .in-abyss) :is(#topbar, #relic-open, .hud-pop) { display: none; }
 
 #merge-bar button { display: flex; align-items: center; gap: 3px; min-height: 40px; padding: 0 8px 0 4px; border-radius: 0; font-weight: 700; }

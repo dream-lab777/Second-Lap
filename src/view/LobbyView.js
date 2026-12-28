@@ -51,7 +51,7 @@ import { wireOverlayDismiss, wirePopoverDismiss } from './overlayDismiss.js';
 import { gemPic, gemSlot, tierColorOf, RUNEWORD_SPRITE } from './runeArt.js';
 import { SkillBoardUI } from './SkillBoardUI.js';
 import { petIcons } from './petArt.js';
-import { dropIcon } from './dropArt.js';
+import { dropIcon, pictureIcon } from './dropArt.js';
 import { artifactBonus } from '../core/abyss/abyssPets.js';
 import { ForgeRitualView } from './ForgeRitualView.js';
 
@@ -186,8 +186,9 @@ export class LobbyView {
   }
 
   setMuted(muted) {
+    document.querySelector('#lobby .bar-buttons [data-action=settings]').innerHTML = iconHtml('hud_settings', '⚙');
     for (const id of ['lobby-mute', 'title-mute']) {
-      $(id).textContent = muted ? '🔇' : '🔊';
+      $(id).innerHTML = muted ? iconHtml('ui_sound_off', '🔇') : iconHtml('ui_sound_on', '🔊');
       $(id).setAttribute('aria-pressed', String(muted));
     }
   }
@@ -253,12 +254,12 @@ export class LobbyView {
       chip('stage', iconHtml('icon_nav_expedition', '⚔'), '최고 스테이지', progress.best),
       chip('depth', iconHtml('icon_nav_abyss', '◈'), '심연 최고 깊이', `${depth}m`),
       chip('essence', dropIcon({ kind: 'essence' }), '심연의 정수', formatDamage(abyss.essence)),
-      chip('rebirth', '<i class="mat-icon rebirth">◈</i>', '윤회의 정수', formatDamage(abyss.rebirthEssence)),
+      chip('rebirth', pictureIcon('mat_rebirth_essence', '#c79bff'), '윤회의 정수', formatDamage(abyss.rebirthEssence)),
       chip('mats', materialIcon('rockShard'), '재료 전체 보기', formatDamage(total), 'res-open'),
       chip('runes', dropIcon({ kind: 'rune' }), '룬 전체 보기', formatDamage(forge.runes.length), 'res-open'),
       chip('ticket', dropIcon({ kind: 'ticket' }), '심연 영웅 소환권', abyss.expeditionSummonCharges),
     ].join('');
-    $('lobby-res-all').querySelector('ul').innerHTML = all.map((m) => `<li class="${m.kind}${materials[m.id] ? '' : ' none'}">${materialIcon(m.id)}<span>${m.name}</span><b>${formatDamage(materials[m.id] ?? 0)}</b></li>`).join('')
+    $('lobby-res-all').querySelector('ul').innerHTML = `<li${abyss.rebirthEssence ? '' : ' class="none"'}>${pictureIcon('mat_rebirth_essence', '#c79bff')}<span>윤회의 정수</span><b>${formatDamage(abyss.rebirthEssence)}</b></li>` + all.map((m) => `<li class="${m.kind}${materials[m.id] ? '' : ' none'}">${materialIcon(m.id)}<span>${m.name}</span><b>${formatDamage(materials[m.id] ?? 0)}</b></li>`).join('')
       + Object.values(RUNES).map((r) => [r, forge.runes.filter((x) => x.id === r.id).length]).map(([r, n]) => `<li class="rune${n ? '' : ' none'}">${materialIcon(r.id)}<span>${r.name}</span><b>${n}</b></li>`).join('');
   }
 

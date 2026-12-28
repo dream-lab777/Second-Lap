@@ -13,15 +13,8 @@ import { gemSpriteName, abyssGearSprite, CHARM_SPRITE } from './runeArt.js';
 const WEAPON_SPRITE = { pickaxe: 'drop_weapon_pickaxe', hammer: 'drop_weapon_hammer', sword: 'drop_weapon_sword', mage: 'drop_weapon_staff' };
 const MATERIAL_SPRITE = {
   rockShard: 'drop_rock_ore', iceCrystal: 'drop_ice_crystal', ancientGear: 'drop_gear_part', obsidian: 'drop_lava_core',
-  miteJaw: 'drop_iron_ingot', beetleShell: 'drop_iron_ingot', golemCore: 'drop_boss_trophy', guardianHeart: 'drop_boss_trophy',
-  runeExtractor: 'drop_abyss_crystal',
-};
-/**
- * 6O 그림을 같이 쓰는 재료는 색을 입혀 구분한다 (진드기 턱 구리색 · 딱정벌레 껍질 초록 · 골렘 핵 주황 · 수호자 심장 자주 · 추출석 하늘색).
- * 색이 없으면 원래 그림 그대로다
- */
-const SPRITE_TINT = {
-  miteJaw: 0xf0a070, beetleShell: 0x86e0a4, golemCore: 0xffc27a, guardianHeart: 0xff8fc4, runeExtractor: 0x9fe8ff,
+  miteJaw: 'mat_mite_jaw', beetleShell: 'mat_beetle_shell', golemCore: 'mat_golem_core', guardianHeart: 'mat_guardian_heart',
+  runeExtractor: 'mat_rune_extractor',
 };
 const SKILL_ICON = {
   heavyStrike: 'skill_heavy_mine', fireball: 'skill_fireball', earthSlam: 'skill_earth_slam', spinSlash: 'skill_whirlwind',
@@ -29,19 +22,12 @@ const SKILL_ICON = {
   chainLightning: 'skill_chain_lightning', meteorDrop: 'skill_meteor',
 };
 const RELIC_ICON = {
-  diamondEdge: 'drop_weapon_pickaxe', quickGrip: 'hud_dash', chainCrush: 'skill_heavy_mine',
-  steelShield: 'drop_iron_ingot', whetstone: 'drop_weapon_sword', battleOath: 'hud_attack',
-  arcaneAmplifier: 'drop_weapon_staff', farSight: 'drop_ice_crystal', blastOrb: 'skill_fireball',
-  quakeCore: 'skill_earth_slam', overloadHammer: 'drop_weapon_hammer', leadWeight: 'drop_rock_ore',
-  shardHunter: 'hud_shard', goldenBlood: 'drop_gold_coin', windBoots: 'hud_dash', lootCall: 'hud_summon',
-  coreDrill: 'drop_lava_core', supplyLine: 'hud_bag', recruitBanner: 'hud_rally', giantSlayer: 'drop_boss_trophy',
-};
-const PERK_ICON = {
-  swiftStep: 'hud_dash', runeScholar: 'drop_rune_stone', treasureNose: 'drop_gold_coin',
-  keenEye: 'hud_attack', wideSwing: 'skill_heavy_mine', stoneWard: 'drop_rock_ore',
-  battleRage: 'skill_weapon_throw', ironBody: 'drop_iron_ingot', quickMind: 'hud_speed',
-  giantBane: 'drop_boss_trophy', thickSkin: 'drop_charm', deepMiner: 'drop_weapon_pickaxe',
-  executioner: 'drop_weapon_sword', archSkill: 'drop_skill_gem', secondLife: 'hud_hero_summon',
+  diamondEdge: 'relic_diamond_edge', quickGrip: 'relic_quick_grip', chainCrush: 'relic_chain_crush',
+  steelShield: 'relic_steel_shield', whetstone: 'relic_whetstone', battleOath: 'relic_battle_oath',
+  arcaneAmplifier: 'relic_arcane_amplifier', farSight: 'relic_far_sight', blastOrb: 'relic_blast_orb',
+  quakeCore: 'relic_quake_core', overloadHammer: 'relic_overload_hammer', leadWeight: 'relic_lead_weight',
+  shardHunter: 'relic_shard_hunter', goldenBlood: 'relic_golden_blood', windBoots: 'relic_wind_boots', lootCall: 'relic_loot_call',
+  coreDrill: 'relic_core_drill', supplyLine: 'relic_supply_line', recruitBanner: 'relic_recruit_banner', giantSlayer: 'relic_giant_slayer',
 };
 /** 심연 젬 등급이 이 이상이면 에픽 연출 */
 const EPIC_TIER = 4;
@@ -49,7 +35,7 @@ const EPIC_TIER = 4;
 /** 액티브 젬 id → 스킬 아이콘 이름. 보조 룬이나 모르는 id면 null */
 export const skillIconName = (gemId) => SKILL_ICON[gemId] ?? null;
 export const relicIconName = (id) => RELIC_ICON[id] ?? (RELICS[id]?.weapon ? WEAPON_SPRITE[RELICS[id].weapon] : 'hud_relic');
-export const perkIconName = (id) => PERK_ICON[id] ?? 'hud_hero_summon';
+export const perkIconName = (id) => `perk_${id}`;
 
 /** kind가 없는 이벤트(원정 재료)는 id로 알아낸다 */
 const kindOf = ({ kind, id }) => kind ?? (MATERIALS[id] ? 'material' : RUNES[id] ? 'rune' : RECIPES[id] ? 'gear' : ABYSS_GEMS[id] ? 'gem' : 'material');
@@ -70,9 +56,6 @@ export function dropSpriteName(e) {
     default: return MATERIAL_SPRITE[e.id] ?? 'drop_rock_ore';
   }
 }
-
-/** 드롭 그림에 입힐 색 (0xRRGGBB). 없으면 null */
-export const dropTint = (e) => (kindOf(e) === 'material' ? SPRITE_TINT[e.id] ?? null : null);
 
 /** 룬·젬 등급 1~5 → 이펙트 등급 */
 const byTier = (tier = 1) => (tier >= EPIC_TIER ? 'epic' : tier === 3 ? 'rare' : tier === 2 ? 'uncommon' : 'common');
@@ -130,12 +113,12 @@ export function dropLabel(e) {
 }
 
 /** 아이콘 칸 (HTML). 그림이 없으면 글자 없이 색 칸만 보인다 */
-export function pictureIcon(name, color, cls = '', tint = null) {
+export function pictureIcon(name, color, cls = '') {
   const url = dropUrl(name) ?? iconUrl(name);
-  const dye = url && tint !== null ? `;--dye:${cssColor(tint)};--pic:url('${url}')` : '';
-  return `<i class="mat-icon ${url ? 'art' : ''} ${dye ? 'dyed' : ''} ${cls}" style="--mat:${color}${url ? `;background-image:url('${url}')` : ''}${dye}" aria-hidden="true"></i>`;
+  return `<i class="mat-icon ${url ? 'art' : ''} ${cls}" style="--mat:${color}${url ? `;background-image:url('${url}')` : ''}" aria-hidden="true"></i>`;
 }
-export const dropIcon = (e, cls = '') => pictureIcon(dropSpriteName(e), slotColor(e), cls, dropTint(e));
+/** 칸에 그리는 그림. 원정 무기는 종류마다 다른 그림(6R)이 있으면 그것을 쓴다 */
+export const dropIcon = (e, cls = '') => pictureIcon(RECIPES[e.id]?.kind === 'weapon' && dropUrl(e.id) ? e.id : dropSpriteName(e), slotColor(e), cls);
 
 const esc = (text) => String(text).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 

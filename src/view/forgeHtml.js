@@ -10,6 +10,7 @@ import { WEAPON_COLORS, RARITY_VIEW, cssColor } from './theme.js';
 import { gearIcon, gearPicture } from './gearArt.js';
 import { weaponSpriteKey } from './weaponSpriteMapper.js';
 import { CHARM_SPRITE } from './runeArt.js';
+import { dropUrl } from './assetLoader.js';
 
 export const pct = (x) => `${Math.round(x * 100)}%`;
 export const weaponColor = (id) => cssColor(WEAPON_COLORS[id]);
@@ -68,5 +69,5 @@ export function itemPicture(recipe) {
   if (recipe.kind === 'armor') return gearPicture(recipe.id, () => gearIcon('enchant', '#a9bfb3'));
   if (recipe.kind === 'charm') return gearPicture(CHARM_SPRITE[recipe.id] ?? 'drop_charm', () => gearIcon('charm', CHARM_COLOR));
   const element = forgeWeaponElement(recipe);
-  return gearPicture(weaponSpriteKey(recipe.frame, element), () => gearIcon(recipe.frame, ELEMENTS[element].color));
+  return gearPicture(dropUrl(recipe.id) ? recipe.id : weaponSpriteKey(recipe.frame, element), () => gearIcon(recipe.frame, ELEMENTS[element].color));
 }

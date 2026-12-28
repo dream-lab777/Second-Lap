@@ -1,5 +1,5 @@
 import { DROP_FX, DROP_VIEW, toWorld } from './theme.js';
-import { dropColor, dropSpriteName, dropTier, dropTint } from './dropArt.js';
+import { dropColor, dropSpriteName, dropTier } from './dropArt.js';
 
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -35,7 +35,6 @@ export class DropView {
     const color = dropColor(e);
     const image = this.scene.add.image(0, 0, has ? name : 'orb').setDepth(5.6);
     if (!has) image.setTint(color);
-    else if (dropTint(e) !== null) image.setTint(dropTint(e));
     const size = Math.max(DROP_VIEW.size, DROP_VIEW.minScreenPx / this.scene.cameras.main.zoom) * DROP_VIEW.grow[tier];
     // 여러 개가 함께 떨어져도 겹치지 않게 차례로 돌려 가며 흩는다 (난수 없음)
     const n = this.count++;

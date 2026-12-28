@@ -1,10 +1,10 @@
-// 빈손 몸통 + 장착 무기 + 주먹 + 강화 광채. UnitView(원정)와 AbyssWorldView(심연)가 같이 쓴다
+// 빈손 몸통 + 장착 무기 + 손 + 강화 광채. UnitView(원정)와 AbyssWorldView(심연)가 같이 쓴다
 // 6Q: 셋을 부모 Container 하나에 담아 좌우 반전·기울기·눌림·돌진을 함께 받게 했다. 무기가 몸에서 따로 놀지 않는다
-import { GEAR_GLOW, HELD, ELEMENT_COLORS, SWING } from './theme.js';
+import { GEAR_GLOW, HELD, ELEMENT_COLORS } from './theme.js';
 import { quality } from './quality.js';
 import { weaponGrip } from './assetLoader.js';
 import { arcCells, handDot, heldDots } from './heldPose.js';
-import { fistTexture, FIST_SIZE } from './fistArt.js';
+import { handOrigin, handTexture } from './handArt.js';
 
 export class HeldGear {
   /**
@@ -25,12 +25,12 @@ export class HeldGear {
     this.weapon = scene.make.image({ key, add: false });
     this.weapon.setOrigin(...(weaponGrip(key) ?? HELD[kind].grip)).setScale((heldDots(kind, sheet) * scale) / this.weapon.width);
     this.reach = heldDots(kind, sheet) * scale * HELD[kind].head;
-    this.fist = scene.make.image({ key: fistTexture(scene, sheet.name), add: false }).setScale((scale * SWING.fistDots) / FIST_SIZE);
+    this.hand = scene.make.image({ key: handTexture(scene, sheet, 0), add: false }).setOrigin(0, 0).setScale(scale);
     this.gold = glow > 1 ? orb(GEAR_GLOW.gold) : null;
     this.shine = glow ? orb(color) : null;
     this.trail = this._arc(element === 'physical' ? 0xffffff : color, scale);
     body.setOrigin(...sheet.anchor).setFlipX(false).setPosition(0, 0).setScale(scale);
-    this.root = scene.add.container(0, 0, [this.gold, this.weapon, body, this.shine, this.trail, this.fist].filter(Boolean)).setDepth(depth);
+    this.root = scene.add.container(0, 0, [this.gold, this.weapon, body, this.shine, this.trail, this.hand].filter(Boolean)).setDepth(depth);
     this.ring = look.armor ? scene.add.image(0, 0, 'aura').setBlendMode('ADD').setDepth(depth - 1.5).setTint(look.armor.color) : null;
   }
 
@@ -80,8 +80,11 @@ export class HeldGear {
     const { sheet, scale } = this.pose;
     const [hx, hy] = handDot(sheet, frame).map((v) => v * scale);
     this.body.setFrame(frame);
-    for (const p of [this.weapon, this.fist, this.trail]) p.setPosition(hx, hy);
+    for (const p of [this.weapon, this.trail]) p.setPosition(hx, hy);
     this.weapon.setRotation(rot);
+    const [ox, oy] = handOrigin(sheet.name, frame);
+    this.hand.setTexture(handTexture(this.scene, sheet, frame)).setVisible(front)
+      .setPosition((ox - sheet.anchor[0] * sheet.frameWidth) * scale, (oy - sheet.anchor[1] * sheet.frameHeight) * scale);
     if (front) this.root.moveAbove(this.weapon, this.body);
     else this.root.moveBelow(this.weapon, this.body);
     // 그림 속 무기는 45도로 기울어 있다: 손에서 무기 머리까지

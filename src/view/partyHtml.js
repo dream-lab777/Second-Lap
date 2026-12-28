@@ -26,6 +26,7 @@ import { statIcon } from './statArt.js';
 import { materialIcon } from './LootView.js';
 import { forgeLoadout } from './weaponSpriteMapper.js';
 import { dollHtml } from './paperDoll.js';
+import { iconHtml } from './assetLoader.js';
 import {
   pct, modLines, modsText, itemName, itemPicture, rarityColor, weaponColor, runeTitle, useExpBar,
 } from './forgeHtml.js';
@@ -34,7 +35,8 @@ export const UNITS = Object.keys(WEAPONS);
 export const PARTY = [...UNITS, HERO];
 const UNIT_SLOTS = Object.keys(GEAR_SLOTS).filter((s) => GEAR_SLOTS[s].open);
 const HERO_SLOTS = ['weapon', 'charm', 'enchant', 'armor'];
-const SLOT_ICON = { weapon: '⚔', charm: '◈', armor: '⛨', enchant: '✦' };
+/** 빈 칸에 흐리게 놓는 그림 (6R) */
+const slotIcon = (slot) => iconHtml(`slot_${slot}`, '+');
 /** [일괄 분해]가 고를 수 있는 가장 높은 희귀도 */
 export const BULK_MAX_RARITY = 2;
 const slotName = (slot) => GEAR_SLOTS[slot]?.name ?? ABYSS_EQUIP_SLOTS[slot].name;
@@ -133,7 +135,7 @@ export function dollPane(model, who, slot) {
     const item = wornItem(model, who, s);
     const data = { action: 'party-slot', id: s };
     const on = s === slot;
-    return `<div class="doll-slot${on ? ' on' : ''}">${item ? cellOf(model, who, s, item, data, { on }) : gridEmpty(data, `${slotName(s)}: 비어 있음`, SLOT_ICON[s])}<small>${slotName(s)}</small></div>`;
+    return `<div class="doll-slot${on ? ' on' : ''}">${item ? cellOf(model, who, s, item, data, { on }) : gridEmpty(data, `${slotName(s)}: 비어 있음`, slotIcon(s))}<small>${slotName(s)}</small></div>`;
   };
   const [weapon, charm, armor, enchant] = ['weapon', 'charm', 'armor', 'enchant'].map((s) => (slotsOf(who).includes(s) ? s : null));
   const lv = hero ? model.abyss.level : model.mastery.info(who).level;
@@ -146,7 +148,7 @@ export function dollPane(model, who, slot) {
 function masteryCell(model, who) {
   const info = model.mastery.info(who);
   const text = `숙련 Lv.${info.level}/${info.maxLevel} · ${MASTERY[who].unit} ${Math.floor(info.count).toLocaleString()}${info.next ? ` / ${info.next.toLocaleString()}` : ''}`;
-  return `<div class="doll-slot mastery"><button type="button" class="bag-cell" data-action="res-info" data-text="${text}" title="${text}" aria-label="${text}"><b>${info.level}</b><span class="bar"><i style="width:${Math.floor(info.ratio * 100)}%"></i></span></button><small>숙련</small></div>`;
+  return `<div class="doll-slot mastery"><button type="button" class="bag-cell" data-action="res-info" data-text="${text}" title="${text}" aria-label="${text}"><small>Lv</small><b>${info.level}</b><span class="bar"><i style="width:${Math.floor(info.ratio * 100)}%"></i></span></button><small>숙련</small></div>`;
 }
 
 /** 아래: 얇은 도구 줄 + 고른 칸의 장비 격자. 격자만 스크롤된다 */

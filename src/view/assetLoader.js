@@ -5,7 +5,7 @@ import { SPRITE_VIEW } from './theme.js';
  * - 목록에 없거나 못 읽은 그림은 null이 되고, 부르는 쪽이 코드 도트(textures.js)·그라데이션으로 대신한다
  * - manifest는 scripts/build-assets.mjs가 만든다
  */
-const GROUPS = ['ui', 'icons', 'sprites', 'tiles', 'drops', 'weapons', 'armors', 'village', 'runes', 'trinkets'];
+const GROUPS = ['ui', 'icons', 'sprites', 'tiles', 'drops', 'weapons', 'armors', 'village', 'runes', 'trinkets', 'variants'];
 const blank = () => Object.fromEntries(GROUPS.map((g) => [g, {}]));
 const EMPTY = Object.freeze(blank());
 const ROLES = ['unit', 'abyssClass', 'boss', 'abyssBoss', 'abyssMonster', 'abyssObject', 'mob', 'expObject', 'unitBase', 'abyssBase'];
@@ -59,15 +59,15 @@ export function iconHtml(name, fallback = '', cls = '') {
   return icon ? `<i class="px-icon ${cls}" style="background-image:url('${assetUrl(icon.url)}')" aria-hidden="true"></i>` : fallback;
 }
 
-// 바닥에 떨어지거나 칸에 그리는 물건 그림: 드롭 아이템(6K), 손 무기·방어구(6L), 숨겨진 마을(6M), 룬·젬과 부적·인챈트(6N)
-const itemArt = (name) => assets.drops[name] ?? assets.armors[name] ?? assets.weapons[name] ?? assets.runes[name] ?? assets.trinkets[name] ?? assets.village[name] ?? null;
+// 바닥에 떨어지거나 칸에 그리는 물건 그림: 드롭 아이템(6K), 손 무기·방어구(6L), 숨겨진 마을(6M), 룬·젬과 부적·인챈트(6N), 원정 무기 64종(6R, HTML 화면에서만)
+const itemArt = (name) => assets.drops[name] ?? assets.armors[name] ?? assets.weapons[name] ?? assets.runes[name] ?? assets.trinkets[name] ?? assets.village[name] ?? assets.variants[name] ?? null;
 const allItemArt = () => ({ ...assets.drops, ...assets.weapons, ...assets.armors, ...assets.runes, ...assets.trinkets });
 
 /** 드롭 아이템·손 무기·방어구 그림 주소. 없으면 null */
 export const dropUrl = (name) => (itemArt(name) ? assetUrl(itemArt(name).url) : null);
 
 /** 6N 손 무기 그림에서 손이 쥐는 자리 [x, y] (비율). 빌드할 때 그림에서 찾은 값이고, 없으면 null */
-export const weaponGrip = (name) => assets.weapons[name]?.grip ?? null;
+export const weaponGrip = (name) => (assets.weapons[name] ?? assets.variants[name])?.grip ?? null;
 
 /** 지형 타일 그림 주소 (HTML 대화창 배경). 없으면 null */
 export const tileUrl = (name) => (assets.tiles[name] ? assetUrl(assets.tiles[name].url) : null);

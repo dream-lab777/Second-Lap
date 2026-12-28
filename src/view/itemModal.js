@@ -1,5 +1,6 @@
 // 6P 공통 아이콘 격자와 컴팩트 도트 팝업. 장비·룬·젬·유물·상점 상품은 격자에 그림만 보이고, 누르면 이 팝업 하나로 자세히 본다.
 // 부대·심연 거점·탐사 정비 창·상점·원정 전투 가방이 모두 같은 모양을 쓴다. 상태는 읽지 않는다 (넘겨받은 글과 수치만 그린다)
+import { iconHtml } from './assetLoader.js';
 import { closeButton, wireOverlayDismiss } from './overlayDismiss.js';
 import { statIcon } from './statArt.js';
 
@@ -12,7 +13,7 @@ const attrs = (data) => Object.entries(data).map(([k, v]) => `data-${k}="${v}"`)
 export function gridCell({
   data, picture, label, tier = '', element = '', plus = 0, lv = '', sockets = null, locked = false, worn = false, on = false, tag = '', count = 0, cls = '', off = false,
 }) {
-  return `<button type="button" class="bag-cell ${cls}${on ? ' on' : ''}${worn ? ' worn' : ''}" ${attrs(data)} ${tier ? `style="--tier:${tier}"` : ''} ${off ? 'disabled' : ''} title="${label}" aria-label="${label}${worn ? ' 장착 중' : ''}">${picture}${element}${plus ? `<em class="plus">+${plus}</em>` : lv ? `<em class="plus lv">${lv}</em>` : ''}${sockets ? `<span class="dots">${sockets.map((c) => (c ? `<i class="on" style="--gem:${c}"></i>` : '<i></i>')).join('')}</span>` : ''}${worn ? '<em class="worn-tag">장착</em>' : tag ? `<em class="worn-tag other">${tag}</em>` : count > 1 ? `<em class="worn-tag count">×${count}</em>` : ''}${locked ? '<em class="lock-tag">🔒</em>' : ''}</button>`;
+  return `<button type="button" class="bag-cell ${cls}${on ? ' on' : ''}${worn ? ' worn' : ''}" ${attrs(data)} ${tier ? `style="--tier:${tier}"` : ''} ${off ? 'disabled' : ''} title="${label}" aria-label="${label}${worn ? ' 장착 중' : ''}">${picture}${element}${plus ? `<em class="plus">+${plus}</em>` : lv ? `<em class="plus lv">${lv}</em>` : ''}${sockets ? `<span class="dots">${sockets.map((c) => (c ? `<i class="on" style="--gem:${c}"></i>` : '<i></i>')).join('')}</span>` : ''}${worn ? '<em class="worn-tag">장착</em>' : tag ? `<em class="worn-tag other">${tag}</em>` : count > 1 ? `<em class="worn-tag count">×${count}</em>` : ''}${locked ? `<em class="lock-tag">${iconHtml('ui_lock', '🔒')}</em>` : ''}</button>`;
 }
 
 /** 빈 칸 (장착 칸이 비었을 때) */

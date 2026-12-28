@@ -18,6 +18,8 @@ const ICONS = ['shard', 'summon', 'relic', 'merge', 'rally', 'dash', 'attack', '
   .concat(['heavy_mine', 'fireball', 'earth_slam', 'whirlwind', 'weapon_clone', 'blink_strike', 'weapon_throw', 'sawblade', 'chain_lightning', 'meteor'].map((n) => `skill_${n}`));
 const DROPS = ['rock_ore', 'iron_ingot', 'ice_crystal', 'gear_part', 'lava_core', 'abyss_crystal', 'gold_coin', 'boss_trophy', 'weapon_pickaxe', 'weapon_hammer',
   'weapon_sword', 'weapon_staff', 'charm', 'rune_stone', 'skill_gem', 'summon_ticket'].map((n) => `drop_${n}`);
+/** 6R 코드로 그린 재료 그림 */
+const MATS = ['mite_jaw', 'beetle_shell', 'golem_core', 'guardian_heart', 'rune_extractor'].map((n) => `mat_${n}`);
 
 describe('6K 그림 등록', () => {
   it('HUD·스킬 아이콘 24종과 드롭 16종이 목록과 폴더에 있다', () => {
@@ -34,10 +36,10 @@ describe('6K 그림 등록', () => {
 
 describe('아이템 → 드롭 그림', () => {
   it('재료마다 그림이 있고 지역·보스 재료가 구분된다', () => {
-    for (const id of Object.keys(MATERIALS)) expect(DROPS).toContain(dropSpriteName({ id }));
+    for (const id of Object.keys(MATERIALS)) expect([...DROPS, ...MATS]).toContain(dropSpriteName({ id }));
     expect(dropSpriteName({ id: 'rockShard' })).toBe('drop_rock_ore');
     expect(dropSpriteName({ id: 'iceCrystal' })).toBe('drop_ice_crystal');
-    expect(dropSpriteName({ id: 'golemCore' })).toBe('drop_boss_trophy');
+    expect(dropSpriteName({ id: 'golemCore' })).toBe('mat_golem_core');
   });
 
   it('원정 장비는 병종별 무기, 부적은 테마 그림(6N), 방어구는 제 그림', () => {

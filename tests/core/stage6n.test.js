@@ -65,20 +65,20 @@ describe('6N 룬·젬·심연 장비 도트', () => {
 describe('6N 무기 착용감', () => {
   const bases = Object.values(manifest.sprites).filter((s) => ['unitBase', 'abyssBase'].includes(s.role));
 
-  it('빈손 몸통 9종에 대기·행동 손 자리와 주먹 색 3단이 있다', () => {
+  it('빈손 몸통 9종에 대기·행동 손 자리와 손 크기가 있다', () => {
     expect(bases).toHaveLength(9);
     for (const s of bases) {
       const h = HANDS[s.name];
       for (const [x, y] of [h.idle, h.act]) {
         expect(x > 0 && x < s.frameWidth && y > 0 && y < s.frameHeight, s.name).toBe(true);
       }
-      expect(h.fist).toHaveLength(3);
-      expect(h.fist.every((c) => c >= 0 && c <= 0xffffff)).toBe(true);
+      expect(h.grab).toHaveLength(2);
+      expect(h.grab.every((r) => r >= 3 && r <= 6)).toBe(true);
     }
   });
 
   it('무기 4종의 손잡이와 크기가 정해져 있고, 그림 20장은 손잡이 자리를 갖는다', () => {
-    const range = { pickaxe: [0.62, 0.68], sword: [0.66, 0.72], hammer: [0.72, 0.78], mage: [0.78, 0.84] };
+    const range = { pickaxe: [0.62, 0.68], sword: [0.66, 0.72], hammer: [0.66, 0.74], mage: [0.64, 0.72] };
     for (const kind of Object.keys(WEAPONS)) {
       const [lo, hi] = range[kind];
       expect(HELD[kind].size, kind).toBeGreaterThanOrEqual(lo);

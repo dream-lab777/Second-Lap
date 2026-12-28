@@ -5,7 +5,7 @@ import { parseManifest } from '../../src/view/assetLoader.js';
 import { BODY_SNAP, HANDS, HELD, SWING } from '../../src/view/theme.js';
 import { arcCells, beatOf, handDot, heldDots, snapPose, stepOf, swingPose } from '../../src/view/heldPose.js';
 import { DOLL_VIEW, drawDoll } from '../../src/view/paperDoll.js';
-import { FIST_SIZE } from '../../src/view/fistArt.js';
+import { HAND_SIZE, handOrigin, inHand } from '../../src/view/handArt.js';
 import { WEAPONS } from '../../src/data/weapons.js';
 
 const manifest = parseManifest(JSON.parse(readFileSync(new URL('../../public/assets/manifest.json', import.meta.url), 'utf8')));
@@ -59,7 +59,7 @@ describe('6Q 컷 단위 자세', () => {
 });
 
 describe('6Q 무기 비율·거치·레이어', () => {
-  const size = { pickaxe: [0.62, 0.68], sword: [0.66, 0.72], hammer: [0.72, 0.78], mage: [0.78, 0.84] };
+  const size = { pickaxe: [0.62, 0.68], sword: [0.66, 0.72], hammer: [0.66, 0.74], mage: [0.64, 0.72] };
 
   it('무기 4종의 크기와 컷별 각도, 앞뒤 순서가 정해져 있다', () => {
     for (const kind of kinds) {
@@ -91,10 +91,17 @@ describe('6Q 무기 비율·거치·레이어', () => {
     }
   });
 
-  it('주먹은 3~5도트이고, 베기 잔상은 도트 칸에 맞는다', () => {
-    expect(SWING.fistDots).toBeGreaterThanOrEqual(3);
-    expect(SWING.fistDots).toBeLessThanOrEqual(5);
-    expect(FIST_SIZE).toBe(SWING.fistDots);
+  it('손은 몸 그림에서 손 자리를 가운데로 둥글게 오리고, 베기 잔상은 도트 칸에 맞는다', () => {
+    const mid = HAND_SIZE >> 1;
+    for (const s of bases) {
+      for (const f of [0, 1]) {
+        const [ox, oy] = handOrigin(s.name, f);
+        expect([ox + mid, oy + mid], s.name).toEqual(HANDS[s.name][f ? 'act' : 'idle']);
+        expect(inHand(s.name, f, 0, 0)).toBe(true);
+        expect(inHand(s.name, f, mid, mid), s.name).toBe(false); // 네모가 아니라 둥글다
+        expect(HANDS[s.name].grab[f]).toBeLessThanOrEqual(mid);
+      }
+    }
     for (const kind of kinds) {
       const cells = arcCells(kind, bases[0]);
       expect(cells.length).toBeGreaterThan(20);
@@ -110,21 +117,21 @@ describe('6Q 페이퍼돌 캔버스', () => {
       get: (t, k) => t[k] ?? ((...args) => { calls.push([k, ...args]); return { addColorStop() {} }; }),
       set: () => true,
     });
-    drawDoll(ctx, { body: 'body', sheet: bases[0], weapon: 'weapon', fist: 'fist', grip: [0.25, 0.75], look: { weapon: { kind, glow: 2, element: 'ice' } } }, cut);
+    drawDoll(ctx, { body: 'body', sheet: bases[0], weapon: 'weapon', hands: ['hand', 'hand'], grip: [0.25, 0.75], look: { weapon: { kind, glow: 2, element: 'ice' } } }, cut);
     return { order: calls.filter(([k]) => k === 'drawImage').map(([, img]) => img), calls };
   };
 
-  it('몸통·무기·주먹을 한 캔버스에 그리고, 주먹은 늘 손잡이 위에 온다', () => {
+  it('몸통·무기를 한 캔버스에 그리고, 무기가 앞이면 손을 그 위에 얹고 뒤면 몸의 손이 덮는다', () => {
     for (const kind of kinds) {
-      expect(paint(kind, 'strike').order).toEqual(['body', 'weapon', 'fist']);
-      expect(paint(kind, 'idle').order).toEqual(HELD[kind].front.includes('idle') ? ['body', 'weapon', 'fist'] : ['weapon', 'body', 'fist']);
+      expect(paint(kind, 'strike').order).toEqual(['body', 'weapon', 'hand']);
+      expect(paint(kind, 'idle').order).toEqual(HELD[kind].front.includes('idle') ? ['body', 'weapon', 'hand'] : ['weapon', 'body']);
     }
   });
 
   it('되풀이하는 컷이 모두 그려지는 컷이고, 휘두른 무기 끝이 캔버스 안에 들어온다', () => {
     for (const [cut, ms] of SWING.loop) {
       expect(ms).toBeGreaterThan(0);
-      expect(paint('sword', cut).order).toHaveLength(3);
+      expect(paint('sword', cut).order.slice(0, 2).sort()).toEqual(['body', 'weapon']);
     }
     for (const sheet of bases) {
       for (const kind of kinds) {

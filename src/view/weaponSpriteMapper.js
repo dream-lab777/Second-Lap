@@ -15,10 +15,10 @@ export const weaponSpriteKey = (kind, element) => `eq_${KIND[kind] ?? KIND.picka
 /** 강화 단계 → 무기 끝 광채: 0 없음, 1 은은한 반짝임(+5~+7), 2 황금·속성 오라(+8~+10) */
 export const weaponGlow = (level) => GEAR_GLOW.steps.filter((min) => level >= min).length;
 
-/** 원정 장비 하나의 손 무기 모습 */
+/** 원정 장비 하나의 손 무기 모습. art: 6R 무기마다 다른 그림 (로비 페이퍼돌용. 전투에서는 작아 key 그림을 쓴다) */
 export const forgeWeaponLook = (kind, item) => {
   const element = item ? itemElement(item) ?? 'physical' : 'physical';
-  return { key: weaponSpriteKey(kind, element), kind, element, glow: weaponGlow(item?.level ?? 0) };
+  return { key: weaponSpriteKey(kind, element), kind, element, glow: weaponGlow(item?.level ?? 0), ...(item ? { art: item.recipe } : {}) };
 };
 
 /** 심연 장비 베이스 → 무기 종류 */

@@ -1,9 +1,9 @@
-// 로비 페이퍼돌: 빈손 몸통 + 장착 무기 + 주먹을 캔버스 한 장에 그린다. 손 자리·크기·컷은 전투와 같은 값(theme.js HANDS·HELD·BODY_SNAP, heldPose.js)
+// 로비 페이퍼돌: 빈손 몸통 + 장착 무기 + 손을 캔버스 한 장에 그린다. 손 자리·크기·컷은 전투와 같은 값(theme.js HANDS·HELD·BODY_SNAP, heldPose.js)
 // 6Q: 겹친 HTML 그림을 없앴다. 문자열로 끼워 넣어도 스스로 그리도록 사용자 정의 요소 <tiny-doll>로 만들었다
 import { HELD, SWING, GEAR_GLOW, ELEMENT_COLORS, cssColor } from './theme.js';
 import { sheetInfo, dropUrl, spriteIcon, weaponGrip } from './assetLoader.js';
 import { arcCells, handDot, heldDots, snapPose } from './heldPose.js';
-import { fistUrl } from './fistArt.js';
+import { handCanvases, handOrigin } from './handArt.js';
 import { elementIcon } from './elementBadge.js';
 
 /** 캔버스가 담는 범위(몸 도트). 휘두른 무기 끝까지 들어가게 64×64 프레임보다 넓다 */
@@ -25,7 +25,7 @@ function image(url) {
 }
 
 /** 컷 하나를 그린다. (0, 0)은 발 기준점, 단위는 몸 도트 */
-export function drawDoll(ctx, { body, sheet, weapon, grip, fist, look }, cut) {
+export function drawDoll(ctx, { body, sheet, weapon, grip, hands, look }, cut) {
   const step = { dip: 'idle', arc: 'strike' }[cut] ?? cut;
   const { kind, glow, element } = look.weapon;
   const pose = snapPose(kind, step);
@@ -71,10 +71,15 @@ export function drawDoll(ctx, { body, sheet, weapon, grip, fist, look }, cut) {
     }
     ctx.globalAlpha = 1;
   }
-  const f = SWING.fistDots;
-  ctx.drawImage(fist, hx - f / 2, hy - f / 2, f, f);
+  if (pose.front) {
+    const [ox, oy] = handOrigin(sheet.name, pose.frame);
+    ctx.drawImage(hands[pose.frame], ox - anchor[0] * fw, oy - anchor[1] * fh);
+  }
   ctx.restore();
 }
+
+/** 6R 무기마다 다른 그림이 있으면 그것, 없으면 속성 그림 */
+const weaponArt = ({ art, key }) => (dropUrl(art) ? art : key);
 
 const specs = new Map(); // data-doll → { hero, id, look }
 
@@ -83,7 +88,8 @@ if (globalThis.customElements && !customElements.get('tiny-doll')) {
     async connectedCallback() {
       const { hero, id, look, moving, portrait } = specs.get(this.dataset.doll);
       const sheet = sheetInfo(hero ? 'abyssBase' : 'unitBase', id);
-      const [body, weapon, fist] = await Promise.all([image(sheet.url), image(dropUrl(look.weapon.key)), image(fistUrl(sheet.name))]);
+      const art = weaponArt(look.weapon);
+      const [body, weapon] = await Promise.all([image(sheet.url), image(dropUrl(art))]);
       if (!this.isConnected || !body || !weapon) return;
       const canvas = this.querySelector('canvas');
       const ctx = canvas.getContext('2d');
@@ -97,7 +103,7 @@ if (globalThis.customElements && !customElements.get('tiny-doll')) {
         return;
       }
       const V = DOLL_VIEW;
-      const parts = { body, sheet, weapon, fist, look, grip: weaponGrip(look.weapon.key) ?? HELD[look.weapon.kind].grip };
+      const parts = { body, sheet, weapon, hands: handCanvases(body, sheet), look, grip: weaponGrip(art) ?? HELD[look.weapon.kind].grip };
       const paint = (cut) => {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, canvas.width, canvas.height);
