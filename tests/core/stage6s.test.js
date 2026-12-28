@@ -115,10 +115,12 @@ describe('6S 아이템 그림', () => {
       const { data, info } = await sharp(readFileSync(new URL(url.split('?')[0], PUBLIC))).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
       expect([info.width, info.height], url).toEqual([48, 48]);
       const colors = new Set();
+      let soft = 0; // 반투명 도트 수. 도트마다 expect를 부르면 느린 CI에서 시간 제한을 넘는다
       for (let i = 0; i < data.length; i += 4) {
-        expect(data[i + 3] % 255, url).toBe(0);
+        if (data[i + 3] % 255) soft++;
         if (data[i + 3]) colors.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
       }
+      expect(soft, url).toBe(0);
       expect(colors.size, url).toBeLessThanOrEqual(80); // 24색 + 눌러 만든 외곽선 + 장식
     }));
   });
