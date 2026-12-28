@@ -55,7 +55,7 @@ export function defaultAbyss() {
 const int = (v, min = 0, max = Number.MAX_SAFE_INTEGER) => (Number.isFinite(v) ? Math.min(max, Math.max(min, Math.floor(v))) : min);
 const isRecord = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-const idList = (list) => [...new Set((Array.isArray(list) ? list : []).filter((id) => typeof id === 'string' && /^\w{1,40}$/.test(id)))];
+const idList = (list) => [...new Set((Array.isArray(list) ? list : []).filter((id) => typeof id === 'string' && /^[\w-]{1,40}$/.test(id)))];
 
 /** 6L 심연 영웅이 입은 방어구(forgeLogic.heroArmor)를 계산용으로 붙인다. 세이브에는 남지 않는다 */
 export const withArmor = (profile, armor) => ({ ...profile, armor });
@@ -311,6 +311,10 @@ export function heroStats(profile, buffs = null) {
   if (buffs) {
     base.vision += buffs.visionAdd || 0;
     base.mining *= buffs.miningMul || 1;
+    // 6M 치유의 샘 축복
+    base.moveSpeed *= buffs.moveSpeedMul || 1;
+    base.dropMul = buffs.dropMul || 1;
+    for (const key of ['lootMul', 'gemDropMul', 'veinDropMul']) base[key] *= base.dropMul;
   }
   return base;
 }

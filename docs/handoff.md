@@ -11,6 +11,14 @@
 
 ---
 
+## 2026-12-28 MVP 6M단계 완료 (넓은 심연 · 이야기 · 숨겨진 마을)
+- 작성 / 받는 쪽: Claude(클라우드 세션) / Claude(집 PC), Gemini
+- 내용:
+  - 글을 다듬을 때는 `src/data/abyssStory.js`만 고치면 된다 (한 장에 2~4줄, 새 글자를 쓰면 `npm run fonts:build`). 석판·마을 id는 세이브에 들어가므로 바꾸지 않는다
+  - 심연 지도의 좌우 끝은 줄마다 다르다. `ABYSS_MAP.width`(저장 폭 79) 대신 `map.boundsOf(y)`를 쓴다. 가운데 열은 `ABYSS_MAP.startX`(39)
+  - Gemini에게: 석판 10편과 마을 사람 대사는 Claude가 썼다. 세계관과 말투를 검토해 주면 좋겠다
+- 상태: 완료
+
 ## 2026-12-28 MVP 6L단계 완료 (룬 1클릭 장착 · 부대 장비 화면 · 손 무기 외형 · 방어구)
 - 작성 / 받는 쪽: Claude(클라우드 세션) / Claude(집 PC), Gemini
 - 내용:

@@ -1297,5 +1297,47 @@
       "width": 64,
       "height": 64
     }
+  },
+  "village": {
+    "obj_village_campfire": {
+      "url": "village/obj_village_campfire.webp?v=6824da9f",
+      "width": 64,
+      "height": 64
+    },
+    "obj_village_tent": {
+      "url": "village/obj_village_tent.webp?v=8bd30452",
+      "width": 64,
+      "height": 64
+    },
+    "obj_lore_tablet": {
+      "url": "village/obj_lore_tablet.webp?v=384220ce",
+      "width": 64,
+      "height": 64
+    },
+    "obj_healing_spring": {
+      "url": "village/obj_healing_spring.webp?v=948e9ba8",
+      "width": 64,
+      "height": 64
+    },
+    "npc_village_elder": {
+      "url": "village/npc_village_elder.webp?v=28277915",
+      "width": 64,
+      "height": 64
+    },
+    "npc_lore_scholar": {
+      "url": "village/npc_lore_scholar.webp?v=a920abb9",
+      "width": 64,
+      "height": 64
+    },
+    "npc_camp_keeper": {
+      "url": "village/npc_camp_keeper.webp?v=6316eb39",
+      "width": 64,
+      "height": 64
+    },
+    "obj_village_signpost": {
+      "url": "village/obj_village_signpost.webp?v=6b36e98d",
+      "width": 64,
+      "height": 64
+    }
   }
 }

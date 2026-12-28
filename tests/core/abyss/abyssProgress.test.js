@@ -7,8 +7,9 @@ import { AbyssState, depthScale } from '../../../src/core/abyss/AbyssState.js';
 import { AbyssMap, FOG, TILE_CODES as T } from '../../../src/core/abyss/AbyssMap.js';
 import { moveHero, returnToHub, castSkill, aimHero, choosePerkInRun } from '../../../src/core/abyss/abyssCommands.js';
 import { ABYSS_MONSTERS, ABYSS_BOSSES } from '../../../src/data/abyssMonsters.js';
-import { ABYSS_TILES, ABYSS_SCALING, ABYSS_LEVEL, ABYSS_STATS } from '../../../src/data/abyssBalance.js';
+import { ABYSS_MAP, ABYSS_TILES, ABYSS_SCALING, ABYSS_LEVEL, ABYSS_STATS } from '../../../src/data/abyssBalance.js';
 
+const CX = ABYSS_MAP.startX; // 지도 가운데 열
 const freshState = (profile = defaultAbyss(), extra = {}) => {
   const s = new AbyssState({ profile, seed: 42, ...extra });
   s.monsters = []; // 테스트는 직접 배치한다
@@ -67,9 +68,9 @@ describe('경험치와 레벨업', () => {
     s._hitMonster(slime, 99999, 4, y);
     expect(eventsOf(s, 'expGain')[0].amount).toBe(Math.round(ABYSS_MONSTERS.oreSlime.exp * depthScale(ABYSS_SCALING.monsterExpPerMeter, y)));
 
-    const boss = s._addMonster(ABYSS_BOSSES.caveLord, 14, 46, { boss: true, act: 1, gateY: 50, radius: 0.9, exp: ABYSS_BOSSES.caveLord.exp });
+    const boss = s._addMonster(ABYSS_BOSSES.caveLord, CX, 46, { boss: true, act: 1, gateY: 50, radius: 0.9, exp: ABYSS_BOSSES.caveLord.exp });
     boss.hp = 1; // 6J 몰아치기 저항: 보스는 한 방에 쓰러지지 않는다
-    s._hitMonster(boss, 99999, 14, 44);
+    s._hitMonster(boss, 99999, CX, 44);
     const events = s.drainEvents();
     expect(events.find((e) => e.type === 'expGain').amount).toBe(ABYSS_BOSSES.caveLord.exp);
     expect(events.some((e) => e.type === 'bossDown')).toBe(true);
@@ -98,11 +99,11 @@ describe('경험치와 레벨업', () => {
 describe('보스 처치와 체크포인트', () => {
   it('Act 1 보스를 잡으면 관문이 열리고 Act 2 체크포인트·희귀 룬·대장간 재료·정수', () => {
     const s = freshState();
-    expect(s.map.get(14, 50)).toBe(T.gate);
-    const boss = s._addMonster(ABYSS_BOSSES.caveLord, 14, 46, { boss: true, act: 1, gateY: 50, radius: 0.9 });
+    expect(s.map.get(CX, 50)).toBe(T.gate);
+    const boss = s._addMonster(ABYSS_BOSSES.caveLord, CX, 46, { boss: true, act: 1, gateY: 50, radius: 0.9 });
     boss.hp = 1; // 6J 몰아치기 저항: 보스는 한 방에 쓰러지지 않는다
-    s._hitMonster(boss, 99999, 14, 44);
-    expect(s.map.get(14, 50)).toBe(T.empty);
+    s._hitMonster(boss, 99999, CX, 44);
+    expect(s.map.get(CX, 50)).toBe(T.empty);
     expect(s.profile).toMatchObject({ bestAct: 1, checkpointAct: 2 });
     expect(canRebirth(s.profile)).toBe(false); // 6H: 이번 회차 Lv.20도 필요
     expect(canRebirth({ ...s.profile, level: 20 })).toBe(true);
@@ -114,7 +115,7 @@ describe('보스 처치와 체크포인트', () => {
   it('보스방에 들어가면 보스가 한 번만 나온다', () => {
     const s = freshState();
     s.hero.y = 44;
-    s.hero.x = 14;
+    s.hero.x = CX;
     s._checkArena();
     s._checkArena();
     expect(s.monsters.filter((m) => m.boss)).toHaveLength(1);
@@ -125,8 +126,8 @@ describe('보스 처치와 체크포인트', () => {
     const p = { ...defaultAbyss(), checkpointAct: 2 };
     const s = freshState(p, { startAct: 2 });
     expect(s.hero.y).toBe(52);
-    expect(s.map.get(14, 50)).toBe(T.empty);
-    expect(s.map.isSolid(14, 52)).toBe(false);
+    expect(s.map.get(CX, 50)).toBe(T.empty);
+    expect(s.map.isSolid(CX, 52)).toBe(false);
     // 열리지 않은 Act는 고를 수 없다
     expect(freshState(defaultAbyss(), { startAct: 3 }).startAct).toBe(1);
   });
@@ -258,37 +259,37 @@ describe('지도와 안개', () => {
     expect([...new AbyssMap(8).chunk(3).tiles]).not.toEqual([...a.chunk(3).tiles]);
   });
 
-  it('폭 29칸, 바깥은 벽, 50m마다 관문 줄과 그 위 보스방', () => {
+  it('폭은 Act마다 다르고(6M) 바깥은 벽, 50m마다 관문 줄과 그 위 보스방', () => {
     const m = new AbyssMap(1);
-    expect(m.width).toBe(29);
+    expect(m.width).toBe(ABYSS_MAP.width);
     expect(m.isSolid(-1, 5)).toBe(true);
-    expect(m.isSolid(29, 5)).toBe(true);
-    expect(m.get(10, 1)).toBe(T.empty);
+    expect(m.isSolid(m.boundsOf(5).right + 1, 5)).toBe(true);
+    expect(m.get(m.boundsOf(1).left, 1)).toBe(T.empty);
     for (const gate of [50, 100, 150, 200]) {
-      expect(m.get(0, gate)).toBe(T.gate);
-      expect(m.isBreakable(14, gate)).toBe(false);
-      expect(m.get(14, gate - 3)).toBe(T.arena);
+      expect(m.get(m.boundsOf(gate).left, gate)).toBe(T.gate);
+      expect(m.isBreakable(CX, gate)).toBe(false);
+      expect(m.get(CX, gate - 3)).toBe(T.arena);
     }
   });
 
   it('시야 3단계: 지금 보이는 칸 2, 지나온 칸 1, 못 본 칸 0', () => {
     const m = new AbyssMap(3);
-    m.updateVision(14, 5, 5.5);
-    expect(m.fogAt(14, 10)).toBe(FOG.VISIBLE);
-    expect(m.fogAt(14, 20)).toBe(FOG.UNSEEN);
-    m.updateVision(14, 20, 5.5);
-    expect(m.fogAt(14, 5)).toBe(FOG.EXPLORED);
-    expect(m.fogAt(14, 20)).toBe(FOG.VISIBLE);
-    expect(m.fogAt(14, 40)).toBe(FOG.UNSEEN);
+    m.updateVision(CX, 5, 5.5);
+    expect(m.fogAt(CX, 10)).toBe(FOG.VISIBLE);
+    expect(m.fogAt(CX, 20)).toBe(FOG.UNSEEN);
+    m.updateVision(CX, 20, 5.5);
+    expect(m.fogAt(CX, 5)).toBe(FOG.EXPLORED);
+    expect(m.fogAt(CX, 20)).toBe(FOG.VISIBLE);
+    expect(m.fogAt(CX, 40)).toBe(FOG.UNSEEN);
   });
 
   it('영웅이 움직이면 안개가 따라 갱신되고 깊이 기록이 오른다', () => {
     const s = freshState();
-    for (let y = 1; y <= 12; y++) for (let x = 13; x <= 15; x++) s.map.set(x, y, T.empty);
+    for (let y = 1; y <= 12; y++) for (let x = CX - 1; x <= CX + 1; x++) s.map.set(x, y, T.empty);
     s.applyCommand(moveHero(0, 1));
     for (let i = 0; i < 40; i++) s.tick();
     expect(s.hero.y).toBeGreaterThan(8);
-    expect(s.map.fogAt(14, 1)).toBe(FOG.EXPLORED);
+    expect(s.map.fogAt(CX, 1)).toBe(FOG.EXPLORED);
     expect(s.profile.bestDepth).toBe(s.depth);
   });
 });
@@ -296,10 +297,10 @@ describe('지도와 안개', () => {
 describe('기본 공격과 스킬', () => {
   it('벽을 밀고 있으면 그 타일을 캔다', () => {
     const s = freshState();
-    s.map.set(14, 2, T.rock);
+    s.map.set(CX, 2, T.rock);
     s.applyCommand(moveHero(0, 1));
     for (let i = 0; i < 30; i++) s.tick();
-    expect(s.map.get(14, 2)).toBe(T.empty);
+    expect(s.map.get(CX, 2)).toBe(T.empty);
     expect(s.profile.classProgress.blocks).toBeGreaterThan(0);
   });
 

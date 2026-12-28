@@ -1,6 +1,7 @@
-import { TILE, MOTION, COLORS, ABYSS_VIEW, BOSS_VIEW, RARITY_VIEW, SPRITE_VIEW, toWorld } from './theme.js';
+import { TILE, MOTION, COLORS, ABYSS_VIEW, BOSS_VIEW, RARITY_VIEW, SPRITE_VIEW, VILLAGE_VIEW, toWorld } from './theme.js';
 import { sheetPose, tileKey } from './assetLoader.js';
 import { quality } from './quality.js';
+import { TALK_ART } from './DialogueBox.js';
 import { HeldGear } from './HeldGear.js';
 import { abyssWeaponLook, armorLook } from './weaponSpriteMapper.js';
 import { drawHazard, drawLaser, drawRingBlast, drawWarning } from './bossShapes.js';
@@ -9,6 +10,8 @@ import { CRACK_STAGES } from './textures.js';
 import { TILE_CODES as T, FOG, isGateRow } from '../core/abyss/AbyssMap.js';
 import { actInfo, actOfDepth } from '../core/abyss/abyssProfile.js';
 
+/** 6M 마을·석판 오브젝트 → 그림 이름 */
+const VILLAGE_ART = { ...TALK_ART, campfire: 'obj_village_campfire', tent: 'obj_village_tent' };
 const FLASH_MS = 110;
 const SWING_MS = 170;
 const LUNGE_PX = 5;
@@ -29,7 +32,8 @@ export function weaponArtLook(art) {
 
 /**
  * 심연 지도와 그 위의 영웅·몬스터·탄을 그린다. 상태는 읽기만 한다 (MVP 5A)
- * - 타일: 화면에 보이는 줄만 이미지 묶음으로 돌려 쓴다. 지도 version이 바뀌거나 화면 줄이 바뀔 때 다시 칠한다
+ * - 타일: 화면에 보이는 칸(줄과 열, 6M)만 이미지 묶음으로 돌려 쓴다. 지도 version이 바뀌거나 보이는 범위가 바뀔 때 다시 칠한다
+ * - 화면 밖 몬스터·상자·마을 그림은 숨기고 계산하지 않는다
  * - 안개: 0 미탐사 검정, 1 탐사함 반투명, 2 시야 안 투명 (Graphics, fogVersion이 바뀔 때만)
  */
 export class AbyssWorldView {
@@ -38,6 +42,8 @@ export class AbyssWorldView {
     this.state = state;
     this.drawnMap = null;
     this.rows = 0;
+    this.cols = 0;
+    this.leftCol = null;
     this.tiles = [];
     this.cracks = [];
     this.veins = []; // 화면에 보이는 광맥 칸 (반짝임)
@@ -54,6 +60,7 @@ export class AbyssWorldView {
     this.hazardGfx = scene.add.graphics().setDepth(1.5);
     this.auraGfx = scene.add.graphics().setDepth(1.4); // 6G 2페이즈 보스 발밑 기운
     this.objects = new Map(); // 오브젝트 객체 → 그림
+    this.bubbleGfx = scene.add.graphics().setDepth(7.7); // 6M 말풍선
 
     this.bounces = new Map(); // 6C 망치·지진 충격으로 들썩이는 암반 "x,y" → { x, y, leftMs, px }
 
@@ -335,9 +342,10 @@ export class AbyssWorldView {
     for (const [key, b] of this.bounces) {
       b.leftMs -= deltaMs;
       const r = b.y - this.topRow;
-      if (r >= 0 && r < this.rows) {
+      const c = b.x - this.leftCol;
+      if (r >= 0 && r < this.rows && c >= 0 && c < this.cols) {
         const lift = b.leftMs > 0 && b.leftMs < BOUNCE_MS ? Math.sin((b.leftMs / BOUNCE_MS) * Math.PI) * b.px : 0;
-        const i = r * this.map.width + b.x;
+        const i = r * this.cols + c;
         this.tiles[i].setY(toWorld(b.y) - lift);
         this.cracks[i].setY(toWorld(b.y) - lift);
       }
@@ -378,26 +386,31 @@ export class AbyssWorldView {
   update(time, deltaMs) {
     const cam = this.scene.cameras.main;
     const view = cam.worldView;
+    this.view = view;
     const rows = Math.ceil(view.height / TILE) + 3;
+    const cols = Math.ceil(view.width / TILE) + 3;
+    const left = Math.floor(view.x / TILE) - 1;
     const top = Math.max(0, Math.floor(view.y / TILE) - 1);
     let grown = false;
-    if (rows > this.rows) {
-      this._grow(rows);
+    if (rows > this.rows || cols > this.cols) {
+      this._grow(Math.max(rows, this.rows), Math.max(cols, this.cols));
       grown = true;
     }
-    if (grown || top !== this.topRow || this.map.version !== this.drawnVersion || this.hpDirty || this.map !== this.drawnMap) {
+    if (grown || top !== this.topRow || left !== this.leftCol || this.map.version !== this.drawnVersion || this.hpDirty || this.map !== this.drawnMap) {
       if (this.map !== this.drawnMap) {
         this.drawnFog = -1;
         this.bounces.clear();
       }
       this.drawnMap = this.map;
       this.topRow = top;
+      this.leftCol = left;
       this.drawnVersion = this.map.version;
       this.hpDirty = false;
       this._drawTiles();
       this.drawnFog = -1;
     }
     if (this.map.fogVersion !== this.drawnFog) {
+      if (this.drawnFog !== -1) this._drawTiles(); // 새로 보이게 된 칸의 그림을 켠다
       this.drawnFog = this.map.fogVersion;
       this._drawFog();
     }
@@ -423,8 +436,13 @@ export class AbyssWorldView {
   _drawObjects(time, deltaMs) {
     const seen = new Set();
     const P = ABYSS_VIEW.portals;
+    this.bubbleGfx.clear();
     for (const o of this.state.activeObjects) {
       seen.add(o);
+      if (VILLAGE_ART[o.kind]) {
+        this._drawVillageObject(o, time);
+        continue;
+      }
       let item = this.objects.get(o);
       if (!item) {
         const key = o.kind === 'chest' ? `abyss-chest-${o.tier}` : o.kind === 'merchant' ? 'abyss-merchant' : 'abyss-portal';
@@ -439,7 +457,7 @@ export class AbyssWorldView {
         this.objects.set(o, item);
       }
       const { sprite, glow } = item;
-      const fog = this.map.fogAt(o.x, o.y);
+      const fog = this._onScreen(o.x, o.y) ? this.map.fogAt(o.x, o.y) : FOG.UNSEEN;
       sprite.setVisible(fog !== FOG.UNSEEN);
       if (glow) glow.setVisible(fog !== FOG.UNSEEN && !o.opened);
       if (fog === FOG.UNSEEN) continue;
@@ -470,6 +488,78 @@ export class AbyssWorldView {
     }
   }
 
+  /** 6M 석판·이정표와 마을의 모닥불·천막·샘·사람들. 가까이 가면 말풍선이 뜬다 */
+  _drawVillageObject(o, time) {
+    const V = VILLAGE_VIEW;
+    let item = this.objects.get(o);
+    if (!item) {
+      const key = VILLAGE_ART[o.kind];
+      const has = this.scene.textures.exists(key);
+      const npc = ['elder', 'scholar', 'keeper'].includes(o.kind);
+      const sprite = this.scene.add.image(toWorld(o.x), toWorld(o.y) + TILE * 0.5, has ? key : 'abyss-merchant').setOrigin(0.5, 1).setDepth(npc ? 4 : 2.8);
+      const size = (V.size[o.kind] * TILE) / sprite.height;
+      const shine = { tablet: V.tabletGlow, spring: V.springGlow }[o.kind];
+      const glow = shine ? this.scene.add.image(toWorld(o.x), toWorld(o.y) - TILE * 0.3, 'orb').setDepth(2.7).setBlendMode('ADD').setTint(shine) : null;
+      if (o.kind === 'signpost') sprite.setFlipX(o.side < 0);
+      const light = o.kind === 'campfire' ? this._makeFirelight(o) : null;
+      item = { sprite, glow, light, npc, size, phase: (o.x * 3 + o.y) % 7 };
+      this.objects.set(o, item);
+    }
+    const { sprite, glow, light, npc, size, phase } = item;
+    const seen = this._onScreen(o.x, o.y, 9) && this.map.fogAt(o.x, o.y) !== FOG.UNSEEN;
+    sprite.setVisible(seen);
+    glow?.setVisible(seen);
+    light?.setVisible(seen);
+    if (!seen) return;
+    const hero = this.state.hero;
+    const flicker = o.kind === 'campfire' ? Math.sin(time / 90 + phase) * 0.03 + Math.sin(time / 47) * 0.02 : 0;
+    const breathe = npc ? Math.sin(time / SPRITE_VIEW.breatheMs + phase) * SPRITE_VIEW.breathe : flicker;
+    sprite.setScale(size * (1 - breathe * 0.5), size * (1 + breathe));
+    if (npc) sprite.setFlipX(hero.x < o.x - 0.2);
+    const spent = (o.kind === 'tablet' && o.logId) || (o.kind === 'spring' && o.blessed);
+    glow?.setScale(4 + (quality.glow ? Math.sin(time / 420 + phase) * 0.5 : 0)).setAlpha(spent ? 0.1 : 0.34);
+    if (light) this._swayFirelight(light, time);
+    if (!this.state._usable(o)) return;
+    const near = Math.hypot(hero.x - o.x, hero.y - o.y);
+    if (near <= V.bubble.near && !spent) this._bubble(toWorld(o.x), toWorld(o.y) + TILE * 0.5 - V.size[o.kind] * TILE - 8, time);
+  }
+
+  /** 은은하게 일렁이는 모닥불 빛. 겹쳐 그리지 않게 한 장으로 구워 둔 그림을 쓴다 */
+  _makeFirelight(o) {
+    const L = VILLAGE_VIEW.light;
+    if (!this.scene.textures.exists('fire-light')) {
+      const canvas = this.scene.textures.createCanvas('fire-light', L.texture, L.texture);
+      const ctx = canvas.getContext();
+      const c = L.texture / 2;
+      ctx.fillStyle = `rgba(255, 255, 255, ${L.alpha})`;
+      for (let i = 1; i <= L.layers; i++) {
+        ctx.beginPath();
+        ctx.arc(c, c, (c * i) / L.layers, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      canvas.refresh();
+    }
+    return this.scene.add.image(toWorld(o.x), toWorld(o.y), 'fire-light').setDepth(5.6).setBlendMode('ADD').setTint(L.color);
+  }
+
+  _swayFirelight(light, time) {
+    const L = VILLAGE_VIEW.light;
+    const sway = quality.glow ? 1 + (Math.sin(time / 210) * 0.6 + Math.sin(time / 83) * 0.4) * L.flicker : 1;
+    light.setScale((L.radius * TILE * 2 * sway) / L.texture);
+  }
+
+  /** 점 세 개가 차례로 켜지는 도트 말풍선 */
+  _bubble(x, y, time) {
+    const { fill, line, w, h } = VILLAGE_VIEW.bubble;
+    const g = this.bubbleGfx;
+    const top = Math.round(y - h + Math.sin(time / 260) * 1.5);
+    const left = Math.round(x - w / 2);
+    g.fillStyle(line, 1).fillRect(left - 2, top, w + 4, h).fillRect(left, top - 2, w, h + 4).fillRect(x - 3, top + h + 2, 6, 3);
+    g.fillStyle(fill, 1).fillRect(left, top, w, h).fillRect(x - 1, top + h, 3, 3);
+    const lit = Math.floor(time / 260) % 4;
+    for (let i = 0; i < 3; i++) g.fillStyle(line, i < lit ? 1 : 0.3).fillRect(left + 4 + i * 7, top + h / 2 - 2, 4, 4);
+  }
+
   /** 6D 정식 그림 오브젝트: 상자는 열면 프레임 1, 상인은 가끔 손을 흔들고, 포탈은 0↔1로 소용돌이가 돈다 */
   _poseObject(o, { sprite, pose, phase }, time, pop) {
     const x = toWorld(o.x);
@@ -496,15 +586,20 @@ export class AbyssWorldView {
     for (const z of this.state.hazards) drawHazard(g, z, time);
   }
 
-  _grow(rows) {
-    const W = this.map.width;
-    for (let r = this.rows; r < rows; r++) {
-      for (let x = 0; x < W; x++) {
-        this.tiles.push(this.scene.add.image(toWorld(x), 0, 'abyss-wall').setDepth(1));
-        this.cracks.push(this.scene.add.image(toWorld(x), 0, 'crack-1').setDepth(1.1).setVisible(false));
-      }
+  /** 화면이 커지면 타일 그림을 더 만든다 (자리는 _drawTiles가 정한다) */
+  _grow(rows, cols) {
+    while (this.tiles.length < rows * cols) {
+      this.tiles.push(this.scene.add.image(0, 0, 'abyss-wall').setDepth(1));
+      this.cracks.push(this.scene.add.image(0, 0, 'crack-1').setDepth(1.1).setVisible(false));
     }
     this.rows = rows;
+    this.cols = cols;
+  }
+
+  /** 화면 안(가장자리 pad칸까지)에 있는지. 밖이면 그리지 않는다 */
+  _onScreen(x, y, pad = 2) {
+    const v = this.view;
+    return x >= v.x / TILE - pad && x <= v.right / TILE + pad && y >= v.y / TILE - pad && y <= v.bottom / TILE + pad;
   }
 
   /** 바닥 타일은 한 장을 2×2칸에 나눠 깐다: 도트 크기가 캐릭터와 맞고 같은 무늬가 덜 반복된다 */
@@ -525,7 +620,7 @@ export class AbyssWorldView {
     const key = look && tileKey(this.scene, look.key);
     if (!key) return false;
     img.setTexture(key, look.floor ? this._floorFrame(key, x, y) : undefined).setScale(TILE / img.width);
-    img.setTint(look.floor ? (look.boss ? V.bossFloorTint : V.floorTint[look.floor]) : look.rock ? V.rockTint[biome] : 0xffffff);
+    img.setTint(look.floor ? (look.boss ? V.bossFloorTint : this.map.villageAt(x, y) ? VILLAGE_VIEW.floorTint : V.floorTint[look.floor]) : look.rock ? V.rockTint[biome] : 0xffffff);
     return true;
   }
 
@@ -546,19 +641,25 @@ export class AbyssWorldView {
   }
 
   _drawTiles() {
-    const W = this.map.width;
     this.veins.length = 0;
     for (let r = 0; r < this.rows; r++) {
       const y = this.topRow + r;
       const biome = actInfo(actOfDepth(y)).biome;
-      for (let x = 0; x < W; x++) {
-        const i = r * W + x;
+      for (let c = 0; c < this.cols; c++) {
+        const x = this.leftCol + c;
+        const i = r * this.cols + c;
         const img = this.tiles[i];
         const crack = this.cracks[i];
+        // 아직 못 본 칸은 안개에 가려 어차피 검다: 그림을 끄고 넘어간다
+        if (this.map.fogAt(x, y) === FOG.UNSEEN) {
+          img.setVisible(false);
+          crack.setVisible(false);
+          continue;
+        }
         const code = this.map.get(x, y);
         const v = (x * 7 + y * 13) % ABYSS_TILE_VARIANTS;
-        img.setY(toWorld(y));
-        crack.setY(toWorld(y));
+        img.setVisible(true).setPosition(toWorld(x), toWorld(y));
+        crack.setPosition(toWorld(x), toWorld(y));
         const tiled = this._dressTile(img, code, x, y, biome);
         if (!tiled) img.setTexture(tileTexture(code, biome, v)).setScale(1).clearTint();
         if (code === T.goldVein || code === T.crystalVein) this.veins.push({ x, y, crystal: code === T.crystalVein });
@@ -575,19 +676,15 @@ export class AbyssWorldView {
   _drawFog() {
     const g = this.fog;
     g.clear();
-    const W = this.map.width;
     for (let r = 0; r < this.rows; r++) {
       const y = this.topRow + r;
-      for (let x = 0; x < W; x++) {
+      for (let x = this.leftCol; x < this.leftCol + this.cols; x++) {
         const f = this.map.fogAt(x, y);
         if (f === FOG.VISIBLE) continue;
         g.fillStyle(0x000000, f === FOG.UNSEEN ? 1 : ABYSS_VIEW.fogExplored);
         g.fillRect(x * TILE, y * TILE, TILE, TILE);
       }
     }
-    // 지도 밖 좌우는 늘 검정
-    const top = this.topRow * TILE;
-    g.fillStyle(0x000000, 1).fillRect(-TILE * 20, top, TILE * 20, this.rows * TILE).fillRect(W * TILE, top, TILE * 20, this.rows * TILE);
   }
 
   _drawHero(time, deltaMs, alpha) {
@@ -653,7 +750,7 @@ export class AbyssWorldView {
       }
       const x = toWorld(m.prevX + (m.x - m.prevX) * alpha);
       const y = toWorld(m.prevY + (m.y - m.prevY) * alpha);
-      const visible = this.map.fogAt(Math.round(m.x), Math.round(m.y)) === FOG.VISIBLE;
+      const visible = this._onScreen(m.x, m.y, 3) && this.map.fogAt(Math.round(m.x), Math.round(m.y)) === FOG.VISIBLE;
       item.sprite.setVisible(visible);
       if (!visible) continue;
       if (item.flashLeft > 0 && (item.flashLeft -= deltaMs) <= 0) item.sprite.clearTint();

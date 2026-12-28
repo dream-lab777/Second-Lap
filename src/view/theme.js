@@ -379,6 +379,7 @@ export const ABYSS_VIEW = {
   // 원거리 탄 색 (일반 몬스터 색이 없을 때): 히든 보스·반사 수정
   shots: { voidDevourer: 0xb57bff, crystalMirror: 0x8fe8ff, mirrorCrystal: 0xe8ffff, venom: 0x9be04a, crystalQueen: 0x8fe8ff, abyssalSmith: 0xff7a3d },
   // 지도 창 아이콘 색
+  minimapVillage: { iconPx: 17, text: '#ffcf8a', shadow: '#0b0a0e' }, // 6M 석판·이정표·마을 아이콘 크기(캔버스 px)
   minimapObjects: { chest: '#ffd23f', chestOpened: '#6b6254', merchant: '#7fe3b0', portal: '#d28cff', portalUsed: '#4a3a5a' },
   // 5C 동행 펫: 몬스터 도트를 작게 쓰고 아군 오라(청록)를 깐다. downAlpha: 골렘이 쓰러져 부활을 기다릴 때
   pets: { scale: 0.85, aura: 0x5fffd0, auraAlpha: 0.32, auraScale: 1.25, downAlpha: 0.35, shotScale: 1.3, bar: 0x5fffd0 },
@@ -391,7 +392,7 @@ export const ABYSS_VIEW = {
   stickDeadzone: 0.1,
   actionDedupMs: 180, // 6B: 같은 동작이 다른 입력 경로(키보드·버튼 접근성 click)로 이 시간 안에 또 오면 무시
   board: { dragPx: 6, shakeMs: 420 }, // 6소켓 보드: 이만큼 끌면 드래그, 거부 흔들기 길이
-  pulse: { ring: 0xb9a6ff, marks: { chest: 0xffd23f, vein: 0x5fe8ff, merchant: 0x7fe3b0, portal: 0xd28cff, exit: 0xffd23f, retreat: 0x5fb8ff } },
+  pulse: { ring: 0xb9a6ff, marks: { tablet: 0x7fe8ff, signpost: 0xffb347, chest: 0xffd23f, vein: 0x5fe8ff, merchant: 0x7fe3b0, portal: 0xd28cff, exit: 0xffd23f, retreat: 0x5fb8ff } },
   captureBanner: 0x5fffd0,
 };
 
@@ -470,4 +471,50 @@ export const GEAR_GLOW = {
 export const AMBIENT = {
   fps: 30, embers: 46, sparkles: 18, lobbyMul: 0.4,
   emberColors: ['#ffb347', '#ff7a3d', '#ffd75e'], sparkleColors: ['#8ff5ff', '#c79bff', '#ffffff'],
+};
+
+/**
+ * 6M 숨겨진 마을과 석판. size: 그림 높이(칸), floorTint: 안전 구역 바닥에 입히는 따뜻한 색
+ * light: 모닥불 빛 (반지름 칸, 겹 수와 겹마다 투명도, 일렁임, 구워 둘 그림 크기 px), bubble: 가까이 가면 뜨는 말풍선
+ */
+export const VILLAGE_VIEW = {
+  size: { campfire: 1.7, tent: 2.7, tablet: 1.7, spring: 2.1, elder: 1.55, scholar: 1.55, keeper: 1.55, signpost: 1.7 },
+  floorTint: 0xe8b98a,
+  light: { color: 0xff9a3d, radius: 8.5, layers: 6, alpha: 0.05, flicker: 0.07, texture: 256 },
+  tabletGlow: 0x5fe8ff, springGlow: 0x7fd8ff,
+  bubble: { near: 2.6, fill: 0xfff3d6, line: 0x3a2a1c, w: 26, h: 16 },
+  bannerMs: 3400,
+};
+
+/** 6M 프롤로그 3컷의 배치. x는 왼쪽에서 %, y는 바닥에서 %, w는 크기(px). tile·art·sheet 가운데 하나로 그림을 고른다 */
+export const PROLOGUE_VIEW = {
+  core: {
+    ground: 'tile_abyss_floor_act3',
+    items: [
+      { cls: 'glow', x: 50, y: 14, w: 190 },
+      { art: 'drop_lava_core', cls: 'core', x: 50, y: 20, w: 128 },
+      { cls: 'crack', x: 50, y: 20, w: 128 },
+      { tile: 'tile_abyss_hard_rock', x: 8, y: 8, w: 48 }, { tile: 'tile_abyss_rock', x: 17, y: 8, w: 48 },
+      { tile: 'tile_abyss_rock', x: 84, y: 8, w: 48 }, { tile: 'tile_abyss_hard_rock', x: 93, y: 8, w: 48 },
+      { tile: 'tile_abyss_hard_rock', x: 8, y: 40, w: 48 }, { tile: 'tile_abyss_hard_rock', x: 93, y: 40, w: 48 },
+    ],
+  },
+  shards: {
+    ground: 'tile_exp_rock_floor',
+    items: [
+      ...[[36, 10], [47, 10], [58, 10], [69, 10], [42, 36], [53, 36], [64, 36], [53, 62]].map(([x, y], i) => ({
+        tile: ['tile_exp_rock_outer', 'tile_exp_rock_inner', 'tile_exp_rock_core', 'tile_exp_rock_relic'][(i * 3) % 4], cls: 'rise', x, y, w: 50,
+      })),
+      { sheet: ['unit', 'pickaxe'], x: 16, y: 10, w: 72 }, { sheet: ['unit', 'hammer'], cls: 'flip', x: 88, y: 10, w: 72 },
+    ],
+  },
+  descent: {
+    ground: 'tile_abyss_floor_act1',
+    items: [
+      { tile: 'tile_abyss_gate_open', x: 74, y: 12, w: 96 },
+      { cls: 'lamp', x: 40, y: 0, w: 170 },
+      { art: 'obj_village_signpost', x: 52, y: 10, w: 84 }, { sheet: ['abyssClass', 'novice'], cls: 'step', x: 28, y: 10, w: 92 },
+      { tile: 'tile_abyss_hard_rock', x: 6, y: 8, w: 48 }, { tile: 'tile_abyss_rock', x: 6, y: 42, w: 48 }, { tile: 'tile_abyss_hard_rock', x: 94, y: 8, w: 48 }, { tile: 'tile_abyss_rock', x: 94, y: 42, w: 48 },
+    ],
+  },
 };

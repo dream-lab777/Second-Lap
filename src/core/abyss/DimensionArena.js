@@ -1,13 +1,13 @@
 // 차원 포탈 너머의 폐쇄 석실 (MVP 5B). AbyssMap과 같은 조회 함수를 갖춰 AbyssState가 그대로 쓴다.
-// 폭은 본 지도와 같게(view의 타일 묶음을 그대로 쓰도록) 두고, 가운데 size×size만 바닥이고 나머지는 벽이다.
+// 가운데 size×size만 바닥이고 나머지는 벽이다.
 // 부술 수 있는 타일이 없고 안개도 없다 (모두 시야 안)
-import { ABYSS_MAP, ABYSS_PORTAL } from '../../data/abyssBalance.js';
+import { ABYSS_PORTAL } from '../../data/abyssBalance.js';
 import { TILE_CODES as T, FOG, tileDef } from './AbyssMap.js';
 
 export class DimensionArena {
   constructor() {
-    const { size, top } = ABYSS_PORTAL.arena;
-    this.width = ABYSS_MAP.width;
+    const { size, top, width } = ABYSS_PORTAL.arena;
+    this.width = width;
     this.rows = top + size + 2;
     this.left = Math.floor((this.width - size) / 2);
     this.right = this.left + size - 1;
@@ -27,6 +27,15 @@ export class DimensionArena {
 
   inside(x, y) {
     return x >= 0 && x < this.width && y >= 0 && y < this.rows;
+  }
+
+  /** 카메라가 보여 줄 좌우 끝 (AbyssMap과 같은 모양) */
+  boundsOf() {
+    return { left: 0, right: this.width - 1 };
+  }
+
+  villageAt() {
+    return null;
   }
 
   get(x, y) {

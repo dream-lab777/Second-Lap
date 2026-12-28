@@ -156,6 +156,14 @@ export const ICONS = [
       ['armor_obsidian_plate', 'armor_abyss_robe', 'armor_golem_fortress', 'armor_guardian_plate'],
     ],
   },
+  // 6M: 숨겨진 마을 오브젝트 5종과 마을 사람 3종
+  {
+    file: 'sheet_abyss_village', group: 'village', size: 64, keepCorner: true, rim: 1,
+    rows: [
+      ['obj_village_campfire', 'obj_village_tent', 'obj_lore_tablet', 'obj_healing_spring'],
+      ['npc_village_elder', 'npc_lore_scholar', 'npc_camp_keeper', 'obj_village_signpost'],
+    ],
+  },
 ];
 
 const SEE = 24; // 이보다 옅은 픽셀은 빈 칸으로 본다 (알파)
@@ -454,8 +462,8 @@ const round = (v) => +v.toFixed(4);
 async function main() {
   const { default: sharp } = await import('sharp');
   const old = await readFile(path.join(OUT, 'manifest.json'), 'utf8').then(JSON.parse, () => ({}));
-  const manifest = { version: 1, ui: { ...old.ui }, icons: { ...old.icons }, sprites: { ...old.sprites }, tiles: { ...old.tiles }, drops: { ...old.drops }, weapons: { ...old.weapons }, armors: { ...old.armors } };
-  for (const dir of ['ui', 'sprites', 'icons', 'tiles', 'drops', 'weapons', 'armors']) await mkdir(path.join(OUT, dir), { recursive: true });
+  const manifest = { version: 1, ui: { ...old.ui }, icons: { ...old.icons }, sprites: { ...old.sprites }, tiles: { ...old.tiles }, drops: { ...old.drops }, weapons: { ...old.weapons }, armors: { ...old.armors }, village: { ...old.village } };
+  for (const dir of ['ui', 'sprites', 'icons', 'tiles', 'drops', 'weapons', 'armors', 'village']) await mkdir(path.join(OUT, dir), { recursive: true });
   const missing = [];
   let total = 0;
   const save = async (rel, buf) => {
@@ -562,7 +570,7 @@ async function main() {
   }
 
   await writeFile(path.join(OUT, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
-  console.log(`합계 ${(total / 1024).toFixed(0)} KB · UI ${Object.keys(manifest.ui).length}종, 아이콘 ${Object.keys(manifest.icons).length}종, 스프라이트 ${Object.keys(manifest.sprites).length}종, 타일 ${Object.keys(manifest.tiles).length}종, 드롭 ${Object.keys(manifest.drops).length}종, 무기 ${Object.keys(manifest.weapons).length}종, 방어구 ${Object.keys(manifest.armors).length}종`);
+  console.log(`합계 ${(total / 1024).toFixed(0)} KB · UI ${Object.keys(manifest.ui).length}종, 아이콘 ${Object.keys(manifest.icons).length}종, 스프라이트 ${Object.keys(manifest.sprites).length}종, 타일 ${Object.keys(manifest.tiles).length}종, 드롭 ${Object.keys(manifest.drops).length}종, 무기 ${Object.keys(manifest.weapons).length}종, 방어구 ${Object.keys(manifest.armors).length}종, 마을 ${Object.keys(manifest.village).length}종`);
   if (missing.length) console.log(`원본이 없어 건너뜀 (게임은 예전 결과나 코드 도트를 쓴다): ${missing.join(', ')}`);
 }
 

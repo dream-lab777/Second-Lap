@@ -12,6 +12,8 @@ export const AbyssCommandType = {
   CHOOSE_PERK: 'CHOOSE_PERK',
   // 6A: 자동 영창 멈춤 (지도·Tab 창이 열려 있는 동안)
   HOLD_AUTO_CAST: 'HOLD_AUTO_CAST',
+  // 6M: 프롤로그를 봤다, 치유의 샘 축복 고르기
+  SEE_PROLOGUE: 'SEE_PROLOGUE', CHOOSE_BLESSING: 'CHOOSE_BLESSING',
 };
 
 /** 이동 방향 (WASD·방향키·가상 조이스틱). 길이가 1보다 크면 1로 줄인다 */
@@ -62,3 +64,10 @@ export const mergeGemInRun = (gemId, tier) => ({ type: AbyssCommandType.MERGE_GE
 
 /** 6A 자동 영창 멈춤/재개. 지도·Tab 창을 열면 true, 닫으면 false */
 export const holdAutoCast = (held) => ({ type: AbyssCommandType.HOLD_AUTO_CAST, held });
+
+// ── 6M 이야기와 숨겨진 마을 (말 걸기·석판 읽기·샘은 interact) ──
+
+/** 프롤로그를 끝까지 봤거나 건너뛰었다. 다시 나오지 않는다 */
+export const seePrologue = () => ({ type: AbyssCommandType.SEE_PROLOGUE });
+/** 가까운 치유의 샘에서 축복 하나를 고른다 (SPRING_BLESSINGS의 id) */
+export const chooseBlessing = (id) => ({ type: AbyssCommandType.CHOOSE_BLESSING, id });

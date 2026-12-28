@@ -7,6 +7,8 @@ import { subBossIds } from '../core/monsterTraits.js';
 import { gemBand } from '../core/crossDrops.js';
 import { RUNES, FORGE_RUNEWORDS } from '../data/runes.js';
 import { ABYSS_GEMS, SKILL_RUNEWORDS } from '../data/abyssSkills.js';
+import { LORE_IDS, LORE_LOGS, VILLAGE_STORY } from '../data/abyssStory.js';
+import { ABYSS_VILLAGES, VILLAGE_IDS } from '../data/abyssVillages.js';
 import { WEAPON_RECIPES, CHARM_RECIPES, ENHANCE } from '../data/forge.js';
 import { GEAR_RARITIES, DROP_BANDS, RAID_BANDS, BOSS_BYPRODUCTS } from '../data/gearDrops.js';
 import { GROWTH, RUNE_GROWTH, RUNEWORD_TIER_POWER } from '../data/growth.js';
@@ -26,7 +28,7 @@ import { THEME_VIEW, UI_VIEW, GRAPHICS, AMBIENT, cssColor } from './theme.js';
 import { ELEMENTS, ELEMENT_IDS } from '../data/elements.js';
 import { materialIcon, lootName } from './LootView.js';
 import { formatDamage } from './numberFormat.js';
-import { uiCss, spriteIcon, iconHtml } from './assetLoader.js';
+import { uiCss, spriteIcon, iconHtml, pictureHtml } from './assetLoader.js';
 import { AmbientFx } from './AmbientFx.js';
 import { ABYSS_CLASSES, CLASS_REQUIREMENT_NAMES } from '../data/abyssClasses.js';
 import { ABYSS_UPGRADES, REBIRTH_LEVEL_CAP } from '../data/abyssBalance.js';
@@ -428,7 +430,8 @@ export class LobbyView {
     const total = all.length;
     const f0 = this.codexFilter;
     const chips = (group, entries) => `<div class="chips" role="group">${entries.map(([id, label, color]) => `<button type="button" data-action="codex-filter" data-group="${group}" data-id="${id}" class="${f0[group] === id ? 'on' : ''}" aria-pressed="${f0[group] === id}" ${color ? `style="--chip:${color}"` : ''}>${label}</button>`).join('')}</div>`;
-    const tabs = segments('codex-view', [['gear', '획득 도감'], ['runeword', '히든 룬워드'], ['monster', '몬스터']], this.codexView);
+    const tabs = segments('codex-view', [['gear', '획득 도감'], ['runeword', '히든 룬워드'], ['monster', '몬스터'], ['journal', '탐사 일지']], this.codexView);
+    if (this.codexView === 'journal') return `${tabs}${this._codexJournal()}`;
     if (this.codexView === 'monster') return `${tabs}${this._codexMonsters()}`;
     if (this.codexView === 'runeword') return `${tabs}${this._codexRunewords()}`;
     const cell = (recipe) => {
@@ -473,6 +476,25 @@ export class LobbyView {
       key: 'codex-rw', cls: 'full', body: `<p class="muted small">조합을 직접 맞추면 바로 발동하고 여기에 기록됩니다. 효과는 조합에 쓴 것 중 가장 낮은 등급을 따릅니다 (T1 ×${RUNEWORD_TIER_POWER[0]} ~ T5 ×${RUNEWORD_TIER_POWER.at(-1)})</p>
         <h3>무기 소켓 룬워드 ${got(weapon, forge.runewords)}/${weapon.length} <small>한 무기에 룬을 함께 박기</small></h3><ul class="codex rw">${weapon.map((r) => row(r, forge.runewords[r.id], r.runes.map(lootName).join(' + '), modsText(r.mods))).join('')}</ul>
         <h3>심연 스킬 룬워드 ${got(skill, abyss.runewords)}/${skill.length} <small>한 링크에 액티브 1 + 보조 룬</small></h3><ul class="codex rw">${skill.map((r) => row(r, abyss.runewords[r.id], [r.active, ...r.supports].map((id) => ABYSS_GEMS[id].name).join(' + '), r.desc)).join('')}</ul>`,
+    });
+  }
+
+  /** 6M 탐사 일지: 읽은 고대 석판 10편과 찾은 숨겨진 마을 3곳 */
+  _codexJournal() {
+    const { storyLogs, discoveredVillages } = this.model.abyss;
+    const thumb = (name, on) => `<span class="thumb">${pictureHtml(name, on ? '★' : '?')}</span>`;
+    const logs = LORE_IDS.map((id, i) => {
+      const got = storyLogs.includes(id);
+      return `<li class="${got ? 'found' : 'unknown'}">${thumb('obj_lore_tablet', got)}<div><b>${i + 1}. ${got ? LORE_LOGS[id].title : '???'}</b>${got ? LORE_LOGS[id].lines.map((l) => `<small>${l}</small>`).join('') : '<small class="muted">심연 어딘가의 석판에 새겨져 있다</small>'}</div></li>`;
+    });
+    const towns = Object.values(ABYSS_VILLAGES).map((v) => {
+      const got = discoveredVillages.includes(v.id);
+      return `<li class="${got ? 'found' : 'unknown'}">${thumb('obj_village_campfire', got)}<div><b>${got ? v.name : '???'}</b><small${got ? '' : ' class="muted"'}>${got ? VILLAGE_STORY[v.id].note : '어느 층의 벽 끝까지 파고들면 불빛이 보인다고 한다'}</small></div></li>`;
+    });
+    const count = (list, ids) => ids.filter((id) => list.includes(id)).length;
+    return pane({
+      key: 'codex-journal', cls: 'full', body: `<h3>숨겨진 마을 ${count(discoveredVillages, VILLAGE_IDS)}/${VILLAGE_IDS.length}</h3><ul class="codex journal">${towns.join('')}</ul>
+        <h3>고대 석판 ${count(storyLogs, LORE_IDS)}/${LORE_IDS.length}</h3><ul class="codex journal">${logs.join('')}</ul>`,
     });
   }
 

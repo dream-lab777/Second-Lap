@@ -255,6 +255,16 @@ const RECIPES = {
     s.tone(t + 0.3, { freq: semi(24), ms: 450, type: 'triangle', gain: 0.12 });
     s.tone(t + 0.36, { freq: semi(28), ms: 380, type: 'sine', gain: 0.07 });
   } },
+  // 6M 숨겨진 마을 발견: 멀리서 울리는 작은 종
+  village: { ms: 2200, make: (s, t) => {
+    s.notes(t, [semi(7), semi(12), semi(16), semi(19)], { stepMs: 190, ms: 1100, type: 'sine', gain: 0.09 });
+    s.tone(t + 0.76, { freq: semi(24), ms: 1300, type: 'triangle', gain: 0.05 });
+  } },
+  // 6M 치유의 샘: 물방울이 차례로 떨어진다
+  spring: { ms: 900, make: (s, t) => {
+    for (const [i, n] of [12, 16, 19, 24].entries()) s.tone(t + i * 0.11, { freq: semi(n), slide: semi(n + 5), ms: 240, type: 'sine', gain: 0.09 });
+    s.hiss(t, { ms: 700, filter: 'bandpass', freq: 1800, slide: 3600, q: 3, gain: 0.08 });
+  } },
   // 5C 초음파 박쥐 펄스: 높은 핑이 퍼진다
   pulse: { ms: 500, make: (s, t) => {
     s.tone(t, { freq: 2600, slide: 1800, ms: 120, type: 'sine', gain: 0.05 });

@@ -1,7 +1,8 @@
-// 심연 지도: 폭 고정, 아래로 청크 단위 무한 생성. 같은 시드면 같은 지형이 나온다.
+// 심연 지도: Act마다 정해진 폭, 아래로 청크 단위 무한 생성. 같은 시드면 같은 지형이 나온다.
 // 좌표는 칸 단위이며 y는 깊이(행 = 1m). 지형과 안개는 저장하지 않는다
 import { createRng, pickWeighted } from '../rng.js';
 import { ABYSS_MAP, ABYSS_TILES, ABYSS_SCALING, ABYSS_CHESTS, ABYSS_MERCHANT, ABYSS_PORTAL } from '../../data/abyssBalance.js';
+import { ABYSS_VILLAGES, ABYSS_FLOOR_ROWS, VILLAGE_LAYOUT, LORE_TABLETS } from '../../data/abyssVillages.js';
 
 const T = Object.fromEntries(Object.entries(ABYSS_TILES).map(([name, def]) => [name, def.code]));
 const BY_CODE = Object.fromEntries(Object.entries(ABYSS_TILES).map(([name, def]) => [def.code, { ...def, name }]));
@@ -18,6 +19,34 @@ export const arenaOf = (y) => {
   const gate = Math.ceil((y + 1) / ABYSS_MAP.bossEvery) * ABYSS_MAP.bossEvery;
   return y >= gate - ABYSS_MAP.arenaRows && y < gate ? gate : null;
 };
+
+/** y행에서 파 들어갈 수 있는 좌우 끝 칸 (6M). 마을 층은 마을이 있는 쪽 벽이 더 멀다 */
+export function boundsOfRow(y) {
+  const W = ABYSS_MAP.actWidths;
+  const half = (W[Math.min(W.length - 1, Math.floor(Math.max(0, y) / ABYSS_MAP.bossEvery))] - 1) / 2;
+  const out = { left: ABYSS_MAP.startX - half, right: ABYSS_MAP.startX + half };
+  for (const v of VILLAGES) {
+    if (y <= v.top || y > v.top + VILLAGE_LAYOUT.rows) continue;
+    if (v.side > 0) out.right += VILLAGE_LAYOUT.extraWidth;
+    else out.left -= VILLAGE_LAYOUT.extraWidth;
+  }
+  return out;
+}
+
+/** 숨겨진 마을의 자리: top 층 첫 줄, x·y 한가운데 */
+const VILLAGES = Object.values(ABYSS_VILLAGES).map((v) => ({ ...v, top: v.floor * ABYSS_FLOOR_ROWS }));
+for (const v of VILLAGES) {
+  v.y = v.top + VILLAGE_LAYOUT.row;
+  const { left, right } = boundsOfRow(v.y);
+  v.x = v.side > 0 ? right - VILLAGE_LAYOUT.inset : left + VILLAGE_LAYOUT.inset;
+}
+export const VILLAGE_SPOTS = Object.fromEntries(VILLAGES.map((v) => [v.id, v]));
+
+/** (x, y)가 마을 안전 구역 안이면 그 마을. gap이면 그만큼 넓혀 본다 */
+export function villageAt(x, y, gap = 0) {
+  const L = VILLAGE_LAYOUT;
+  return VILLAGES.find((v) => ((x - v.x) / (L.rx + 0.5 + gap)) ** 2 + ((y - v.y) / (L.ry + 0.5 + gap)) ** 2 <= 1) ?? null;
+}
 
 const nameOf = (code) => BY_CODE[code].name;
 
@@ -49,6 +78,15 @@ export class AbyssMap {
 
   inside(x, y) {
     return x >= 0 && x < this.width && y >= 0;
+  }
+
+  /** y행의 좌우 끝 칸 (카메라·몬스터 이동 범위) */
+  boundsOf(y) {
+    return boundsOfRow(y);
+  }
+
+  villageAt(x, y) {
+    return villageAt(x, y);
   }
 
   chunk(index) {
@@ -191,20 +229,25 @@ export class AbyssMap {
     const tiles = new Uint8Array(W * R);
     const top = index * R;
     const idx = (x, y) => (y - top) * W + x;
-    const inChunk = (x, y) => x >= 0 && x < W && y >= top && y < top + R;
+    const bounds = Array.from({ length: R }, (_, r) => boundsOfRow(top + r));
+    const inChunk = (x, y) => y >= top && y < top + R && x >= bounds[y - top].left && x <= bounds[y - top].right;
+    // 굴과 광맥은 Act 폭 안에서 시작하고, 수는 넓어진 만큼 늘린다
+    const { left: L0, right: R0 } = bounds[R - 1];
+    const span = R0 - L0 + 1;
+    const wider = span / ABYSS_MAP.baseWidth;
 
     // 1) 깊이에 따라 암석과 단단한 암석
     const hr = ABYSS_MAP.hardRatio;
     for (let y = top; y < top + R; y++) {
       const hard = Math.min(hr.max, hr.base + hr.perMeter * y);
-      for (let x = 0; x < W; x++) tiles[idx(x, y)] = rng() < hard ? T.hard : T.rock;
+      for (let x = 0; x < W; x++) tiles[idx(x, y)] = !inChunk(x, y) ? T.wall : rng() < hard ? T.hard : T.rock;
     }
 
     // 2) 지렁이 굴: 몬스터가 다니고 시야가 트이는 빈 길
     const wm = ABYSS_MAP.worms;
-    const worms = wm.min + Math.floor(rng() * (wm.max - wm.min + 1));
+    const worms = Math.round((wm.min + Math.floor(rng() * (wm.max - wm.min + 1))) * wider);
     for (let w = 0; w < worms; w++) {
-      let x = 2 + rng() * (W - 4);
+      let x = L0 + 2 + rng() * (span - 4);
       let y = top + rng() * R;
       let angle = rng() * Math.PI * 2;
       const len = wm.length[0] + Math.floor(rng() * (wm.length[1] - wm.length[0]));
@@ -216,7 +259,7 @@ export class AbyssMap {
           if (inChunk(cx + dx, cy + dy)) tiles[idx(cx + dx, cy + dy)] = T.empty;
         }
         angle += (rng() - 0.5) * 0.9;
-        x = Math.min(W - 2, Math.max(1, x + Math.cos(angle)));
+        x = Math.min(R0 - 1, Math.max(L0 + 1, x + Math.cos(angle)));
         y += Math.sin(angle) * 0.7;
         if (y < top || y >= top + R) angle = -angle;
         y = Math.min(top + R - 1, Math.max(top, y));
@@ -225,41 +268,41 @@ export class AbyssMap {
 
     // 3) 특수 광맥 덩어리 (금맥, 깊으면 수정맥)
     const vm = ABYSS_MAP.veins;
-    const veins = vm.perChunk[0] + Math.floor(rng() * (vm.perChunk[1] - vm.perChunk[0] + 1));
+    const veins = Math.round((vm.perChunk[0] + Math.floor(rng() * (vm.perChunk[1] - vm.perChunk[0] + 1))) * wider);
     for (let v = 0; v < veins; v++) {
-      let x = Math.floor(rng() * W);
+      let x = L0 + Math.floor(rng() * span);
       let y = top + Math.floor(rng() * R);
       const code = y >= vm.crystalFromDepth && rng() < 0.5 ? T.crystalVein : T.goldVein;
       const size = vm.size[0] + Math.floor(rng() * (vm.size[1] - vm.size[0] + 1));
       for (let s = 0; s < size; s++) {
         if (inChunk(x, y)) tiles[idx(x, y)] = code;
         const [dx, dy] = [[1, 0], [-1, 0], [0, 1], [0, -1]][pickWeighted([1, 1, 1, 1], rng)];
-        x = Math.min(W - 1, Math.max(0, x + dx));
+        x = Math.min(R0, Math.max(L0, x + dx));
         y += dy;
       }
     }
 
     // 4) 출발 지점과 보스방
     for (let y = top; y < top + R; y++) {
-      if (y < ABYSS_MAP.surfaceRows) for (let x = 0; x < W; x++) tiles[idx(x, y)] = T.empty;
+      const { left, right } = bounds[y - top];
+      if (y < ABYSS_MAP.surfaceRows) for (let x = left; x <= right; x++) tiles[idx(x, y)] = T.empty;
       const gate = arenaOf(y);
       if (gate !== null) {
-        const m = ABYSS_MAP.arenaMargin;
         const topRow = gate - ABYSS_MAP.arenaRows;
         for (let x = 0; x < W; x++) {
-          const edge = x < m || x >= W - m;
+          const edge = Math.abs(x - ABYSS_MAP.startX) > ABYSS_MAP.arenaHalf;
           // 방 윗줄 가운데 3칸은 입구로 비워 둔다
-          const door = y === topRow && Math.abs(x - Math.floor(W / 2)) <= 1;
+          const door = y === topRow && Math.abs(x - ABYSS_MAP.startX) <= 1;
           if (edge) tiles[idx(x, y)] = T.wall;
           else if (y === topRow && !door) tiles[idx(x, y)] = T.wall;
           else tiles[idx(x, y)] = T.arena;
         }
       }
-      if (isGateRow(y)) for (let x = 0; x < W; x++) tiles[idx(x, y)] = this.openGates.has(y) ? T.empty : T.gate;
+      if (isGateRow(y)) for (let x = left; x <= right; x++) tiles[idx(x, y)] = this.openGates.has(y) ? T.empty : T.gate;
     }
 
     // 5) 5B 보물 상자·떠돌이 상인·차원 포탈. 지형과 다른 난수를 써서 5A 지형은 그대로다
-    const objects = this._placeObjects(index, tiles, top, idx, inChunk);
+    const objects = this._placeObjects(index, tiles, top, idx, inChunk, wider);
 
     const hp = new Float32Array(W * R);
     for (let i = 0; i < tiles.length; i++) hp[i] = this.maxHpOf(tiles[i], top + Math.floor(i / W));
@@ -273,7 +316,23 @@ export class AbyssMap {
     return y >= ABYSS_MAP.surfaceRows + 2 && arenaOf(y) === null && !isGateRow(y) && arenaOf(y + 1) === null && arenaOf(y - 1) === null;
   }
 
-  _placeObjects(index, tiles, top, idx, inChunk) {
+  /** 6M 마을 층: 안전 구역 동굴을 파고 모닥불·천막·샘·사람들과 이정표를 놓는다. 마을까지 길은 내지 않는다 */
+  _placeVillage(v, inChunk, tiles, idx, carve) {
+    const L = VILLAGE_LAYOUT;
+    for (let y = v.y - L.ry; y <= v.y + L.ry; y++) {
+      for (let x = v.x - L.rx; x <= v.x + L.rx; x++) if (inChunk(x, y) && villageAt(x, y) === v) tiles[idx(x, y)] = T.empty;
+    }
+    const at = (kind, x, y, extra) => ({ id: `${kind}-${v.id}${extra?.n ?? ''}`, kind, village: v.id, x, y, side: v.side });
+    const objects = Object.entries(L.spots).map(([kind, [dx, dy]]) => at(kind, v.x + dx * v.side, v.y + dy));
+    L.signposts.forEach((s, n) => {
+      const x = ABYSS_MAP.startX + s.x * v.side;
+      carve(x, v.top + s.row);
+      objects.push(at('signpost', x, v.top + s.row, { n }));
+    });
+    return objects;
+  }
+
+  _placeObjects(index, tiles, top, idx, inChunk, wider) {
     const W = this.width;
     const R = this.chunkRows;
     const rng = createRng((this.seed ^ Math.imul(index + 13, 0xc2b2ae35)) >>> 0);
@@ -287,10 +346,11 @@ export class AbyssMap {
         }
       }
     };
+    for (const v of VILLAGES) if (v.top >= top && v.top < top + R) objects.push(...this._placeVillage(v, inChunk, tiles, idx, carve));
     const free = [];
     for (let y = top; y < top + R; y++) {
       if (!this._objectRow(y)) continue;
-      for (let x = 1; x < W - 1; x++) if (tiles[idx(x, y)] === T.empty) free.push({ x, y });
+      for (let x = 1; x < W - 1; x++) if (tiles[idx(x, y)] === T.empty && !villageAt(x, y, 1)) free.push({ x, y });
     }
     // 보물 상자: 굴 끝(벽 3면 이상)이나 광맥 옆을 먼저 고른다
     const C = ABYSS_CHESTS;
@@ -300,7 +360,7 @@ export class AbyssMap {
       const vein = around.some(([dx, dy]) => inChunk(x + dx, y + dy) && BY_CODE[tiles[idx(x + dx, y + dy)]].vein);
       return walls >= 3 || vein;
     });
-    for (let k = 0; k < C.perChunk; k++) {
+    for (let k = 0; k < Math.round(C.perChunk * wider); k++) {
       if (rng() >= C.chance * this.opts.chestRateMul) continue;
       const list = nook.length ? nook : free;
       if (!list.length) break;
@@ -328,16 +388,26 @@ export class AbyssMap {
         objects.push({ id: `portal-${index}`, kind: 'portal', x: spot.x, y: spot.y, depth: spot.y });
       }
     }
+    // 6M 고대 룬 석판: 작은 방 안에 선다. 어떤 기록인지는 읽을 때 정한다 (못 읽은 것부터)
+    const S = LORE_TABLETS;
+    if (top + R > S.fromDepth && rng() < S.chance) {
+      const spot = this._roomSpot(rng, top, Math.max(top, S.fromDepth), taken);
+      if (spot) {
+        carve(spot.x, spot.y);
+        objects.push({ id: `tablet-${index}`, kind: 'tablet', x: spot.x, y: spot.y });
+      }
+    }
     return objects;
   }
 
   /** 3×3 방을 팔 가운데 칸 (보스방·관문과 겹치지 않게) */
   _roomSpot(rng, top, from, taken) {
+    const { left, right } = boundsOfRow(top + this.chunkRows - 1);
     for (let tries = 0; tries < 12; tries++) {
-      const x = 2 + Math.floor(rng() * (this.width - 4));
+      const x = left + 2 + Math.floor(rng() * (right - left - 3));
       const y = from + 1 + Math.floor(rng() * Math.max(1, top + this.chunkRows - 2 - from - 1));
       if (y < top + 1 || y > top + this.chunkRows - 2) continue;
-      if (![y - 1, y, y + 1].every((r) => this._objectRow(r)) || taken(x, y)) continue;
+      if (![y - 1, y, y + 1].every((r) => this._objectRow(r)) || taken(x, y) || villageAt(x, y, 2)) continue;
       return { x, y };
     }
     return null;

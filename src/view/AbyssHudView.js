@@ -1,4 +1,4 @@
-import { ABYSS_VIEW, cssColor } from './theme.js';
+import { ABYSS_VIEW, VILLAGE_VIEW, cssColor } from './theme.js';
 import { lootName } from './LootView.js';
 import { ABYSS_GEMS } from '../data/abyssSkills.js';
 import { ABYSS_KEY_LABELS as KEY } from '../data/abyssControls.js';
@@ -14,7 +14,14 @@ import { SkillBoardUI } from './SkillBoardUI.js';
 import { socketInRun, unsocketInRun, swapSocketsInRun, mergeGemInRun } from '../core/abyss/abyssCommands.js';
 import { petIcons } from './petArt.js';
 import { elementIcon } from './elementBadge.js';
-import { iconHtml, spriteIcon } from './assetLoader.js';
+import { dropUrl, iconHtml, spriteIcon } from './assetLoader.js';
+import { DialogueBox, TALK_ART } from './DialogueBox.js';
+import { modsText } from './forgeHtml.js';
+import { itemMods } from '../core/forgeLogic.js';
+import { GEAR_RARITIES } from '../data/gearDrops.js';
+import { ABYSS_VILLAGES, SPRING_BLESSINGS } from '../data/abyssVillages.js';
+import { VILLAGE_STORY } from '../data/abyssStory.js';
+import { VILLAGE_SPOTS } from '../core/abyss/AbyssMap.js';
 import { ABYSS_CONSUMABLES } from '../data/abyssEquipment.js';
 import { equipmentName } from '../core/abyss/abyssEquipment.js';
 import { PointerOwner, ActionGate, acceptsClick } from '../core/inputGate.js';
@@ -23,7 +30,9 @@ const TOAST_MS = 2600;
 const ACTION_KEYS = ['q', 'e', 'dash', 'interact']; // 누르는 순간 발동하는 행동 버튼
 const STICK_RADIUS = 46; // 가상 조이스틱이 움직이는 반경(px)
 // [F] 안내 버튼 글자 (가까운 오브젝트 종류별)
-const INTERACT_LABEL = { chest: '상자 열기', merchant: '상인과 거래', portal: '포탈 진입', retreat: '후퇴 포탈', exit: '복귀 포탈' };
+const INTERACT_LABEL = { chest: '상자 열기', merchant: '상인과 거래', portal: '포탈 진입', retreat: '후퇴 포탈', exit: '복귀 포탈',
+  tablet: '석판 읽기', signpost: '이정표 읽기', elder: '장로와 대화', scholar: '학자와 대화', keeper: '보급품 거래', spring: '샘물 마시기' };
+const MAP_ART = { ...TALK_ART, village: 'obj_village_campfire' }; // 6M 지도 아이콘
 
 /**
  * 심연 탐사 HUD (HTML, MVP 5A). 상태를 읽어 그리고 입력은 콜백으로만 보낸다
@@ -56,6 +65,19 @@ export class AbyssHudView {
     this.modal = null;
     this.touch = window.matchMedia('(pointer: coarse)').matches;
     this.root.classList.toggle('touch', this.touch);
+    this.talk = new DialogueBox(this.q('[data-modal="talk"]'), {
+      onChoose: (id) => {
+        this.closeModal();
+        this.cb.onBlessing(id);
+      },
+      onClose: () => this.closeModal(),
+      onPage: () => this.cb.onSfx?.('click'),
+    });
+    this.mapIcons = Object.fromEntries(Object.entries(MAP_ART).filter(([, name]) => dropUrl(name)).map(([kind, name]) => {
+      const img = new Image();
+      img.src = dropUrl(name);
+      return [kind, img];
+    }));
     this.root.onclick = (e) => this._click(e);
     // 6B 멀티터치: 조이스틱·[공격]은 각자 손가락 하나(pointerId)를 독점하고, Q·E·대시·[F]는 누르는 순간 발동
     this.stickPointer = new PointerOwner();
@@ -72,10 +94,17 @@ export class AbyssHudView {
       this.root.classList.add('touch');
     };
     window.addEventListener('touchstart', this.onFirstTouch, { passive: true });
+    // 누름이 시작된 때. 창을 연 바로 그 손가락의 click이 새 창의 단추까지 누르지 않게 견준다
+    this.pressAt = 0;
+    this.modalAt = -1;
+    this.onPress = () => { this.pressAt = performance.now(); };
+    window.addEventListener('pointerdown', this.onPress, { capture: true, passive: true });
   }
 
   destroy() {
+    clearTimeout(this.placeTimer);
     window.removeEventListener('touchstart', this.onFirstTouch);
+    window.removeEventListener('pointerdown', this.onPress, { capture: true });
     this.root.hidden = true;
     this.root.innerHTML = '';
     this.root.onclick = null;
@@ -101,6 +130,7 @@ export class AbyssHudView {
   _click(e) {
     const el = e.target.closest('[data-ab], [data-action]');
     if (!el || el.disabled) return;
+    if (e.detail > 0 && this.pressAt <= this.modalAt && el.closest('.ab-modal')) return; // 창이 열리기 전에 시작한 누름
     if (el.dataset.action === 'run-perk') {
       this.cb.onPerk(Number(el.dataset.level), el.dataset.id);
       this._renderPanel();
@@ -122,6 +152,11 @@ export class AbyssHudView {
       return undefined;
     }
     switch (el.dataset.ab) {
+      case 'talk-next':
+        el.blur(); // 뒤이어 누르는 Space가 버튼까지 누르지 않게
+        return this.talk.next();
+      case 'bless':
+        return this.talk.choose(el.dataset.id);
       case 'panel':
         return this.toggleModal('panel');
       case 'map':
@@ -281,6 +316,7 @@ export class AbyssHudView {
     if (this.modal === name) return this.closeModal();
     this.closeModal();
     this.modal = name;
+    this.modalAt = performance.now();
     this.q(`[data-modal="${name}"]`).hidden = false;
     if (name === 'panel') this._renderPanel();
     if (name === 'map') this._renderMap();
@@ -295,6 +331,32 @@ export class AbyssHudView {
     this.modal = null;
     this.cb.onPause?.(false);
     if (was === 'shop') this.cb.onCloseShop?.();
+    if (was === 'talk') this.talk.finish();
+  }
+
+  /** 6M 대화창. 다른 창이 열려 있으면 닫고 연다 (결과 창 위에는 열지 않는다) */
+  openTalk(talk) {
+    if (this.modal === 'result') return;
+    this.closeModal();
+    this.toggleModal('talk');
+    this.talk.open(talk);
+  }
+
+  /** 대화창이 열려 있으면 다음 장으로 넘기고 true (F·Space·Enter) */
+  talkNext() {
+    if (this.modal !== 'talk') return false;
+    this.talk.next();
+    return true;
+  }
+
+  /** 숨겨진 마을 이름 배너 */
+  placeBanner(name) {
+    const box = this.q('.ab-place');
+    box.innerHTML = '<p><b></b><small>안전 구역 · 몬스터가 들어오지 못합니다</small></p>';
+    box.querySelector('b').textContent = `— 숨겨진 마을: ${name} —`;
+    box.firstChild.style.setProperty('--ms', `${VILLAGE_VIEW.bannerMs}ms`);
+    clearTimeout(this.placeTimer);
+    this.placeTimer = setTimeout(() => box.replaceChildren(), VILLAGE_VIEW.bannerMs);
   }
 
   /** 떠돌이 상인 창 (core가 shopOpen을 보냈을 때) */
@@ -315,6 +377,10 @@ export class AbyssHudView {
     const stock = state?.shopStock;
     if (!stock) return;
     const avail = state.availableEssence;
+    const shop = state.objects.find((o) => o.id === state.shop.id);
+    const camp = shop.kind === 'keeper';
+    this.q('.ab-shop h2').textContent = camp ? `${ABYSS_VILLAGES[shop.village].name} · 캠프 상인` : '떠돌이 상인';
+    this.q('.ab-shop-say').textContent = `"${camp ? VILLAGE_STORY[shop.village].keeper : '깊은 곳에서 건진 물건이라네. 정수만 있으면 뭐든 팔지.'}"`;
     const rows = stock.map((e, i) => {
       let name;
       let desc;
@@ -327,6 +393,13 @@ export class AbyssHudView {
         const g = ABYSS_GEMS[e.id];
         name = `<b class="gem ${gemKindClass(e.id)}">${g.rare ? '희귀 룬 ' : '젬 '}${g.name}${e.tier > 1 ? ` T${e.tier}` : ''}</b>`;
         desc = `${g.kind === 'active' ? `${g.desc} · ` : ''}${formatGemEffect(e.id, 1, e.tier)}`;
+      } else if (e.kind === 'gear') {
+        name = `<b class="tier-${e.rarity}">[${GEAR_RARITIES[e.rarity].name}] ${lootName(e.recipe)}</b>`;
+        desc = `방어구 · ${modsText(itemMods({ recipe: e.recipe, rarity: e.rarity, level: 0, sockets: [] }))}`;
+        cls = `tier-${e.rarity}`;
+      } else if (e.kind === 'material') {
+        name = `<b>${lootName(e.id)} ×${e.count}</b>`;
+        desc = '원정 강화 재료';
       } else {
         const c = ABYSS_CONSUMABLES[e.id];
         name = `<b>${c.name}</b>`;
@@ -336,7 +409,7 @@ export class AbyssHudView {
         <button type="button" class="primary" data-action="shop-buy" data-index="${i}" ${e.sold || e.price > avail ? 'disabled' : ''}>${e.sold ? '판매 완료' : `◆${e.price}`}</button></li>`;
     }).join('');
     this.q('.ab-shop-body').innerHTML = `<p>쓸 수 있는 정수 <b class="gold">◆${avail}</b> <span class="muted small">(이번 판 ${Math.max(0, state.loot.essence)} 먼저 + 보유 ${Math.max(0, state.profile.essence)})</span></p>
-      <ul class="shop-list">${rows}</ul><p class="muted small">산 장비·젬은 바로 거점 가방으로 들어가 쓰러져도 잃지 않습니다. 낸 정수는 돌아오지 않습니다</p>`;
+      <ul class="shop-list">${rows}</ul><p class="muted small">산 물건은 바로 거점으로 보내져 쓰러져도 잃지 않습니다. 낸 정수는 돌아오지 않습니다</p>`;
   }
 
   _renderPanel() {
@@ -384,17 +457,22 @@ export class AbyssHudView {
     for (let g = ABYSS_MAP.bossEvery; !map.isDimension && g < rows; g += ABYSS_MAP.bossEvery) {
       ctx.strokeStyle = map.openGates.has(g) ? '#7fe3b0' : '#ff5a5a';
       ctx.lineWidth = 1;
-      ctx.strokeRect(ABYSS_MAP.arenaMargin * px + 0.5, (g - ABYSS_MAP.arenaRows) * px + 0.5, (map.width - ABYSS_MAP.arenaMargin * 2) * px - 1, ABYSS_MAP.arenaRows * px);
+      ctx.strokeRect((ABYSS_MAP.startX - ABYSS_MAP.arenaHalf) * px + 0.5, (g - ABYSS_MAP.arenaRows) * px + 0.5, (ABYSS_MAP.arenaHalf * 2 + 1) * px - 1, ABYSS_MAP.arenaRows * px);
       ctx.fillStyle = ctx.strokeStyle;
-      ctx.fillText(`${g}m`, 2, g * px - 2);
+      ctx.fillText(`${g}m`, map.boundsOf(g - 1).left * px + 2, g * px - 2);
     }
     // 상자·상인·포탈 아이콘 (탐사한 칸에 있는 것만)
     const O = ABYSS_VIEW.minimapObjects;
     for (const o of state.activeObjects) {
+      if (['campfire', 'tent', 'spring', 'elder', 'scholar', 'keeper'].includes(o.kind)) continue; // 마을은 아이콘 하나로
       if (map.fogAt(o.x, o.y) === FOG.UNSEEN || (o.kind === 'exit' && !o.active)) continue;
       const cx = (o.x + 0.5) * px;
       const cy = (o.y + 0.5) * px;
-      if (o.kind === 'chest') {
+      if (o.kind === 'tablet' || o.kind === 'signpost') {
+        ctx.globalAlpha = o.logId ? 0.55 : 1;
+        this._mapIcon(ctx, o.kind, cx, cy);
+        ctx.globalAlpha = 1;
+      } else if (o.kind === 'chest') {
         ctx.fillStyle = o.opened ? O.chestOpened : O.chest;
         ctx.fillRect(cx - px * 0.8, cy - px * 0.6, px * 1.6, px * 1.2);
         if (!o.opened) {
@@ -417,6 +495,20 @@ export class AbyssHudView {
         ctx.lineWidth = 1;
       }
     }
+    // 6M 찾은 숨겨진 마을 (예전 탐사에서 찾은 곳도 보인다)
+    if (!map.isDimension) {
+      ctx.textAlign = 'center';
+      for (const id of state.profile.discoveredVillages) {
+        const v = VILLAGE_SPOTS[id];
+        if (!v || v.y > rows) continue;
+        this._mapIcon(ctx, 'village', (v.x + 0.5) * px, (v.y + 0.5) * px, 1.5);
+        ctx.fillStyle = ABYSS_VIEW.minimapVillage.shadow;
+        ctx.fillText(v.name, (v.x + 0.5) * px + 1, (v.y - 3) * px + 1);
+        ctx.fillStyle = ABYSS_VIEW.minimapVillage.text;
+        ctx.fillText(v.name, (v.x + 0.5) * px, (v.y - 3) * px);
+      }
+      ctx.textAlign = 'left';
+    }
     ctx.fillStyle = V.hero;
     ctx.beginPath();
     ctx.arc((state.hero.x + 0.5) * px, (state.hero.y + 0.5) * px, px * 1.1, 0, Math.PI * 2);
@@ -424,10 +516,21 @@ export class AbyssHudView {
     const box = this.q('.ab-map-scroll');
     requestAnimationFrame(() => {
       box.scrollTop = (state.hero.y + 0.5) * px * 2 - box.clientHeight / 2;
+      box.scrollLeft = (state.hero.x + 0.5) * px * 2 - box.clientWidth / 2;
     });
     this.q('.ab-map-info').textContent = map.isDimension
       ? `차원 석실 (${state.depth}m 포탈) · 위쪽 파란 포탈로 후퇴 · M 또는 Esc로 닫기`
-      : `지금 ${state.depth}m · 이번 최고 ${state.profile.bestDepth}m · ■상자 ▲상인 ○포탈 · 끌어서 이동, M 또는 Esc로 닫기`;
+      : `지금 ${floorName(state)} ${state.depth}m · 최고 ${state.profile.bestDepth}m · ■상자 ▲상인 ○포탈 · 석판·이정표·마을은 그림 · 끌어서 이동, M 또는 Esc로 닫기`;
+  }
+
+  _mapIcon(ctx, kind, cx, cy, mul = 1) {
+    const img = this.mapIcons[kind];
+    const s = ABYSS_VIEW.minimapVillage.iconPx * mul;
+    if (img?.complete && img.naturalWidth) ctx.drawImage(img, cx - s / 2, cy - s / 2, s, s);
+    else {
+      ctx.fillStyle = ABYSS_VIEW.minimapVillage.text;
+      ctx.fillRect(cx - 4, cy - 4, 8, 8);
+    }
   }
 
   /** 판이 끝났을 때 결과 창 */
@@ -496,7 +599,12 @@ export class AbyssHudView {
     this._set('.ab-face', 'title', `Lv ${p.level} ${state.classDef.name}`);
     this._set('.ab-level', 'textContent', `Lv${p.level}`);
     this._set('.ab-depth b', 'textContent', `${state.depth}m`);
-    this._set('.ab-depth', 'title', state.dimension ? '차원 석실' : `Act ${state.act} ${act.name}`);
+    this._set('.ab-depth small', 'textContent', state.floor ? `${state.floor}층` : '');
+    this._set('.ab-depth', 'title', `${state.dimension ? '차원 석실' : `Act ${state.act} ${act.name}`} · 지도 열기 (M)`);
+    // 6M 샘의 축복
+    const bless = SPRING_BLESSINGS[state.blessing];
+    this._set('.ab-bless', 'hidden', !bless);
+    if (bless) this._set('.ab-bless', 'textContent', bless.desc);
     this._showPets(p);
     // 6H: 고를 회차 특성이 있으면 정비 버튼에 배지만 단다 (전투를 멈추지 않는다)
     const perks = pendingPerks(p).length;
@@ -595,6 +703,7 @@ export class AbyssHudView {
   }
 }
 
+const floorName = (state) => (state.floor ? `${state.floor}층` : '입구');
 const countBy = (list) => list.reduce((acc, id) => ({ ...acc, [id]: (acc[id] || 0) + 1 }), {});
 
 const TEMPLATE = `
@@ -603,7 +712,8 @@ const TEMPLATE = `
     <div class="ab-vitals">
       <div class="ab-bar hp"><u></u><i></i><s></s><span></span></div>
       <div class="ab-bar exp"><i></i></div>
-      <div class="ab-line"><ul class="ab-pets" aria-label="동행 펫"></ul><p class="ab-depth"><span data-hud-icon="hud_map">깊이</span><b></b></p></div>
+      <div class="ab-line"><ul class="ab-pets" aria-label="동행 펫"></ul><button type="button" class="ab-depth" data-ab="map" aria-label="지도 열기"><span data-hud-icon="hud_map">깊이</span><small></small><b></b></button></div>
+      <p class="ab-bless" hidden></p>
     </div>
   </div>
   <nav class="ab-top" aria-label="메뉴">
@@ -615,6 +725,7 @@ const TEMPLATE = `
   </nav>
   <div class="ab-mid">
     <div class="ab-boss" hidden><span class="face"></span><div><span class="ab-boss-name"><b></b><em hidden>2페이즈</em></span><div class="ab-bar boss"><i></i><s style="left:${ABYSS_BOSS_RULES.phase2At * 100}%"></s></div></div></div>
+    <div class="ab-place" role="status"></div>
     <div class="ab-rare" role="status"></div>
     <div class="ab-toasts" role="status" aria-live="polite"></div>
   </div>
@@ -638,9 +749,10 @@ const TEMPLATE = `
     <div class="foot"><button type="button" data-ab="close">닫기</button></div>
   </section>
   <section class="ab-modal ab-shop" data-modal="shop" role="dialog" aria-label="떠돌이 상인" hidden>
-    <h2>떠돌이 상인</h2><p class="muted small">"깊은 곳에서 건진 물건이라네. 정수만 있으면 뭐든 팔지."</p><div class="ab-shop-body"></div>
+    <h2>떠돌이 상인</h2><p class="muted small ab-shop-say"></p><div class="ab-shop-body"></div>
     <div class="foot"><button type="button" data-ab="close">거래 끝내기</button></div>
   </section>
+  <section class="ab-modal ab-talk" data-modal="talk" role="dialog" aria-label="대화" hidden></section>
   <section class="ab-modal" data-modal="portal" role="alertdialog" aria-label="차원 포탈" hidden>
     <h2>차원 포탈에 들어갈까요?</h2><p class="ab-portal-body"></p>
     <div class="foot"><button type="button" data-ab="close">그만두기</button><button type="button" class="primary" data-ab="portal-yes">진입</button></div>

@@ -4,7 +4,7 @@ import { cleanAbyss, withArmor, settleRun, actInfo, actOfDepth } from '../core/a
 import {
   moveHero, aimHero, holdAttack, castSkill, dash, returnToHub, choosePerkInRun,
   interact, enterPortal, buyItem, closeShop, equipInRun, unequipInRun, dismantleInRun,
-  toggleLockInRun, equipPetInRun, unequipPetInRun, holdAutoCast,
+  toggleLockInRun, equipPetInRun, unequipPetInRun, holdAutoCast, seePrologue, chooseBlessing,
 } from '../core/abyss/abyssCommands.js';
 import { moveVector, attackKeyHeld, HoldSet, HELD_KEYS, CAPTURED_KEYS } from '../core/abyss/keyInput.js';
 import { ABYSS_ACTION_KEYS } from '../data/abyssControls.js';
@@ -18,7 +18,8 @@ import { lootName } from '../view/LootView.js';
 import { DropView } from '../view/DropView.js';
 import { RareBanner } from '../view/RareBanner.js';
 import { dropTier } from '../view/dropArt.js';
-import { TILE, ABYSS_VIEW, BOSS_VIEW, COLORS, toCell } from '../view/theme.js';
+import { LORE_IDS, PROLOGUE, PROLOGUE_ID } from '../data/abyssStory.js';
+import { TILE, ABYSS_VIEW, VILLAGE_VIEW, BOSS_VIEW, COLORS, toCell } from '../view/theme.js';
 import { createTextures } from '../view/textures.js';
 import { createAbyssTextures } from '../view/abyssTextures.js';
 import { AbyssWorldView } from '../view/AbyssWorldView.js';
@@ -28,7 +29,7 @@ import { VfxManager } from '../view/VfxManager.js';
 import { SoundManager } from '../view/SoundManager.js';
 import { DamageNumberView } from '../view/DamageNumberView.js';
 import { showsDamageNumbers, pcAimModeOf } from '../core/saveStorage.js';
-import { preloadSheets, preloadTiles, preloadDrops, smoothDrops, smoothTiles, tileKey } from '../view/assetLoader.js';
+import { preloadSheets, preloadTiles, preloadDrops, preloadVillage, smoothDrops, smoothTiles, tileKey } from '../view/assetLoader.js';
 
 const MAX_FRAME_MS = 250;
 const HIT_SOUND = { pickaxe: 'hitPickaxe', sword: 'hitSword', mage: 'hitMage', hammer: 'hitHammer' };
@@ -49,6 +50,7 @@ export class AbyssScene extends Phaser.Scene {
     preloadSheets(this, ['abyssClass', 'abyssBase', 'abyssBoss', 'abyssMonster', 'abyssObject']);
     preloadTiles(this, 'tile_abyss_');
     preloadDrops(this);
+    preloadVillage(this);
   }
 
   /** @param data 로비 심연 탭 출격 { act } */
@@ -126,6 +128,10 @@ export class AbyssScene extends Phaser.Scene {
         const r = this.state.applyCommand(enterPortal());
         if (!r.ok) this.hud.toast(r.reason);
       },
+      onBlessing: (id) => {
+        const r = this.state.applyCommand(chooseBlessing(id));
+        if (!r.ok) this.hud.toast(r.reason, 'danger');
+      },
       onBuy: (index) => {
         const r = this.state.applyCommand(buyItem(index));
         if (!r.ok) this.hud.toast(r.reason, 'danger');
@@ -161,6 +167,11 @@ export class AbyssScene extends Phaser.Scene {
     this.hud.setDamageNumbers(this.damageNumbers.enabled);
     this.hud.update(this.state);
     this.hud.toast(`Act ${this.state.act} ${actInfo(this.state.act).name} · ${this.state.depth}m에서 출발`, 'big');
+
+    // 6M 프롤로그: 심연에 처음 내려간 날 한 번. 건너뛰어도 다시 나오지 않는다
+    if (!profile.storyLogs.includes(PROLOGUE_ID)) {
+      this.hud.openTalk({ kind: 'prologue', name: '프롤로그', pages: PROLOGUE, skip: true, onDone: () => this.state.applyCommand(seePrologue()) });
+    }
 
     this._bindInput();
     this._fitCamera();
@@ -204,13 +215,16 @@ export class AbyssScene extends Phaser.Scene {
       for (const name of names) {
         kb.on(`keydown-${name}`, (e) => {
           if (e.ctrlKey || e.metaKey || e.altKey || (e.repeat && action !== 'dash')) return;
+          if (action === 'interact' && this.hud.talkNext()) return;
           if (windows[action]) windows[action]();
           else if (!this.paused) run[action]();
         });
       }
     }
     // Space는 공격이다. 방금 누른 HUD 버튼에 초점이 남아 있으면 그 버튼이 또 눌리므로 초점을 뗀다
-    kb.on('keydown-SPACE', () => {
+    kb.on('keydown-ENTER', () => this.hud.talkNext());
+    kb.on('keydown-SPACE', (e) => {
+      if (!e.repeat && this.hud.talkNext()) return;
       if (!this.paused && !this.state.outcome) document.activeElement?.blur?.();
     });
     // 마우스 조준·채굴은 캔버스 위 마우스 포인터만 따른다 (6B: 손가락·HUD 버튼 이벤트가 덮어쓰지 않게)
@@ -300,8 +314,11 @@ export class AbyssScene extends Phaser.Scene {
     const hy = (h.prevY + (h.y - h.prevY) * a + 0.5) * TILE;
     const viewW = cam.width / cam.zoom;
     const viewH = cam.height / cam.zoom;
-    const mapW = this.state.map.width * TILE;
-    const cx = viewW >= mapW ? mapW / 2 : Math.min(mapW - viewW / 2, Math.max(viewW / 2, hx));
+    // 6M: 층마다 폭이 다르므로 지금 줄의 좌우 끝에 맞춘다 (바깥벽 한 칸까지 보인다)
+    const { left, right } = this.state.map.boundsOf(Math.round(h.y));
+    const x0 = (left - 1) * TILE;
+    const x1 = (right + 2) * TILE;
+    const cx = viewW >= x1 - x0 ? (x0 + x1) / 2 : Math.min(x1 - viewW / 2, Math.max(x0 + viewW / 2, hx));
     const cy = Math.max(viewH / 2 - TILE * 3, hy);
     const cur = cam.midPoint;
     const nx = cur.x + (cx - cur.x) * lerp;
@@ -592,6 +609,32 @@ export class AbyssScene extends Phaser.Scene {
             this._drop({ kind: 'ticket', x: e.x, y: e.y });
           }
           break;
+        // ── 6M 이야기와 숨겨진 마을 ──
+        case 'dialogue':
+          this._releaseAttack();
+          this._talk(e);
+          break;
+        case 'storySaved':
+          bank = true; // 이야기 기록은 바로 저장한다
+          break;
+        case 'villageEntered':
+          if (e.first) {
+            this.hud.placeBanner(e.name);
+            this.sfx.play('village');
+            this.effects.shockwave(e.x, e.y, TILE * 9, 900, VILLAGE_VIEW.light.color);
+            bank = true;
+          } else this.hud.toast(`${e.name} · 안전 구역`, 'gold');
+          break;
+        case 'springHeal':
+          this.sfx.play('spring');
+          this.effects.shockwave(hero.x, hero.y, TILE * 3, 500, VILLAGE_VIEW.springGlow);
+          this.hud.toast('체력을 모두 회복했습니다', 'gold');
+          break;
+        case 'blessed':
+          this.sfx.play('relic');
+          this.effects.shockwave(hero.x, hero.y, TILE * 2.4, 420, VILLAGE_VIEW.springGlow);
+          this.hud.toast(`축복 [${e.name}] ${e.desc} (이번 탐사 동안)`, 'gold');
+          break;
         case 'shopOpen':
           this.hud.openShop();
           this.sfx.play('coin');
@@ -696,6 +739,15 @@ export class AbyssScene extends Phaser.Scene {
       }
     }
     if (bank) this._provisionalSave();
+  }
+
+  /** 6M 석판·이정표·마을 사람: 할 말은 core가 정하고 여기서는 창만 연다 */
+  _talk(e) {
+    let note = '';
+    if (e.gift) note = `선물: ${lootName(e.gift.recipe ?? e.gift.id)}${e.gift.count > 1 ? ` ×${e.gift.count}` : ''}`;
+    if (e.reward) note = `경험치 +${e.reward.exp} · 정수 +${e.reward.essence}${e.isNew ? ` · 탐사 일지 ${e.collected}/${LORE_IDS.length}` : ' · 이미 읽은 기록'}`;
+    this.sfx.play(e.isNew ? 'runeword' : 'click');
+    this.hud.openTalk({ kind: e.kind, name: e.name, title: e.title, pages: e.pages, choices: e.choices, note });
   }
 
   _skillVfx(e) {

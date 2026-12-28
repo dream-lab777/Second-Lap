@@ -269,9 +269,9 @@ describe('6H 룬·젬 공통 성장', () => {
     s.tick();
     const exp = (uid) => s.profile.gems.find((g) => g.uid === uid).exp;
     expect(exp(1)).toBeGreaterThan(exp(e));
-    const boss = s._addMonster(ABYSS_BOSSES.caveLord, 14, 46, { boss: true, act: 1, gateY: 50, radius: 0.9 });
+    const boss = s._addMonster(ABYSS_BOSSES.caveLord, 39, 46, { boss: true, act: 1, gateY: 50, radius: 0.9 });
     boss.hp = 1; // 6J 몰아치기 저항: 보스는 한 방에 쓰러지지 않는다
-    s._hitMonster(boss, 99999, 14, 44);
+    s._hitMonster(boss, 99999, 39, 44);
     s.tick();
     expect(exp(e)).toBeGreaterThan(50);
   });

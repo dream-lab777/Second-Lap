@@ -5,7 +5,7 @@ import { SPRITE_VIEW } from './theme.js';
  * - 목록에 없거나 못 읽은 그림은 null이 되고, 부르는 쪽이 코드 도트(textures.js)·그라데이션으로 대신한다
  * - manifest는 scripts/build-assets.mjs가 만든다
  */
-const GROUPS = ['ui', 'icons', 'sprites', 'tiles', 'drops', 'weapons', 'armors'];
+const GROUPS = ['ui', 'icons', 'sprites', 'tiles', 'drops', 'weapons', 'armors', 'village'];
 const blank = () => Object.fromEntries(GROUPS.map((g) => [g, {}]));
 const EMPTY = Object.freeze(blank());
 const ROLES = ['unit', 'abyssClass', 'boss', 'abyssBoss', 'abyssMonster', 'abyssObject', 'mob', 'expObject', 'unitBase', 'abyssBase'];
@@ -58,12 +58,15 @@ export function iconHtml(name, fallback = '', cls = '') {
   return icon ? `<i class="px-icon ${cls}" style="background-image:url('${assetUrl(icon.url)}')" aria-hidden="true"></i>` : fallback;
 }
 
-// 바닥에 떨어지거나 칸에 그리는 물건 그림: 드롭 아이템(6K), 손 무기·방어구(6L)
-const itemArt = (name) => assets.drops[name] ?? assets.armors[name] ?? assets.weapons[name] ?? null;
+// 바닥에 떨어지거나 칸에 그리는 물건 그림: 드롭 아이템(6K), 손 무기·방어구(6L), 숨겨진 마을(6M)
+const itemArt = (name) => assets.drops[name] ?? assets.armors[name] ?? assets.weapons[name] ?? assets.village[name] ?? null;
 const allItemArt = () => ({ ...assets.drops, ...assets.weapons, ...assets.armors });
 
 /** 드롭 아이템·손 무기·방어구 그림 주소. 없으면 null */
 export const dropUrl = (name) => (itemArt(name) ? assetUrl(itemArt(name).url) : null);
+
+/** 지형 타일 그림 주소 (HTML 대화창 배경). 없으면 null */
+export const tileUrl = (name) => (assets.tiles[name] ? assetUrl(assets.tiles[name].url) : null);
 
 /** 드롭 그림이면 드롭에서, 아니면 아이콘에서 찾는다 (유물·특성 카드가 둘을 섞어 쓴다) */
 export function pictureHtml(name, fallback = '', cls = '') {
@@ -110,9 +113,14 @@ export function preloadDrops(scene) {
   for (const [name, d] of Object.entries(allItemArt())) if (!scene.textures.exists(name)) scene.load.image(name, assetUrl(d.url));
 }
 
+/** 장면 preload(): 숨겨진 마을 그림 8종 (6M, 심연에서만) */
+export function preloadVillage(scene) {
+  for (const [name, d] of Object.entries(assets.village)) if (!scene.textures.exists(name)) scene.load.image(name, assetUrl(d.url));
+}
+
 /** 읽어 둔 드롭 그림도 작게 보일 때 자글거리지 않게 (장면 create에서) */
 export function smoothDrops(scene) {
-  for (const name of Object.keys(allItemArt())) {
+  for (const name of Object.keys({ ...allItemArt(), ...assets.village })) {
     if (scene.textures.exists(name)) smoothShrink(scene.renderer.gl, scene.textures.get(name).source[0].glTexture);
   }
 }

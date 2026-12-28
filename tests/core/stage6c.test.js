@@ -62,7 +62,7 @@ describe('6C 에셋 목록 읽기', () => {
   const make = (over) => parseManifest({ version: 1, ui: {}, sprites: { a: { ...sprite, ...over } } });
 
   it('목록이 없거나 깨졌으면 비어 있다 (코드 도트로 시작)', () => {
-    for (const bad of [null, 'x', [], {}, { version: 2 }, { version: 1, ui: 3, sprites: null }]) expect(parseManifest(bad)).toEqual({ ui: {}, icons: {}, sprites: {}, tiles: {}, drops: {}, weapons: {}, armors: {} });
+    for (const bad of [null, 'x', [], {}, { version: 2 }, { version: 1, ui: 3, sprites: null }]) expect(parseManifest(bad)).toEqual({ ui: {}, icons: {}, sprites: {}, tiles: {}, drops: {}, weapons: {}, armors: {}, village: {} });
     expect(findSprite(parseManifest(null), 'unit', 'sword')).toBeNull();
   });
 

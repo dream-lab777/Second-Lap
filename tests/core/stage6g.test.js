@@ -416,7 +416,14 @@ describe('6G 히든 보스 2페이즈', () => {
       boss.patternMs = 0;
       boss.hp = boss.maxHp = 1e9;
       for (const k of Object.keys(boss.timers)) boss.timers[k] = 0;
-      const used = new Set(of(run(180000), 'bossPattern').map((e) => e.id));
+      // 레벨 업 때 체력이 원래 값으로 돌아가므로 1초마다 다시 채워 3분을 꼭 버티게 한다
+      const events = [];
+      for (let t = 0; t < 180; t++) {
+        s.hero.hp = s.hero.maxHp = 1e6;
+        events.push(...run(1000));
+      }
+      expect(s.outcome, id).toBeNull();
+      const used = new Set(of(events, 'bossPattern').map((e) => e.id));
       expect([...used].sort(), id).toEqual(Object.keys(boss.def.patterns).sort());
       expect(s._hitsSolid(boss.x, boss.y, boss.radius)).toBe(false);
       expect(Number.isFinite(s.hero.x + s.hero.hp)).toBe(true);

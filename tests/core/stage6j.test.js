@@ -94,8 +94,8 @@ describe('6J 심연 보스와 생존', () => {
 
   it('보스에게만 걸리고 일반 몬스터는 한 방에 잡힌다', () => {
     const s = new AbyssState({ profile: defaultAbyss(), seed: 1 });
-    const act = s._addMonster(ABYSS_BOSSES.caveLord, 14, 46, { boss: true, act: 1, gateY: 50, radius: 0.9 });
-    s._hitMonster(act, act.maxHp * 2, 14, 44);
+    const act = s._addMonster(ABYSS_BOSSES.caveLord, 39, 46, { boss: true, act: 1, gateY: 50, radius: 0.9 });
+    s._hitMonster(act, act.maxHp * 2, 39, 44);
     expect(act.dead).toBeFalsy();
     const mob = s._addMonster({ ...ABYSS_BOSSES.caveLord, id: 'mob', hp: 500 }, 5, 10);
     expect(s._hitMonster(mob, 99999, 5, 9).killed).toBe(true);

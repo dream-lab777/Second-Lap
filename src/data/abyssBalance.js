@@ -2,10 +2,13 @@
 
 /** 지도: 폭 고정, 아래로 청크 단위 무한 생성. 1행 = 1m */
 export const ABYSS_MAP = {
-  width: 29,
+  // 6M: 배열 폭은 고정이고, 실제로 파 들어갈 수 있는 폭은 Act마다 다르다 (모두 startX를 가운데로). 바깥은 벽
+  width: 79,
+  actWidths: [37, 41, 47], // Act 1, 2, 3 이후 (6L까지는 29)
+  baseWidth: 29, // 굴·광맥·상자·몬스터 수의 기준 폭. 넓어진 만큼 비례해 늘린다
   chunkRows: 25,
   surfaceRows: 3, // 0~2행은 처음부터 뚫린 출발 지점
-  startX: 14,
+  startX: 39,
   // 굴(빈 길) 생성: 청크마다 지렁이 굴 개수와 길이
   worms: { min: 2, max: 4, length: [18, 34], wideChance: 0.25 },
   caveChance: 0.0, // 예비
@@ -16,7 +19,7 @@ export const ABYSS_MAP = {
   // 보스방: 50m마다. 방은 보스 깊이 바로 위 arenaRows행, 바닥 행이 관문
   bossEvery: 50,
   arenaRows: 9,
-  arenaMargin: 3, // 방 좌우 벽 두께
+  arenaHalf: 11, // 방 바닥은 가운데에서 좌우 11칸 (폭 23, 지도가 넓어져도 그대로)
 };
 
 /**
@@ -277,7 +280,7 @@ export const ABYSS_MERCHANT = {
  */
 export const ABYSS_PORTAL = {
   minRebirths: 1, fromDepth: 25, chance: 0.18, reenterCooldownMs: 1200,
-  arena: { size: 19, top: 2 },
+  arena: { size: 19, top: 2, width: 29 },
 };
 
 /**

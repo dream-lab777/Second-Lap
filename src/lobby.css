@@ -577,3 +577,10 @@
   #lobby .act-row button { min-height: 32px; }
   #lobby .doll-slot > button { width: 42px; height: 42px; }
 }
+
+/* 6M 탐사 일지 */
+#lobby .codex.journal { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+#lobby .codex.journal li { align-items: start; }
+#lobby .codex.journal li small { line-height: 1.5; word-break: keep-all; }
+.journal .thumb .px-icon { width: 34px; height: 34px; }
+@media (max-width: 720px) { #lobby .codex.journal { grid-template-columns: 1fr; } }

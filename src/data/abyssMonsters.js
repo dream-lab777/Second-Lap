@@ -45,7 +45,7 @@ export const ABYSS_MONSTERS = {
 export const ABYSS_MONSTER_IDS = Object.keys(ABYSS_MONSTERS);
 
 /** 청크당 몬스터 수: base + 깊이 × perMeter (최대 max) */
-export const ABYSS_SPAWN = { base: 4, perMeter: 0.04, max: 11, minDistanceFromStart: 6 };
+export const ABYSS_SPAWN = { base: 4, perMeter: 0.04, max: 11, minDistanceFromStart: 6, restRows: 22, restCols: 28 };
 
 /**
  * 6G 보스 공통 규칙 (core/abyss/abyssBosses.js)
