@@ -3,7 +3,8 @@ import { RUNES } from '../data/runes.js';
 import { RECIPES } from '../data/forge.js';
 import { ABYSS_GEMS } from '../data/abyssSkills.js';
 import { GEAR_RARITIES } from '../data/gearDrops.js';
-import { MATERIAL_VIEW, RAID_VIEW, toWorld } from './theme.js';
+import { ToastStack } from './toastStack.js';
+import { LOOT_TOAST, MATERIAL_VIEW, RAID_VIEW, toWorld } from './theme.js';
 import { dropIcon, pictureIcon, slotColor } from './dropArt.js';
 
 const $ = (id) => document.getElementById(id);
@@ -20,14 +21,15 @@ const GEAR_KEY = /^gear[1-4]$/;
 const lootIcon = (id) => (GEAR_KEY.test(id) ? pictureIcon('hud_attack', slotColor({ kind: 'gear', rarity: Number(id.slice(4)) })) : materialIcon(id));
 
 /**
- * 이번 판 전리품 표시 (MVP 4.5A).
+ * 이번 판 전리품 표시 (MVP 4.5A, 6O 획득 칩).
  * 바닥에 떨어진 드롭(DropView)이 흡수될 때 그 자리에서 포물선을 그리며 오른쪽 위 전리품 칸으로 날아간다 (6K).
- * 도착하면 그 재료의 숫자가 늘고 통통 튄다. 위치가 없는 보상(클리어 보상)은 바로 더한다
+ * 도착하면 작은 획득 칩이 잠깐 떴다 사라진다 (6O). 이번 판에 모은 전부는 유물 창의 [이번 판 전리품] 탭에서 본다
  */
 export class LootView {
   constructor(scene) {
     this.scene = scene;
-    this.counts = {};
+    this.stack = new ToastStack({ ttlMs: LOOT_TOAST.ms, max: window.innerWidth < LOOT_TOAST.phonePx ? LOOT_TOAST.maxPhone : LOOT_TOAST.max });
+    this.timer = null;
     this.layer = $('loot-fly');
     this.list = $('loot-hud');
     this.layer.replaceChildren();
@@ -102,23 +104,46 @@ export class LootView {
 
   /** 판이 끝나 장면을 떠날 때 날아가던 아이콘을 지운다 */
   clear() {
+    clearTimeout(this.timer);
     this.layer.replaceChildren();
+    this.list.replaceChildren();
   }
 
   _add(id, count) {
-    this.counts[id] = (this.counts[id] ?? 0) + count;
-    let row = this.list.querySelector(`[data-id="${id}"]`);
-    if (!row) {
-      row = document.createElement('li');
-      row.dataset.id = id;
-      row.title = GEAR_KEY.test(id) ? `${GEAR_RARITIES[id.slice(4)].name} 장비` : lootName(id);
-      row.innerHTML = `${lootIcon(id)}<span>× <b></b></span>`;
-      this.list.append(row);
+    const { row, dropped } = this.stack.add(id, count, performance.now());
+    for (const old of dropped) this._row(old)?.remove();
+    let el = this._row(id);
+    if (!el) {
+      el = document.createElement('li');
+      el.dataset.id = id;
+      el.title = GEAR_KEY.test(id) ? `${GEAR_RARITIES[id.slice(4)].name} 장비` : lootName(id);
+      el.innerHTML = `${lootIcon(id)}<b></b>`;
+      this.list.append(el);
     }
-    row.querySelector('b').textContent = this.counts[id];
-    row.classList.remove('bump');
-    void row.offsetWidth; // 애니메이션 다시 시작
-    row.classList.add('bump');
+    el.querySelector('b').textContent = `×${row.count}`;
+    el.classList.remove('bump');
+    void el.offsetWidth; // 애니메이션 다시 시작
+    el.classList.add('bump');
+    this._schedule();
+  }
+
+  _row(id) {
+    return this.list.querySelector(`[data-id="${id}"]:not(.out)`);
+  }
+
+  /** 다음 칩이 사라질 때에 맞춰 한 번만 깨어난다 */
+  _schedule() {
+    clearTimeout(this.timer);
+    const wait = this.stack.nextIn(performance.now());
+    if (wait === null) return;
+    this.timer = setTimeout(() => {
+      for (const id of this.stack.expire(performance.now())) {
+        const el = this._row(id);
+        el?.classList.add('out');
+        setTimeout(() => el?.remove(), LOOT_TOAST.fadeMs);
+      }
+      this._schedule();
+    }, wait + 1);
   }
 
   /** 월드 칸 좌표 → 화면(페이지) 좌표 */
@@ -130,10 +155,10 @@ export class LootView {
     return { x: rect.left + sx * (rect.width / cam.width), y: rect.top + sy * (rect.height / cam.height) };
   }
 
-  /** 날아갈 곳: 그 재료 칸, 아직 없으면 전리품 목록 맨 아래 */
+  /** 날아갈 곳: 떠 있는 같은 재료 칩, 없으면 칩 줄 맨 아래 */
   _slotOf(id) {
-    const row = this.list.querySelector(`[data-id="${id}"] .mat-icon`);
+    const row = this._row(id)?.querySelector('.mat-icon');
     const rect = (row ?? this.list).getBoundingClientRect();
-    return row ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : { x: rect.left + 16, y: rect.bottom + 14 };
+    return row ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : { x: rect.right - 24, y: rect.bottom + 14 };
   }
 }

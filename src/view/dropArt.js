@@ -16,6 +16,13 @@ const MATERIAL_SPRITE = {
   miteJaw: 'drop_iron_ingot', beetleShell: 'drop_iron_ingot', golemCore: 'drop_boss_trophy', guardianHeart: 'drop_boss_trophy',
   runeExtractor: 'drop_abyss_crystal',
 };
+/**
+ * 6O 그림을 같이 쓰는 재료는 색을 입혀 구분한다 (진드기 턱 구리색 · 딱정벌레 껍질 초록 · 골렘 핵 주황 · 수호자 심장 자주 · 추출석 하늘색).
+ * 색이 없으면 원래 그림 그대로다
+ */
+const SPRITE_TINT = {
+  miteJaw: 0xf0a070, beetleShell: 0x86e0a4, golemCore: 0xffc27a, guardianHeart: 0xff8fc4, runeExtractor: 0x9fe8ff,
+};
 const SKILL_ICON = {
   heavyStrike: 'skill_heavy_mine', fireball: 'skill_fireball', earthSlam: 'skill_earth_slam', spinSlash: 'skill_whirlwind',
   weaponClone: 'skill_weapon_clone', flickerStrike: 'skill_blink_strike', weaponThrow: 'skill_weapon_throw', orbitSaw: 'skill_sawblade',
@@ -63,6 +70,9 @@ export function dropSpriteName(e) {
     default: return MATERIAL_SPRITE[e.id] ?? 'drop_rock_ore';
   }
 }
+
+/** 드롭 그림에 입힐 색 (0xRRGGBB). 없으면 null */
+export const dropTint = (e) => (kindOf(e) === 'material' ? SPRITE_TINT[e.id] ?? null : null);
 
 /** 룬·젬 등급 1~5 → 이펙트 등급 */
 const byTier = (tier = 1) => (tier >= EPIC_TIER ? 'epic' : tier === 3 ? 'rare' : tier === 2 ? 'uncommon' : 'common');
@@ -120,11 +130,12 @@ export function dropLabel(e) {
 }
 
 /** 아이콘 칸 (HTML). 그림이 없으면 글자 없이 색 칸만 보인다 */
-export function pictureIcon(name, color, cls = '') {
+export function pictureIcon(name, color, cls = '', tint = null) {
   const url = dropUrl(name) ?? iconUrl(name);
-  return `<i class="mat-icon ${url ? 'art' : ''} ${cls}" style="--mat:${color}${url ? `;background-image:url('${url}')` : ''}" aria-hidden="true"></i>`;
+  const dye = url && tint !== null ? `;--dye:${cssColor(tint)};--pic:url('${url}')` : '';
+  return `<i class="mat-icon ${url ? 'art' : ''} ${dye ? 'dyed' : ''} ${cls}" style="--mat:${color}${url ? `;background-image:url('${url}')` : ''}${dye}" aria-hidden="true"></i>`;
 }
-export const dropIcon = (e, cls = '') => pictureIcon(dropSpriteName(e), slotColor(e), cls);
+export const dropIcon = (e, cls = '') => pictureIcon(dropSpriteName(e), slotColor(e), cls, dropTint(e));
 
 const esc = (text) => String(text).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 

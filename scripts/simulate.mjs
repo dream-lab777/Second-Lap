@@ -4,6 +4,7 @@
 //         | c5(5C 고난도: 아티팩트·심연 영웅) | mastery(숙련도 성장 속도만) | el(6B 5속성 무기 세트 비교)
 //         | target(6J 권장 목표: 스테이지별 장비·룬·회피, 준보스 포함, 보스 패턴 피해 통계)
 //         | abyss(6J 심연 보스 벤치마크: 스펙별 처치 시간·패턴 노출·생존, 룬워드 T1/T3)
+// 코어 비교(6O): 환경 변수 CORES=개수 CORE_HP=체력 CORE_DEPTH=깊이 비율로 원정 코어 수치를 바꿔 돌린다
 // 결과는 PROJECT_CONTEXT.md의 "난이도 시뮬레이션"에 옮겨 적는다
 import { GameState } from '../src/core/GameState.js';
 import { MasteryTracker } from '../src/core/MasteryTracker.js';
@@ -15,11 +16,16 @@ import { rollAbyssEquipment } from '../src/core/abyss/abyssEquipment.js';
 import { createRng } from '../src/core/rng.js';
 import { inCast } from '../src/core/bossSkills.js';
 import { benchAbyss } from './simulateAbyss.mjs';
-import { RAIDS } from '../src/data/stages.js';
+import { RAIDS, STAGES } from '../src/data/stages.js';
+import { BLOCK_TYPES } from '../src/data/balance.js';
 import { MASTERY } from '../src/data/mastery.js';
 import { cleanForge, buildEquipment } from '../src/core/forgeLogic.js';
 import { weaponRecipeId } from '../src/data/forge.js';
 import { ELEMENTS } from '../src/data/elements.js';
+
+if (process.env.CORES) STAGES.lump.cores.count = Number(process.env.CORES);
+if (process.env.CORE_DEPTH) STAGES.lump.cores.depth = Number(process.env.CORE_DEPTH);
+if (process.env.CORE_HP) BLOCK_TYPES.core.hp = Number(process.env.CORE_HP);
 
 const argv = process.argv.slice(2);
 if (argv[0] && !Number(argv[0])) argv.unshift('20');

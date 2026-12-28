@@ -38,7 +38,7 @@ export class EffectsView {
   chip(block, fromX, fromY) {
     const deg = (Math.atan2(fromY - block.y, fromX - block.x) * 180) / Math.PI;
     // 묻힌 블록과 드러나지 않은 코어는 정체가 드러나지 않게 중층 색 부스러기를 쓴다
-    const hidden = BLOCK_TYPES[block.type].buried || (block.type === 'core' && !this.scene.state?.coreRevealed);
+    const hidden = BLOCK_TYPES[block.type].buried || (block.type === 'core' && !this.scene.state?.cores.find((c) => c.block === block)?.revealed);
     const emitter = this.emitters[hidden ? 'rock' : block.type];
     emitter.setEmitterAngle({ min: deg - 55, max: deg + 55 });
     const edge = TILE * 0.4;

@@ -44,11 +44,12 @@ export const FIELD_MARGIN = 4; // 덩어리 바깥 빈 땅 두께(칸)
 
 // 블록 종류별 수치. shards = 파괴 시 얻는 파편
 // buried: 중층에 묻힌 특수 블록. 노출되기 전에는 범위 피해로 부서지지 않는다 (최소 체력 1)
+// guarded: 노출되기 전에는 범위 피해로 부서지지 않는다 (6O 코어. 묻힌 힌트 그림은 없다)
 // layer: outer 외피, mid 중층(자가 수복·재료 드롭 대상), core 코어. 체력은 스테이지 배율을 곱해 쓴다
 export const BLOCK_TYPES = {
   shell: { name: '외피', hp: 12, shards: 1, layer: 'outer' },
   rock: { name: '중층', hp: 70, shards: 3, layer: 'mid' },
-  core: { name: '코어', hp: 1200, shards: 0, layer: 'core' },
+  core: { name: '코어', hp: 2100, shards: 60, layer: 'core', guarded: true },
   relic: { name: '유물', hp: 70, shards: 3, layer: 'mid', buried: true },
   nest: { name: '몬스터 둥지', hp: 70, shards: 3, layer: 'mid', buried: true },
   eliteNest: { name: '정예 둥지', hp: 70, shards: 3, layer: 'mid', buried: true },

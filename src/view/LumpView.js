@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BLOCK_TYPES } from '../data/balance.js';
-import { TILE, COLORS, TURRET_VIEW, CORE_HINT_VIEW, RAID_VIEW, EXP_TILE_VIEW, SPRITE_VIEW, toWorld } from './theme.js';
+import { TILE, COLORS, TURRET_VIEW, CORE_HINT_VIEW, CORE_VIEW, RAID_VIEW, EXP_TILE_VIEW, SPRITE_VIEW, toWorld } from './theme.js';
 import { sheetPose, tileKey } from './assetLoader.js';
 import { BLOCK_VARIANTS, CRACK_STAGES } from './textures.js';
 
@@ -32,7 +32,9 @@ export class LumpView {
     this.shaking = new Set(); // 흔들리거나 떠오르는 중인 블록
     this.buried = []; // 유물·둥지·포탑 블록 (힌트 표시용)
     this.compasses = []; // 코어 탐지 신호 화살표 { image, leftMs, angle }
-    this.coreRevealed = false;
+    this.glows = new Map(); // 드러난 코어 블록 index → 빛
+    this.shimmers = new Map(); // 아직 숨은 코어 index → 희미한 반짝임 (남은 코어가 적을 때만)
+    this.shimmer = false; // 장면이 매 프레임 넣어 준다 (state.coreShimmer)
 
     const mid = toWorld((grid.size - 1) / 2);
     const floor = scene.add.graphics();
@@ -60,9 +62,6 @@ export class LumpView {
       this.items.set(block.index, item);
       if (isBuried) this.buried.push(item);
     }
-    const core = grid.coreCenter;
-    this.glow = scene.add.image(toWorld(core?.x ?? 0), toWorld(core?.y ?? 0), 'glow')
-      .setTint(0xff7a4a).setBlendMode(Phaser.BlendModes.ADD).setDepth(5).setVisible(false);
     this.refreshExposure();
   }
 
@@ -106,10 +105,12 @@ export class LumpView {
     if (pose) this.posed.push(item);
   }
 
-  /** 코어가 처음 드러났다: 빛이 켜지고 노출된 코어 칸이 진짜 모습이 된다 */
-  revealCore() {
-    this.coreRevealed = true;
-    if (this.grid.coreCenter) this.glow.setVisible(true);
+  /** 코어 하나가 드러났다: 그 칸이 진짜 모습이 되고 빛이 켜진다 */
+  revealCore({ x, y, index }) {
+    if (!this.glows.has(index)) {
+      this.glows.set(index, this.scene.add.image(toWorld(x), toWorld(y), 'glow')
+        .setTint(0xff7a4a).setBlendMode(Phaser.BlendModes.ADD).setDepth(5).setScale(CORE_VIEW.glowScale));
+    }
     this.refreshExposure();
   }
 
@@ -210,6 +211,10 @@ export class LumpView {
     item.crack?.destroy();
     item.hint?.destroy();
     item.head?.destroy();
+    for (const lights of [this.glows, this.shimmers]) {
+      lights.get(block.index)?.destroy();
+      lights.delete(block.index);
+    }
     this.buried = this.buried.filter((b) => b !== item);
     this.turrets = this.turrets.filter((b) => b !== item);
     this.posed = this.posed.filter((b) => b !== item);
@@ -327,15 +332,29 @@ export class LumpView {
         }
       }
     }
-    if (this.glow.visible) this.glow.setScale(1 + Math.sin(time / 420) * 0.08).setAlpha(0.65 + Math.sin(time / 420) * 0.2);
+    for (const glow of this.glows.values()) glow.setScale(CORE_VIEW.glowScale * (1 + Math.sin(time / 420) * 0.08)).setAlpha(0.65 + Math.sin(time / 420) * 0.2);
+    this._drawShimmers(time);
   }
 
-  /** 클리어 연출: 남은 블록이 코어 자리에서 바깥으로 차례로 터진다 */
-  collapse(onBlock) {
-    this.glow.setVisible(false);
+  /** 남은 코어가 한두 개면 숨은 코어 자리가 이따금 희미하게 반짝인다 */
+  _drawShimmers(time) {
+    if (!this.shimmer) return;
+    for (const { block, disguised, x, y } of this.items.values()) {
+      if (block.type !== 'core') continue;
+      let light = this.shimmers.get(block.index);
+      if (!light) {
+        light = this.scene.add.image(x, y, 'orb').setBlendMode(Phaser.BlendModes.ADD).setDepth(5).setTint(0xffd75e).setScale(1.6);
+        this.shimmers.set(block.index, light);
+      }
+      light.setVisible(disguised).setAlpha(CORE_VIEW.shimmerAlpha * Math.max(0, Math.sin((time / CORE_VIEW.shimmerMs) * Math.PI * 2 + x)));
+    }
+  }
+
+  /** 클리어 연출: 남은 블록이 from(마지막 코어 자리) 칸에서 바깥으로 차례로 터진다 */
+  collapse(onBlock, from) {
     const mid = toWorld((this.grid.size - 1) / 2);
-    const cx = this.grid.coreCenter ? toWorld(this.grid.coreCenter.x) : mid;
-    const cy = this.grid.coreCenter ? toWorld(this.grid.coreCenter.y) : mid;
+    const cx = from ? toWorld(from.x) : mid;
+    const cy = from ? toWorld(from.y) : mid;
     for (const item of [...this.items.values()]) {
       const delay = Math.hypot(item.x - cx, item.y - cy) * 2;
       this.scene.time.delayedCall(delay, () => {

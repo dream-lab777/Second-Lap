@@ -14,7 +14,7 @@ import { RELICS, RELIC_STARS } from '../../src/data/relics.js';
 import { MATERIALS, DROPS } from '../../src/data/materials.js';
 import { RUNES } from '../../src/data/runes.js';
 import { MONSTERS } from '../../src/data/monsters.js';
-import { THEMES, STAGES } from '../../src/data/stages.js';
+import { THEMES, STAGES, EXPEDITION_BOSS } from '../../src/data/stages.js';
 import { BLOCK_TYPES, SUMMON, PASSIVE_SHARDS_PER_SEC, STAT_LIMITS } from '../../src/data/balance.js';
 import { SoundThrottle } from '../../src/view/SoundThrottle.js';
 import { gridFrom, tickUntil } from './helpers.js';
@@ -223,15 +223,16 @@ describe('보스', () => {
     const state = new GameState({ grid: gridFrom(ROWS), stageNumber: 5, startUnits: [], startShards: 999 });
     openRing(state);
     const [golem] = state.bosses;
-    expect(golem.maxHp).toBeCloseTo(MONSTERS.golem.hp * stageInfo(5).monsterHpMul);
-    expect(golem.damage).toBeCloseTo(MONSTERS.golem.damage * stageInfo(5).monsterDamageMul);
+    expect(golem.maxHp).toBeCloseTo(MONSTERS.golem.hp * EXPEDITION_BOSS.hpMul * stageInfo(5).monsterHpMul);
+    expect(golem.damage).toBeCloseTo(MONSTERS.golem.damage * EXPEDITION_BOSS.damageMul * stageInfo(5).monsterDamageMul);
   });
 
   it('보스를 잡지 않아도 코어를 모두 부수면 클리어', () => {
     const state = new GameState({ grid: gridFrom(ROWS), stageNumber: 5, startUnits: [], startShards: 999 });
     openRing(state);
     expect(state.bosses).toHaveLength(1);
-    for (let y = 4; y <= 6; y++) for (let x = 4; x <= 6; x++) breakAt(state, x, y);
+    breakAt(state, 3, 5); // 6O: 코어는 드러난 뒤에만 부서지므로 옆을 파고 여러 번 훑는다
+    for (let n = 0; n < 3; n++) for (let y = 4; y <= 6; y++) for (let x = 4; x <= 6; x++) breakAt(state, x, y);
     expect(state.result).toBe('clear');
     expect(state.loot.golemCore).toBeUndefined();
   });

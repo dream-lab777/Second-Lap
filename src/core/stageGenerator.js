@@ -3,13 +3,14 @@ import { FIELD_MARGIN } from '../data/balance.js';
 import { SILHOUETTES } from '../data/stages.js';
 
 const DIR4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const DIR8 = [...DIR4, [1, 1], [1, -1], [-1, 1], [-1, -1]];
 const MAX_TRIES = 30;
 
 /**
  * 스테이지 정의 → 블록 격자 (MVP 4.5A).
  * 1) 실루엣 모양(SHAPES)으로 덩어리 칸을 정하고, 가장 큰 덩어리 하나만 남긴다
  * 2) 바깥에서의 직선 거리가 외피 두께 이하면 외피, 더 깊으면 중층
- * 3) 중층 안 깊은 곳 중 임의 위치에 3×3 코어를 숨기고(주변 5×5도 중층), 유물·둥지·포탑을 묻는다
+ * 3) 중층 깊은 곳에 1×1 코어 여러 개를 사방으로 흩어 숨기고(주변 8칸도 중층, 6O), 유물·둥지·포탑을 묻는다
  * 배치가 안 되면 같은 난수 흐름으로 모양을 다시 뽑는다
  * @param stage 맵 정의 (data/stages.js의 STAGES 또는 stageProgress.mapLayout의 결과)
  * @param hpMul 스테이지 번호에 따른 블록 체력 배율 (core/stageProgress.js)
@@ -20,6 +21,7 @@ export function generateStage(stage, rng, hpMul = 1) {
     if (!grid) continue;
     applyHpMul(grid, hpMul);
     grid.refreshOpen();
+    if (!coresReachable(grid)) continue;
     return grid;
   }
   throw new Error(`맵을 만들지 못했습니다 (${stage.silhouette ?? 'round'}). stages.js의 특수 블록 수나 실루엣 수치를 줄이세요.`);
@@ -52,32 +54,27 @@ function tryGenerate(stage, rng) {
   const shellDepth = R * (1 - stage.rockRatio) * (shape.shellMul ?? 1);
   const isMid = (x, y) => x >= 0 && y >= 0 && x < size && y < size && solid[y * size + x] === 1 && depth[y * size + x] > shellDepth;
 
-  // 3) 코어: 5×5가 전부 중층인 자리 중 깊은 곳에서 무작위
-  const half = stage.coreHalf;
-  const pad = half + 1;
+  // 3) 코어: 주변 8칸까지 전부 중층인 자리 중 어느 정도 깊은 곳에 흩어 놓는다
   const spots = [];
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      let ok = true;
-      for (let oy = -pad; oy <= pad && ok; oy++) for (let ox = -pad; ox <= pad && ok; ox++) ok = isMid(x + ox, y + oy);
-      if (ok) spots.push({ x, y });
+      if (isMid(x, y) && DIR8.every(([ox, oy]) => isMid(x + ox, y + oy))) spots.push({ x, y });
     }
   }
   if (spots.length === 0) return null;
-  // 너무 얕으면 보스가 일찍 나오므로 가장 깊은 자리의 coreDepth 비율 이상인 곳 중에서 고른다
   const deepest = Math.max(...spots.map((p) => depth[p.y * size + p.x]));
-  const deep = spots.filter((p) => depth[p.y * size + p.x] >= deepest * stage.coreDepth);
-  const core = deep[Math.floor(rng() * deep.length)];
+  const deep = spots.filter((p) => depth[p.y * size + p.x] >= deepest * stage.cores.depth);
+  const cores = pickCores(deep, stage.cores, stage.gridSize, mid, rng);
+  if (!cores) return null;
 
   const grid = new BlockGrid(size);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       if (!solid[y * size + x]) continue;
-      const inCore = Math.max(Math.abs(x - core.x), Math.abs(y - core.y)) <= half;
-      grid.setBlock(x, y, inCore ? 'core' : isMid(x, y) ? 'rock' : 'shell');
+      grid.setBlock(x, y, isMid(x, y) ? 'rock' : 'shell');
     }
   }
-  grid.coreCenter = { x: core.x, y: core.y };
+  for (const c of cores) grid.setBlock(c.x, c.y, 'core');
   grid.silhouette = shape.id;
   if (!buryBlocks(grid, stage, rng)) return null;
   return grid;
@@ -251,7 +248,7 @@ function depthFromOutside(solid, cavity, size) {
 
 /**
  * 중층 블록 일부를 유물·둥지·레이저 포탑으로 바꾼다. 서로 buriedSpacing칸,
- * 포탑끼리는 turretSpacing칸 이상 떨어뜨린다. 코어와 맞닿은 칸은 쓰지 않는다. 실패하면 false
+ * 포탑끼리는 turretSpacing칸 이상 떨어뜨린다. 코어와 맞닿은 칸(대각선 포함)은 쓰지 않는다. 실패하면 false
  */
 function buryBlocks(grid, stage, rng) {
   const { buried = {}, buriedSpacing, turrets = [0, 0], turretSpacing = 0 } = stage;
@@ -262,9 +259,8 @@ function buryBlocks(grid, stage, rng) {
     ...Object.entries(buried).flatMap(([type, count]) => Array(count).fill(type)),
   ];
   if (types.length === 0) return true;
-  const core = grid.coreCenter;
-  const rocks = grid.blocks.filter((b) => b?.type === 'rock'
-    && (!core || Math.max(Math.abs(b.x - core.x), Math.abs(b.y - core.y)) > 2));
+  const cores = grid.blocks.filter((b) => b?.type === 'core');
+  const rocks = grid.blocks.filter((b) => b?.type === 'rock' && cores.every((c) => Math.max(Math.abs(b.x - c.x), Math.abs(b.y - c.y)) > 1));
   const apart = (a, b, gap) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) >= gap;
 
   for (let attempt = 0; attempt < 120; attempt++) {
@@ -315,11 +311,56 @@ export function generateRaid(raid, rng, hpMul = 1) {
     const angle = side + (i / raid.turrets) * Math.PI * 2;
     grid.setBlock(Math.round(mid + Math.cos(angle) * raid.turretDistance), Math.round(mid + Math.sin(angle) * raid.turretDistance), 'turret');
   }
-  grid.coreCenter = null;
   grid.arenaCenter = { x: Math.round(mid), y: Math.round(mid) };
   applyHpMul(grid, hpMul);
   grid.refreshOpen();
   return grid;
+}
+
+/**
+ * 코어 자리 고르기 (6O). 첫 자리는 무작위, 다음부터는 무작위 후보 몇 곳 중 이미 놓은 코어에서 가장 먼 곳.
+ * 간격을 지킬 자리가 없으면 간격을 1칸씩 줄이고, minSpacing으로도 안 되거나 한쪽에 쏠리면 null (모양부터 다시 뽑는다)
+ */
+function pickCores(spots, { count, spacing, minSpacing, sectors }, gridSize, mid, rng) {
+  const CANDIDATES = 6;
+  for (let gap = spacing[gridSize] ?? minSpacing; gap >= minSpacing; gap--) {
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const picked = [];
+      while (picked.length < count) {
+        const near = (p) => Math.min(...picked.map((c) => Math.hypot(c.x - p.x, c.y - p.y)));
+        const free = picked.length ? spots.filter((p) => near(p) >= gap) : spots;
+        if (free.length === 0) break;
+        const tries = Array.from({ length: picked.length ? CANDIDATES : 1 }, () => free[Math.floor(rng() * free.length)]);
+        picked.push(tries.reduce((a, b) => (picked.length && near(b) > near(a) ? b : a)));
+      }
+      if (picked.length === count && coreSectors(picked, mid) >= Math.min(sectors, count)) return picked;
+    }
+  }
+  return null;
+}
+
+/** 코어가 덩어리 가운데에서 볼 때 몇 방향(네 모서리 쪽)에 있는지 */
+export function coreSectors(cores, mid) {
+  return new Set(cores.map((c) => (c.x >= mid ? 1 : 0) + (c.y >= mid ? 2 : 0))).size;
+}
+
+/** 모든 블록을 파 들어갈 때 코어 전부에 닿을 수 있는지: 노출된 블록에서 블록과 빈칸을 따라 번져 본다 */
+function coresReachable(grid) {
+  const seen = new Set(grid.exposed);
+  const stack = [...seen];
+  while (stack.length) {
+    const i = stack.pop();
+    const x = i % grid.size;
+    const y = (i - x) / grid.size;
+    for (const [dx, dy] of DIR4) {
+      if (!grid.inside(x + dx, y + dy)) continue;
+      const next = grid.index(x + dx, y + dy);
+      if (seen.has(next)) continue;
+      seen.add(next);
+      stack.push(next);
+    }
+  }
+  return grid.blocks.every((b) => b?.type !== 'core' || seen.has(b.index));
 }
 
 /** 막힌 빈칸 (동굴 굴처럼 열린 칸과 이어지지 않은 빈칸) 수. 테스트·디버그용 */

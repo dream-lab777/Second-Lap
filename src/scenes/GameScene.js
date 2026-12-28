@@ -9,7 +9,6 @@ import { cleanForge, buildEquipment, applyRuneUse, addForgeLoot, heroArmor } fro
 import { unlockedRaids } from '../core/stageProgress.js';
 import { showsDamageNumbers, gameSpeedOf, nextGameSpeed } from '../core/saveStorage.js';
 import { getSave } from './sharedSave.js';
-import { MATERIALS } from '../data/materials.js';
 import { TILE, COLORS, RARITY_VIEW, THEME_VIEW, EXP_TILE_VIEW, CAMERA_VIEW, RAID_VIEW, BOSS_VIEW, MOB_FX, ABYSS_HERO_VIEW, toCell } from '../view/theme.js';
 import { CameraControl } from '../view/CameraControl.js';
 import { createTextures } from '../view/textures.js';
@@ -197,6 +196,7 @@ export class GameScene extends Phaser.Scene {
   update(time, delta) {
     if (!this.hud.isMasteryOpen) this.state.update(Math.min(delta, MAX_FRAME_MS) * this.speed);
     this._playEvents(this.state.drainEvents());
+    this.lumpView.shimmer = this.state.coreShimmer && !this.state.isOver;
     this.lumpView.update(time, delta);
     this.vfx.update(delta);
     this.drops.update(delta);
@@ -271,6 +271,7 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'bossSpawned':
           this._bossArrives(e.monsters);
+          if (e.shards) this.loot.shardBurst(e.monsters[0].x, e.monsters[0].y, e.shards);
           break;
         case 'subBossSpawned': {
           const m = e.monster;
@@ -378,11 +379,11 @@ export class GameScene extends Phaser.Scene {
           // 자리가 없는 보상(클리어 보상)은 바로 전리품 칸에 더한다
           if (e.x === null) this.loot.gain(e);
           else this.drops.spawn(e);
-          // 에픽 이상은 보물 배너, 나머지 룬·장비·보스 재료는 알림
+          // 에픽 이상은 보물 배너, 나머지는 오른쪽 위 획득 칩만 (6O)
           if (dropTier(e) === 'epic') {
             this.rare.show(e);
             if (e.x === null) this.sfx.play('dropEpic');
-          } else if (e.kind || MATERIALS[e.id].kind === 'special' || MATERIALS[e.id].boss) this.hud.toastLoot(e);
+          }
           break;
         case 'damage':
           this.damageNumbers.add(e);
@@ -391,10 +392,14 @@ export class GameScene extends Phaser.Scene {
           this.lumpView.coreHint(e);
           break;
         case 'coreRevealed':
-          this.lumpView.revealCore();
-          this.effects.shockwave(e.x, e.y, TILE * 6, 700, 0xffd75e);
-          this.hud.toastCore();
+          this.lumpView.revealCore(e);
+          this.effects.shockwave(e.x, e.y, TILE * (e.first ? 6 : 3.5), 700, 0xffd75e);
+          if (e.first) this.hud.toastCore(this.state.coresLeft);
           this.sfx.play('relic');
+          break;
+        case 'coreDestroyed':
+          this.effects.shockwave(e.x, e.y, TILE * 5, 500, 0xff9a3d);
+          if (e.left) this.hud.toastCoreDown(e);
           break;
         case 'turretActivated':
           this.lumpView.activateTurret(e.turret);
@@ -571,14 +576,14 @@ export class GameScene extends Phaser.Scene {
   }
 
   _playClear() {
-    const c = this.state.coreCenter ?? this.state.grid.arenaCenter;
+    const c = this.state.lastCore ?? this.state.grid.arenaCenter;
     for (const m of this.state.monsters) {
       this.monsterView.remove(m.id);
       this.effects.pop(m.def.id, m.x, m.y, 22);
     }
     this.effects.shake(700, 0.014);
     this.effects.shockwave(c.x, c.y, this.worldSize * 1.3, 900, 0xffc857);
-    this.lumpView.collapse((block) => this.effects.burst(block));
+    this.lumpView.collapse((block) => this.effects.burst(block), c);
     this.time.delayedCall(CLEAR_DELAY_MS, () => this._showResult());
   }
 
@@ -606,7 +611,7 @@ export class GameScene extends Phaser.Scene {
 
   /** 덩어리 전체가 보이도록 맞춘다. 위쪽 단계 이름표 아래부터 쓴다 */
   _fitCamera() {
-    const label = document.getElementById('stage-label');
+    const label = document.getElementById('topbar');
     const game = document.getElementById('game');
     const top = label && game ? label.getBoundingClientRect().bottom - game.getBoundingClientRect().top + CAMERA_VIEW.topGapPx : 0;
     this.camera.fit(Math.max(0, top));

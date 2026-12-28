@@ -8,8 +8,9 @@ export const STAGES = {
     radiusRatio: 0.452, // 반지름 = 격자 크기 × 이 값
     wobble: 0.9, // 외곽이 울퉁불퉁한 정도 (비정형)
     rockRatio: 0.64, // 외피 두께 = 반지름 × (1 - rockRatio). 외곽에서 이보다 깊으면 중층
-    coreHalf: 1, // 1 = 3×3 코어
-    coreDepth: 0.7, // 코어는 바깥에서 가장 깊은 자리 깊이의 이 비율 이상인 곳 중 무작위 (얕으면 보스가 너무 일찍 나온다)
+    // 6O 흩어진 1×1 코어. count: 개수, depth: 가장 깊은 자리 깊이의 이 비율 이상인 중층에만 놓는다 (얕으면 보스가 너무 일찍 나온다)
+    // spacing: 코어끼리 직선 거리(칸) [25칸 맵, 31칸, 35칸], minSpacing: 자리가 모자랄 때 줄이는 하한, sectors: 덩어리를 네 방향으로 나눠 코어가 있어야 하는 최소 방향 수
+    cores: { count: 5, depth: 0.55, spacing: { 25: 5, 31: 6, 35: 7 }, minSpacing: 4, sectors: 4 },
     buried: { relic: 3, nest: 3, eliteNest: 2 }, // 중층에 묻는 특수 블록 수
     pack: { nest: [3, 3], eliteNest: [1, 1] }, // 둥지 하나에서 나오는 몬스터 수
     buriedSpacing: 3, // 특수 블록끼리 떨어지는 최소 칸 수
@@ -48,10 +49,17 @@ export const SILHOUETTES = {
 export const SILHOUETTE_CYCLE = ['round', 'chest', 'ruin', 'crystal', 'cave', 'statue'];
 
 /**
- * 코어 은닉 (MVP 4.5A). 코어는 중층 안 임의 위치에 숨고, 드러나기 전에는 중층 블록처럼 보인다.
- * 코어 중심에서 radius칸(직선 거리) 안의 블록을 부수거나 그 블록을 파고 있으면 everySec마다 코어 쪽을 가리키는 신호가 난다
+ * 원정(일반 스테이지) 보스 보정 (6O). 흩어진 코어는 예전 3×3 코어보다 얕아 보스가 30~50초 일찍 나온다.
+ * 그만큼 체력·피해를 낮추고, 보스가 나타나는 순간 비상 파편을 준다. 토벌전·심연 보스에는 쓰지 않는다
  */
-export const CORE_HINT = { radius: 4, everySec: 2.5 };
+export const EXPEDITION_BOSS = { hpMul: 0.7, damageMul: 0.8, alertShards: 200 };
+
+/**
+ * 코어 은닉 (MVP 4.5A, 6O 흩어진 코어). 드러나기 전에는 중층 블록처럼 보인다.
+ * 아직 드러나지 않은 코어에서 radius칸(직선 거리) 안의 블록을 부수거나 파고 있으면 everySec마다 가장 가까운 코어 쪽을 가리키는 신호가 난다.
+ * 남은 코어가 lastCount개 이하면 반경이 lastRadius로 넓어지고, 숨은 코어 자리가 희미하게 반짝인다
+ */
+export const CORE_HINT = { radius: 4, everySec: 2.5, lastCount: 2, lastRadius: 6.5 };
 
 /**
  * 보스 토벌전 (MVP 4.5A). unlockStage를 처음 클리어하면 열린다.

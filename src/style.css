@@ -38,9 +38,6 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
   pointer-events: none;
 }
 #top p { margin: 0; }
-#relics { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
-#stage-label { padding: 4px 12px; border-radius: 8px; background: rgb(23 41 42 / 0.85); font-size: 13px; color: var(--muted); }
-#stage-label b { color: var(--accent, var(--shard)); font-size: 15px; }
 #boss-bars { display: flex; flex-direction: column; gap: 4px; width: min(460px, 100%); }
 #boss-bars:empty { display: none; }
 .boss-bar { display: grid; gap: 3px; padding: 5px 10px 7px; border: 2px solid #ff5d5d; border-radius: 8px; background: rgb(30 14 18 / 0.88); }
@@ -58,16 +55,6 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 .boss-bar[data-state="groggy"] { border-color: #ffd75e; animation: groggy-blink 0.3s steps(2) infinite; }
 .boss-bar[data-state="groggy"] .tag { background: #ffd75e; color: #2b2110; }
 @keyframes groggy-blink { 50% { border-color: #ff8a3d; } }
-#relics li {
-  padding: 4px 10px;
-  border: 2px solid var(--star, var(--shard));
-  border-radius: 6px;
-  background: var(--panel);
-  color: var(--star, var(--shard));
-  font-size: 13px;
-  font-weight: 700;
-  pointer-events: auto;
-}
 #hint, .toast { padding: 7px 14px; border-radius: 8px; background: rgb(23 41 42 / 0.9); font-size: 14px; text-align: center; }
 #hint { transition: opacity 0.4s; }
 #hint.gone { display: none; }
@@ -86,9 +73,6 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
   background: var(--panel);
   border-top: 2px solid var(--line);
 }
-.stats { display: flex; gap: 18px; margin: 0; align-items: center; }
-.stats dt { font-size: 13px; color: var(--muted); white-space: nowrap; }
-.stats dd { margin: 0; min-width: 2.6ch; font-size: 28px; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; }
 #shards { color: var(--shard); }
 
 .actions { display: grid; grid-template-columns: 1.25fr 1fr 1.1fr; gap: 8px; flex: 0 1 400px; }
@@ -125,15 +109,11 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
   text-align: left;
 }
 #mastery-open:hover { background: #223b3a; }
-#mute { position: absolute; top: 10px; right: 10px; z-index: 1; width: 42px; height: 42px; border: 2px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 18px; }
 #mute[aria-pressed="true"] { border-color: var(--danger); }
-#to-lobby { position: absolute; top: 60px; right: 10px; z-index: 1; width: 42px; height: 42px; border: 2px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 18px; }
 #to-lobby.armed { border-color: var(--danger); background: #3a1c1c; }
-#dmg-toggle { position: absolute; top: 110px; right: 10px; z-index: 1; width: 42px; height: 42px; border: 2px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 12px; font-weight: 800; color: var(--muted); }
 #dmg-toggle[aria-pressed="true"] { color: #ffd75e; border-color: #8a7330; }
 
 /* 이번 판 전리품 (오른쪽 위) */
-#speed { position: absolute; top: 160px; right: 10px; z-index: 1; width: 42px; height: 42px; border: 2px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 14px; font-weight: 800; color: var(--muted); }
 #speed.fast { color: #7dffb0; border-color: #2f8a5a; }
 #speed.fastest { color: #ff9b5e; border-color: #a8542a; }
 #loot-hud { position: absolute; top: 210px; right: 10px; z-index: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin: 0; padding: 0; list-style: none; pointer-events: none; }
@@ -253,8 +233,6 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
   #merge-bar { width: max-content; max-width: calc(100% - 12px); bottom: calc(var(--hud-h, 96px) + 4px); flex-wrap: nowrap; justify-content: flex-start; gap: 4px; padding: 4px; overflow-x: auto; scrollbar-width: none; pointer-events: auto; background: rgb(28 20 44 / 0.78); }
   #merge-bar::-webkit-scrollbar { display: none; }
   #merge-bar button { flex: none; min-height: 34px; padding: 2px 8px; font-size: 12px; }
-  .stats dd { display: inline; font-size: 24px; }
-  .stats > div { display: flex; align-items: baseline; gap: 8px; }
   .actions, #mastery-open { flex: none; width: 100%; }
 }
 @media (max-width: 480px) {
@@ -422,7 +400,7 @@ body.in-lobby #top, body.in-lobby #hud, body.in-lobby #loot-hud, body.in-lobby #
   --px-bevel: inset calc(var(--px) * -1) calc(var(--px) * -1) 0 rgb(0 0 0 / 0.35), inset var(--px) var(--px) 0 rgb(255 255 255 / 0.1);
 }
 *, *::before, *::after { border-radius: 0 !important; }
-button, .card, .boss-bar, .toast, #hint, #stage-label, #loot-hud li, #merge-bar, .save-box, #save-box,
+button, .card, .boss-bar, .toast, #hint, #loot-hud li, #merge-bar, .save-box, #save-box,
 #mastery-list article, .notice, #lobby-res li, #lobby-slots .slot, .raid, .bar, .boss-bar .hp {
   clip-path: var(--px-notch);
 }
@@ -435,7 +413,6 @@ button:not(:disabled):active { box-shadow: inset var(--px) var(--px) 0 rgb(0 0 0
 .boss-bar .hp i, .bar i { transition-timing-function: steps(6); }
 .boss-bar .hp i { background: repeating-linear-gradient(90deg, #ff3b3b 0 6px, #ff6a4a 6px 8px); }
 .boss-bar.final .hp i { background: repeating-linear-gradient(90deg, #8a3bff 0 6px, #c04fff 6px 8px); }
-.stats dd, .actions .cost, #result h1, #result-stats dd { font-weight: 700; letter-spacing: 0; }
 .mat-icon { box-shadow: inset 0 calc(var(--px) * -1.5) rgb(0 0 0 / 0.25); }
 #lobby .card { box-shadow: var(--px-bevel), 0 6px 0 -2px rgb(0 0 0 / 0.4); }
 .notice.great { background: #3b2d12; text-shadow: 2px 2px 0 #7a4f0a; }
@@ -894,14 +871,8 @@ span.pet-icon.unknown { display: grid; place-items: center; border: 2px dashed #
 /* 원정 HUD: 자원 → 소환 → 숙련도 순서로 무게를 준다. 노치·둥근 모서리 여백 */
 #hud { padding-left: calc(12px + env(safe-area-inset-left)); padding-right: calc(12px + env(safe-area-inset-right)); background: linear-gradient(#22363a, #14201f); border-top: 3px solid #8a6a3a; }
 #top { top: calc(10px + env(safe-area-inset-top)); left: calc(58px + env(safe-area-inset-left)); right: calc(58px + env(safe-area-inset-right)); }
-#mute, #to-lobby, #dmg-toggle, #speed, #loot-hud, #abyss-call { right: calc(10px + env(safe-area-inset-right)); }
-#mute { top: calc(10px + env(safe-area-inset-top)); }
-#to-lobby { top: calc(60px + env(safe-area-inset-top)); }
-#dmg-toggle { top: calc(110px + env(safe-area-inset-top)); }
-#speed { top: calc(160px + env(safe-area-inset-top)); }
+#loot-hud, #abyss-call { right: calc(10px + env(safe-area-inset-right)); }
 #loot-hud { top: calc(210px + env(safe-area-inset-top)); }
-.stats > div { padding: 4px 10px; background: rgb(0 0 0 / 0.28); box-shadow: inset 0 0 0 2px #3b5a54; }
-.stats > div:first-child { box-shadow: inset 0 0 0 2px #a07a3a; }
 #shards { text-shadow: 2px 2px 0 #5a3408; }
 #summon-one:not(:disabled) { background: linear-gradient(#6b5426, #473816); }
 #summon-many:not(:disabled) { background: linear-gradient(#35534c, #223b3a); }
@@ -957,8 +928,6 @@ span.pet-icon.unknown { display: grid; place-items: center; border: 2px dashed #
   .actions button { min-height: 44px; padding: 3px 6px; }
   .actions b { font-size: 13px; }
   .actions .cost { font-size: 14px; }
-  .stats { gap: 6px; }
-  .stats dd { font-size: 18px; }
   #mastery-open { flex: 0 1 230px; grid-template-columns: repeat(4, 1fr); overflow: hidden; }
   .chip { grid-template-columns: 1fr; padding: 1px 3px; }
   .chip b { font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
@@ -985,7 +954,7 @@ html[data-gfx="low"] :is(#summon-hero, .runeword, .sb-link, .sb-badge) { box-sha
 :root {
   --dot-notch: polygon(0 2px, 2px 2px, 2px 0, calc(100% - 2px) 0, calc(100% - 2px) 2px, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 2px calc(100% - 2px), 0 calc(100% - 2px));
 }
-#top :is(#stage-label, #hint, .toast, #relics li, .boss-bar), #hud button, .stats > div, #merge-bar, #merge-bar button, #loot-hud li, #artifact-badge, #summon-hero, #relic-cards button, #mastery-list article, #save-box, #result-loot li, #result .result-buttons button,
+#top :is(#hint, .toast, .boss-bar), #hud button, #merge-bar, #merge-bar button, #loot-hud li, #artifact-badge, #summon-hero, #relic-cards button, #mastery-list article, #save-box, #result-loot li, #result .result-buttons button,
 #abyss-hud :is(.ab-status, .ab-loot li, .ab-toast, .ab-modal), #abyss-hud button:not(.big) {
   --fr: #4a5670;
   --dot-corners: linear-gradient(var(--fr), var(--fr)) 0 0 / 2px 2px no-repeat, linear-gradient(var(--fr), var(--fr)) 100% 0 / 2px 2px no-repeat, linear-gradient(var(--fr), var(--fr)) 0 100% / 2px 2px no-repeat, linear-gradient(var(--fr), var(--fr)) 100% 100% / 2px 2px no-repeat;
@@ -995,18 +964,16 @@ html[data-gfx="low"] :is(#summon-hero, .runeword, .sb-link, .sb-badge) { box-sha
 
 /* 원정 HUD */
 #hud { background: linear-gradient(#192032, #10141f); border-top: 2px solid #c8973f; }
-#top :is(#stage-label, #hint) { border: 2px solid var(--fr); background: var(--dot-corners), rgb(20 25 38 / 0.9); color: #c3ccdd; }
+#top #hint { border: 2px solid var(--fr); background: var(--dot-corners), rgb(20 25 38 / 0.9); color: #c3ccdd; }
 #top .toast { --fr: var(--weapon, #4a5670); border: 2px solid var(--fr); background: var(--dot-corners), rgb(20 25 38 / 0.94); }
 #loot-hud li { border: 2px solid var(--fr); background: var(--dot-corners), rgb(20 25 38 / 0.9); }
-#hud .stats > div { border: 2px solid var(--fr); background: var(--dot-corners), #0d111b; box-shadow: none; clip-path: var(--dot-notch); }
-#hud .stats > div:first-child { --fr: #c8973f; }
 #hud .actions button { --fr: #c8973f; border-color: var(--fr); background: var(--dot-corners), #1c2334; }
 #hud #summon-one:not(:disabled) { background: var(--dot-corners), linear-gradient(#5e4b22, #3a2e16); }
 #hud #summon-many:not(:disabled) { background: var(--dot-corners), linear-gradient(#2c3a58, #1c2438); }
 #hud #buy-relic:not(:disabled) { --fr: #a078d8; background: var(--dot-corners), linear-gradient(#41305f, #281e3e); }
 #hud .actions button:disabled { --fr: #333d52; background: var(--dot-corners), #151a28; }
 #hud #mastery-open { border-color: var(--fr); background: var(--dot-corners), #0d111b; opacity: 1; }
-#hud :is(#mute, #to-lobby, #speed, #dmg-toggle) { background: rgb(20 25 38 / 0.92); }
+#topbar :is(#mute, #to-lobby, #speed, #dmg-toggle) { background: rgb(20 25 38 / 0.92); }
 .chip b .px-icon { width: 16px; height: 16px; margin: -3px 2px 0 0; }
 #merge-bar { background: rgb(20 25 38 / 0.92); }
 #merge-bar button { background: #1c2334; }
@@ -1132,47 +1099,7 @@ button.x-close:hover, :is(#lobby, #hud, #abyss-hud, .overlay, .sb-picker) button
 .box-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; }
 .box-head h2 { min-width: 0; margin: 0; text-align: left; word-break: keep-all; }
 .overlay:not(#lobby-confirm) .box-head { padding: 4px 6px; background: #10141f; border-bottom: 2px solid #c8973f; }
-.settings-pop header, #lobby-res-all header, #relic-info header { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #ffd57a; font-size: 14px; }
+.settings-pop header, #lobby-res-all header { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #ffd57a; font-size: 14px; }
 :is(#hud, #abyss-hud) .settings-pop button.x-close { width: 36px; min-width: 36px; }
-#relic-info { justify-self: center; width: min(360px, 100%); padding: 8px 10px; border: 2px solid var(--star, #c8973f); background: #141926; color: #efe6d2; text-align: left; pointer-events: auto; }
-#relic-info[hidden] { display: none; }
-#relic-info header b { display: flex; align-items: center; gap: 6px; }
-#relic-info p { margin: 6px 0 0; font-size: 13px; line-height: 1.4; }
-#relic-info em { color: var(--star); font-style: normal; }
-#relic-info strong { color: #ffe08a; }
-#relics li { cursor: pointer; pointer-events: auto; }
-.ab-backdrop { position: absolute; inset: 0; background: rgb(6 8 14 / 0.5); pointer-events: auto; touch-action: none; }
-.ab-backdrop[hidden] { display: none; }
-#abyss-hud .ab-modal > .box-head { top: -16px; margin-top: -4px; padding: 4px 0; background: #141926; border-bottom: 0; }
-#abyss-hud .ab-talk > .x-close { position: absolute; top: 8px; right: 8px; z-index: 2; }
-#abyss-hud .ab-talk h2 { padding-right: 46px; }
-
-/* 장비 그림 칸 (정비 창 · 휴대폰 심연 장비 · 상인) */
-.item-pic { display: grid; place-items: center; flex: none; width: 44px; aspect-ratio: 1 / 1; padding: 3px; border: 2px solid var(--tier, #4a5670); background: #131927; }
-.item-pic:has(> .gem-slot) { padding: 0; border: 0; }
-.item-pic > :is(img, .mat-icon) { width: 100%; height: 100%; margin: 0; object-fit: contain; image-rendering: pixelated; }
-.item-pic > .mat-icon.art { width: 34px; height: 34px; }
-.with-pic { display: flex; align-items: flex-start; gap: 7px; }
-.with-pic > span:last-child { min-width: 0; }
-.equip-item, .shop-item { grid-template-columns: auto minmax(0, 1fr) auto; }
-.equip-item.muted { grid-template-columns: 1fr; }
-.loot-slot > b { position: absolute; left: 1px; bottom: 0; padding: 0 2px; background: rgb(5 7 12 / 0.86); color: var(--rar); font-size: 10px; line-height: 11px; }
-
-/* 좁은 휴대폰: 조이스틱을 잡는 자리와 Q 칸이 겹치지 않게 */
-#abyss-hud.touch .ab-stick-zone { width: min(45vw, calc(100vw - 218px - env(safe-area-inset-right))); }
-@media (max-height: 480px) and (orientation: landscape) { #abyss-hud.touch .ab-stick-zone { width: 45vw; } }
-
-/* 휴대폰 심연 장비: 그림 칸이 들어가도록 장착 3칸을 가로 줄로 쌓고, 창 전체를 한 번에 스크롤한다 */
-@media (max-width: 720px) {
-  #lobby .equip-slots { grid-template-columns: minmax(0, 1fr); }
-  .equip-slot:not(.empty) { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 6px; }
-  .equip-slot .slot-name { grid-column: 1 / -1; }
-  .equip-item { align-items: start; }
-  #lobby .abyss-equip { overflow-y: auto; }
-  #lobby .abyss-equip .equip-bag { flex: none; overflow: visible; }
-  .sb-detail-head { flex-wrap: wrap; }
-  .sb-detail-btns { width: 100%; }
-  .sb-detail-btns .primary { flex: 1; }
-}
 #lobby-modal .modal-box > header { padding: 5px 6px 5px 12px; border: 2px solid #c8973f; background: #141926; }
 #abyss-hud .ab-talk:not(.story) h2 { display: flex; align-items: center; gap: 6px; min-height: 34px; }

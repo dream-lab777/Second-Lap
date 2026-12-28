@@ -42,6 +42,8 @@ function digToCore(grid) {
   return true;
 }
 
+const coresOf = (grid) => grid.blocks.filter((b) => b?.type === 'core');
+
 /** 열린 칸이 모두 바깥 가장자리에서 걸어갈 수 있는지 */
 function allOpenReachable(grid) {
   const { dist } = walkDistances(grid, 0, 0);
@@ -63,21 +65,23 @@ describe('맵 실루엣 6종과 대형 맵', () => {
 
   // 실루엣 6종 × (보통·대형·초대형): 스테이지 1~6, 그리고 같은 실루엣의 31/35 맵
   const cases = [1, 2, 3, 4, 5, 6, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60];
-  it.each(cases)('스테이지 %i: 코어 9칸이 중층 안에 숨고, 모든 블록을 파 들어가 코어에 닿으며, 열린 칸은 모두 걸어갈 수 있다', (n) => {
+  it.each(cases)('스테이지 %i: 흩어진 코어가 중층 안에 숨고, 모든 블록을 파 들어가 코어에 닿으며, 열린 칸은 모두 걸어갈 수 있다', (n) => {
     for (let seed = 1; seed <= 4; seed++) {
       const layout = mapLayout(n);
       const grid = generateStage(layout, createRng(seed * 977 + n), stageInfo(n).blockHpMul);
       expect(grid.size).toBe(layout.gridSize + 8);
       expect(grid.silhouette).toBe(layout.silhouette);
-      expect(grid.remaining.core).toBe(9);
-      const c = grid.coreCenter;
-      // 코어를 둘러싼 5×5는 외피가 아니다 (중층 안에 묻힘). 처음에는 코어가 노출되지 않는다
-      for (let dy = -2; dy <= 2; dy++) {
-        for (let dx = -2; dx <= 2; dx++) {
-          const b = grid.blockAt(c.x + dx, c.y + dy);
-          expect(b).not.toBeNull();
-          expect(BLOCK_TYPES[b.type].layer).not.toBe('outer');
-          if (b.type === 'core') expect(grid.isExposed(b.x, b.y)).toBe(false);
+      const cores = coresOf(grid);
+      expect(cores).toHaveLength(layout.cores.count);
+      // 코어 둘레 8칸은 외피가 아니다 (중층 안에 묻힘). 처음에는 코어가 노출되지 않는다
+      for (const c of cores) {
+        expect(grid.isExposed(c.x, c.y)).toBe(false);
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const b = grid.blockAt(c.x + dx, c.y + dy);
+            expect(b).not.toBeNull();
+            expect(BLOCK_TYPES[b.type].layer).not.toBe('outer');
+          }
         }
       }
       const [min, max] = layout.turrets;
@@ -98,8 +102,8 @@ describe('맵 실루엣 6종과 대형 맵', () => {
   it('코어 위치는 판마다 달라진다', () => {
     const spots = new Set();
     for (let seed = 1; seed <= 12; seed++) {
-      const { coreCenter } = generateStage(mapLayout(1), createRng(seed));
-      spots.add(`${coreCenter.x},${coreCenter.y}`);
+      const [core] = coresOf(generateStage(mapLayout(1), createRng(seed)));
+      spots.add(`${core.x},${core.y}`);
     }
     expect(spots.size).toBeGreaterThan(4);
   });
@@ -133,16 +137,16 @@ describe('코어 탐지 신호', () => {
     '.rrrrrrrrr.',
     '.rrrrrrrrr.',
     '.rrrrrrrrr.',
-    '.rrrrrcccr.',
-    '.rrrrrcccr.',
-    '.rrrrrcccr.',
+    '.rrrrrrrrr.',
+    '.rrrrrrcrr.',
+    '.rrrrrrrrr.',
     '.rrrrrrrrr.',
     '...........',
   ];
 
-  it('코어 중심 4칸 안의 블록을 부수면 다음 주기에 코어 쪽 신호가 난다', () => {
+  it('코어 4칸 안의 블록을 부수면 다음 주기에 코어 쪽 신호가 난다', () => {
     const state = make(rows);
-    expect(state.coreCenter).toEqual({ x: 7, y: 7 });
+    expect(state.cores).toMatchObject([{ x: 7, y: 7, revealed: false }]);
     state._damageBlock(9, 9, 1e9, breaker(9, 10));
     state.drainEvents();
     ticks(state, CORE_HINT.everySec);
@@ -156,9 +160,11 @@ describe('코어 탐지 신호', () => {
     ticks(state, CORE_HINT.everySec * 2);
     expect(eventsOf(state, 'coreHint')).toHaveLength(0);
     state._damageBlock(9, 9, 1e9, breaker(9, 10));
-    state._damageBlock(9, 8, 1e9, breaker(9, 10));
+    state._damageBlock(8, 9, 1e9, breaker(9, 10));
+    state._damageBlock(7, 9, 1e9, breaker(9, 10));
+    state._damageBlock(7, 8, 1e9, breaker(9, 10));
     expect(eventsOf(state, 'coreRevealed')).toHaveLength(1);
-    expect(state.coreRevealed).toBe(true);
+    expect(state.cores[0].revealed).toBe(true);
     ticks(state, CORE_HINT.everySec * 2);
     expect(eventsOf(state, 'coreHint')).toHaveLength(0);
   });

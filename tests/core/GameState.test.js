@@ -122,7 +122,7 @@ describe('스테이지 한 판', () => {
   it('코어는 외피·중층에 완전히 둘러싸여 시작한다', () => {
     for (let seed = 1; seed <= 20; seed++) {
       const { grid } = new GameState({ stage: STAGES.lump, seed });
-      expect(grid.remaining.core).toBe(9);
+      expect(grid.remaining.core).toBe(STAGES.lump.cores.count);
       expect(grid.remaining.shell).toBeGreaterThan(100);
       expect(grid.remaining.rock).toBeGreaterThan(100);
       const exposedTypes = new Set([...grid.exposed].map((i) => grid.blocks[i].type));

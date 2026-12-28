@@ -12,34 +12,13 @@
   <body>
     <main id="game"></main>
     <div id="rare-flash" aria-hidden="true"></div>
-    <div id="top">
-      <p id="stage-label"><b id="stage-name"></b> <span id="stage-theme"></span></p>
-      <div id="boss-bars" aria-live="polite"></div>
-      <div id="rare-slot" role="status"></div>
-      <ul id="relics" aria-label="보유 유물"></ul>
-      <div id="relic-info" role="dialog" aria-label="유물 정보" hidden></div>
-      <p id="hint">덩어리를 누르면 소인들이 그쪽으로 몰려갑니다 · 끌어서 맵 이동, 두 손가락이나 휠로 확대</p>
-      <div id="toasts" role="status"></div>
-    </div>
-    <ul id="loot-hud" aria-label="이번 판 전리품"></ul>
-    <div id="loot-fly" aria-hidden="true"></div>
-    <div id="abyss-call" hidden><span id="artifact-badge" title="심연 탐사에서 포획한 펫의 원정 아티팩트"></span></div>
-    <div id="merge-bar" role="group" aria-label="병종별 합체" hidden></div>
-    <footer id="hud">
+    <div id="topbar">
       <div class="stats">
-        <div id="core-gauge" role="img" hidden></div>
+        <div id="core-gauge" role="img" hidden><b></b><span></span></div>
         <div title="파편"><span data-hud-icon="hud_shard">파편</span><b id="shards">0</b><small id="income"></small></div>
         <div title="소인"><span data-hud-icon="hud_summon">소인</span><b id="units">0</b></div>
       </div>
-      <div class="actions">
-        <button id="summon-one" type="button" class="slot"><span data-hud-icon="hud_summon"></span><b>소환</b><em class="cost"></em></button>
-        <button id="summon-many" type="button" class="slot"><span data-hud-icon="hud_summon"></span><b></b><em class="cost"></em></button>
-        <button id="buy-relic" type="button" class="slot"><span data-hud-icon="hud_relic"></span><b>유물</b><em id="relic-cost" class="cost"></em></button>
-        <button id="merge-all" type="button" class="slot" title="일괄 합체: 모든 병종을 낮은 등급부터 되는 만큼 합칩니다"><span data-hud-icon="hud_merge"></span><b>합체</b><em class="count"></em></button>
-        <button id="rally-clear" type="button" class="slot"><span data-hud-icon="hud_rally"></span><b>집결</b></button>
-        <button id="summon-hero" type="button" class="slot" title="소환권 1개로 이 스테이지에 심연 영웅을 부릅니다 (스테이지마다 1회)" hidden><span data-hud-icon="hud_hero_summon"></span><b>영웅</b><em class="count"></em></button>
-      </div>
-      <button id="mastery-open" type="button" title="무기별 숙련도 자세히 보기"></button>
+      <button id="stage-label" type="button" aria-haspopup="dialog" title="스테이지 정보"><b id="stage-name"></b><span id="stage-gimmick"></span></button>
       <nav id="side-menu" aria-label="메뉴">
         <button id="speed" type="button" class="ico-btn"><span data-hud-icon="hud_speed"></span><em>1×</em></button>
         <button id="hud-settings" type="button" class="ico-btn" title="소리·표시 설정" aria-label="소리·표시 설정" aria-expanded="false"><span data-hud-icon="hud_settings">설정</span></button>
@@ -50,6 +29,30 @@
           <button id="dmg-toggle" type="button" aria-pressed="true"></button>
         </div>
       </nav>
+    </div>
+    <button id="relic-open" type="button" aria-haspopup="dialog" title="보유 유물과 이번 판 전리품"><span data-hud-icon="hud_relic">유물</span><b>0</b></button>
+    <div id="stage-info" class="hud-pop" role="dialog" aria-label="스테이지 정보" hidden></div>
+    <div id="relic-pop" class="hud-pop" role="dialog" aria-label="유물과 전리품" hidden></div>
+    <div id="top">
+      <div id="boss-bars" aria-live="polite"></div>
+      <div id="rare-slot" role="status"></div>
+      <p id="hint">누르면 집결 · 끌면 이동 · 오므리면 확대</p>
+      <div id="toasts" role="status"></div>
+    </div>
+    <ul id="loot-hud" aria-label="방금 얻은 전리품"></ul>
+    <div id="loot-fly" aria-hidden="true"></div>
+    <div id="abyss-call" hidden><span id="artifact-badge" title="심연 탐사에서 포획한 펫의 원정 아티팩트"></span></div>
+    <div id="merge-bar" role="group" aria-label="병종별 합체" hidden></div>
+    <footer id="hud">
+      <div class="actions">
+        <button id="summon-one" type="button" class="slot"><span data-hud-icon="hud_summon"></span><b>소환</b><em class="cost"></em></button>
+        <button id="summon-many" type="button" class="slot"><span data-hud-icon="hud_summon"></span><b></b><em class="cost"></em></button>
+        <button id="buy-relic" type="button" class="slot"><span data-hud-icon="hud_relic"></span><b>유물</b><em id="relic-cost" class="cost"></em></button>
+        <button id="merge-all" type="button" class="slot" title="일괄 합체: 모든 병종을 낮은 등급부터 되는 만큼 합칩니다"><span data-hud-icon="hud_merge"></span><b>합체</b><em class="count"></em></button>
+        <button id="rally-clear" type="button" class="slot"><span data-hud-icon="hud_rally"></span><b>집결</b></button>
+        <button id="summon-hero" type="button" class="slot" title="소환권 1개로 이 스테이지에 심연 영웅을 부릅니다 (스테이지마다 1회)" hidden><span data-hud-icon="hud_hero_summon"></span><b>영웅</b><em class="count"></em></button>
+      </div>
+      <button id="mastery-open" type="button" title="무기별 숙련도 자세히 보기"></button>
     </footer>
     <section id="relic-modal" class="overlay" role="dialog" aria-modal="true" aria-labelledby="relic-title" tabindex="-1" hidden>
       <h2 id="relic-title">유물 발견! 하나를 고르세요</h2>

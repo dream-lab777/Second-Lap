@@ -2,12 +2,13 @@ import { WEAPONS } from '../data/weapons.js';
 import { wireOverlayDismiss, wirePopoverDismiss, closeButton } from './overlayDismiss.js';
 import { RELICS, RELIC_STARS } from '../data/relics.js';
 import { MASTERY, MASTERY_PER_LEVEL } from '../data/mastery.js';
-import { GEAR_RARITIES } from '../data/gearDrops.js';
 import { lootName } from './LootView.js';
 import { bindLootGrid, emphasize, lootGrid, lootSlot, pictureIcon, relicIconName, stackSlots } from './dropArt.js';
+import { formatDamage } from './numberFormat.js';
 import { iconHtml, spriteIcon } from './assetLoader.js';
 import { RARITIES, SUMMON } from '../data/balance.js';
-import { RAID_PHASES } from '../data/stages.js';
+import { MONSTERS } from '../data/monsters.js';
+import { EXPEDITION_BOSS, RAID_PHASES } from '../data/stages.js';
 import { relicMods, abilitiesOf } from '../core/statCalculator.js';
 import { elementIcon } from './elementBadge.js';
 import { ELEMENTS } from '../data/elements.js';
@@ -41,7 +42,13 @@ export class HudView {
     this.shownBosses = '';
     this.mastery = null;
     for (const id of ['result', 'relic-modal', 'mastery-modal']) $(id).hidden = true;
-    $('relics').replaceChildren();
+    this.closePops();
+    this.run = null;
+    this.relicTab = 'relics';
+    this.lootKey = '';
+    setText($('relic-open').querySelector('b'), 0);
+    $('relic-open').onclick = () => this._openRelics();
+    $('stage-label').onclick = () => this._openStage();
     $('toasts').replaceChildren();
     $('boss-bars').replaceChildren();
     $('hint').classList.remove('gone');
@@ -59,7 +66,6 @@ export class HudView {
       if (!onClearRally()) this._toast('#ffb347', '집결', '맵을 누르면 그 자리로 소인들이 모입니다');
     };
     $('settings-pop').hidden = true;
-    $('relic-info').hidden = true;
     const showSettings = (on) => {
       $('settings-pop').hidden = !on;
       $('hud-settings').setAttribute('aria-expanded', String(on));
@@ -68,6 +74,7 @@ export class HudView {
     $('hud-settings').onclick = () => showSettings($('settings-pop').hidden);
     $('settings-x').onclick = () => showSettings(false);
     this.shownCore = '';
+    $('core-gauge').querySelector('span').replaceChildren();
     bindLootGrid($('result-loot'));
     $('restart').onclick = onRetry;
     $('next-stage').onclick = onNextStage;
@@ -128,14 +135,45 @@ export class HudView {
     return !$('mastery-modal').hidden;
   }
 
-  /** 스테이지 번호와 테마 표시. 테마 색을 바탕에 입힌다. 토벌전이면 토벌전 이름 */
-  setStage({ number, theme, bosses, raid, map }) {
-    $('stage-name').textContent = raid ? raid.name : `스테이지 ${number}`;
-    $('stage-theme').textContent = raid
-      ? '보스를 쓰러뜨리면 클리어 · 호위 포탑 주의'
-      : `${map ? `${map.sizeName} ` : ''}${theme.name} · ${theme.desc}${bosses.length ? ' · 보스 출현' : ''}`;
-    $('stage-label').style.setProperty('--accent', cssColor(THEME_VIEW[theme.id].accent));
-    document.body.style.setProperty('--ground', cssColor(THEME_VIEW[theme.id].ground));
+  /** 스테이지 배지: 번호와 기믹 그림만. 설명은 배지를 누르면 뜬다 (6O). 테마 색을 바탕에 입힌다 */
+  setStage(stage) {
+    this.stage = stage;
+    const { number, theme, raid } = stage;
+    const { accent, ground, gimmickArt } = THEME_VIEW[theme.id];
+    $('stage-name').textContent = raid ? '토벌' : `S${number}`;
+    $('stage-gimmick').innerHTML = gimmickArt ? pictureIcon(gimmickArt, cssColor(accent)) : '';
+    $('stage-label').style.setProperty('--accent', cssColor(accent));
+    $('stage-label').setAttribute('aria-label', `${raid ? raid.name : `스테이지 ${number}`} 정보`);
+    document.body.style.setProperty('--ground', cssColor(ground));
+  }
+
+  /** 배지를 누르면 뜨는 짧은 스테이지·기믹 안내 */
+  _openStage() {
+    const { number, theme, bosses, raid, map } = this.stage;
+    const { accent, gimmickArt } = THEME_VIEW[theme.id];
+    const [, tag, text] = theme.desc.match(/^\[(.+?)\] (.+)$/) ?? [null, null, theme.desc];
+    const rows = [
+      raid ? ['drop_boss_trophy', '목표', '보스를 쓰러뜨리면 클리어. 호위 포탑 주의']
+        : ['drop_lava_core', '목표', `흩어진 코어 ${this.coreTotal ?? ''}개를 모두 부수기`],
+      gimmickArt && [gimmickArt, tag, text],
+      !raid && bosses.length && ['drop_boss_trophy', '보스', `코어 근처를 파면 ${bosses.map((id) => MONSTERS[id].name).join(', ')} 출현`],
+    ].filter(Boolean);
+    this._popover($('stage-info'), $('stage-label'), raid ? raid.name : `스테이지 ${number} · ${map ? `${map.sizeName} ` : ''}${theme.name}`,
+      rows.map(([art, name, note]) => `<p class="info-row">${pictureIcon(art, cssColor(accent))}<span><b>${name}</b> ${emphasize(note)}</span></p>`).join(''));
+  }
+
+  /** 상단 바 아래 작은 창 하나를 여닫는다 (✕·바깥·ESC). 단추를 다시 누르면 닫힌다 */
+  _popover(pop, opener, title, html) {
+    const close = () => { pop.hidden = true; };
+    if (!pop.hidden) return close();
+    pop.innerHTML = `<header><b>${title}</b>${closeButton('data-close')}</header><div class="pop-body">${html}</div>`;
+    pop.hidden = false;
+    pop.querySelector('[data-close]').onclick = close;
+    return wirePopoverDismiss(pop, close, { ignore: [opener] });
+  }
+
+  closePops() {
+    for (const id of ['stage-info', 'relic-pop']) $(id).hidden = true;
   }
 
   /** 배속 버튼 글자와 색 (2배 초록, 3배 주황) */
@@ -160,7 +198,7 @@ export class HudView {
   update(state) {
     this.mastery = state.mastery;
     this.isOver = state.isOver;
-    setText($('shards'), state.shards);
+    setText($('shards'), state.shards >= 10000 ? formatDamage(state.shards) : state.shards);
     setText($('units'), state.units.length);
     this._showCore(state);
     $('rally-clear').classList.toggle('on', !!state.rally);
@@ -192,28 +230,30 @@ export class HudView {
     this._showMerge(state);
     this._showAbyssCall(state);
     if (state.relicOffer !== this.shownOffer) this._showOffer(state);
-    if (state.relics.length !== this.shownRelics) this._showRelics(state.relics);
+    this._showRelics(state);
     this._showBosses(state.isOver ? [] : state.bosses, state.crystals.length, state.isRaid);
   }
 
-  /** 6K 코어 게이지: 3×3 코어 블록이 부서진 자리가 반짝이고 어두워진다 (토벌전에는 코어가 없다) */
-  _showCore({ grid, coreCenter, isRaid }) {
+  /** 6O 코어 표시: 부순 수 / 전체와 코어마다 점 하나. 드러난 코어는 밝게, 부서지면 반짝이고 어두워진다 (토벌전에는 코어가 없다) */
+  _showCore({ cores, coresLeft }) {
     const gauge = $('core-gauge');
-    if (gauge.hidden !== (isRaid || !coreCenter)) gauge.hidden = isRaid || !coreCenter;
-    if (gauge.hidden) return;
-    const core = grid.remaining.core ?? 0;
-    if (this.shownCore === `${core}` && gauge.children.length) return;
-    if (!this.shownCore) {
-      gauge.replaceChildren(...Array.from({ length: 9 }, () => document.createElement('i')));
-      this.coreCells = Array.from({ length: 9 }, (_, i) => ({ x: coreCenter.x - 1 + (i % 3), y: coreCenter.y - 1 + Math.floor(i / 3) }));
-    }
-    const first = !this.shownCore;
-    this.shownCore = `${core}`;
-    [...gauge.children].forEach((cell, i) => {
-      const alive = grid.blockAt(this.coreCells[i].x, this.coreCells[i].y)?.type === 'core';
-      if (!alive && !cell.classList.contains('gone')) cell.classList.add('gone', ...(first ? [] : ['spark']));
+    const total = cores.length;
+    this.coreTotal = total;
+    if (gauge.hidden !== !total) gauge.hidden = !total;
+    const key = cores.map((c) => (c.block.hp <= 0 ? 'x' : c.revealed ? 'o' : '.')).sort().join('');
+    if (!total || this.shownCore === key) return;
+    const pips = gauge.querySelector('span');
+    const first = pips.children.length !== total;
+    if (first) pips.replaceChildren(...cores.map(() => document.createElement('i')));
+    this.shownCore = key;
+    const down = total - coresLeft;
+    const seen = down + cores.filter((c) => c.revealed && c.block.hp > 0).length;
+    [...pips.children].forEach((pip, i) => {
+      if (i < down && !pip.classList.contains('gone')) pip.classList.add('gone', ...(first ? [] : ['spark']));
+      pip.classList.toggle('seen', i >= down && i < seen);
     });
-    gauge.title = `남은 코어 ${core}/9`;
+    gauge.querySelector('b').textContent = `${down}/${total}`;
+    gauge.title = `부순 코어 ${down}/${total}`;
     gauge.setAttribute('aria-label', gauge.title);
   }
 
@@ -265,8 +305,12 @@ export class HudView {
       ability ? `[${ability.name}] ${ability.desc}` : '체력과 피해가 올랐습니다');
   }
 
-  toastCore() {
-    this._toast('#ffd75e', '코어 발견!', '빛나는 코어를 부수면 해체 완료');
+  toastCore(left) {
+    this._toast('#ffd75e', '코어 발견!', `흩어진 코어 ${left}개를 모두 부수면 해체 완료`);
+  }
+
+  toastCoreDown({ left, total }) {
+    this._toast('#ffb347', `코어 파괴 ${total - left}/${total}`, left <= 2 ? '남은 코어가 희미하게 반짝입니다' : '');
   }
 
   /** 토벌전 페이즈·그로기 알림 (MVP 4.5C) */
@@ -339,36 +383,54 @@ export class HudView {
     $('relic-modal').focus();
   }
 
-  /** 같은 유물은 배지 하나로 묶고, 가장 높은 등급 색으로 테두리를 칠한다 */
-  _showRelics(relics) {
-    this.shownRelics = relics.length;
-    const groups = new Map();
-    for (const r of relics) groups.set(r.id, [...(groups.get(r.id) ?? []), r]);
-    $('relics').replaceChildren(...[...groups].map(([id, list]) => {
-      const best = Math.max(...list.map((r) => r.star));
-      const badge = document.createElement('li');
-      badge.style.setProperty('--star', starColor(best));
-      badge.textContent = `${stars(best)} ${RELICS[id].name}${list.length > 1 ? ` ×${list.length}` : ''}`;
-      badge.title = list.map((r) => `${stars(r.star)} ${relicText(r)}`).join('\n');
-      badge.tabIndex = 0;
-      badge.setAttribute('role', 'button');
-      badge.onclick = () => this._relicInfo(id, list, best);
-      badge.onkeydown = (e) => {
-        if (e.key === 'Enter') this._relicInfo(id, list, best);
-      };
-      return badge;
-    }));
+  /** 6O 유물은 단추 하나로 접어 둔다. 새 유물을 얻으면 단추가 금빛으로 맥동하고, 창이 열려 있으면 내용도 새로 그린다 */
+  _showRelics(state) {
+    const n = state.relics.length;
+    if (n !== this.shownRelics) {
+      const button = $('relic-open');
+      setText(button.querySelector('b'), n);
+      button.classList.remove('pulse');
+      if (n > this.shownRelics) {
+        void button.offsetWidth;
+        button.classList.add('pulse');
+      }
+      this.shownRelics = n;
+    }
+    this.run = state;
+    if ($('relic-pop').hidden) return;
+    const key = this._relicKey();
+    if (key !== this.lootKey) this._renderRelics();
   }
 
-  /** 유물 배지를 누르면 뜨는 설명 (마우스를 올릴 수 없는 휴대폰에서도 볼 수 있게) */
-  _relicInfo(id, list, best) {
-    const pop = $('relic-info');
-    pop.style.setProperty('--star', starColor(best));
-    pop.innerHTML = `<header><b>${pictureIcon(relicIconName(id), starColor(best))}${RELICS[id].name}</b>${closeButton('data-close')}</header>${list.map((r) => `<p><em>${stars(r.star)}</em> ${emphasize(relicText(r))}</p>`).join('')}`;
-    pop.hidden = false;
-    const close = () => { pop.hidden = true; };
-    pop.querySelector('[data-close]').onclick = close;
-    wirePopoverDismiss(pop, close, { ignore: [$('relics')] });
+  _relicKey() {
+    const { relics, loot, gearLoot, runeLoot, gemLoot } = this.run;
+    return [relics.length, gearLoot.length, runeLoot.length, gemLoot.length, ...Object.values(loot)].join();
+  }
+
+  _openRelics() {
+    if (!this.run) return;
+    this._popover($('relic-pop'), $('relic-open'), '전투 가방',
+      '<div class="pop-tabs" role="tablist"><button type="button" role="tab" data-tab="relics">보유 유물</button><button type="button" role="tab" data-tab="loot">이번 판 전리품</button></div><div class="pop-list"></div>');
+    if ($('relic-pop').hidden) return;
+    for (const tab of $('relic-pop').querySelectorAll('[data-tab]')) {
+      tab.onclick = () => {
+        this.relicTab = tab.dataset.tab;
+        this._renderRelics();
+      };
+    }
+    bindLootGrid($('relic-pop').querySelector('.pop-list'));
+    this._renderRelics();
+  }
+
+  _renderRelics() {
+    const pop = $('relic-pop');
+    const tab = this.relicTab ?? 'relics';
+    this.lootKey = this._relicKey();
+    for (const b of pop.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+    const empty = (text) => `<p class="pop-empty">${text}</p>`;
+    pop.querySelector('.pop-list').innerHTML = tab === 'loot'
+      ? lootGrid(lootSlots(this.run)) || empty('아직 얻은 전리품이 없습니다')
+      : relicRows(this.run.relics) || empty('아직 유물이 없습니다');
   }
 
   // ── 숙련도 창과 세이브 ────────────────────────────────
@@ -461,12 +523,8 @@ export class HudView {
   }
 
   toastBoss(monsters) {
-    this._toast('#ff5d5d', '보스 출현!', `${monsters.map((m) => m.def.name).join(', ')} — 처치하면 전용 재료와 룬 확정`);
-  }
-
-  toastLoot({ id, count, kind, rarity, tier }) {
-    const name = kind === 'gear' ? `[${GEAR_RARITIES[rarity].name}] ${lootName(id)}` : `${lootName(id)}${tier > 1 ? ` T${tier}` : ''}${count > 1 ? ` ×${count}` : ''}`;
-    this._toast(kind === 'gear' ? cssColor(RARITY_VIEW[rarity - 1].color) : kind === 'gem' ? '#ff9a5a' : '#c79bff', kind === 'gem' ? '심연 젬 획득' : '획득', name);
+    const help = this.stage.raid ? '' : ` · 비상 파편 +${EXPEDITION_BOSS.alertShards}`;
+    this._toast('#ff5d5d', '보스 출현!', `${monsters.map((m) => m.def.name).join(', ')}${help}`);
   }
 
   /** 잠깐 떴다 사라지는 알림 */
@@ -489,7 +547,7 @@ export class HudView {
    * @param growth 6H { discovered: 처음 얻은 장비·룬 id, levelUps: 사용 레벨이 오른 룬 }
    */
   showResult(state, totals, { discovered = [], levelUps = [] } = {}) {
-    $('relic-info').hidden = true;
+    this.closePops();
     const won = state.result === 'clear';
     const { raid } = state.stage;
     $('mastery-modal').hidden = true;
@@ -511,15 +569,7 @@ export class HudView {
     if (state.stage.bosses.length) stats.push(['처치 보스', `${state.bossesKilled}/${state.stage.bosses.length}`]);
     $('result-stats').innerHTML = stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
 
-    const got = Object.entries(state.loot).filter(([, n]) => n > 0);
-    const fresh = (id) => discovered.includes(id);
-    // 6K 인벤토리 칸: 귀한 것부터. 이름은 올리거나 누르면 뜬다
-    const gear = [...state.gearLoot].sort((a, b) => b.rarity - a.rarity)
-      .map((g) => lootSlot({ kind: 'gear', id: g.recipe, rarity: g.rarity }, { note: g.sockets ? `소켓 ${g.sockets}` : '', fresh: fresh(g.recipe) }));
-    const runes = stackSlots('rune', state.runeLoot, '', fresh);
-    const gems = stackSlots('gem', state.gemLoot, '심연 젬');
-    const mats = got.map(([id, n]) => lootSlot({ kind: 'material', id }, { count: n, note: `보유 ${totals[id] ?? n}` }));
-    const slots = [...gear, ...gems, ...runes, ...mats];
+    const slots = lootSlots(state, { totals, fresh: (id) => discovered.includes(id) });
     const grown = levelUps.map((r) => `<li>${lootName(r.id)} <small>사용 레벨 ${r.from} → ${r.to}</small></li>`).join('');
     $('result-loot').innerHTML = `<h3>이번 판 획득</h3>${lootGrid(slots) || '<p>얻은 재료가 없습니다</p>'}${grown ? `<ul>${grown}</ul>` : ''}`;
 
@@ -530,6 +580,30 @@ export class HudView {
     wireOverlayDismiss($('result'), () => {}, { closeOnBackdrop: false, closeOnEsc: false }); // 결과 창은 단추로만 나간다
     (won ? $('next-stage') : $('restart')).focus();
   }
+}
+
+/** 이번 판 전리품 칸 (6K 인벤토리 칸: 귀한 것부터. 이름은 올리거나 누르면 뜬다). 결과 창과 전투 가방이 같이 쓴다 */
+function lootSlots({ loot, gearLoot, runeLoot, gemLoot }, { totals = null, fresh = () => false } = {}) {
+  const gear = [...gearLoot].sort((a, b) => b.rarity - a.rarity)
+    .map((g) => lootSlot({ kind: 'gear', id: g.recipe, rarity: g.rarity }, { note: g.sockets ? `소켓 ${g.sockets}` : '', fresh: fresh(g.recipe) }));
+  const mats = Object.entries(loot).filter(([, n]) => n > 0)
+    .map(([id, n]) => lootSlot({ kind: 'material', id }, { count: n, note: totals ? `보유 ${totals[id] ?? n}` : '' }));
+  return [...gear, ...stackSlots('gem', gemLoot, '심연 젬'), ...stackSlots('rune', runeLoot, '', fresh), ...mats];
+}
+
+/** 보유 유물 목록: 같은 유물은 한 줄로 묶고 가장 높은 등급 색을 쓴다. 등급이 섞이면 등급마다 효과 한 줄 */
+function relicRows(relics) {
+  const groups = new Map();
+  for (const r of relics) groups.set(r.id, [...(groups.get(r.id) ?? []), r]);
+  return [...groups].map(([id, list]) => {
+    const best = Math.max(...list.map((r) => r.star));
+    const byStar = [...new Set(list.map((r) => r.star))].sort((a, b) => b - a);
+    const lines = byStar.map((star) => {
+      const n = list.filter((r) => r.star === star).length;
+      return `<small>${byStar.length > 1 ? `<em>★${star}${n > 1 ? `×${n}` : ''}</em> ` : ''}${emphasize(relicText({ id, star }))}</small>`;
+    });
+    return `<div class="relic-row" style="--star:${starColor(best)}">${pictureIcon(relicIconName(id), starColor(best))}<div><b>${RELICS[id].name}${list.length > 1 ? ` <i>×${list.length}</i>` : ''}</b><em>${stars(best)}</em>${lines.join('')}</div></div>`;
+  }).join('');
 }
 
 /** 소환 버튼에 마우스를 올렸을 때의 기본 확률 안내 */

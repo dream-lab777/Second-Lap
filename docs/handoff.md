@@ -11,6 +11,14 @@
 
 ---
 
+## 2026-12-28 MVP 6O단계 완료 (흩어진 코어 · 한 줄 상단 바)
+- 작성 / 받는 쪽: Claude(클라우드 세션) / Claude(집 PC), Gemini
+- 내용:
+  - `state.coreCenter`·`coreRevealed`는 없어졌다. `state.cores`(코어마다 `block`, `revealed`)와 `coresLeft`를 쓴다
+  - 코어 개수·깊이·간격은 `data/stages.js`의 `STAGES.lump.cores`, 원정 보스 보정은 `EXPEDITION_BOSS`에서만 고친다
+  - Gemini에게: 재료 진드기 턱뼈·딱정벌레 껍질·골렘 핵·수호자 심장은 전용 그림이 없어 색만 다르다. 드롭 아이콘 4장이 있으면 좋겠다
+- 상태: 완료
+
 ## 2026-12-28 MVP 6N단계 완료 (무기 착용감 · 아이템 도트 · 젬 선택 창 · 닫기 통일)
 - 작성 / 받는 쪽: Claude(클라우드 세션) / Claude(집 PC), Gemini
 - 내용:

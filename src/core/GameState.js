@@ -30,7 +30,7 @@ import { TURRETS } from '../data/turrets.js';
 import { RUNES } from '../data/runes.js';
 import { RUNE_GROWTH } from '../data/growth.js';
 import { BOSS_BAND_BONUS, RAID_BANDS, BOSS_BYPRODUCTS } from '../data/gearDrops.js';
-import { CORE_HINT, RAID_PHASES, STAGES, DEFAULT_STAGE } from '../data/stages.js';
+import { CORE_HINT, EXPEDITION_BOSS, RAID_PHASES, STAGES, DEFAULT_STAGE } from '../data/stages.js';
 import {
   TICK_MS, START_SHARDS, START_UNITS, UNIT_CAP, BLOCK_TYPES, RALLY_CLEAR_RADIUS, COMBAT, RARITIES, MERGE,
 } from '../data/balance.js';
@@ -136,8 +136,9 @@ export class GameState {
         id: 0, block, def: TURRETS[BLOCK_TYPES[block.type].turret], damageMul: this.stage.turretDamageMul ?? this.stage.monsterDamageMul,
       });
     });
-    this.coreCenter = this.grid.coreCenter ?? centerOf(this.grid, 'core');
-    this.coreRevealed = false; // 코어 블록이 하나라도 노출됐는지
+    // 6O 흩어진 코어. block.hp가 0이면 부서진 것, revealed는 노출돼 정체가 드러났는지
+    this.lastCore = null; // 마지막으로 부순 코어 자리
+    this.cores = this.grid.blocks.filter((b) => b?.type === 'core').map((block) => ({ block, x: block.x, y: block.y, revealed: false }));
     this._hintSec = 0;
     this._hintFrom = null; // 마지막 신호 뒤로 코어 근처에서 부서진 블록 위치
     this._auras = [];
@@ -679,14 +680,31 @@ export class GameState {
     this._refreshTurrets();
     this._checkBosses();
     this._checkCoreRevealed();
-    if (block.type === 'core' && this.grid.remaining.core === 0) this._clear();
+    if (block.type === 'core') {
+      this.lastCore = { x: block.x, y: block.y }; // 클리어 연출이 퍼져 나갈 자리
+      this._events.push({ type: 'coreDestroyed', x: block.x, y: block.y, left: this.coresLeft, total: this.cores.length });
+      if (this.coresLeft === 0) this._clear();
+    }
   }
 
-  /** 코어 블록이 처음 노출되면 진짜 모습이 드러나고 탐지 신호가 멈춘다 */
+  /** 남은(부서지지 않은) 코어 수 */
+  get coresLeft() {
+    return this.grid.remaining.core ?? 0;
+  }
+
+  /** 남은 코어가 몇 개 안 되면 숨은 코어 자리를 희미하게 알려 준다 (view가 읽는다) */
+  get coreShimmer() {
+    return this.coresLeft > 0 && this.coresLeft <= CORE_HINT.lastCount;
+  }
+
+  /** 코어가 노출되면 하나씩 진짜 모습이 드러난다. first는 이 판에서 처음 찾은 코어 */
   _checkCoreRevealed() {
-    if (this.coreRevealed || !this._coreRing.some((i) => this.grid.blocks[i]?.type === 'core' && this.grid.exposed.has(i))) return;
-    this.coreRevealed = true;
-    this._events.push({ type: 'coreRevealed', x: this.coreCenter?.x, y: this.coreCenter?.y });
+    for (const core of this.cores) {
+      if (core.revealed || !this.grid.exposed.has(core.block.index)) continue;
+      const first = this.cores.every((c) => !c.revealed);
+      core.revealed = true;
+      this._events.push({ type: 'coreRevealed', x: core.x, y: core.y, index: core.block.index, first });
+    }
   }
 
   /** [균열 파쇄] 부순 블록과 맞닿은 노출 블록 몇 개에 충격파. 충격파로 부서진 블록은 다시 퍼지지 않는다 */
@@ -1026,7 +1044,7 @@ export class GameState {
     return spawned;
   }
 
-  /** 코어와 맞닿은 블록이 처음 노출되면 이 스테이지의 보스가 그 앞에 나타난다 */
+  /** 코어 하나라도 그와 맞닿은 블록이 처음 노출되면 이 스테이지의 보스가 그 앞에 나타난다. 판마다 한 번뿐이다 (_bossesDue) */
   _checkBosses() {
     if (!this._bossesDue) return;
     const opened = this._coreRing.find((i) => this.grid.exposed.has(i));
@@ -1034,8 +1052,10 @@ export class GameState {
     this._bossesDue = false;
     const block = this.grid.blocks[opened];
     const [dx, dy] = DIR4.find(([ox, oy]) => this.grid.isOpen(block.x + ox, block.y + oy)) ?? [0, 0];
-    const bosses = this._spawnMonsters(this.stage.bosses, block.x + dx, block.y + dy);
-    this._events.push({ type: 'bossSpawned', monsters: bosses });
+    const { hpMul, damageMul, alertShards } = EXPEDITION_BOSS;
+    const defs = this.stage.bosses.map((id) => ({ ...MONSTERS[id], hp: MONSTERS[id].hp * hpMul, damage: MONSTERS[id].damage * damageMul }));
+    this._gainShards(alertShards);
+    this._events.push({ type: 'bossSpawned', monsters: this._spawnMonsters(defs, block.x + dx, block.y + dy), shards: alertShards });
   }
 
   _stepMonster(monster, dtSec) {
@@ -1198,9 +1218,22 @@ export class GameState {
 
   // ── 코어 탐지 신호 ────────────────────────────────────
 
-  /** 코어 탐지 반경 (5C [초음파 탐지]로 넓어진다) */
+  /** 코어 탐지 반경 (5C [초음파 탐지]로, 6O 남은 코어가 적을 때 넓어진다) */
   get coreHintRadius() {
-    return CORE_HINT.radius + this.artifactField.coreHintRadiusAdd;
+    return (this.coreShimmer ? CORE_HINT.lastRadius : CORE_HINT.radius) + this.artifactField.coreHintRadiusAdd;
+  }
+
+  /** (x, y)에서 탐지 반경 안에 있는, 아직 드러나지 않은 가장 가까운 코어. 없으면 null */
+  _hiddenCoreNear(x, y) {
+    let best = null;
+    let bestD = this.coreHintRadius;
+    for (const c of this.cores) {
+      const d = Math.hypot(c.x - x, c.y - y);
+      if (c.revealed || c.block.hp <= 0 || d > bestD) continue;
+      best = c;
+      bestD = d;
+    }
+    return best;
   }
 
   /** 5C [초음파 탐지]: 부순 블록 근처에 묻힌 유물·포탑이 있으면 한 번 미리 알린다 */
@@ -1214,27 +1247,28 @@ export class GameState {
     }
   }
 
-  /** 코어 근처(CORE_HINT.radius칸 안)에서 블록이 부서지면 기억해 둔다 */
+  /** 숨은 코어 근처에서 블록이 부서지면 기억해 둔다 */
   _noteCoreDig(block) {
-    if (this.coreRevealed || !this.coreCenter) return;
-    if (Math.hypot(block.x - this.coreCenter.x, block.y - this.coreCenter.y) <= this.coreHintRadius) this._hintFrom = { x: block.x, y: block.y };
+    if (this._hiddenCoreNear(block.x, block.y)) this._hintFrom = { x: block.x, y: block.y };
   }
 
-  /** everySec마다: 코어 근처를 부쉈거나 파고 있는 소인이 있으면 코어 쪽을 가리키는 신호 */
+  /** everySec마다: 숨은 코어 근처를 부쉈거나 파고 있는 소인이 있으면 그 자리에서 가장 가까운 코어 쪽을 가리키는 신호 */
   _stepCoreHint(dtSec) {
-    if (this.coreRevealed || !this.coreCenter || this.isOver) return;
+    if (this.isOver || this.cores.length === 0) return;
     this._hintSec += dtSec;
     if (this._hintSec + READY < CORE_HINT.everySec) return;
     this._hintSec -= CORE_HINT.everySec;
-    const c = this.coreCenter;
     let from = this._hintFrom;
-    if (!from) {
-      const digger = this.units.find((u) => u.alive && u.attacking && u.target
-        && Math.hypot(u.target.x - c.x, u.target.y - c.y) <= this.coreHintRadius);
-      if (digger) from = { x: digger.target.x, y: digger.target.y };
-    }
     this._hintFrom = null;
-    if (from) this._events.push({ type: 'coreHint', x: from.x, y: from.y, coreX: c.x, coreY: c.y });
+    let core = from && this._hiddenCoreNear(from.x, from.y);
+    for (const u of core ? [] : this.units) {
+      if (!u.alive || !u.attacking || !u.target) continue;
+      core = this._hiddenCoreNear(u.target.x, u.target.y);
+      if (!core) continue;
+      from = { x: u.target.x, y: u.target.y };
+      break;
+    }
+    if (core) this._events.push({ type: 'coreHint', x: from.x, y: from.y, coreX: core.x, coreY: core.y });
   }
 
   // ── 덩어리 테마 기믹 ───────────────────────────────────
@@ -1571,16 +1605,6 @@ function relieve(mods, relief) {
 /** 점 p와 목록 중 가장 가까운 점까지의 거리 */
 function minDist(p, list) {
   return Math.min(...list.map((q) => Math.hypot(q.x - p.x, q.y - p.y)));
-}
-
-/** 그 종류 블록들의 가운데 칸 (테스트용 격자처럼 coreCenter가 없을 때). 없으면 null */
-function centerOf(grid, type) {
-  const list = grid.blocks.filter((b) => b?.type === type);
-  if (list.length === 0) return null;
-  return {
-    x: Math.round(list.reduce((s, b) => s + b.x, 0) / list.length),
-    y: Math.round(list.reduce((s, b) => s + b.y, 0) / list.length),
-  };
 }
 
 /**

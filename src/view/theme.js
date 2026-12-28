@@ -123,10 +123,11 @@ export const MOB_FX = {
 
 /** 덩어리 테마별 색. tint는 블록에 곱하는 색, ground는 바탕색 (stages.js의 THEMES와 같은 키) */
 export const THEME_VIEW = {
-  rock: { tint: 0xffffff, ground: 0x23403a, accent: 0xffc857 },
-  ice: { tint: 0xbfe2ff, ground: 0x24404f, accent: 0x9fe0ff },
-  machine: { tint: 0xe6d3a8, ground: 0x33352c, accent: 0x7fe3b0 },
-  volcano: { tint: 0xd89a86, ground: 0x3a2424, accent: 0xff6a3d },
+  // gimmickArt: 6O 상단 스테이지 배지의 기믹 그림 (없으면 배지에 번호만)
+  rock: { tint: 0xffffff, ground: 0x23403a, accent: 0xffc857, gimmickArt: null },
+  ice: { tint: 0xbfe2ff, ground: 0x24404f, accent: 0x9fe0ff, gimmickArt: 'drop_ice_crystal' },
+  machine: { tint: 0xe6d3a8, ground: 0x33352c, accent: 0x7fe3b0, gimmickArt: 'drop_gear_part' },
+  volcano: { tint: 0xd89a86, ground: 0x3a2424, accent: 0xff6a3d, gimmickArt: 'drop_lava_core' },
 };
 
 /**
@@ -269,6 +270,15 @@ export const SOUND = {
  * hitCooldownMs 모루 연타 간격, revealMs 마지막 두드림 뒤 결과까지, artScale 모루 도트 배율
  */
 export const FORGE_VIEW = { hitCooldownMs: 150, revealMs: 420, sparks: 7, artScale: 5 };
+
+/**
+ * 6O 획득 칩 (view/LootView.js): 마지막으로 얻은 뒤 ms 동안 보이고 fadeMs에 걸쳐 사라진다.
+ * 한 번에 max줄, 화면 폭이 phonePx보다 좁으면 maxPhone줄. fadeMs는 hud.css #loot-hud li.out과 같다
+ */
+export const LOOT_TOAST = { ms: 2800, fadeMs: 400, max: 5, maxPhone: 3, phonePx: 720 };
+
+/** 6O 코어 빛: 드러난 1×1 코어 뒤의 빛 크기와, 남은 코어가 적을 때 숨은 코어 자리의 희미한 반짝임 */
+export const CORE_VIEW = { glowScale: 0.55, shimmerAlpha: 0.32, shimmerMs: 1700 };
 
 /**
  * 전투 맵 카메라 조작 (view/CameraControl.js).
