@@ -438,24 +438,42 @@ export const SPRITE_VIEW = {
 };
 
 /**
- * 6L 빈손 몸통에서 무기를 쥔 손의 자리 [대기, 행동] (64×64 프레임 안의 도트 좌표, 오른쪽을 볼 때). 그림을 바꾸면 여기만 고친다
+ * 6L 빈손 몸통에서 무기를 쥔 손의 자리 (64×64 프레임 안의 도트 좌표, 오른쪽을 볼 때). 그림을 바꾸면 여기만 고친다
+ * idle 대기 프레임, act 행동 프레임의 주먹 한가운데 (6N: 도트를 찍어 보며 1:1로 맞췄다)
+ * fist: 손잡이 위에 덧그리는 주먹 [밝은 색, 그늘 색, 테두리 색]. 맨손은 살색, 장갑은 장갑 색
  */
 export const HANDS = {
-  unit_base_miner: [[45, 49], [55, 33]], unit_base_knight: [[42, 49], [54, 34]],
-  unit_base_wizard: [[42, 50], [55, 35]], unit_base_warrior: [[47, 49], [57, 30]],
-  abyss_base_novice: [[43, 49], [55, 36]], abyss_base_knight: [[48, 49], [55, 38]], abyss_base_mage: [[46, 50], [57, 35]],
-  abyss_base_breaker: [[47, 49], [58, 33]], abyss_base_void: [[46, 46], [58, 37]],
+  unit_base_miner: { idle: [45, 48], act: [55, 32], fist: [0xf1b08b, 0xc97a5a, 0x5e2c20] },
+  unit_base_knight: { idle: [43, 48], act: [54, 34], fist: [0x9daab2, 0x6c707b, 0x322432] },
+  unit_base_wizard: { idle: [43, 51], act: [55, 35], fist: [0xf0b896, 0xbd7057, 0x5a2e2c] },
+  unit_base_warrior: { idle: [47, 49], act: [57, 29], fist: [0xf3b08c, 0xc98064, 0x4e2e24] },
+  abyss_base_novice: { idle: [43, 48], act: [55, 36], fist: [0xf6c997, 0xd07e59, 0x50322a] },
+  abyss_base_knight: { idle: [47, 49], act: [54, 37], fist: [0xabb7b2, 0x71717f, 0x29222b] },
+  abyss_base_mage: { idle: [45, 50], act: [56, 35], fist: [0xf1cea2, 0xc58f5c, 0x412033] },
+  abyss_base_breaker: { idle: [47, 49], act: [57, 33], fist: [0x87736c, 0x62504c, 0x271c1f] },
+  abyss_base_void: { idle: [46, 48], act: [58, 37], fist: [0x6a5290, 0x44386a, 0x17131f] },
 };
 /**
- * 6L 손에 든 무기. grip: 그림에서 손잡이 자리(비율), size: 몸 도트 대비 크기, head: 손에서 무기 머리까지(그림 폭의 배수)
- * idle 들고 있을 때 / raise 다음 타격 직전 / strike 맞는 순간의 손목 각도 (라디안. 0이면 그림처럼 오른쪽 위 45도)
+ * 6L 손에 든 무기. 각도는 손목 회전(라디안): 0이면 그림처럼 오른쪽 위 45도, -0.785면 똑바로 선다. 더 작으면 등 뒤로 눕는다
+ * grip: 그림에서 손이 쥐는 자리(비율). 실제로는 이 근처 손잡이의 한가운데를 build-assets.mjs가 찾아 manifest에 적은 값을 쓴다
+ * size: 무기 그림 한 변 ÷ 몸 높이, head: 손에서 무기 머리까지(그림 폭의 배수)
+ * idle 기대어 들고 있을 때 / raise 휘두르기 전 뒤로 젖힘 / strike 맞는 순간
  */
 export const HELD = {
-  grip: [0.17, 0.83],
-  pickaxe: { size: 0.6, head: 0.85, idle: -0.3, raise: -1.1, strike: 1.15 },
-  sword: { size: 0.62, head: 0.95, idle: -0.1, raise: -1, strike: 1.2 },
-  mage: { size: 0.7, head: 0.95, idle: -0.55, raise: -0.9, strike: 0.35 },
-  hammer: { size: 0.66, head: 0.8, idle: -0.35, raise: -1.3, strike: 1.25 },
+  pickaxe: { grip: [0.25, 0.75], size: 0.76, head: 0.72, idle: -0.66, raise: -1.2, strike: 0.95 },
+  sword: { grip: [0.2, 0.8], size: 0.78, head: 0.85, idle: -0.58, raise: -1.2, strike: 1.05 },
+  mage: { grip: [0.25, 0.75], size: 0.92, head: 0.72, idle: -0.74, raise: -1.05, strike: 0.2 },
+  hammer: { grip: [0.23, 0.77], size: 0.86, head: 0.66, idle: -0.7, raise: -1.3, strike: 1.0 },
+};
+/**
+ * 6N 손 무기의 움직임. 휘두르기는 뒤로 젖힘(raise) → 빠르게 내려침(strike) → 짧게 멈췄다 회수(idle)
+ * windShare: 때리기 직전 준비 시간 중 젖히는 데 쓰는 비율(나머지는 내려치기), castWind·castHit: 준비 시간이 없는 영웅 공격에서 젖힘·내려침이 끝나는 때
+ * holdUntil: 맞은 뒤 멈춰 있는 비율, sway*: 걸을 때·서 있을 때 흔들림(라디안), breathe*: 서 있을 때 숨 쉬기(키 배율), fistDots: 주먹 지름(몸 도트)
+ */
+export const SWING = {
+  windShare: 0.65, castWind: 0.18, castHit: 0.42, holdUntil: 0.35,
+  walkSway: 0.1, idleSway: 0.035, breathe: 0.016, breatheMs: 560,
+  fistDots: 6, trailDots: 1.2, trailAlpha: 0.55, frontDepth: 0.1, backDepth: -0.1,
 };
 /** 6L 강화 광채(steps: +5, +8부터)와 방어구 보호 링. armor: 방어구 id → 테마 색 */
 export const GEAR_GLOW = {

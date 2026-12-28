@@ -5,7 +5,7 @@ import { SPRITE_VIEW } from './theme.js';
  * - 목록에 없거나 못 읽은 그림은 null이 되고, 부르는 쪽이 코드 도트(textures.js)·그라데이션으로 대신한다
  * - manifest는 scripts/build-assets.mjs가 만든다
  */
-const GROUPS = ['ui', 'icons', 'sprites', 'tiles', 'drops', 'weapons', 'armors', 'village'];
+const GROUPS = ['ui', 'icons', 'sprites', 'tiles', 'drops', 'weapons', 'armors', 'village', 'runes', 'trinkets'];
 const blank = () => Object.fromEntries(GROUPS.map((g) => [g, {}]));
 const EMPTY = Object.freeze(blank());
 const ROLES = ['unit', 'abyssClass', 'boss', 'abyssBoss', 'abyssMonster', 'abyssObject', 'mob', 'expObject', 'unitBase', 'abyssBase'];
@@ -14,18 +14,19 @@ let assets = EMPTY;
 const isRecord = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 // 우리 폴더 안의 상대 경로만 받는다 (바깥 주소·상위 폴더 금지)
 const safeUrl = (url) => typeof url === 'string' && /^[\w-]+(\/[\w.-]+)+(\?v=\w+)?$/.test(url) && !url.includes('..');
+const isPair = (v) => Array.isArray(v) && v.length === 2 && v.every((n) => n >= 0 && n <= 1);
 const positive = (n) => Number.isFinite(n) && n > 0;
 
 /** manifest JSON을 검사해 쓸 수 있는 항목만 남긴다. 모양이 이상한 항목은 하나씩 버린다 (순수 함수) */
 export function parseManifest(json) {
   if (!isRecord(json) || json.version !== 1) return blank();
   const images = (group) => Object.fromEntries(Object.entries(isRecord(group) ? group : {})
-    .filter(([, u]) => isRecord(u) && safeUrl(u.url)).map(([key, u]) => [key, { url: u.url, width: u.width, height: u.height }]));
+    .filter(([, u]) => isRecord(u) && safeUrl(u.url)).map(([key, u]) => [key, { url: u.url, width: u.width, height: u.height, ...(isPair(u.grip) ? { grip: u.grip } : {}) }]));
   const sprites = {};
   for (const [name, s] of Object.entries(isRecord(json.sprites) ? json.sprites : {})) {
     if (!isRecord(s) || !safeUrl(s.url) || !ROLES.includes(s.role) || typeof s.id !== 'string') continue;
     if (![s.frameWidth, s.frameHeight, s.bodyHeight].every(positive) || s.frames !== 2) continue;
-    const anchor = Array.isArray(s.anchor) && s.anchor.length === 2 && s.anchor.every((n) => n >= 0 && n <= 1) ? s.anchor : [0.5, 1];
+    const anchor = isPair(s.anchor) ? s.anchor : [0.5, 1];
     sprites[name] = { name, key: `sheet-${name}`, url: s.url, role: s.role, id: s.id, frameWidth: s.frameWidth, frameHeight: s.frameHeight, bodyHeight: s.bodyHeight, anchor };
   }
   return { ...Object.fromEntries(GROUPS.map((g) => [g, g === 'sprites' ? sprites : images(json[g])])) };
@@ -58,12 +59,15 @@ export function iconHtml(name, fallback = '', cls = '') {
   return icon ? `<i class="px-icon ${cls}" style="background-image:url('${assetUrl(icon.url)}')" aria-hidden="true"></i>` : fallback;
 }
 
-// 바닥에 떨어지거나 칸에 그리는 물건 그림: 드롭 아이템(6K), 손 무기·방어구(6L), 숨겨진 마을(6M)
-const itemArt = (name) => assets.drops[name] ?? assets.armors[name] ?? assets.weapons[name] ?? assets.village[name] ?? null;
-const allItemArt = () => ({ ...assets.drops, ...assets.weapons, ...assets.armors });
+// 바닥에 떨어지거나 칸에 그리는 물건 그림: 드롭 아이템(6K), 손 무기·방어구(6L), 숨겨진 마을(6M), 룬·젬과 부적·인챈트(6N)
+const itemArt = (name) => assets.drops[name] ?? assets.armors[name] ?? assets.weapons[name] ?? assets.runes[name] ?? assets.trinkets[name] ?? assets.village[name] ?? null;
+const allItemArt = () => ({ ...assets.drops, ...assets.weapons, ...assets.armors, ...assets.runes, ...assets.trinkets });
 
 /** 드롭 아이템·손 무기·방어구 그림 주소. 없으면 null */
 export const dropUrl = (name) => (itemArt(name) ? assetUrl(itemArt(name).url) : null);
+
+/** 6N 손 무기 그림에서 손이 쥐는 자리 [x, y] (비율). 빌드할 때 그림에서 찾은 값이고, 없으면 null */
+export const weaponGrip = (name) => assets.weapons[name]?.grip ?? null;
 
 /** 지형 타일 그림 주소 (HTML 대화창 배경). 없으면 null */
 export const tileUrl = (name) => (assets.tiles[name] ? assetUrl(assets.tiles[name].url) : null);
@@ -108,7 +112,7 @@ export function preloadTiles(scene, prefix) {
   }
 }
 
-/** 장면 preload(): 드롭 아이템 16종 (6K), 손 무기 20종·방어구 8종 (6L) */
+/** 장면 preload(): 드롭 아이템 16종 (6K), 손 무기 20종·방어구 8종 (6L), 룬·젬 40종과 부적·인챈트 16종 (6N) */
 export function preloadDrops(scene) {
   for (const [name, d] of Object.entries(allItemArt())) if (!scene.textures.exists(name)) scene.load.image(name, assetUrl(d.url));
 }

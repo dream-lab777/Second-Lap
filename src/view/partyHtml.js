@@ -20,12 +20,13 @@ import {
   bulkTargets, mergeableRunes, formatRuneEffect, findForgeRuneword, forgeRunewordMods,
 } from '../core/forgeLogic.js';
 import { elementBadge, elementIcon } from './elementBadge.js';
-import { runeColor, abyssGearPicture } from './gearArt.js';
+import { abyssGearPicture } from './gearArt.js';
+import { gemPic, gemSlot, tierColorOf } from './runeArt.js';
 import { equipmentStatsText } from './abyssBoardHtml.js';
 import { forgeLoadout } from './weaponSpriteMapper.js';
 import { dollHtml } from './paperDoll.js';
 import {
-  pct, modsText, itemName, itemPicture, rarityName, rarityColor, weaponColor, runeTitle, tierTag, useExpBar,
+  pct, modsText, itemName, itemPicture, rarityName, rarityColor, weaponColor, runeTitle, useExpBar,
 } from './forgeHtml.js';
 
 export const UNITS = Object.keys(WEAPONS);
@@ -135,7 +136,7 @@ export const keyOf = (who, slot, item) => (isAbyssSlot(who, slot) ? item.uid : i
 const plus = (level) => (level ? `<em class="plus">+${level}</em>` : '');
 
 /** 룬 소켓 칸들. 누르면 바로 그 칸의 룬 선택 팝업이 열린다 */
-export const socketButtons = (item, current = -1) => `<span class="rune-sockets">${item.sockets.map((r, i) => `<button type="button" class="rune-socket${r ? ' filled' : ''}${i === current ? ' on' : ''}" data-action="rune-open" data-item="${item.id}" data-index="${i}" ${r ? `style="--gem:${runeColor(r.id)}"` : ''} title="${r ? `${RUNES[r.id].name} T${r.tier} Lv.${r.level}: ${formatRuneEffect(r)}` : '빈 소켓: 눌러서 룬 장착'}" aria-label="${i + 1}번 소켓 ${r ? RUNES[r.id].name : '비어 있음'}">${r ? `<i></i><small>T${r.tier}</small>` : '+'}</button>`).join('')}</span>`;
+export const socketButtons = (item, current = -1) => `<span class="rune-sockets">${item.sockets.map((r, i) => `<button type="button" class="rune-socket${r ? ' filled' : ''}${i === current ? ' on' : ''}" data-action="rune-open" data-item="${item.id}" data-index="${i}" ${r ? `style="--gem:${tierColorOf(r.tier)}"` : ''} title="${r ? `${RUNES[r.id].name} T${r.tier} Lv.${r.level}: ${formatRuneEffect(r)}` : '빈 소켓: 눌러서 룬 장착'}" aria-label="${i + 1}번 소켓 ${r ? RUNES[r.id].name : '비어 있음'}">${r ? `${gemPic(r.id)}<small>T${r.tier}</small>` : '+'}</button>`).join('')}</span>`;
 
 // ── 화면 조각 ─────────────────────────────────────────
 
@@ -181,7 +182,7 @@ export function bagPane(model, who, slot, items, pick) {
   const cells = items.map((it) => {
     const f = face(model, who, slot, it);
     return `<button type="button" class="bag-cell${it === pick ? ' on' : ''}${it === worn ? ' worn' : ''}" data-action="party-pick" data-key="${f.key}" aria-pressed="${it === pick}" style="--tier:${rarityColor(f.rarity)}" title="${f.name}${f.level ? ` +${f.level}` : ''}" aria-label="${abyss ? '' : `${GEAR_RARITIES[f.rarity].name} `}${f.name}${f.level ? ` +${f.level}` : ''}${it === worn ? ' 장착 중' : ''}">
-      ${f.picture}${f.element ? elementIcon(f.element) : ''}${plus(f.level)}${f.sockets ? `<span class="dots">${f.sockets.map((r) => `<i class="${r ? 'on' : ''}" ${r ? `style="--gem:${runeColor(r.id)}"` : ''}></i>`).join('')}</span>` : ''}${it === worn ? '<em class="worn-tag">장착</em>' : f.note ? `<em class="worn-tag other">${f.note}</em>` : ''}${f.locked ? '<em class="lock-tag">🔒</em>' : ''}</button>`;
+      ${f.picture}${f.element ? elementIcon(f.element) : ''}${plus(f.level)}${f.sockets ? `<span class="dots">${f.sockets.map((r) => (r ? gemPic(r.id) : '<i></i>')).join('')}</span>` : ''}${it === worn ? '<em class="worn-tag">장착</em>' : f.note ? `<em class="worn-tag other">${f.note}</em>` : ''}${f.locked ? '<em class="lock-tag">🔒</em>' : ''}</button>`;
   }).join('');
   const { forge } = model;
   const ready = mergeableRunes(forge).length;
@@ -255,11 +256,11 @@ export function runePopup(model, item, index) {
     // 이 룬을 박으면 완성되는 룬워드는 이미 발견한 것만 알려 준다
     const rw = findForgeRuneword(item.sockets.map((x, i) => (i === index ? r : x)));
     const known = rw && forge.runewords[rw.id] && rw !== findForgeRuneword(item.sockets);
-    return `<button type="button" class="rune-tile" data-action="rune-put" data-item="${item.id}" data-index="${index}" data-rune="${r.uid}" style="--gem:${runeColor(r.id)}" ${now && !extract ? 'disabled title="교체에는 룬 추출석 1개가 필요합니다"' : ''}><i></i><span><b>${RUNES[r.id].name} ${tierTag(r.tier)} <small>Lv.${r.level}</small></b><small>${formatRuneEffect(r)}</small>${known ? `<small class="gold">★ ${rw.name}</small>` : ''}</span></button>`;
+    return `<button type="button" class="rune-tile" data-action="rune-put" data-item="${item.id}" data-index="${index}" data-rune="${r.uid}" style="--gem:${tierColorOf(r.tier)}" ${now && !extract ? 'disabled title="교체에는 룬 추출석 1개가 필요합니다"' : ''}>${gemSlot(r.id, { tier: r.tier, level: r.level })}<span><b>${RUNES[r.id].name}</b><small>${formatRuneEffect(r)}</small>${known ? `<small class="gold">★ ${rw.name}</small>` : ''}</span></button>`;
   }).join('');
-  const merge = ready.map((s) => `<button type="button" class="aux" data-action="rune-merge" data-rune="${s.id}:${s.tier}" style="--gem:${runeColor(s.id)}"><i></i>${RUNES[s.id].name} T${s.tier} ×${GROWTH.mergeCount} ▶ T${s.tier + 1}</button>`).join('');
+  const merge = ready.map((s) => `<button type="button" class="aux" data-action="rune-merge" data-rune="${s.id}:${s.tier}" style="--gem:${tierColorOf(s.tier)}">${gemPic(s.id)}${RUNES[s.id].name} T${s.tier} ×${GROWTH.mergeCount} ▶ T${s.tier + 1}</button>`).join('');
   return `<section class="card pane detail rune-pop"><div class="rune-pop-head"><span class="act-pic">${itemPicture(recipeOf(item))}</span><b>${itemName(item)}</b>${socketButtons(item, index)}</div>
-    ${now ? `<div class="rune-now" style="--gem:${runeColor(now.id)}"><div>${runeTitle(now)}<small>${formatRuneEffect(now)}</small>${useExpBar(now, RUNE_GROWTH.expBase)}</div>
+    ${now ? `<div class="rune-now" style="--gem:${tierColorOf(now.tier)}">${gemSlot(now.id, { tier: now.tier, level: now.level })}<div>${runeTitle(now)}<small>${formatRuneEffect(now)}</small>${useExpBar(now, RUNE_GROWTH.expBase)}</div>
       <button type="button" class="primary" data-action="extract" data-item="${item.id}" data-index="${index}" ${extract ? '' : 'disabled title="룬 추출석이 없습니다"'}>추출</button></div>
       <p class="muted small">아래 룬을 누르면 <b>다른 룬으로 교체</b>합니다. 추출과 교체에는 룬 추출석 1개를 씁니다 (보유 ${materials.runeExtractor ?? 0}개)</p>`
     : `<p class="muted small">${index + 1}번 소켓이 비어 있습니다. 룬을 누르면 바로 장착됩니다</p>`}

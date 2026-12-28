@@ -9,6 +9,7 @@ import { recipeOf } from '../core/forgeLogic.js';
 import { WEAPON_COLORS, RARITY_VIEW, cssColor } from './theme.js';
 import { gearIcon, gearPicture } from './gearArt.js';
 import { weaponSpriteKey } from './weaponSpriteMapper.js';
+import { CHARM_SPRITE } from './runeArt.js';
 
 export const pct = (x) => `${Math.round(x * 100)}%`;
 export const weaponColor = (id) => cssColor(WEAPON_COLORS[id]);
@@ -60,10 +61,10 @@ export function useExpBar(thing, expBase) {
 export const rarityName = (rarity) => `<em class="rarity" style="--tier:${rarityColor(rarity)}">${GEAR_RARITIES[rarity].name}</em>`;
 export const rarityColor = (rarity) => cssColor(RARITY_VIEW[rarity - 1].color);
 
-/** 장비 그림: 무기는 손에 드는 그림(eq_*), 방어구는 armor_*, 부적은 드롭 그림. 못 읽었으면 코드 도트 */
+/** 장비 그림: 무기는 손에 드는 그림(eq_*), 방어구는 armor_*, 부적은 charm_*. 못 읽었으면 코드 도트 */
 export function itemPicture(recipe) {
   if (recipe.kind === 'armor') return gearPicture(recipe.id, () => gearIcon('enchant', '#a9bfb3'));
-  if (recipe.kind === 'charm') return gearPicture('drop_charm', () => gearIcon('charm', CHARM_COLOR));
+  if (recipe.kind === 'charm') return gearPicture(CHARM_SPRITE[recipe.id] ?? 'drop_charm', () => gearIcon('charm', CHARM_COLOR));
   const element = forgeWeaponElement(recipe);
   return gearPicture(weaponSpriteKey(recipe.frame, element), () => gearIcon(recipe.frame, ELEMENTS[element].color));
 }

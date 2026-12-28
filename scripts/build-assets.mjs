@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile, access } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { HELD } from '../src/view/theme.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RAW = path.join(ROOT, 'assets-raw');
@@ -106,6 +107,7 @@ const TILES = [
 
 /**
  * 아이콘 시트: 칸마다 따로 48×48·64×64 그림으로 나눈다
+ * fill: 그림의 긴 변을 이 도트 수로 맞춘다 (없으면 칸보다 클 때만 줄인다). solid: 그림 안쪽 흰빛을 구멍으로 보지 않는다. tiny: 톱니 사이처럼 작은 구멍까지 지울 그림 이름
  * cuts: 칸이 고르지 않은 시트는 빈 줄을 찾아 자르고, 경계에 걸친 옆 칸 조각을 버린다. corner: 왼쪽 아래에 붙인다 (손잡이 위치가 모두 같아진다)
  */
 export const ICONS = [
@@ -164,8 +166,47 @@ export const ICONS = [
       ['npc_village_elder', 'npc_lore_scholar', 'npc_camp_keeper', 'obj_village_signpost'],
     ],
   },
+  // 6N: 원정 룬 12 · 심연 보조 룬 16 · 액티브 젬 10(+룬워드 코어, 예비) · 부적과 인챈트 16. 긴 변을 모두 54도트로 맞춘다
+  {
+    file: 'sheet_runes_expedition', group: 'runes', size: 64, fill: 54, keepCorner: true, solid: true, rim: 2, cuts: true,
+    rows: [
+      ['rune_stone', 'rune_iron', 'rune_wind', 'rune_flame'],
+      ['rune_fang', 'rune_abyss', 'rune_ember', 'rune_frost'],
+      ['rune_bolt', 'rune_leech', 'rune_pierce', 'rune_luck'],
+    ],
+    marks: [{ box: [1009 / 1152, 715 / 864, 1064 / 1152, 775 / 864], about: 1008 / 1152 }],
+  },
+  {
+    file: 'sheet_runes_abyss_support', group: 'runes', size: 64, fill: 54, keepCorner: true, solid: true, rim: 2, cuts: true,
+    rows: [
+      ['sup_mine', 'sup_area', 'sup_haste', 'sup_power'],
+      ['sup_nova', 'sup_vortex', 'sup_multishot', 'sup_blast'],
+      ['sup_chain', 'sup_echo', 'sup_fork', 'sup_return'],
+      ['sup_summon', 'sup_blink_leap', 'sup_auto_cast', 'sup_shatter'],
+    ],
+  },
+  {
+    file: 'sheet_runes_abyss_active', group: 'runes', size: 64, fill: 54, keepCorner: true, solid: true, rim: 2, cuts: true,
+    rows: [
+      ['gem_heavy_mine', 'gem_fireball', 'gem_earth_slam', 'gem_whirlwind'],
+      ['gem_weapon_clone', 'gem_blink_strike', 'gem_weapon_throw', 'gem_sawblade'],
+      ['gem_chain_lightning', 'gem_meteor', 'gem_active_core', 'gem_runeword_core'],
+    ],
+    marks: [{ box: [1009 / 1152, 715 / 864, 1064 / 1152, 775 / 864], about: 1008 / 1152 }],
+  },
+  {
+    file: 'sheet_abyss_gear_trinkets', group: 'trinkets', size: 64, fill: 54, keepCorner: true, tiny: ['charm_clockwork_spark'], rim: 2, cuts: true,
+    rows: [
+      ['charm_miner_stone', 'charm_iron_shield', 'charm_ice_drop', 'charm_magma_heart'],
+      ['charm_clockwork_spark', 'charm_abyss_eye', 'charm_lucky_clover', 'charm_ancient_rune'],
+      ['ench_iron_ring', 'ench_flame_seal', 'ench_frost_seal', 'ench_volt_seal'],
+      ['ench_wind_compass', 'ench_void_crystal', 'ench_berserk_fang', 'ench_guardian_crown'],
+    ],
+    marks: [{ box: [897 / 1024, 865 / 1024, 940 / 1024, 940 / 1024], about: 896 / 1024 }],
+  },
 ];
 
+const GRIP_KIND = { pickaxe: 'pickaxe', sword: 'sword', staff: 'mage', hammer: 'hammer' }; // eq_ 이름 → 무기 종류(theme.js HELD)
 const SEE = 24; // 이보다 옅은 픽셀은 빈 칸으로 본다 (알파)
 const SOLID = 128; // 몸통 판정 (글로우·연기 제외)
 const WHITE = 236; // 불투명 흰 배경 판정
@@ -292,14 +333,14 @@ export function clearBrightRim({ data, w, h }, passes = 2) {
   }
 }
 
-/** 타일의 box 자리를 같은 타일의 다른 자리로 덮는다 (별표 지우기). repeat이 있으면 그 높이만큼을 세로로 되풀이한다 */
-export function coverMark({ data, w, h }, { box, from, mirror, repeat }) {
+/** 타일의 box 자리를 같은 타일의 다른 자리로 덮는다 (별표 지우기). about: 이 세로줄을 축으로 왼쪽을 뒤집어 덮는다. repeat이 있으면 그 높이만큼을 세로로 되풀이한다 */
+export function coverMark({ data, w, h }, { box, from, mirror, about, repeat }) {
   const [x0, y0, x1, y1] = [box[0] * w, box[1] * h, box[2] * w, box[3] * h].map(Math.round);
   const src = Buffer.from(data);
   const lines = repeat ? Math.max(1, Math.round(repeat * h)) : Infinity;
   for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
-    const sx = mirror ? w - 1 - x : x - x0 + Math.round(from[0] * w);
-    const sy = mirror ? y : ((y - y0) % lines) + Math.round(from[1] * h);
+    const sx = about ? Math.round(2 * about * w) - x : mirror ? w - 1 - x : x - x0 + Math.round(from[0] * w);
+    const sy = mirror || about ? y : ((y - y0) % lines) + Math.round(from[1] * h);
     src.copy(data, (y * w + x) * 4, (sy * w + sx) * 4, (sy * w + sx) * 4 + 4);
   }
 }
@@ -454,6 +495,29 @@ export function alignFrames([a, b], minSide = 0, whole = false) {
   return { cells, side, anchor: [ox / side, oy / side], bodyRatio: (ma.body[3] - ma.body[2]) / side };
 }
 
+/**
+ * 무기 그림에서 손이 쥘 자리 (6N). 손잡이가 왼쪽 아래에서 오른쪽 위로 누워 있으므로, 어림잡은 자리 near를 지나는 수직 방향(↘) 줄에서
+ * 가장 가까운 불투명 구간의 한가운데를 고른다. 결과는 비율 [x, y]
+ */
+export function findGrip({ data, w, h }, near) {
+  const [cx, cy] = [near[0] * w, near[1] * h];
+  const solid = (d) => {
+    const x = Math.floor(cx + d);
+    const y = Math.floor(cy + d);
+    return x >= 0 && y >= 0 && x < w && y < h && data[(y * w + x) * 4 + 3] >= SOLID;
+  };
+  const reach = Math.round(w / 8);
+  let best = null;
+  for (let d = -reach; d <= reach; d++) {
+    if (!solid(d)) continue;
+    const from = d;
+    while (d < reach && solid(d + 1)) d++;
+    const mid = (from + d) / 2;
+    if (!best || Math.abs(mid) < Math.abs(best)) best = mid;
+  }
+  return best === null ? near : [(cx + best) / w, (cy + best) / h];
+}
+
 // ── 파일 처리 ────────────────────────────────────────────────
 
 const exists = (file) => access(file).then(() => true, () => false);
@@ -462,8 +526,8 @@ const round = (v) => +v.toFixed(4);
 async function main() {
   const { default: sharp } = await import('sharp');
   const old = await readFile(path.join(OUT, 'manifest.json'), 'utf8').then(JSON.parse, () => ({}));
-  const manifest = { version: 1, ui: { ...old.ui }, icons: { ...old.icons }, sprites: { ...old.sprites }, tiles: { ...old.tiles }, drops: { ...old.drops }, weapons: { ...old.weapons }, armors: { ...old.armors }, village: { ...old.village } };
-  for (const dir of ['ui', 'sprites', 'icons', 'tiles', 'drops', 'weapons', 'armors', 'village']) await mkdir(path.join(OUT, dir), { recursive: true });
+  const manifest = { version: 1, ui: { ...old.ui }, icons: { ...old.icons }, sprites: { ...old.sprites }, tiles: { ...old.tiles }, drops: { ...old.drops }, weapons: { ...old.weapons }, armors: { ...old.armors }, village: { ...old.village }, runes: { ...old.runes }, trinkets: { ...old.trinkets } };
+  for (const dir of ['ui', 'sprites', 'icons', 'tiles', 'drops', 'weapons', 'armors', 'village', 'runes', 'trinkets']) await mkdir(path.join(OUT, dir), { recursive: true });
   const missing = [];
   let total = 0;
   const save = async (rel, buf) => {
@@ -478,12 +542,12 @@ async function main() {
     return { data, w: info.width, h: info.height };
   };
   /** 배경을 지우고, 도트 크기를 알면 도트 한 칸 = 픽셀 하나로 되돌린다 */
-  const readSheet = async (file, dot, hole, { marks = [], keepCorner = false } = {}) => {
+  const readSheet = async (file, dot, hole, { marks = [], keepCorner = false, solid = false } = {}) => {
     const img = await readRaw(file);
     for (const m of marks) coverMark(img, m);
     clearWhiteBackground(img);
     if (!keepCorner) clearCornerMark(img);
-    clearEnclosedWhite(img, HOLE_AREA);
+    if (!solid) clearEnclosedWhite(img, HOLE_AREA);
     if (hole) clearEnclosedWhite(img, hole.area, Math.round(img.h * hole.from));
     if (!dot) return img;
     const dots = shrinkDots(img, Math.round(img.w / dot), Math.round(img.h / dot));
@@ -528,7 +592,7 @@ async function main() {
     }
   }
 
-  for (const { file, group, size, dot, rows, rim = 0, cuts = false, corner = false, ...opts } of ICONS) {
+  for (const { file, group, size, dot, rows, fill = 0, rim = 0, cuts = false, corner = false, tiny = [], ...opts } of ICONS) {
     const iconFile = path.join(RAW, `${file}.png`);
     if (!(await exists(iconFile))) { missing.push(`${file}.png`); continue; }
     const img = await readSheet(iconFile, dot, null, opts);
@@ -538,13 +602,18 @@ async function main() {
     for (const [r, names] of rows.entries()) for (const [c, name] of names.entries()) {
       const cell = crop(img, [xs[r][c], xs[r][c + 1], ys[r], ys[r + 1]]);
       if (cuts) clearEdgeScraps(cell);
+      if (tiny.includes(name)) clearEnclosedWhite(cell, 8);
       const icon = crop(cell, boxOf(cell, (i) => cell.data[i * 4 + 3] > SEE));
-      const fit = Math.max(icon.w, icon.h) / size;
+      const fit = Math.max(icon.w, icon.h) / (fill || size);
       const dots = fit > 1 ? shrinkDots(icon, Math.round(icon.w / fit), Math.round(icon.h / fit)) : icon;
       if (rim) clearPaleRim(dots, rim); // 흰 배경과 섞인 가장자리 도트
       const buf = await sharp({ create: { width: size, height: size, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
         .composite([{ input: await toSharp(dots).png().toBuffer(), left: corner ? 0 : (size - dots.w) >> 1, top: corner ? size - dots.h : (size - dots.h) >> 1 }]).webp({ lossless: true, effort: 6 }).toBuffer();
       manifest[group][name] = { url: await save(`${group}/${name}.webp`, buf), width: size, height: size };
+      if (group === 'weapons') {
+        const { data } = await sharp(buf).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+        manifest[group][name].grip = findGrip({ data, w: size, h: size }, HELD[GRIP_KIND[name.split('_')[1]]].grip).map(round);
+      }
     }
   }
 
@@ -570,7 +639,7 @@ async function main() {
   }
 
   await writeFile(path.join(OUT, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
-  console.log(`합계 ${(total / 1024).toFixed(0)} KB · UI ${Object.keys(manifest.ui).length}종, 아이콘 ${Object.keys(manifest.icons).length}종, 스프라이트 ${Object.keys(manifest.sprites).length}종, 타일 ${Object.keys(manifest.tiles).length}종, 드롭 ${Object.keys(manifest.drops).length}종, 무기 ${Object.keys(manifest.weapons).length}종, 방어구 ${Object.keys(manifest.armors).length}종, 마을 ${Object.keys(manifest.village).length}종`);
+  console.log(`합계 ${(total / 1024).toFixed(0)} KB · UI ${Object.keys(manifest.ui).length}종, 아이콘 ${Object.keys(manifest.icons).length}종, 스프라이트 ${Object.keys(manifest.sprites).length}종, 타일 ${Object.keys(manifest.tiles).length}종, 드롭 ${Object.keys(manifest.drops).length}종, 무기 ${Object.keys(manifest.weapons).length}종, 방어구 ${Object.keys(manifest.armors).length}종, 마을 ${Object.keys(manifest.village).length}종, 룬·젬 ${Object.keys(manifest.runes).length}종, 부적·인챈트 ${Object.keys(manifest.trinkets).length}종`);
   if (missing.length) console.log(`원본이 없어 건너뜀 (게임은 예전 결과나 코드 도트를 쓴다): ${missing.join(', ')}`);
 }
 

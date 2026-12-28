@@ -1,5 +1,6 @@
 import { dropUrl, sheetInfo, tileUrl } from './assetLoader.js';
 import { PROLOGUE_VIEW } from './theme.js';
+import { closeButton } from './overlayDismiss.js';
 import { SPRING_BLESSINGS } from '../data/abyssVillages.js';
 
 /** 말하는 이 → 그림 이름 */
@@ -59,6 +60,7 @@ export class DialogueBox {
     this.root.classList.toggle('story', !!page.scene);
     this.root.innerHTML = `
       ${page.scene ? sceneHtml(page.scene) : `<div class="talk-face">${art ? `<img src="${art}" alt="" />` : ''}</div>`}
+      ${closeButton('data-ab="close"')}
       <div class="talk-body">
         <h2>${page.title ?? name}${title ? ` <small>${title}</small>` : ''}</h2>
         ${page.lines.map((line, i) => `<p style="--i:${i}">${line}</p>`).join('')}
@@ -66,7 +68,7 @@ export class DialogueBox {
         ${last && choices ? `<div class="talk-choices">${choices.map((id) => `<button type="button" data-ab="bless" data-id="${id}"><b>${SPRING_BLESSINGS[id].name}</b><small>${SPRING_BLESSINGS[id].desc}</small></button>`).join('')}</div>` : ''}
         <div class="foot"><span class="talk-count">${pages.length > 1 ? `${this.page + 1} / ${pages.length}` : ''}</span>
           ${skip && !last ? '<button type="button" data-ab="close">건너뛰기</button>' : ''}
-          ${last && choices ? '<button type="button" data-ab="close">나중에</button>' : `<button type="button" class="primary" data-ab="talk-next">${last ? (skip ? '내려간다' : '닫기') : '다음'}</button>`}</div>
+          ${last && choices ? '<button type="button" data-ab="close">닫기</button>' : `<button type="button" class="primary" data-ab="talk-next">${last ? (skip ? '내려간다' : '닫기') : '다음'}</button>`}</div>
       </div>`;
   }
 }

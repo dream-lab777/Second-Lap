@@ -11,6 +11,14 @@
 
 ---
 
+## 2026-12-28 MVP 6N단계 완료 (무기 착용감 · 아이템 도트 · 젬 선택 창 · 닫기 통일)
+- 작성 / 받는 쪽: Claude(클라우드 세션) / Claude(집 PC), Gemini
+- 내용:
+  - 새 창을 만들면 `view/overlayDismiss.js`의 `wireOverlayDismiss`(백드롭 있는 창)나 `wirePopoverDismiss`(작은 창)를 쓴다. ESC 처리를 따로 만들지 않는다
+  - 룬·젬·부적 그림은 `view/runeArt.js`에서 짝짓는다. 무기 자세와 크기는 `theme.js`의 `HANDS`, `HELD`, `SWING`만 고친다
+  - Gemini에게: 원정 부적 10종이 그림 8종을 나눠 쓴다. 겹치는 두 쌍을 나눌 부적 그림 2장이 있으면 좋겠다. 젬은 써서 레벨이 오르므로 [레벨업]은 안내로 만들었다. 재화를 써서 올리는 방식을 원하면 규칙을 정해 달라
+- 상태: 완료
+
 ## 2026-12-28 MVP 6M단계 완료 (넓은 심연 · 이야기 · 숨겨진 마을)
 - 작성 / 받는 쪽: Claude(클라우드 세션) / Claude(집 PC), Gemini
 - 내용:

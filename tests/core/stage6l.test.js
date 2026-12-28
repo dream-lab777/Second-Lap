@@ -21,7 +21,7 @@ import { ABYSS_EQUIPMENT } from '../../src/data/abyssEquipment.js';
 import { ABYSS_CLASSES } from '../../src/data/abyssClasses.js';
 import { ELEMENT_IDS } from '../../src/data/elements.js';
 import { weaponSpriteKey, weaponGlow, forgeWeaponLook, abyssWeaponLook, forgeLoadout, armorLook } from '../../src/view/weaponSpriteMapper.js';
-import { handPoint, wristAngle } from '../../src/view/HeldGear.js';
+import { handPoint, swingPose } from '../../src/view/heldPose.js';
 import { dropSpriteName, dropTier } from '../../src/view/dropArt.js';
 import { HANDS, HELD, GEAR_GLOW } from '../../src/view/theme.js';
 import { parseManifest } from '../../src/view/assetLoader.js';
@@ -167,7 +167,7 @@ describe('6L 방식 A: 장착 무기 → 손 무기 그림', () => {
     }
     const bases = Object.values(manifest.sprites).filter((s) => ['unitBase', 'abyssBase'].includes(s.role));
     expect(bases.map((s) => s.id).sort()).toEqual([...kinds, ...Object.keys(ABYSS_CLASSES)].sort());
-    for (const s of bases) expect(HANDS[s.name], s.name).toHaveLength(2);
+    for (const s of bases) expect(HANDS[s.name], s.name).toBeTruthy();
     expect(weaponSpriteKey('nope', 'nope')).toBe('eq_pickaxe_phys');
   });
 
@@ -197,9 +197,9 @@ describe('6L 방식 A: 장착 무기 → 손 무기 그림', () => {
     expect(right.y).toBe(left.y);
     expect(handPoint(pose, 100, 50, 1, true).y).toBeLessThan(right.y);
     for (const kind of Object.keys(WEAPONS)) {
-      expect(wristAngle(kind, 1)).toBeCloseTo(HELD[kind].strike);
-      expect(wristAngle(kind, 0, 1)).toBeCloseTo(HELD[kind].raise);
-      expect(wristAngle(kind, 1)).toBeGreaterThan(wristAngle(kind, 0));
+      expect(swingPose(kind, { s: 1 }).rot).toBeCloseTo(HELD[kind].strike);
+      expect(swingPose(kind, { ready: 1 }).rot).toBeCloseTo(HELD[kind].strike);
+      expect(swingPose(kind).rot).toBeCloseTo(HELD[kind].idle);
     }
   });
 });

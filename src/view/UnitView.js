@@ -2,6 +2,7 @@ import { TILE, COLORS, RARITY_VIEW, MOTION, ABYSS_HERO_VIEW, SPRITE_VIEW, toWorl
 import { sheetPose } from './assetLoader.js';
 import { quality } from './quality.js';
 import { HeldGear } from './HeldGear.js';
+import { swingPose, swayOf, breatheOf } from './heldPose.js';
 
 const SWING_MS = { pickaxe: 190, sword: 200, mage: 260, hammer: 330 };
 const LUNGE_PX = { pickaxe: 7, sword: 9, mage: -4, hammer: 10 }; // 음수는 발사 반동
@@ -32,7 +33,7 @@ export class UnitView {
     const wear = this.loadout[unit.isAbyssHero ? 'hero' : look0];
     const bare = wear && this.scene.textures.exists(wear.weapon.key) ? sheetPose(this.scene, base, id, height) : null;
     const pose = bare ?? sheetPose(this.scene, full, id, height);
-    const held = bare ? new HeldGear(this.scene, wear, 4.1) : null;
+    const held = bare ? new HeldGear(this.scene, wear, bare.sheet.name, 4) : null;
     const tool = pose ? null : this.scene.add.image(0, 0, `tool-${look0}`).setOrigin(0.05, 0.5).setDepth(3);
     const body = this.scene.add.image(0, 0, pose ? pose.sheet.key : `body-${look0}`).setDepth(4);
     const scale = unit.isAbyssHero ? SCALE[look0] * ABYSS_HERO_VIEW.scale : SCALE[unit.weapon.id] * look.scale;
@@ -156,11 +157,13 @@ export class UnitView {
       const by = y + ly * lunge - hop - bounce;
 
       if (item.pose) {
-        const acting = s > SPRITE_VIEW.actUntil;
+        const pose = item.held && swingPose(item.held.look.weapon.kind, { s, ready, sway: swayOf(time, item.phase, moving, MOTION.unit.stepMs) });
+        const acting = pose ? pose.acting : s > SPRITE_VIEW.actUntil;
+        const rest = !moving && !celebrating && s === 0 && ready === 0;
         const sx = 1 + s * 0.08 + land;
-        const sy = 1 - s * 0.06 - land;
+        const sy = 1 - s * 0.06 - land + (rest ? breatheOf(time, item.phase) : 0);
         item.pose.apply(item.body, bx, by, dir, acting, sx, sy);
-        item.held?.update(item.pose, { x: bx, y: by, dir, acting, sx, sy, s, ready, time, phase: item.phase });
+        item.held?.update(item.pose, { x: bx, y: by, dir, swing: pose, sx, sy, time, phase: item.phase });
       } else {
         item.body.setPosition(bx, by).setFlipX(dir < 0);
         item.body.setScale(item.scale * (1 + s * 0.18 + land), item.scale * (1 - s * 0.14 - land));

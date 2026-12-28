@@ -24,6 +24,9 @@ import { VILLAGE_STORY } from '../data/abyssStory.js';
 import { VILLAGE_SPOTS } from '../core/abyss/AbyssMap.js';
 import { ABYSS_CONSUMABLES } from '../data/abyssEquipment.js';
 import { equipmentName } from '../core/abyss/abyssEquipment.js';
+import { closeButton, wireOverlayDismiss, wirePopoverDismiss } from './overlayDismiss.js';
+import { gemSlot } from './runeArt.js';
+import { abyssGearPicture } from './gearArt.js';
 import { PointerOwner, ActionGate, acceptsClick } from '../core/inputGate.js';
 
 const TOAST_MS = 2600;
@@ -32,6 +35,7 @@ const STICK_RADIUS = 46; // 가상 조이스틱이 움직이는 반경(px)
 // [F] 안내 버튼 글자 (가까운 오브젝트 종류별)
 const INTERACT_LABEL = { chest: '상자 열기', merchant: '상인과 거래', portal: '포탈 진입', retreat: '후퇴 포탈', exit: '복귀 포탈',
   tablet: '석판 읽기', signpost: '이정표 읽기', elder: '장로와 대화', scholar: '학자와 대화', keeper: '보급품 거래', spring: '샘물 마시기' };
+const CONSUMABLE_ART = { healPotion: 'obj_healing_spring', minerLantern: 'obj_village_campfire' }; // 상인 소모품 그림
 const MAP_ART = { ...TALK_ART, village: 'obj_village_campfire' }; // 6M 지도 아이콘
 
 /**
@@ -103,6 +107,7 @@ export class AbyssHudView {
 
   destroy() {
     clearTimeout(this.placeTimer);
+    this.skillBoard.closePicker();
     window.removeEventListener('touchstart', this.onFirstTouch);
     window.removeEventListener('pointerdown', this.onPress, { capture: true });
     this.root.hidden = true;
@@ -176,16 +181,23 @@ export class AbyssHudView {
       case 'dmg':
         return this.setDamageNumbers(this.cb.onToggleDamage());
       case 'settings': {
-        const pop = this.q('.settings-pop');
-        pop.hidden = !pop.hidden;
-        el.setAttribute('aria-expanded', String(!pop.hidden));
-        return undefined;
+        return this._showSettings(this.q('.settings-pop').hidden);
       }
+      case 'settings-close':
+        return this._showSettings(false);
       case 'to-hub':
         return this.cb.onToHub();
       default:
         return undefined;
     }
+  }
+
+  _showSettings(on) {
+    const pop = this.q('.settings-pop');
+    const button = this.q('[data-ab="settings"]');
+    pop.hidden = !on;
+    button.setAttribute('aria-expanded', String(on));
+    if (on) wirePopoverDismiss(pop, () => this._showSettings(false), { ignore: [button] });
   }
 
   /**
@@ -318,14 +330,25 @@ export class AbyssHudView {
     this.modal = name;
     this.modalAt = performance.now();
     this.q(`[data-modal="${name}"]`).hidden = false;
+    this._backdrop(name);
     if (name === 'panel') this._renderPanel();
     if (name === 'map') this._renderMap();
     this.cb.onPause?.(true);
     return undefined;
   }
 
+  /** 창 뒤를 덮는 막. 바깥을 누르거나 ESC면 닫힌다 (결과 창만 단추로 나간다) */
+  _backdrop(name) {
+    const el = this.q('.ab-backdrop');
+    const free = name !== 'result';
+    el.hidden = false;
+    wireOverlayDismiss(el, () => this.closeModal(), { closeOnBackdrop: free, closeOnEsc: free });
+  }
+
   closeModal() {
     if (!this.modal || this.modal === 'result') return;
+    this.skillBoard.closePicker();
+    this.q('.ab-backdrop').hidden = true;
     const was = this.modal;
     this.q(`[data-modal="${this.modal}"]`).hidden = true;
     this.modal = null;
@@ -382,30 +405,36 @@ export class AbyssHudView {
     this.q('.ab-shop h2').textContent = camp ? `${ABYSS_VILLAGES[shop.village].name} · 캠프 상인` : '떠돌이 상인';
     this.q('.ab-shop-say').textContent = `"${camp ? VILLAGE_STORY[shop.village].keeper : '깊은 곳에서 건진 물건이라네. 정수만 있으면 뭐든 팔지.'}"`;
     const rows = stock.map((e, i) => {
+      let art = '';
       let name;
       let desc;
       let cls = '';
       if (e.kind === 'equip') {
         name = `<b class="tier-${e.item.tier}">${equipmentName(e.item)}</b>`;
         desc = equipmentStatsText(e.item);
+        art = abyssGearPicture(e.item.base);
         cls = `tier-${e.item.tier}`;
       } else if (e.kind === 'gem') {
         const g = ABYSS_GEMS[e.id];
-        name = `<b class="gem ${gemKindClass(e.id)}">${g.rare ? '희귀 룬 ' : '젬 '}${g.name}${e.tier > 1 ? ` T${e.tier}` : ''}</b>`;
+        name = `<b class="gem ${gemKindClass(e.id)}">${g.rare ? '희귀 룬 ' : '젬 '}${g.name}</b>`;
+        art = gemSlot(e.id, { tier: e.tier ?? 1 });
         desc = `${g.kind === 'active' ? `${g.desc} · ` : ''}${formatGemEffect(e.id, 1, e.tier)}`;
       } else if (e.kind === 'gear') {
         name = `<b class="tier-${e.rarity}">[${GEAR_RARITIES[e.rarity].name}] ${lootName(e.recipe)}</b>`;
         desc = `방어구 · ${modsText(itemMods({ recipe: e.recipe, rarity: e.rarity, level: 0, sockets: [] }))}`;
+        art = dropIcon({ kind: 'gear', id: e.recipe, rarity: e.rarity });
         cls = `tier-${e.rarity}`;
       } else if (e.kind === 'material') {
+        art = dropIcon({ id: e.id });
         name = `<b>${lootName(e.id)} ×${e.count}</b>`;
         desc = '원정 강화 재료';
       } else {
         const c = ABYSS_CONSUMABLES[e.id];
+        art = pictureIcon(CONSUMABLE_ART[e.id], '#8fe3ff');
         name = `<b>${c.name}</b>`;
         desc = c.desc;
       }
-      return `<li class="shop-item ${cls} ${e.sold ? 'sold' : ''}"><div>${name}<small>${desc}</small></div>
+      return `<li class="shop-item ${cls} ${e.sold ? 'sold' : ''}"><span class="item-pic">${art}</span><div>${name}<small>${desc}</small></div>
         <button type="button" class="primary" data-action="shop-buy" data-index="${i}" ${e.sold || e.price > avail ? 'disabled' : ''}>${e.sold ? '판매 완료' : `◆${e.price}`}</button></li>`;
     }).join('');
     this.q('.ab-shop-body').innerHTML = `<p>쓸 수 있는 정수 <b class="gold">◆${avail}</b> <span class="muted small">(이번 판 ${Math.max(0, state.loot.essence)} 먼저 + 보유 ${Math.max(0, state.profile.essence)})</span></p>
@@ -567,6 +596,7 @@ export class AbyssHudView {
       <h3>가져온 것</h3>${lootGrid(slots) || '<p>없음</p>'}${spent}
       ${dead ? `<h3 class="danger">잃은 것</h3><p>${lost.length ? lost.join(', ') : '없음'} <span class="muted small">(쌓이는 재료·정수 10%, 경험치 15% · 젬·룬·장비·레벨은 지킴)</span></p>` : ''}`;
     box.hidden = false;
+    this._backdrop('result');
     box.querySelector('button').focus();
   }
 
@@ -721,7 +751,7 @@ const TEMPLATE = `
     <button type="button" class="ico-btn" data-ab="panel" title="회차 특성·장비·스킬 보드 (Tab)" aria-label="정비"><span data-hud-icon="hud_bag">정비</span><kbd>Tab</kbd><b class="perk-badge" hidden></b></button>
     <button type="button" class="ico-btn" data-ab="return" title="귀환: 전리품을 모두 들고 거점으로" aria-label="귀환"><span data-hud-icon="hud_portal">귀환</span></button>
     <button type="button" class="ico-btn" data-ab="settings" title="소리·표시 설정" aria-label="소리·표시 설정" aria-expanded="false"><span data-hud-icon="hud_settings">설정</span></button>
-    <div class="settings-pop" hidden><button type="button" data-ab="mute"></button><button type="button" data-ab="dmg"></button></div>
+    <div class="settings-pop" role="dialog" aria-label="소리·표시 설정" hidden><header><b>설정</b>${closeButton('data-ab="settings-close"')}</header><button type="button" data-ab="mute"></button><button type="button" data-ab="dmg"></button></div>
   </nav>
   <div class="ab-mid">
     <div class="ab-boss" hidden><span class="face"></span><div><span class="ab-boss-name"><b></b><em hidden>2페이즈</em></span><div class="ab-bar boss"><i></i><s style="left:${ABYSS_BOSS_RULES.phase2At * 100}%"></s></div></div></div>
@@ -739,26 +769,27 @@ const TEMPLATE = `
   </div>
   <button type="button" class="ab-interact" data-ab="interact" hidden><b>F</b><span></span></button>
   <p class="ab-help">WASD·방향키 이동 · ${KEY.attack} 공격·채굴 (마우스 누르기도 됨) · ${KEY.q} ${KEY.e} 스킬 · ${KEY.dash} 대시 · F 상호작용 · M 지도 · Tab 스탯</p>
+  <div class="ab-backdrop" hidden></div>
   <section class="ab-modal" data-modal="panel" role="dialog" aria-label="스탯과 스킬" hidden>
-    <h2>스탯 / 스킬</h2><div class="ab-panel-body"></div>
+    <header class="box-head"><h2>스탯 / 스킬</h2>${closeButton('data-ab="close"')}</header><div class="ab-panel-body"></div>
     <div class="foot"><button type="button" data-ab="close">닫기</button></div>
   </section>
   <section class="ab-modal ab-map" data-modal="map" role="dialog" aria-label="전체 지도" hidden>
-    <h2>심연 지도</h2><p class="ab-map-info muted"></p>
+    <header class="box-head"><h2>심연 지도</h2>${closeButton('data-ab="close"')}</header><p class="ab-map-info muted"></p>
     <div class="ab-map-scroll"><canvas></canvas></div>
     <div class="foot"><button type="button" data-ab="close">닫기</button></div>
   </section>
   <section class="ab-modal ab-shop" data-modal="shop" role="dialog" aria-label="떠돌이 상인" hidden>
-    <h2>떠돌이 상인</h2><p class="muted small ab-shop-say"></p><div class="ab-shop-body"></div>
+    <header class="box-head"><h2>떠돌이 상인</h2>${closeButton('data-ab="close"')}</header><p class="muted small ab-shop-say"></p><div class="ab-shop-body"></div>
     <div class="foot"><button type="button" data-ab="close">거래 끝내기</button></div>
   </section>
   <section class="ab-modal ab-talk" data-modal="talk" role="dialog" aria-label="대화" hidden></section>
   <section class="ab-modal" data-modal="portal" role="alertdialog" aria-label="차원 포탈" hidden>
-    <h2>차원 포탈에 들어갈까요?</h2><p class="ab-portal-body"></p>
+    <header class="box-head"><h2>차원 포탈에 들어갈까요?</h2>${closeButton('data-ab="close"')}</header><p class="ab-portal-body"></p>
     <div class="foot"><button type="button" data-ab="close">그만두기</button><button type="button" class="primary" data-ab="portal-yes">진입</button></div>
   </section>
   <section class="ab-modal" data-modal="confirm" role="alertdialog" aria-label="귀환 확인" hidden>
-    <h2>거점으로 귀환할까요?</h2><p>이번 탐사의 전리품을 모두 가져갑니다</p>
+    <header class="box-head"><h2>거점으로 귀환할까요?</h2>${closeButton('data-ab="close"')}</header><p>이번 탐사의 전리품을 모두 가져갑니다</p>
     <div class="foot"><button type="button" data-ab="close">계속 탐사</button><button type="button" class="primary" data-ab="return-yes">귀환</button></div>
   </section>
   <section class="ab-modal" data-modal="result" role="dialog" aria-label="탐사 결과" hidden>

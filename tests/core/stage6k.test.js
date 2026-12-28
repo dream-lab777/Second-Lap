@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { dropSpriteName, dropTier, dropColor, dropLabel, skillIconName, relicIconName, perkIconName, emphasize } from '../../src/view/dropArt.js';
+import { CHARM_SPRITE, GEM_SPRITE, RUNE_SPRITE } from '../../src/view/runeArt.js';
 import { DROP_FX, DROP_VIEW, GRAPHICS } from '../../src/view/theme.js';
 import { parseManifest } from '../../src/view/assetLoader.js';
 import { MATERIALS } from '../../src/data/materials.js';
@@ -39,21 +40,20 @@ describe('아이템 → 드롭 그림', () => {
     expect(dropSpriteName({ id: 'golemCore' })).toBe('drop_boss_trophy');
   });
 
-  it('원정 장비는 병종별 무기, 부적은 부적 그림, 방어구는 제 그림', () => {
+  it('원정 장비는 병종별 무기, 부적은 테마 그림(6N), 방어구는 제 그림', () => {
     const want = { pickaxe: 'drop_weapon_pickaxe', hammer: 'drop_weapon_hammer', sword: 'drop_weapon_sword', mage: 'drop_weapon_staff' };
     for (const r of Object.values(RECIPES)) {
-      expect(dropSpriteName({ kind: 'gear', id: r.id, rarity: 1 })).toBe({ charm: 'drop_charm', armor: r.id }[r.kind] ?? want[r.frame]);
+      expect(dropSpriteName({ kind: 'gear', id: r.id, rarity: 1 })).toBe({ charm: CHARM_SPRITE[r.id], armor: r.id }[r.kind] ?? want[r.frame]);
     }
   });
 
   it('심연 장비·젬·룬·소환권·정수', () => {
     for (const [base, e] of Object.entries(ABYSS_EQUIPMENT)) {
-      const name = dropSpriteName({ kind: 'equip', base, tier: 1 });
-      expect(name.startsWith('drop_weapon_')).toBe(e.slot === 'weapon');
-      expect(DROPS).toContain(name);
+      expect(dropSpriteName({ kind: 'equip', base, tier: 1 }).startsWith('eq_')).toBe(e.slot === 'weapon');
     }
-    for (const g of Object.values(ABYSS_GEMS)) expect(dropSpriteName({ kind: 'gem', id: g.id, tier: 1 })).toBe(g.kind === 'active' ? 'drop_skill_gem' : 'drop_rune_stone');
-    for (const id of Object.keys(RUNES)) expect(dropSpriteName({ kind: 'rune', id, tier: 1 })).toBe('drop_rune_stone');
+    for (const g of Object.values(ABYSS_GEMS)) expect(dropSpriteName({ kind: 'gem', id: g.id, tier: 1 })).toBe(GEM_SPRITE[g.id]);
+    for (const id of Object.keys(RUNES)) expect(dropSpriteName({ kind: 'rune', id, tier: 1 })).toBe(RUNE_SPRITE[id]);
+    expect(dropSpriteName({ kind: 'rune' })).toBe('drop_rune_stone');
     expect(dropSpriteName({ kind: 'ticket' })).toBe('drop_summon_ticket');
     expect(dropSpriteName({ kind: 'essence' })).toBe('drop_abyss_crystal');
   });

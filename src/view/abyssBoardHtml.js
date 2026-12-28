@@ -104,16 +104,17 @@ export function equipmentHtml(profile, { action = 'abyss' } = {}) {
   const eq = profile.equipment;
   const byUid = new Map(eq.inventory.map((it) => [it.uid, it]));
   // 6B: 속성 배지 (무기 칸만 효과가 있고, 부적·인챈트는 표시용)
+  const pic = (item) => `<span class="item-pic" style="--tier:${tierColor(item.tier)}">${abyssGearPicture(item.base)}</span>`;
   const card = (item) => `<b style="color:${tierColor(item.tier)}">${equipmentName(item)}</b> ${elementBadge(abyssEquipElement(item.base))}<small>${item.depth}m · ${equipmentStatsText(item)}${item.slot === 'weapon' ? ` · ${ELEMENTS[abyssEquipElement(item.base)].desc}` : ''}</small>`;
   const slots = ABYSS_EQUIP_SLOT_IDS.map((slot) => {
     const item = byUid.get(eq[slot]);
     return `<li class="equip-slot ${item ? `tier-${item.tier}` : 'empty'}"><span class="slot-name">${ABYSS_EQUIP_SLOTS[slot].name}</span>
-      ${item ? `${card(item)}${rerollBtn(profile, item, action)}<button type="button" data-action="${action}-unequip" data-slot="${slot}">해제</button>` : '<small class="muted">비어 있음</small>'}</li>`;
+      ${item ? `<div class="with-pic">${pic(item)}<span>${card(item)}</span></div>${rerollBtn(profile, item, action)}<button type="button" data-action="${action}-unequip" data-slot="${slot}">해제</button>` : '<small class="muted">비어 있음</small>'}</li>`;
   }).join('');
   const equipped = new Set(ABYSS_EQUIP_SLOT_IDS.map((slot) => eq[slot]));
   const order = (it) => ABYSS_EQUIP_SLOT_IDS.indexOf(it.slot) * 10 - it.tier;
   const bag = eq.inventory.filter((it) => !equipped.has(it.uid)).sort((a, b) => order(a) - order(b) || b.depth - a.depth);
-  const rows = bag.map((it) => `<li class="equip-item tier-${it.tier}"><div><span class="slot-tag">${ABYSS_EQUIP_SLOTS[it.slot].name}</span>${card(it)}
+  const rows = bag.map((it) => `<li class="equip-item tier-${it.tier}">${pic(it)}<div><span class="slot-tag">${ABYSS_EQUIP_SLOTS[it.slot].name}</span>${card(it)}
       <small class="delta">${deltaText(profile, it)}</small></div>
       <div class="equip-actions"><button type="button" class="primary" data-action="${action}-equip" data-uid="${it.uid}">장착</button>
       <button type="button" class="lock${it.locked ? ' on' : ''}" data-action="${action}-lock" data-uid="${it.uid}" title="잠근 장비는 분해·자동 분해되지 않습니다">${it.locked ? '🔒 잠김' : '🔓 잠금'}</button>

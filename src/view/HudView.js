@@ -1,4 +1,5 @@
 import { WEAPONS } from '../data/weapons.js';
+import { wireOverlayDismiss, wirePopoverDismiss, closeButton } from './overlayDismiss.js';
 import { RELICS, RELIC_STARS } from '../data/relics.js';
 import { MASTERY, MASTERY_PER_LEVEL } from '../data/mastery.js';
 import { GEAR_RARITIES } from '../data/gearDrops.js';
@@ -58,10 +59,14 @@ export class HudView {
       if (!onClearRally()) this._toast('#ffb347', '집결', '맵을 누르면 그 자리로 소인들이 모입니다');
     };
     $('settings-pop').hidden = true;
-    $('hud-settings').onclick = () => {
-      $('settings-pop').hidden = !$('settings-pop').hidden;
-      $('hud-settings').setAttribute('aria-expanded', String(!$('settings-pop').hidden));
+    $('relic-info').hidden = true;
+    const showSettings = (on) => {
+      $('settings-pop').hidden = !on;
+      $('hud-settings').setAttribute('aria-expanded', String(on));
+      if (on) wirePopoverDismiss($('settings-pop'), () => showSettings(false), { ignore: [$('hud-settings')] });
     };
+    $('hud-settings').onclick = () => showSettings($('settings-pop').hidden);
+    $('settings-x').onclick = () => showSettings(false);
     this.shownCore = '';
     bindLootGrid($('result-loot'));
     $('restart').onclick = onRetry;
@@ -102,9 +107,7 @@ export class HudView {
     this.shownMerge = '';
     $('mastery-open').onclick = () => this._openMastery();
     $('mastery-close').onclick = () => this._closeMastery();
-    $('mastery-modal').onkeydown = (e) => {
-      if (e.key === 'Escape') this._closeMastery();
-    };
+    $('mastery-x').onclick = () => this._closeMastery();
     $('mastery-reset').onclick = () => this._askReset();
     $('save-export').onclick = () => this._exportSave();
     $('save-import').onclick = () => this._importSave();
@@ -313,6 +316,7 @@ export class HudView {
     this.shownOffer = relicOffer;
     $('relic-modal').hidden = !relicOffer;
     if (!relicOffer) return;
+    wireOverlayDismiss($('relic-modal'), () => {}, { closeOnBackdrop: false, closeOnEsc: false }); // 3택 1은 골라야 닫힌다
     $('relic-title').textContent = offerIsFree ? '묻힌 유물 발견! 하나를 고르세요' : '유물 뽑기! 하나를 고르세요';
     const openedAt = performance.now();
     $('relic-cards').replaceChildren(...relicOffer.map((offer) => {
@@ -346,8 +350,25 @@ export class HudView {
       badge.style.setProperty('--star', starColor(best));
       badge.textContent = `${stars(best)} ${RELICS[id].name}${list.length > 1 ? ` ×${list.length}` : ''}`;
       badge.title = list.map((r) => `${stars(r.star)} ${relicText(r)}`).join('\n');
+      badge.tabIndex = 0;
+      badge.setAttribute('role', 'button');
+      badge.onclick = () => this._relicInfo(id, list, best);
+      badge.onkeydown = (e) => {
+        if (e.key === 'Enter') this._relicInfo(id, list, best);
+      };
       return badge;
     }));
+  }
+
+  /** 유물 배지를 누르면 뜨는 설명 (마우스를 올릴 수 없는 휴대폰에서도 볼 수 있게) */
+  _relicInfo(id, list, best) {
+    const pop = $('relic-info');
+    pop.style.setProperty('--star', starColor(best));
+    pop.innerHTML = `<header><b>${pictureIcon(relicIconName(id), starColor(best))}${RELICS[id].name}</b>${closeButton('data-close')}</header>${list.map((r) => `<p><em>${stars(r.star)}</em> ${emphasize(relicText(r))}</p>`).join('')}`;
+    pop.hidden = false;
+    const close = () => { pop.hidden = true; };
+    pop.querySelector('[data-close]').onclick = close;
+    wirePopoverDismiss(pop, close, { ignore: [$('relics')] });
   }
 
   // ── 숙련도 창과 세이브 ────────────────────────────────
@@ -359,6 +380,7 @@ export class HudView {
     $('save-status').textContent = '';
     $('save-text').value = '';
     $('mastery-modal').hidden = false;
+    wireOverlayDismiss($('mastery-modal'), () => this._closeMastery());
     $('mastery-close').focus({ preventScroll: true });
     $('mastery-modal').scrollTop = 0;
   }
@@ -467,6 +489,7 @@ export class HudView {
    * @param growth 6H { discovered: 처음 얻은 장비·룬 id, levelUps: 사용 레벨이 오른 룬 }
    */
   showResult(state, totals, { discovered = [], levelUps = [] } = {}) {
+    $('relic-info').hidden = true;
     const won = state.result === 'clear';
     const { raid } = state.stage;
     $('mastery-modal').hidden = true;
@@ -504,6 +527,7 @@ export class HudView {
     $('next-stage').textContent = `다음 스테이지 (${state.stage.number + 1})`;
     $('restart').textContent = raid ? '토벌전 다시 도전' : won ? '현재 스테이지 재도전' : '다시 도전하기';
     $('result').hidden = false;
+    wireOverlayDismiss($('result'), () => {}, { closeOnBackdrop: false, closeOnEsc: false }); // 결과 창은 단추로만 나간다
     (won ? $('next-stage') : $('restart')).focus();
   }
 }

@@ -6,8 +6,9 @@ import { ABYSS_GEMS } from '../data/abyssSkills.js';
 import { ABYSS_EQUIPMENT, ABYSS_EQUIP_TIERS } from '../data/abyssEquipment.js';
 import { GEAR_RARITIES } from '../data/gearDrops.js';
 import { RELICS } from '../data/relics.js';
-import { ABYSS_VIEW, DROP_FX, MATERIAL_VIEW, RARITY_VIEW, cssColor } from './theme.js';
+import { DROP_FX, MATERIAL_VIEW, RARITY_VIEW, cssColor } from './theme.js';
 import { dropUrl, iconUrl } from './assetLoader.js';
+import { gemSpriteName, abyssGearSprite, CHARM_SPRITE } from './runeArt.js';
 
 const WEAPON_SPRITE = { pickaxe: 'drop_weapon_pickaxe', hammer: 'drop_weapon_hammer', sword: 'drop_weapon_sword', mage: 'drop_weapon_staff' };
 const MATERIAL_SPRITE = {
@@ -52,10 +53,10 @@ const kindOf = ({ kind, id }) => kind ?? (MATERIALS[id] ? 'material' : RUNES[id]
  */
 export function dropSpriteName(e) {
   switch (kindOf(e)) {
-    case 'rune': return 'drop_rune_stone';
-    case 'gear': return RECIPES[e.id]?.kind === 'armor' ? e.id : RECIPES[e.id]?.kind === 'charm' ? 'drop_charm' : WEAPON_SPRITE[RECIPES[e.id]?.frame] ?? 'drop_weapon_pickaxe';
-    case 'gem': return ABYSS_GEMS[e.id]?.kind === 'active' ? 'drop_skill_gem' : 'drop_rune_stone';
-    case 'equip': return ABYSS_EQUIPMENT[e.base]?.slot === 'weapon' ? WEAPON_SPRITE[ABYSS_VIEW.skills6a.weaponTool[e.base]] ?? 'drop_weapon_pickaxe' : 'drop_charm';
+    case 'rune': return gemSpriteName(e.id) ?? 'drop_rune_stone'; // id가 없으면 룬 전체를 뜻하는 그림
+    case 'gear': return RECIPES[e.id]?.kind === 'armor' ? e.id : RECIPES[e.id]?.kind === 'charm' ? CHARM_SPRITE[e.id] ?? 'drop_charm' : WEAPON_SPRITE[RECIPES[e.id]?.frame] ?? 'drop_weapon_pickaxe';
+    case 'gem': return gemSpriteName(e.id) ?? 'drop_skill_gem';
+    case 'equip': return abyssGearSprite(e.base) ?? 'drop_charm';
     case 'essence': return 'drop_abyss_crystal';
     case 'shard': return 'drop_gold_coin';
     case 'ticket': return 'drop_summon_ticket';
@@ -130,7 +131,7 @@ const esc = (text) => String(text).replace(/&/g, '&amp;').replace(/"/g, '&quot;'
 /** 결과 창 인벤토리 칸 하나. tip은 올리거나 누르면 뜨는 이름 */
 export function lootSlot(e, { count = 1, note = '', fresh = false } = {}) {
   const tip = `${dropLabel(e)}${count > 1 ? ` ×${count}` : ''}${note ? ` · ${note}` : ''}`;
-  return `<button type="button" class="loot-slot ${dropTier(e)}" style="--rar:${slotColor(e)}" data-tip="${esc(tip)}" aria-label="${esc(tip)}">${dropIcon(e)}${count > 1 ? `<em>×${count}</em>` : ''}${fresh ? '<u>첫 획득</u>' : ''}</button>`;
+  return `<button type="button" class="loot-slot ${dropTier(e)}" style="--rar:${slotColor(e)}" data-tip="${esc(tip)}" aria-label="${esc(tip)}">${dropIcon(e)}${['rune', 'gem'].includes(kindOf(e)) ? `<b>T${e.tier ?? 1}</b>` : ''}${count > 1 ? `<em>×${count}</em>` : ''}${fresh ? '<u>첫 획득</u>' : ''}</button>`;
 }
 
 /** 같은 종류·같은 등급을 한 칸으로 묶는다 (룬·젬) */

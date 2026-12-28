@@ -1,3 +1,4 @@
+import { wireOverlayDismiss } from './overlayDismiss.js';
 import { FORGE_RITUAL } from '../data/forge.js';
 import { startEnhanceRitual, stepRitual, ritualDone, ritualProgress } from '../core/forgeRitual.js';
 import { enhanceItem } from '../core/commands.js';
@@ -24,9 +25,6 @@ export class ForgeRitualView {
     this.ritual = null;
     this.timers = new Set();
     this.root.onclick = (e) => this._click(e);
-    this.root.onkeydown = (e) => {
-      if (e.key === 'Escape' && !this.sending) this.close();
-    };
   }
 
   get isOpen() {
@@ -80,6 +78,9 @@ export class ForgeRitualView {
 
   _show() {
     this.root.hidden = false;
+    wireOverlayDismiss(this.root, () => {
+      if (!this.sending) this.close(); // 결과를 보내는 짧은 순간에는 닫지 않는다
+    });
     this._update();
     $('ritual-anvil').focus();
   }

@@ -40,12 +40,13 @@ import {
 } from '../core/abyss/abyssProfile.js';
 import { statsHtml, perksHtml, equipmentHtml, petsHtml, miniStatsHtml, elementMulHtml, petMiniHtml, equipmentCompact } from './abyssBoardHtml.js';
 import {
-  pct, weaponColor, modsText, itemName, itemPicture, runeTitle, tierTag, useExpBar, rarityName,
+  pct, weaponColor, modsText, itemName, itemPicture, runeTitle, useExpBar, rarityName,
 } from './forgeHtml.js';
 import {
   UNITS, slotsOf, slotItems, wornItem, keyOf, wearerName, stripHtml, dollPane, bagPane, actionCard, runePopup, gearSummary,
 } from './partyHtml.js';
-import { runeColor } from './gearArt.js';
+import { wireOverlayDismiss, wirePopoverDismiss } from './overlayDismiss.js';
+import { gemPic, gemSlot, tierColorOf, RUNEWORD_SPRITE } from './runeArt.js';
 import { SkillBoardUI } from './SkillBoardUI.js';
 import { petIcons } from './petArt.js';
 import { dropIcon } from './dropArt.js';
@@ -152,12 +153,6 @@ export class LobbyView {
       this._readFile(e.target.files?.[0]);
       e.target.value = '';
     };
-    $('lobby-modal').onkeydown = (e) => {
-      if (e.key === 'Escape') this._closeModal();
-    };
-    $('lobby-settings').onkeydown = (e) => {
-      if (e.key === 'Escape') $('lobby-settings').hidden = true;
-    };
   }
 
   get wide() {
@@ -178,6 +173,7 @@ export class LobbyView {
     this.root.hidden = true;
     this.fx.stop();
     this.ritual.close();
+    this.skillBoard.closePicker();
     this._closeModal();
     this.wideQuery.onchange = null;
     $('lobby-settings').hidden = true;
@@ -257,7 +253,7 @@ export class LobbyView {
       chip('runes', dropIcon({ kind: 'rune' }), '룬 전체 보기', formatDamage(forge.runes.length), 'res-open'),
       chip('ticket', dropIcon({ kind: 'ticket' }), '심연 영웅 소환권', abyss.expeditionSummonCharges),
     ].join('');
-    $('lobby-res-all').innerHTML = all.map((m) => `<li class="${m.kind}${materials[m.id] ? '' : ' none'}">${materialIcon(m.id)}<span>${m.name}</span><b>${formatDamage(materials[m.id] ?? 0)}</b></li>`).join('')
+    $('lobby-res-all').querySelector('ul').innerHTML = all.map((m) => `<li class="${m.kind}${materials[m.id] ? '' : ' none'}">${materialIcon(m.id)}<span>${m.name}</span><b>${formatDamage(materials[m.id] ?? 0)}</b></li>`).join('')
       + Object.values(RUNES).map((r) => [r, forge.runes.filter((x) => x.id === r.id).length]).map(([r, n]) => `<li class="rune${n ? '' : ' none'}">${materialIcon(r.id)}<span>${r.name}</span><b>${n}</b></li>`).join('');
   }
 
@@ -391,7 +387,7 @@ export class LobbyView {
   }
 
   _stackButtons(stacks, action, current) {
-    return stacks.map((s) => `<button type="button" class="rune-stack${s.key === current ? ' on' : ''}${s.canMerge ? ' ready' : ''}" style="--gem:${runeColor(s.id)}" data-action="${action}" data-rune="${s.key}" aria-pressed="${s.key === current}"><i></i><span><b>${RUNES[s.id].name}</b><small>${tierTag(s.tier)} Lv.${s.best.level}</small></span><em>×${s.count}</em></button>`).join('');
+    return stacks.map((s) => `<button type="button" class="rune-stack${s.key === current ? ' on' : ''}${s.canMerge ? ' ready' : ''}" style="--gem:${tierColorOf(s.tier)}" data-action="${action}" data-rune="${s.key}" aria-pressed="${s.key === current}">${gemSlot(s.id, { tier: s.tier, level: s.best.level })}<span><b>${RUNES[s.id].name}</b><small>${RUNES[s.id].tag}</small></span><em>×${s.count}</em></button>`).join('');
   }
 
   /** 6H [룬 3합성]: 같은 룬·같은 등급 3개 → 다음 등급 1개 */
@@ -408,12 +404,12 @@ export class LobbyView {
     const parts = pickMergeSet(this.model.forge.runes, s.id, s.tier);
     const heir = parts[0];
     const next = maxTier ? null : { ...heir, tier: s.tier + 1 };
-    const slots = maxTier ? '' : `<div class="merge-line">${Array.from({ length: GROWTH.mergeCount }, (_, i) => `<span class="merge-gem${parts[i] ? ' on' : ''}" style="--gem:${runeColor(s.id)}"><i></i><small>${parts[i] ? `Lv.${parts[i].level}` : '부족'}</small></span>`).join('<b>+</b>')}<b>▶</b><span class="merge-gem on next" style="--gem:${runeColor(s.id)}"><i></i><small>T${next.tier} Lv.${next.level}</small></span></div>`;
+    const slots = maxTier ? '' : `<div class="merge-line">${Array.from({ length: GROWTH.mergeCount }, (_, i) => `<span class="merge-gem${parts[i] ? ' on' : ''}" style="--gem:${tierColorOf(s.tier)}">${gemSlot(s.id, { tier: s.tier })}<small>${parts[i] ? `Lv.${parts[i].level}` : '부족'}</small></span>`).join('<b>+</b>')}<b>▶</b><span class="merge-gem on next" style="--gem:${tierColorOf(next.tier)}">${gemSlot(s.id, { tier: next.tier })}<small>Lv.${next.level}</small></span></div>`;
     return {
       focus: null, list,
       detail: pane({
         key: `rune-${s.key}`, cls: 'detail rune-detail', title: `${runeTitle(s.best)}<span>${RUNES[s.id].tag} · ${s.count}개</span>`,
-        body: `<p class="rune-effect" style="--gem:${runeColor(s.id)}">${formatRuneEffect(s.best)}</p>${useExpBar(s.best, RUNE_GROWTH.expBase)}
+        body: `<div class="rune-effect" style="--gem:${tierColorOf(s.tier)}">${gemSlot(s.id, { tier: s.tier, level: s.best.level, cls: 'big' })}<p>${formatRuneEffect(s.best)}</p></div>${useExpBar(s.best, RUNE_GROWTH.expBase)}
           ${next ? `<h3>합성하면</h3>${slots}<p class="up">▶ ${formatRuneEffect(next)}</p>` : '<p class="gold">최고 등급입니다</p>'}
           <p class="muted small">같은 룬·같은 등급 ${GROWTH.mergeCount}개 → 다음 등급 1개. 셋 중 가장 많이 키운 룬의 레벨과 경험치를 물려받습니다. 사용 레벨은 무기에 박고 싸우면(블록·타격·처치) 저절로 오릅니다</p>`,
         foot: maxTier ? '' : `<button type="button" class="primary big" data-action="rune-merge" data-rune="${s.key}" ${s.canMerge ? '' : 'disabled'}>3개 합성${s.canMerge ? '' : ` (${s.count}/${GROWTH.mergeCount})`}</button>`,
@@ -437,7 +433,7 @@ export class LobbyView {
     const cell = (recipe) => {
       if (recipe.kind === 'rune') {
         const got = forge.codex[recipe.id];
-        return `<li class="${got ? 'found' : 'unknown'}" style="--weapon:${runeColor(recipe.id)}"><span class="thumb">${got ? materialIcon(recipe.id) : '<i class="mat-icon rune">?</i>'}</span><div><b>${got ? recipe.name : '[ ? ]'}</b><small>${got ? `${recipe.desc} (T1 기준)` : `룬 · ${recipe.tag}`}</small></div></li>`;
+        return `<li class="${got ? 'found' : 'unknown'}" ><span class="thumb">${gemPic(recipe.id)}</span><div><b>${got ? recipe.name : '[ ? ]'}</b><small>${got ? `${recipe.desc} (T1 기준)` : `룬 · ${recipe.tag}`}</small></div></li>`;
       }
       const el = forgeWeaponElement(recipe);
       const icon = `${itemPicture(recipe)}${el ? elementIcon(el, 'corner') : ''}`;
@@ -467,15 +463,15 @@ export class LobbyView {
   /** 6H 히든 룬워드 도감 (무기 소켓 8종 + 심연 스킬 보드). 발견하기 전에는 효과명과 추리 문구만, 조합은 ??? */
   _codexRunewords() {
     const { forge, abyss } = this.model;
-    const row = (rw, found, recipe, text) => `<li class="${found ? 'found' : 'unknown'}"><span class="thumb"><i class="mat-icon rune" style="--mat:${found ? '#ffd23f' : '#5d5470'}">${found ? '★' : '?'}</i></span><div>
+    const row = (rw, found, recipe, text) => `<li class="${found ? 'found' : 'unknown'}"><span class="thumb">${pictureHtml(RUNEWORD_SPRITE, found ? '★' : '?')}</span><div>
       <b>${found ? rw.name : `[${rw.effect}]`}</b>${found ? `<small>${text}</small><small class="gold">${recipe}</small>` : `<small>“${rw.hint}”</small><small class="muted">조합 ???</small>`}</div></li>`;
     const weapon = Object.values(FORGE_RUNEWORDS);
     const skill = Object.values(SKILL_RUNEWORDS);
     const got = (list, rec) => list.filter((r) => rec[r.id]).length;
     return pane({
       key: 'codex-rw', cls: 'full', body: `<p class="muted small">조합을 직접 맞추면 바로 발동하고 여기에 기록됩니다. 효과는 조합에 쓴 것 중 가장 낮은 등급을 따릅니다 (T1 ×${RUNEWORD_TIER_POWER[0]} ~ T5 ×${RUNEWORD_TIER_POWER.at(-1)})</p>
-        <h3>무기 소켓 룬워드 ${got(weapon, forge.runewords)}/${weapon.length} <small>한 무기에 룬을 함께 박기</small></h3><ul class="codex rw">${weapon.map((r) => row(r, forge.runewords[r.id], r.runes.map(lootName).join(' + '), modsText(r.mods))).join('')}</ul>
-        <h3>심연 스킬 룬워드 ${got(skill, abyss.runewords)}/${skill.length} <small>한 링크에 액티브 1 + 보조 룬</small></h3><ul class="codex rw">${skill.map((r) => row(r, abyss.runewords[r.id], [r.active, ...r.supports].map((id) => ABYSS_GEMS[id].name).join(' + '), r.desc)).join('')}</ul>`,
+        <h3>무기 소켓 룬워드 ${got(weapon, forge.runewords)}/${weapon.length} <small>한 무기에 룬을 함께 박기</small></h3><ul class="codex rw">${weapon.map((r) => row(r, forge.runewords[r.id], r.runes.map((id) => `${gemPic(id, 'tiny')}${lootName(id)}`).join(' + '), modsText(r.mods))).join('')}</ul>
+        <h3>심연 스킬 룬워드 ${got(skill, abyss.runewords)}/${skill.length} <small>한 링크에 액티브 1 + 보조 룬</small></h3><ul class="codex rw">${skill.map((r) => row(r, abyss.runewords[r.id], [r.active, ...r.supports].map((id) => `${gemPic(id, 'tiny')}${ABYSS_GEMS[id].name}`).join(' + '), r.desc)).join('')}</ul>`,
     });
   }
 
@@ -611,6 +607,7 @@ export class LobbyView {
     $('lobby-modal-body').innerHTML = runeItem ? runePopup(this.model, runeItem, this.runePop.index) : views[this.abyssModal]();
     if (box.hidden) {
       box.hidden = false;
+      wireOverlayDismiss(box, () => this._closeModal());
       box.querySelector('[data-action="abyss-modal-close"]').focus({ preventScroll: true });
     }
   }
@@ -693,9 +690,8 @@ export class LobbyView {
   // ── 입력 ─────────────────────────────────────────────
 
   _click(e) {
-    if (e.target.id === 'lobby-modal' && this.runePop) return this._closeModal(); // 팝업 바깥을 누르면 닫는다
     const el = e.target.closest('[data-action], [data-tab]');
-    if (el?.dataset.action !== 'res-open') $('lobby-res-all').hidden = true;
+    if (el?.dataset.action !== 'res-open' && !e.target.closest('#lobby-res-all')) $('lobby-res-all').hidden = true;
     if (!el || el.disabled) return undefined;
     if (el.dataset.tab) {
       this.tab = el.dataset.tab;
@@ -760,6 +756,12 @@ export class LobbyView {
         return this._putRune(item, Number(d.index), Number(d.rune));
       case 'res-open':
         $('lobby-res-all').hidden = !$('lobby-res-all').hidden;
+        if (!$('lobby-res-all').hidden) {
+          wirePopoverDismiss($('lobby-res-all'), () => { $('lobby-res-all').hidden = true; }, { ignore: [$('lobby-res')] });
+        }
+        return undefined;
+      case 'res-close':
+        $('lobby-res-all').hidden = true;
         return undefined;
       case 'res-info':
         return this._notice(d.text, '');
@@ -942,6 +944,7 @@ export class LobbyView {
       .map(([key, label, , cls = 'primary']) => `<button type="button" class="${cls}" data-action="confirm" data-choice="${key}">${label}</button>`)
       .join('') + '<button type="button" data-action="confirm-cancel">취소</button>';
     $('lobby-confirm').hidden = false;
+    wireOverlayDismiss($('lobby-confirm'), () => { $('lobby-confirm').hidden = true; });
     $('lobby-confirm-buttons').querySelector('button').focus();
   }
 
@@ -997,6 +1000,7 @@ export class LobbyView {
     this._renderQuality();
     this._renderAim();
     $('lobby-settings').hidden = false;
+    wireOverlayDismiss($('lobby-settings'), () => { $('lobby-settings').hidden = true; });
     if (slots) {
       $('lobby-settings').scrollTop = $('slots-box').offsetTop - 60;
       $('lobby-slots').querySelector('button').focus({ preventScroll: true });
