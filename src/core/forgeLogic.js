@@ -442,10 +442,10 @@ function dismantle({ forge, materials }, { itemId, destroyRunes = false }) {
   return { type: 'dismantled', item, refund, runes, lostRunes };
 }
 
-/** 저등급 일괄 분해 */
-function bulkDismantle({ forge, materials }, { maxRarity }) {
-  if (!GEAR_RARITIES[maxRarity]) return fail('없는 희귀도입니다');
-  const targets = bulkTargets(forge, maxRarity);
+/** 일괄 분해: 희귀도 maxRarity 이하 전부, 또는 고른 장비(itemIds, 6S)만 */
+function bulkDismantle({ forge, materials }, { maxRarity, itemIds = null }) {
+  if (!itemIds && !GEAR_RARITIES[maxRarity]) return fail('없는 희귀도입니다');
+  const targets = itemIds ? bulkTargets(forge, Infinity).filter((it) => itemIds.includes(it.id)) : bulkTargets(forge, maxRarity);
   if (!targets.length) return fail('분해할 장비가 없습니다');
   const refund = {};
   const runes = [];

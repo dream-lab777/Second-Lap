@@ -38,6 +38,8 @@ export const mergeRune = (runeId, tier) => ({ type: ForgeCommandType.MERGE_RUNE,
 export const bulkMergeRunes = () => ({ type: ForgeCommandType.BULK_MERGE_RUNES });
 /** 6H 희귀도 maxRarity 이하 일괄 분해 (장착·강화·룬 박힌 장비는 빼고) */
 export const bulkDismantle = (maxRarity) => ({ type: ForgeCommandType.BULK_DISMANTLE, maxRarity });
+/** 6S 고른 장비 여러 개를 한 번에 분해 (core/gearScore.js weakGear). 장착·강화·룬 박힌 장비는 섞여 있어도 남는다 */
+export const dismantleItems = (itemIds) => ({ type: ForgeCommandType.BULK_DISMANTLE, itemIds });
 /** destroyRunes: 박힌 룬과 함께 분해해도 된다고 확인받았을 때 true */
 export const dismantleItem = (itemId, destroyRunes = false) => ({ type: ForgeCommandType.DISMANTLE, itemId, destroyRunes });
 export const equipItem = (classId, itemId) => ({ type: ForgeCommandType.EQUIP, classId, itemId });

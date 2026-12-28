@@ -19,10 +19,10 @@ import { RAIDS, SILHOUETTES, THEMES, THEME_CYCLE } from '../data/stages.js';
 import { SAVE_SLOTS, PC_AIM_MODES } from '../data/balance.js';
 import { ARMORS, GEAR_SLOTS } from '../data/armors.js';
 import {
-  recipeOf, findItem, equippedAt, canAfford, enhanceChance, enhanceCost, dismantleRefund, dismantleRunes, itemMods, canEquip, bulkTargets,
+  recipeOf, findItem, equippedAt, canAfford, enhanceChance, enhanceCost, dismantleRefund, dismantleRunes, itemMods, canEquip,
 } from '../core/forgeLogic.js';
 import {
-  socketRune, replaceRune, extractRune, mergeRune, bulkMergeRunes, bulkDismantle, dismantleItem, equipItem, unequipItem,
+  socketRune, replaceRune, extractRune, mergeRune, bulkMergeRunes, dismantleItems, dismantleItem, equipItem, unequipItem,
 } from '../core/commands.js';
 import { THEME_VIEW, UI_VIEW, GRAPHICS, AMBIENT, cssColor } from './theme.js';
 import { ELEMENTS, ELEMENT_IDS } from '../data/elements.js';
@@ -36,8 +36,11 @@ import { ABYSS_BOSSES, ABYSS_MONSTERS } from '../data/abyssMonsters.js';
 import {
   expRequired, actInfo, actStartDepth, rebirthCheck, rebirthGain, classRequirementStatus, canChangeClass, upgradeCost, pendingPerks,
   choosePerk, buyUpgrade, mergeGem, bulkMergeGems, rerollAbyssItem, socketGem, unsocketGem, swapAbyssSockets, changeClass, rebirth,
-  equipAbyssItem, unequipAbyssItem, dismantleAbyssItem, toggleLockAbyssItem, equipAbyssPet, unequipAbyssPet,
+  equipAbyssItem, unequipAbyssItem, dismantleAbyssItem, dismantleAbyssItems, toggleLockAbyssItem, equipAbyssPet, unequipAbyssPet,
 } from '../core/abyss/abyssProfile.js';
+import { weakAbyssGear, weakGear } from '../core/gearScore.js';
+import { ABYSS_EQUIP_TIERS } from '../data/abyssEquipment.js';
+import { dismantleValue } from '../core/abyss/abyssEquipment.js';
 import { statsHtml, perksHtml, equipmentHtml, petsHtml, miniStatsHtml, elementMulHtml, petMiniHtml, abyssItemModal } from './abyssBoardHtml.js';
 import { ItemModal, gridCell, helpButton, itemGrid, itemModalHtml, mergeResultHtml } from './itemModal.js';
 import { helpHtml } from './helpText.js';
@@ -45,7 +48,7 @@ import {
   pct, weaponColor, modsText, itemName, itemPicture, rarityName,
 } from './forgeHtml.js';
 import {
-  UNITS, BULK_MAX_RARITY, slotsOf, slotItems, wornItem, keyOf, wearerName, stripHtml, dollPane, bagPane, gearModal, runeModal, mergeButton, runePopup, gearSummary,
+  UNITS, slotsOf, slotItems, wornItem, keyOf, wearerName, stripHtml, dollPane, bagPane, gearModal, runeModal, mergeButton, runePopup, gearSummary,
 } from './partyHtml.js';
 import { wireOverlayDismiss, wirePopoverDismiss } from './overlayDismiss.js';
 import { gemPic, gemSlot, tierColorOf, RUNEWORD_SPRITE } from './runeArt.js';
@@ -577,7 +580,7 @@ export class LobbyView {
       board: () => '<section class="card pane full board-pane"><div class="sb-host"></div></section>',
       equip: () => {
         const gear = equipmentHtml(a);
-        return `<section class="card pane full abyss-equip">${gear.slots}<div class="tool-bar"><b class="tool-now">가방 <small>${gear.count}</small></b>${helpButton('equip')}</div><div class="scroll bag-scroll" data-scroll="abyss-bag">${gear.bag}</div></section>`;
+        return `<section class="card pane full abyss-equip">${gear.slots}<div class="tool-bar"><b class="tool-now">가방 <small>${gear.count}</small></b>${gear.weak}${helpButton('equip')}</div><div class="scroll bag-scroll" data-scroll="abyss-bag">${gear.bag}</div></section>`;
       },
       pets: () => pane({ key: 'abyss-pets', cls: 'full abyss-pets', body: petsHtml(a, { icons: petIcons() }) }),
       class: () => `${this._abyssClasses(a)}${this._abyssRebirth(a)}`,
@@ -611,7 +614,7 @@ export class LobbyView {
           <button type="button" class="primary big" data-action="abyss-sortie" data-act="${act}">심연 출격<small>Act ${act} ${chosen.name} · 보스 ${ABYSS_BOSSES[chosen.boss].name}</small></button>`,
       })}
       <section class="col">${pane({ key: 'abyss-worn', cls: 'detail worn3', title: `<b>장착</b>${helpButton('equip')}`, body: gear.slots })}
-        ${pane({ key: 'abyss-bag', cls: 'list bag3', title: `<b>가방</b><span>${gear.count}</span>`, body: gear.bag })}</section>
+        ${pane({ key: 'abyss-bag', cls: 'list bag3', title: `<b>가방</b><span>${gear.count}</span>${gear.weak}`, body: gear.bag })}</section>
       <section class="card pane board-pane"><div class="sb-host"></div></section></div>`;
   }
 
@@ -766,6 +769,9 @@ export class LobbyView {
         this.party.slot = d.id;
         this._pickWorn(d.id);
         return this.render(this.model);
+      case 'party-tab':
+        this.party.slot = d.id;
+        return this.render(this.model);
       case 'party-pick':
         return this._openItem({ kind: 'gear', key: Number(d.key) });
       case 'party-on':
@@ -832,6 +838,8 @@ export class LobbyView {
       }
       case 'bulk-open':
         return this._askBulk();
+      case 'bulk-abyss':
+        return this._askBulkAbyss();
       case 'enhance':
         return this._openEnhance(item);
       case 'extract':
@@ -961,13 +969,26 @@ export class LobbyView {
     ]);
   }
 
-  /** 저등급 일괄 분해: 어디까지 분해할지 묻는다. 장착·강화·룬 장착을 한 것은 늘 남긴다 */
+  /** 6S 약한 장비 일괄 분해: 지금 장비보다 약한 것만 희귀도별로 묻는다. 장착·강화·룬 장착을 한 것과 ▲가 뜨는 것은 늘 남긴다 */
   _askBulk() {
-    const { forge } = this.model;
-    const choices = Array.from({ length: BULK_MAX_RARITY }, (_, i) => i + 1).map((r) => [r, bulkTargets(forge, r).length])
-      .filter(([r, n], i, all) => n && n !== all[i - 1]?.[1])
-      .map(([r, n]) => [`r${r}`, `${GEAR_RARITIES[r].name}${r > 1 ? ' 이하' : ''} ${n}개`, () => this._send(bulkDismantle(r)), 'danger-btn']);
-    if (choices.length) this._confirm('일괄 분해', '장착·강화·룬 장착을 한 장비는 남깁니다.', choices);
+    this._askWeak(weakGear(this.model), (it) => it.rarity, GEAR_RARITIES, '장착·강화·룬 장착을 한 장비, ▲가 뜨는 장비, 키우면 더 좋아질 장비는 남깁니다.',
+      (list) => this._send(dismantleItems(list.map((it) => it.id))));
+  }
+
+  /** 심연 장비도 같은 방식. 돌려받을 정수를 단추에 적는다 */
+  _askBulkAbyss() {
+    this._askWeak(weakAbyssGear(this.model.abyss), (it) => it.tier, ABYSS_EQUIP_TIERS, '장착·잠금 장비, ▲가 뜨는 장비, 지금 장비보다 등급이 높은 장비는 남깁니다.', (list) => {
+      const r = this._abyssSend(dismantleAbyssItems(list.map((it) => it.uid)));
+      if (r.ok) this._notice(`심연 장비 ${r.count}개 분해: 정수 +${r.gained}`, 'craft');
+    }, (list) => ` ◆${list.reduce((sum, it) => sum + dismantleValue(it), 0)}`);
+  }
+
+  /** 희귀도마다 [일반 3개] [고급 이하 5개] … 단추. 개수가 늘지 않는 단계는 건너뛴다 */
+  _askWeak(weak, rankOf, ranks, text, run, extra = () => '') {
+    const choices = Object.keys(ranks).map(Number).map((r) => [r, weak.filter((it) => rankOf(it) <= r)])
+      .filter(([, list], i, all) => list.length > (all[i - 1]?.[1].length ?? 0))
+      .map(([r, list]) => [`r${r}`, `${r > 1 && list.length === weak.length ? '전부' : `${ranks[r].name}${r > 1 ? ' 이하' : ''}`} ${list.length}개${extra(list)}`, () => run(list), 'danger-btn']);
+    if (choices.length) this._confirm('약한 장비 분해', text, choices);
   }
 
   _confirm(title, text, choices) {

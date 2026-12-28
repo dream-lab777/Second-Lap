@@ -12,11 +12,17 @@
 :is(#lobby, body) button.bag-cell.on { background: #131927; outline: 2px solid #ffd57a; outline-offset: 1px; }
 :is(#lobby, body) button.bag-cell.ready { border-color: #6fd48a; }
 .bag-cell > :is(.gear-icon, .gem-pic, .mat-icon, .pet-icon, .sprite-icon) { width: 80%; height: 80%; margin: 0; object-fit: contain; }
+/* 6S 아이템 그림은 48×48 도트. 칸에서 1배, 팝업에서 2배로 놓아야 도트 크기가 고르다 */
+.bag-grid .bag-cell > :is(.gear-icon, .gem-pic, .mat-icon) { width: 48px; height: 48px; }
 .bag-cell > .px-icon { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; }
 .slot-plus { color: #6f7d98; font-size: 22px; font-style: normal; }
 :is(#lobby, body) :is(button.bag-cell, .im-art) em { position: absolute; padding: 0 3px; background: rgb(5 7 12 / 0.9); font-size: 11px; font-style: normal; font-weight: 700; line-height: 14px; white-space: nowrap; }
 :is(#lobby, body) :is(button.bag-cell, .im-art) em.plus { top: 2px; right: 2px; background: #143222; color: #7fe39a; }
 :is(#lobby, body) button.bag-cell em.plus.lv { background: rgb(5 7 12 / 0.9); color: var(--tier, #efe6d2); }
+:is(#lobby, body) button.bag-cell em.up-tag { top: -2px; right: -2px; z-index: 1; padding: 0 3px; border: 1px solid #05070c; background: #1f8a45; color: #d8ffe0; font-size: 12px; line-height: 15px; }
+:is(#lobby, body) button.bag-cell em.up-tag ~ em.plus { top: 17px; }
+.bag-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; margin: 2px 0 0; padding: 0 2px 2px; border-bottom: 1px solid #333d52; color: #ffe2a0; font-size: 13px; }
+.bag-head small { color: #8fa0c0; }
 :is(#lobby, body) button.bag-cell em.worn-tag { right: 2px; bottom: 2px; background: #143222; color: #7fe39a; font-size: 10px; }
 :is(#lobby, body) button.bag-cell em.worn-tag.other { background: #232c40; color: #b4bfd4; }
 :is(#lobby, body) button.bag-cell em.worn-tag.count { background: rgb(5 7 12 / 0.9); color: #ffd23f; font-size: 11px; }
@@ -51,7 +57,7 @@
 .im-show { display: grid; grid-template-columns: 1fr 112px 1fr; align-items: center; gap: 8px; min-height: 116px; }
 .im-side { display: grid; gap: 5px; justify-items: center; font-size: 12px; }
 .im-art { position: relative; display: grid; place-items: center; width: 112px; height: 112px; border: 3px solid var(--tier); background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--tier) 34%, #0b0f18), #0b0f18 72%); box-shadow: 0 0 0 2px #05070c; }
-.im-art > :is(.gear-icon, .gem-pic, .mat-icon, .pet-icon, .sprite-icon) { width: 88px; height: 88px; margin: 0; object-fit: contain; }
+.im-art > :is(.gear-icon, .gem-pic, .mat-icon, .pet-icon, .sprite-icon) { width: 96px; height: 96px; margin: 0; object-fit: contain; }
 :is(#lobby, body) .im-art em.plus { font-size: 13px; line-height: 17px; }
 :is(#lobby, body) .im-tag { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 34px; min-height: 26px; padding: 2px 7px; border: 2px solid #3b465e; background: #0d111b; color: #d6deee; font-size: 12px; text-align: center; word-break: keep-all; clip-path: none; box-shadow: none; }
 .im-tag .px-icon { width: 20px; height: 20px; }

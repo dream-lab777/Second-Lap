@@ -81,6 +81,9 @@ const SHEETS = [
   },
 ];
 
+/** 6S 아이템 그림 한 변 (도트). 격자 칸에서 1배, 팝업에서 2배로 보여 도트 크기가 늘 고르다 */
+export const ITEM_DOTS = 48;
+
 const EXP_KINDS = ['outer', 'inner', 'relic', 'nest', 'core', 'floor'];
 /**
  * 지형 타일 시트: 칸마다 정사각 64×64 그림 하나로 나눈다.
@@ -107,7 +110,7 @@ const TILES = [
 
 /**
  * 아이콘 시트: 칸마다 따로 48×48·64×64 그림으로 나눈다
- * fill: 그림의 긴 변을 이 도트 수로 맞춘다 (없으면 칸보다 클 때만 줄인다). solid: 그림 안쪽 흰빛을 구멍으로 보지 않는다. tiny: 톱니 사이처럼 작은 구멍까지 지울 그림 이름
+ * fill: 그림의 긴 변을 이 도트 수로 맞춘다 (없으면 칸보다 클 때만 줄인다). solid: 그림 안쪽 흰빛을 구멍으로 보지 않는다. glow: 흰 배경과 섞인 색 있는 빛무리도 가장자리에서 지울 그림, colors: 색 수를 이만큼으로 모은다(6S). tiny: 톱니 사이처럼 작은 구멍까지 지울 그림 이름
  * cuts: 칸이 고르지 않은 시트는 빈 줄을 찾아 자르고, 경계에 걸친 옆 칸 조각을 버린다. corner: 왼쪽 아래에 붙인다 (손잡이 위치가 모두 같아진다)
  */
 export const ICONS = [
@@ -138,7 +141,7 @@ export const ICONS = [
     marks: [{ box: [1012 / 1152, 719 / 864, 1058 / 1152, 762 / 864], from: [1012 / 1152, 712 / 864], repeat: 6 / 864 }],
   },
   {
-    file: 'sheet_drop_items', group: 'drops', size: 64, keepCorner: true, rim: 1,
+    file: 'sheet_drop_items', group: 'drops', size: ITEM_DOTS, dot: 4, keepCorner: true, rim: 1, colors: 24,
     rows: [
       ['drop_rock_ore', 'drop_iron_ingot', 'drop_ice_crystal', 'drop_gear_part'],
       ['drop_lava_core', 'drop_abyss_crystal', 'drop_gold_coin', 'drop_boss_trophy'],
@@ -148,11 +151,11 @@ export const ICONS = [
   },
   // 6L: 손에 드는 무기 20종 (손잡이가 왼쪽 아래) · 방어구 8종
   {
-    file: 'sheet_weapons_equip', group: 'weapons', size: 64, keepCorner: true, rim: 2, cuts: true, corner: true,
+    file: 'sheet_weapons_equip', group: 'weapons', size: ITEM_DOTS, dot: 3.5, keepCorner: true, rim: 2, cuts: true, corner: true, colors: 24, tiny: ['eq_hammer_volt', 'eq_staff_phys'], glow: ['eq_pickaxe_abyss', 'eq_sword_abyss', 'eq_hammer_abyss', 'eq_staff_abyss', 'eq_staff_fire'],
     rows: ['pickaxe', 'sword', 'staff', 'hammer'].map((kind) => ['phys', 'fire', 'ice', 'volt', 'abyss'].map((el) => `eq_${kind}_${el}`)),
   },
   {
-    file: 'sheet_armors_basic', group: 'armors', size: 64, keepCorner: true, rim: 2, cuts: true,
+    file: 'sheet_armors_basic', group: 'armors', size: ITEM_DOTS, dot: 2.65, keepCorner: true, rim: 2, cuts: true, colors: 24, tiny: ['armor_abyss_robe', 'armor_guardian_plate'],
     rows: [
       ['armor_leather_vest', 'armor_quarry_plate', 'armor_frost_cloak', 'armor_clockwork_mail'],
       ['armor_obsidian_plate', 'armor_abyss_robe', 'armor_golem_fortress', 'armor_guardian_plate'],
@@ -168,7 +171,7 @@ export const ICONS = [
   },
   // 6N: 원정 룬 12 · 심연 보조 룬 16 · 액티브 젬 10(+룬워드 코어, 예비) · 부적과 인챈트 16. 긴 변을 모두 54도트로 맞춘다
   {
-    file: 'sheet_runes_expedition', group: 'runes', size: 64, fill: 54, keepCorner: true, solid: true, rim: 2, cuts: true,
+    file: 'sheet_runes_expedition', group: 'runes', size: ITEM_DOTS, dot: 4.5, keepCorner: true, solid: true, rim: 2, cuts: true, colors: 24,
     rows: [
       ['rune_stone', 'rune_iron', 'rune_wind', 'rune_flame'],
       ['rune_fang', 'rune_abyss', 'rune_ember', 'rune_frost'],
@@ -177,7 +180,7 @@ export const ICONS = [
     marks: [{ box: [1009 / 1152, 715 / 864, 1064 / 1152, 775 / 864], about: 1008 / 1152 }],
   },
   {
-    file: 'sheet_runes_abyss_support', group: 'runes', size: 64, fill: 54, keepCorner: true, solid: true, rim: 2, cuts: true,
+    file: 'sheet_runes_abyss_support', group: 'runes', size: ITEM_DOTS, fill: 46, keepCorner: true, solid: true, rim: 2, cuts: true, colors: 24,
     rows: [
       ['sup_mine', 'sup_area', 'sup_haste', 'sup_power'],
       ['sup_nova', 'sup_vortex', 'sup_multishot', 'sup_blast'],
@@ -186,7 +189,7 @@ export const ICONS = [
     ],
   },
   {
-    file: 'sheet_runes_abyss_active', group: 'runes', size: 64, fill: 54, keepCorner: true, solid: true, rim: 2, cuts: true,
+    file: 'sheet_runes_abyss_active', group: 'runes', size: ITEM_DOTS, fill: 46, keepCorner: true, solid: true, rim: 2, cuts: true, colors: 24,
     rows: [
       ['gem_heavy_mine', 'gem_fireball', 'gem_earth_slam', 'gem_whirlwind'],
       ['gem_weapon_clone', 'gem_blink_strike', 'gem_weapon_throw', 'gem_sawblade'],
@@ -195,7 +198,7 @@ export const ICONS = [
     marks: [{ box: [1009 / 1152, 715 / 864, 1064 / 1152, 775 / 864], about: 1008 / 1152 }],
   },
   {
-    file: 'sheet_abyss_gear_trinkets', group: 'trinkets', size: 64, fill: 54, keepCorner: true, tiny: ['charm_clockwork_spark'], rim: 2, cuts: true,
+    file: 'sheet_abyss_gear_trinkets', group: 'trinkets', size: ITEM_DOTS, fill: 46, keepCorner: true, tiny: ['charm_clockwork_spark'], rim: 2, cuts: true, colors: 24,
     rows: [
       ['charm_miner_stone', 'charm_iron_shield', 'charm_ice_drop', 'charm_magma_heart'],
       ['charm_clockwork_spark', 'charm_abyss_eye', 'charm_lucky_clover', 'charm_ancient_rune'],
@@ -260,14 +263,14 @@ export function clearEnclosedWhite({ data, w, h }, minArea, fromY = 0) {
 }
 
 /** 배경과 외곽선이 섞여 생긴 옅은 테두리 도트를 지운다: 빈 칸에 닿은, 색이 거의 없는 밝은 도트 */
-export function clearPaleRim({ data, w, h }, passes = 2, light = 190) {
+export function clearPaleRim({ data, w, h }, passes = 2, light = 190, hue = 22) {
   for (let p = 0; p < passes; p++) {
     const drop = [];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4;
       const hi = Math.max(data[i], data[i + 1], data[i + 2]);
       const lo = Math.min(data[i], data[i + 1], data[i + 2]);
-      if (!data[i + 3] || lo < light || hi - lo > 22) continue;
+      if (!data[i + 3] || lo < light || hi - lo > hue) continue;
       const open = (dx, dy) => x + dx < 0 || y + dy < 0 || x + dx >= w || y + dy >= h || !data[i + (dy * w + dx) * 4 + 3];
       if (open(-1, 0) || open(1, 0) || open(0, -1) || open(0, 1)) drop.push(i);
     }
@@ -342,6 +345,52 @@ export function coverMark({ data, w, h }, { box, from, mirror, about, repeat }) 
     const sx = about ? Math.round(2 * about * w) - x : mirror ? w - 1 - x : x - x0 + Math.round(from[0] * w);
     const sy = mirror || about ? y : ((y - y0) % lines) + Math.round(from[1] * h);
     src.copy(data, (y * w + x) * 4, (sy * w + sx) * 4, (sy * w + sx) * 4 + 4);
+  }
+}
+
+/**
+ * 6S 색을 n개로 모은다 (k-평균). 처음 색은 서로 가장 먼 것부터 골라 작은 보석·눈 색도 살아남고, 난수가 없어 늘 같은 결과가 나온다.
+ * 반투명 도트는 남기지 않는다
+ */
+export function limitColors({ data, w, h }, n) {
+  const px = [];
+  for (let i = 0; i < w * h * 4; i += 4) {
+    data[i + 3] = data[i + 3] >= SOLID ? 255 : 0;
+    if (data[i + 3]) px.push(i);
+  }
+  if (!px.length) return;
+  const far = (i, c) => 2 * (data[i] - c[0]) ** 2 + 4 * (data[i + 1] - c[1]) ** 2 + 3 * (data[i + 2] - c[2]) ** 2;
+  const at = (i) => [data[i], data[i + 1], data[i + 2]];
+  let pal = [at(px.reduce((a, b) => (at(b)[1] < at(a)[1] ? b : a)))];
+  const gap = px.map((i) => far(i, pal[0]));
+  while (pal.length < n) {
+    const k = gap.indexOf(Math.max(...gap));
+    if (gap[k] === 0) break;
+    pal.push(at(px[k]));
+    px.forEach((i, j) => { gap[j] = Math.min(gap[j], far(i, pal[pal.length - 1])); });
+  }
+  const nearest = (i) => pal.reduce((b, c, k) => { const d = far(i, c); return d < b[0] ? [d, k] : b; }, [Infinity, 0])[1];
+  for (let round = 0; round < 12; round++) {
+    const sum = pal.map(() => [0, 0, 0, 0]);
+    for (const i of px) { const s = sum[nearest(i)]; for (let c = 0; c < 3; c++) s[c] += data[i + c]; s[3]++; }
+    pal = pal.map((c, k) => (sum[k][3] ? sum[k].slice(0, 3).map((v) => v / sum[k][3]) : c));
+  }
+  const pick = px.map(nearest);
+  px.forEach((i, j) => { for (let c = 0; c < 3; c++) data[i + c] = Math.round(pal[pick[j]][c]); });
+}
+
+/** 6S 아이템 외곽선: 가장자리 도트가 밝으면 같은 색조로 어둡게 눌러 테두리를 잇는다. 이미 어두운 외곽선은 그대로 둔다 */
+export function outlineItem({ data, w, h }, max = 74) {
+  const edge = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4;
+    if (!data[i + 3]) continue;
+    const open = (dx, dy) => x + dx < 0 || y + dy < 0 || x + dx >= w || y + dy >= h || !data[i + (dy * w + dx) * 4 + 3];
+    if (open(-1, 0) || open(1, 0) || open(0, -1) || open(0, 1)) edge.push(i);
+  }
+  for (const i of edge) {
+    const lum = data[i] * 0.3 + data[i + 1] * 0.59 + data[i + 2] * 0.11;
+    if (lum > max) for (let c = 0; c < 3; c++) data[i + c] = Math.round((data[i + c] * max) / lum);
   }
 }
 
@@ -592,7 +641,7 @@ async function main() {
     }
   }
 
-  for (const { file, group, size, dot, rows, fill = 0, rim = 0, cuts = false, corner = false, tiny = [], ...opts } of ICONS) {
+  for (const { file, group, size, dot, rows, fill = 0, rim = 0, cuts = false, corner = false, tiny = [], glow = [], colors = 0, ...opts } of ICONS) {
     const iconFile = path.join(RAW, `${file}.png`);
     if (!(await exists(iconFile))) { missing.push(`${file}.png`); continue; }
     const img = await readSheet(iconFile, dot, null, opts);
@@ -602,11 +651,16 @@ async function main() {
     for (const [r, names] of rows.entries()) for (const [c, name] of names.entries()) {
       const cell = crop(img, [xs[r][c], xs[r][c + 1], ys[r], ys[r + 1]]);
       if (cuts) clearEdgeScraps(cell);
-      if (tiny.includes(name)) clearEnclosedWhite(cell, 8);
+      if (tiny.includes(name)) clearEnclosedWhite(cell, dot ? 2 : 8);
       const icon = crop(cell, boxOf(cell, (i) => cell.data[i * 4 + 3] > SEE));
       const fit = Math.max(icon.w, icon.h) / (fill || size);
       const dots = fit > 1 ? shrinkDots(icon, Math.round(icon.w / fit), Math.round(icon.h / fit)) : icon;
       if (rim) clearPaleRim(dots, rim); // 흰 배경과 섞인 가장자리 도트
+      if (glow.includes(name)) clearPaleRim(dots, 2, 150, 255);
+      if (colors) {
+        limitColors(dots, colors);
+        outlineItem(dots);
+      }
       const buf = await sharp({ create: { width: size, height: size, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
         .composite([{ input: await toSharp(dots).png().toBuffer(), left: corner ? 0 : (size - dots.w) >> 1, top: corner ? size - dots.h : (size - dots.h) >> 1 }]).webp({ lossless: true, effort: 6 }).toBuffer();
       manifest[group][name] = { url: await save(`${group}/${name}.webp`, buf), width: size, height: size };

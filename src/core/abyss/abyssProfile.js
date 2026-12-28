@@ -356,6 +356,7 @@ export const AbyssHubCommandType = {
   CHOOSE_PERK: 'CHOOSE_PERK', BUY_UPGRADE: 'BUY_UPGRADE', MERGE_GEM: 'MERGE_GEM', BULK_MERGE_GEMS: 'BULK_MERGE_GEMS', REROLL_ABYSS_ITEM: 'REROLL_ABYSS_ITEM', SOCKET: 'SOCKET', UNSOCKET: 'UNSOCKET',
   CHANGE_CLASS: 'CHANGE_CLASS', REBIRTH: 'REBIRTH',
   EQUIP_ABYSS_ITEM: 'EQUIP_ABYSS_ITEM', UNEQUIP_ABYSS_ITEM: 'UNEQUIP_ABYSS_ITEM', DISMANTLE_ABYSS_ITEM: 'DISMANTLE_ABYSS_ITEM',
+  BULK_DISMANTLE_ABYSS: 'BULK_DISMANTLE_ABYSS', // 6S
   // 5C
   TOGGLE_LOCK_ABYSS_ITEM: 'TOGGLE_LOCK_ABYSS_ITEM', EQUIP_ABYSS_PET: 'EQUIP_ABYSS_PET', UNEQUIP_ABYSS_PET: 'UNEQUIP_ABYSS_PET',
   // 5B 핫픽스
@@ -382,6 +383,8 @@ export const equipAbyssItem = (uid) => ({ type: AbyssHubCommandType.EQUIP_ABYSS_
 export const unequipAbyssItem = (slot) => ({ type: AbyssHubCommandType.UNEQUIP_ABYSS_ITEM, slot });
 /** 장착하지 않은 장비를 정수로 분해 */
 export const dismantleAbyssItem = (uid) => ({ type: AbyssHubCommandType.DISMANTLE_ABYSS_ITEM, uid });
+/** 6S 고른 장비 여러 개를 한 번에 정수로 분해 (core/gearScore.js weakAbyssGear). 장착·잠금은 남는다 */
+export const dismantleAbyssItems = (uids) => ({ type: AbyssHubCommandType.BULK_DISMANTLE_ABYSS, uids });
 /** 5C [잠금/해제]: 잠긴 장비는 손으로도, 가방 초과 자동 분해로도 분해되지 않는다 */
 export const toggleLockAbyssItem = (uid) => ({ type: AbyssHubCommandType.TOGGLE_LOCK_ABYSS_ITEM, uid });
 /** 5C 동행 펫: 포획한 몬스터를 slotIndex(0~2) 칸에 데려간다. 같은 종은 두 칸에 둘 수 없다 */
@@ -516,6 +519,15 @@ export function applyAbyssHubCommand(profile, command) {
       next.equipment.inventory.splice(i, 1);
       next.essence += gained;
       return { ok: true, profile: next, gained };
+    }
+    case AbyssHubCommandType.BULK_DISMANTLE_ABYSS: {
+      const eq = next.equipment;
+      const targets = eq.inventory.filter((it) => command.uids.includes(it.uid) && eq[it.slot] !== it.uid && !it.locked);
+      if (!targets.length) return fail('분해할 장비가 없습니다');
+      const gained = targets.reduce((sum, it) => sum + dismantleValue(it), 0);
+      eq.inventory = eq.inventory.filter((it) => !targets.includes(it));
+      next.essence += gained;
+      return { ok: true, profile: next, gained, count: targets.length };
     }
     case AbyssHubCommandType.TOGGLE_LOCK_ABYSS_ITEM: {
       const item = next.equipment.inventory.find((it) => it.uid === command.uid);

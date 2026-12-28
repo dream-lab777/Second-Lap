@@ -12,6 +12,7 @@ import {
 } from '../data/abyssBalance.js';
 import { heroStats, pendingPerks, chosenPerks, rerollCost, milestoneLevel } from '../core/abyss/abyssProfile.js';
 import { ABYSS_EQUIP_SLOTS, ABYSS_EQUIP_SLOT_IDS, ABYSS_EQUIP_RULES, ABYSS_EQUIP_TIERS, ABYSS_AFFIXES, ABYSS_EQUIPMENT } from '../data/abyssEquipment.js';
+import { betterAbyss, weakAbyssGear } from '../core/gearScore.js';
 import { equipmentName, dismantleValue, bagCount } from '../core/abyss/abyssEquipment.js';
 import { gridCell, gridEmpty, itemGrid, itemModalHtml, modalButton, statChips, helpButton } from './itemModal.js';
 import { RARITY_VIEW } from './theme.js';
@@ -102,8 +103,8 @@ export function heroRowsWith(profile, slot, item) {
 // ── 6P 공통 아이콘 격자와 팝업 ──
 
 /** 심연 장비 한 칸 */
-export const abyssCell = (item, data, { worn = false, on = false, tag = '' } = {}) => gridCell({
-  data, worn, on, tag, picture: abyssGearPicture(item.base), label: equipmentName(item), tier: tierColor(item.tier), locked: item.locked,
+export const abyssCell = (item, data, { worn = false, on = false, tag = '', up = false } = {}) => gridCell({
+  data, worn, on, tag, up, picture: abyssGearPicture(item.base), label: equipmentName(item), tier: tierColor(item.tier), locked: item.locked,
   element: item.slot === 'weapon' ? elementIcon(abyssEquipElement(item.base)) : '',
 });
 
@@ -142,6 +143,12 @@ export function abyssItemModal(profile, item, { action = 'abyss' } = {}) {
   });
 }
 
+/** [약한 장비 분해 N] (로비에서만 쓴다) */
+function weakButton(profile) {
+  const n = weakAbyssGear(profile).length;
+  return `<button type="button" class="bulk-btn" data-action="bulk-abyss" ${n ? '' : 'disabled'} title="지금 장비보다 약한 것만 정수로 분해합니다">약한 장비 분해${n ? ` <b>${n}</b>` : ''}</button>`;
+}
+
 /**
  * 장착 3칸과 가방 격자. 누르면 abyssItemModal이 열린다
  * @returns { slots, bag, count }
@@ -155,10 +162,16 @@ export function equipmentHtml(profile, { action = 'abyss', selected = null } = {
     return `<li>${it ? abyssCell(it, { action: `${action}-item`, uid: it.uid }, { on: it.uid === selected }) : gridEmpty({ action: `${action}-none` }, `${name}: 비어 있음`)}<small>${name}</small></li>`;
   }).join('');
   const equipped = new Set(ABYSS_EQUIP_SLOT_IDS.map((slot) => eq[slot]));
-  const order = (it) => ABYSS_EQUIP_SLOT_IDS.indexOf(it.slot) * 10 - it.tier;
-  const bag = eq.inventory.filter((it) => !equipped.has(it.uid)).sort((a, b) => order(a) - order(b) || b.depth - a.depth)
-    .map((it) => abyssCell(it, { action: `${action}-item`, uid: it.uid }, { on: it.uid === selected }));
-  return { slots: `<ul class="worn-row">${slots}</ul>`, bag: itemGrid(bag, '가방이 비어 있습니다'), count: `${bagCount(eq)}/${ABYSS_EQUIP_RULES.bagMax}` };
+  // 6S 종류마다 소제목을 달아 나누고, 지금 장비보다 좋은 것(▲)을 앞에 놓는다
+  const bag = ABYSS_EQUIP_SLOT_IDS.flatMap((slot) => {
+    const items = eq.inventory.filter((it) => it.slot === slot && !equipped.has(it.uid));
+    if (!items.length) return [];
+    const better = betterAbyss(profile, slot);
+    return [`<h4 class="bag-head">${ABYSS_EQUIP_SLOTS[slot].name} <small>${items.length}</small></h4>`,
+      ...items.sort((a, b) => better.has(b) - better.has(a) || b.tier - a.tier || b.depth - a.depth)
+        .map((it) => abyssCell(it, { action: `${action}-item`, uid: it.uid }, { on: it.uid === selected, up: better.has(it) }))];
+  });
+  return { slots: `<ul class="worn-row">${slots}</ul>`, bag: itemGrid(bag, '가방이 비어 있습니다'), count: `${bagCount(eq)}/${ABYSS_EQUIP_RULES.bagMax}`, weak: weakButton(profile) };
 }
 
 // ── 6F PC 한 화면(3단)과 휴대폰 요약 바 ──────────────────

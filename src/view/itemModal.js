@@ -8,12 +8,12 @@ const attrs = (data) => Object.entries(data).map(([k, v]) => `data-${k}="${v}"`)
 
 /**
  * 격자 한 칸: 도트 + 등급 테두리 + 작은 배지. 글자 설명은 없다 (이름은 title·aria-label)
- * @param plus 강화 수치, lv 'T3' 같은 짧은 표시, sockets 소켓 배열(꽂힌 것은 색, 빈 것은 null), tag 오른쪽 아래 짧은 말
+ * @param plus 강화 수치, lv 'T3' 같은 짧은 표시, sockets 소켓 배열(꽂힌 것은 색, 빈 것은 null), tag 오른쪽 아래 짧은 말, up 지금 장착보다 좋음(오른쪽 위 초록 ▲, 6S)
  */
 export function gridCell({
-  data, picture, label, tier = '', element = '', plus = 0, lv = '', sockets = null, locked = false, worn = false, on = false, tag = '', count = 0, cls = '', off = false,
+  data, picture, label, tier = '', element = '', plus = 0, lv = '', sockets = null, locked = false, worn = false, on = false, tag = '', count = 0, cls = '', off = false, up = false,
 }) {
-  return `<button type="button" class="bag-cell ${cls}${on ? ' on' : ''}${worn ? ' worn' : ''}" ${attrs(data)} ${tier ? `style="--tier:${tier}"` : ''} ${off ? 'disabled' : ''} title="${label}" aria-label="${label}${worn ? ' 장착 중' : ''}">${picture}${element}${plus ? `<em class="plus">+${plus}</em>` : lv ? `<em class="plus lv">${lv}</em>` : ''}${sockets ? `<span class="dots">${sockets.map((c) => (c ? `<i class="on" style="--gem:${c}"></i>` : '<i></i>')).join('')}</span>` : ''}${worn ? '<em class="worn-tag">장착</em>' : tag ? `<em class="worn-tag other">${tag}</em>` : count > 1 ? `<em class="worn-tag count">×${count}</em>` : ''}${locked ? `<em class="lock-tag">${iconHtml('ui_lock', '🔒')}</em>` : ''}</button>`;
+  return `<button type="button" class="bag-cell ${cls}${on ? ' on' : ''}${worn ? ' worn' : ''}" ${attrs(data)} ${tier ? `style="--tier:${tier}"` : ''} ${off ? 'disabled' : ''} title="${label}" aria-label="${label}${worn ? ' 장착 중' : ''}${up ? ' 지금 장비보다 좋음' : ''}">${picture}${element}${up ? '<em class="up-tag">▲</em>' : ''}${plus ? `<em class="plus">+${plus}</em>` : lv ? `<em class="plus lv">${lv}</em>` : ''}${sockets ? `<span class="dots">${sockets.map((c) => (c ? `<i class="on" style="--gem:${c}"></i>` : '<i></i>')).join('')}</span>` : ''}${worn ? '<em class="worn-tag">장착</em>' : tag ? `<em class="worn-tag other">${tag}</em>` : count > 1 ? `<em class="worn-tag count">×${count}</em>` : ''}${locked ? `<em class="lock-tag">${iconHtml('ui_lock', '🔒')}</em>` : ''}</button>`;
 }
 
 /** 빈 칸 (장착 칸이 비었을 때) */

@@ -151,7 +151,7 @@ export class LobbyScene extends Phaser.Scene {
     const sound = {
       [AbyssHubCommandType.REBIRTH]: 'legendSummon', [AbyssHubCommandType.CHANGE_CLASS]: 'relic',
       [AbyssHubCommandType.CHOOSE_PERK]: 'relic', [AbyssHubCommandType.REROLL_ABYSS_ITEM]: 'anvil', [AbyssHubCommandType.BUY_UPGRADE]: 'ding',
-      [AbyssHubCommandType.EQUIP_ABYSS_ITEM]: 'anvil', [AbyssHubCommandType.DISMANTLE_ABYSS_ITEM]: 'coin',
+      [AbyssHubCommandType.EQUIP_ABYSS_ITEM]: 'anvil', [AbyssHubCommandType.DISMANTLE_ABYSS_ITEM]: 'coin', [AbyssHubCommandType.BULK_DISMANTLE_ABYSS]: 'coin',
       [AbyssHubCommandType.EQUIP_ABYSS_PET]: 'capture',
     }[command.type] ?? 'click';
     // 6소켓 보드 명령은 보드(SkillBoardUI)가 직접 소리를 낸다

@@ -13,10 +13,11 @@ import { ABYSS_CLASSES } from '../data/abyssClasses.js';
 import { ABYSS_EQUIP_SLOTS } from '../data/abyssEquipment.js';
 import { calcUnitStats } from '../core/statCalculator.js';
 import { withArmor, gemMergePlan } from '../core/abyss/abyssProfile.js';
+import { betterGear, weakAbyssGear, weakGear } from '../core/gearScore.js';
 import { pickMergeSet, planBulkMerge } from '../core/growth.js';
 import {
   HERO, recipeOf, findItem, equippedAt, canEquip, buildEquipment, heroArmor, itemBaseMods, itemElement, canAfford, enhanceCost, enhanceChance, greatChance,
-  bulkTargets, mergeableRunes, formatRuneEffect, findForgeRuneword, forgeRunewordMods,
+  mergeableRunes, formatRuneEffect, findForgeRuneword, forgeRunewordMods,
 } from '../core/forgeLogic.js';
 import { elementIcon } from './elementBadge.js';
 import { gemPic, gemSlot, tierColorOf } from './runeArt.js';
@@ -37,8 +38,6 @@ const UNIT_SLOTS = Object.keys(GEAR_SLOTS).filter((s) => GEAR_SLOTS[s].open);
 const HERO_SLOTS = ['weapon', 'charm', 'enchant', 'armor'];
 /** 빈 칸에 흐리게 놓는 그림 (6R) */
 const slotIcon = (slot) => iconHtml(`slot_${slot}`, '+');
-/** [일괄 분해]가 고를 수 있는 가장 높은 희귀도 */
-export const BULK_MAX_RARITY = 2;
 const slotName = (slot) => GEAR_SLOTS[slot]?.name ?? ABYSS_EQUIP_SLOTS[slot].name;
 
 /** 입는 사람 이름 */
@@ -151,15 +150,25 @@ function masteryCell(model, who) {
   return `<div class="doll-slot mastery"><button type="button" class="bag-cell" data-action="res-info" data-text="${text}" title="${text}" aria-label="${text}"><small>Lv</small><b>${info.level}</b><span class="bar"><i style="width:${Math.floor(info.ratio * 100)}%"></i></span></button><small>숙련</small></div>`;
 }
 
-/** 아래: 얇은 도구 줄 + 고른 칸의 장비 격자. 격자만 스크롤된다 */
+/** 6S 가방의 종류 탭: 그림 · 이름 · 개수. 지금 장비보다 좋은 것이 있으면 초록 ▲와 개수 */
+function bagTabs(model, who, slot) {
+  return `<div class="bag-tabs" role="group" aria-label="장비 종류">${slotsOf(who).map((s) => {
+    const up = betterGear(model, who, s).size;
+    return `<button type="button" data-action="party-tab" data-id="${s}" class="${s === slot ? 'on' : ''}" aria-pressed="${s === slot}">${slotIcon(s)}<b>${slotName(s)}</b><small>${slotItems(model, who, s).length}</small>${up ? `<em title="지금 장비보다 좋은 것 ${up}개">▲${up}</em>` : ''}</button>`;
+  }).join('')}</div>`;
+}
+
+/** 아래: 종류 탭 + 얇은 도구 줄 + 고른 칸의 장비 격자. 격자만 스크롤된다 */
 export function bagPane(model, who, slot, items) {
   const abyss = isAbyssSlot(who, slot);
   const worn = wornItem(model, who, slot);
   const merges = abyss ? gemMergePlan(model.abyss).merges : planBulkMerge(model.forge.runes).merges;
-  const bulk = bulkTargets(model.forge, BULK_MAX_RARITY).length;
-  const cells = items.map((it) => cellOf(model, who, slot, it, { action: 'party-pick', key: keyOf(who, slot, it) }, { worn: it === worn }));
-  return `<section class="card pane list bag-pane"><div class="tool-bar"><b class="tool-now">${slotName(slot)} <small>${items.length}</small></b>
-      ${abyss ? '<button type="button" data-action="party-board">스킬 보드</button>' : `<button type="button" data-action="bulk-open" ${bulk ? '' : 'disabled'}>일괄 분해</button>`}
+  const weak = (abyss ? weakAbyssGear(model.abyss) : weakGear(model)).length;
+  const better = betterGear(model, who, slot);
+  // ▲가 뜨는 장비를 장착한 것 바로 뒤로 모은다
+  const cells = [...items].sort((a, b) => (b === worn) - (a === worn) || better.has(b) - better.has(a)).map((it) => cellOf(model, who, slot, it, { action: 'party-pick', key: keyOf(who, slot, it) }, { worn: it === worn, up: better.has(it) }));
+  return `<section class="card pane list bag-pane">${bagTabs(model, who, slot)}<div class="tool-bar">
+      <button type="button" class="bulk-btn" data-action="${abyss ? 'bulk-abyss' : 'bulk-open'}" ${weak ? '' : 'disabled'} title="지금 장비보다 약한 것만 분해합니다">약한 장비 분해${weak ? ` <b>${weak}</b>` : ''}</button>
       ${mergeButton(abyss ? 'gems' : 'runes', merges)}<button type="button" data-action="party-view" data-view="codex">도감</button>${helpButton('party')}</div>
     <div class="scroll bag-scroll" data-scroll="party-${who}-${slot}">${itemGrid(cells, abyss ? '심연 상자·상인·보스에게서 얻습니다' : slot === 'armor' ? '준보스·보스·토벌전에서 가끔 나옵니다' : '유물 블록·정예·보스에게서 나옵니다')}</div></section>`;
 }

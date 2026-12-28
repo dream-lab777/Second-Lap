@@ -1,4 +1,4 @@
-// 6R 원본 시트가 없는 아이템 그림을 코드로 그린다 (64×64): 재료 5종 · 부적 4종 · 유물 20종 · 영웅 특성 15종 · 소모품 2종 · 화면 아이콘 · 무기 장식 변형 64장
+// 6R 원본 시트가 없는 아이템 그림을 코드로 그린다 (48×48): 재료 5종 · 부적 4종 · 유물 20종 · 영웅 특성 15종 · 소모품 2종 · 화면 아이콘 · 무기 장식 변형 64장
 // 사용법: npm run items:build. 결과는 public/assets/에 저장하고 manifest.json에 더한다. 나중에 Gemini 시트가 오면 같은 이름으로 덮으면 된다
 // 도형마다 거리 함수로 볼록한 높이를 구해 왼쪽 위 빛으로 명암 5단을 나누고 어두운 외곽선을 두른다 (다른 아이템 그림과 같은 빛 방향)
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -7,10 +7,13 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { WEAPON_RECIPES } from '../src/data/forge.js';
 import { forgeWeaponElement } from '../src/core/elementEffects.js';
+import { ITEM_DOTS } from './build-assets.mjs';
 import { weaponSpriteKey } from '../src/view/weaponSpriteMapper.js';
 
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public/assets');
-const N = 64;
+const N = ITEM_DOTS; // 결과 그림 한 변 (도트)
+const UNIT = 64; // 아래 도형 좌표는 모두 64×64 도면 기준이다
+const K = UNIT / N;
 
 // ── 거리 함수 (안쪽이 음수) ─────────────────────────────
 const circle = (cx, cy, r) => (x, y) => Math.hypot(x - cx, y - cy) - r;
@@ -76,8 +79,8 @@ class Pic {
   add(f, ramp, { bevel = 7, line = ramp[0], flat = null, lift = 0 } = {}) {
     const h = (x, y) => { const t = Math.max(0, Math.min(1, -f(x, y) / bevel)); return Math.sqrt(1 - (1 - t) ** 2) * bevel; };
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const x = i + 0.5; const y = j + 0.5; const d = f(x, y);
-      if (d >= 0) { if (line && d < 1 && this.px[j * N + i]) this.px[j * N + i] = rgb(LINE); continue; }
+      const x = (i + 0.5) * K; const y = (j + 0.5) * K; const d = f(x, y);
+      if (d >= 0) { if (line && d < K && this.px[j * N + i]) this.px[j * N + i] = rgb(LINE); continue; }
       let k = flat;
       if (k === null) {
         const nx = h(x - 0.7, y) - h(x + 0.7, y); const ny = h(x, y - 0.7) - h(x, y + 0.7);
@@ -91,7 +94,7 @@ class Pic {
 
   /** 이미 그린 곳 위에만 칠한다 (무늬·금·빛) */
   on(f, color) {
-    for (let i = 0; i < N * N; i++) if (this.px[i] && f((i % N) + 0.5, Math.floor(i / N) + 0.5) < 0) this.px[i] = rgb(color);
+    for (let i = 0; i < N * N; i++) if (this.px[i] && f(((i % N) + 0.5) * K, (Math.floor(i / N) + 0.5) * K) < 0) this.px[i] = rgb(color);
     return this;
   }
 
