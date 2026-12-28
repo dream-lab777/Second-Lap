@@ -1,4 +1,5 @@
 // 6소켓 스킬 보드 HTML. 로비 심연 탭과 탐사 중 [정비] 창이 같이 쓴다 (MVP 5A)
+import { emphasize, perkIconName, pictureIcon } from './dropArt.js';
 import { ABYSS_GEMS } from '../data/abyssSkills.js';
 import { elementBadge, elementIcon } from './elementBadge.js';
 import { spriteIcon } from './assetLoader.js';
@@ -22,6 +23,9 @@ export const gemKindClass = (id) => {
   return g.kind === 'active' ? 'active' : g.rare ? 'rare' : 'support';
 };
 
+/** 특성 카드 테두리 색: 늦게 여는 특성일수록 귀한 색 */
+const PERK_COLORS = ['#5fd16b', '#6fb8ff', '#8f8bff', '#c58bff', '#ffd23f'];
+
 /** 6스탯 줄 (6H: 찍는 포인트 없이 레벨·장비·윤회 트리로 자란다) */
 export function statsHtml(profile, { note = true } = {}) {
   const s = heroStats(profile);
@@ -43,13 +47,13 @@ export function perksHtml(profile, { action = 'abyss-perk' } = {}) {
   const next = ABYSS_PERK_LEVELS.find((l) => l > profile.level);
   const unlock = ABYSS_MILESTONES.find((m) => m.level > profile.bestLevel);
   const cards = lv ? `<div class="perk-pick"><p class="gold">Lv.${lv} 회차 특성을 고르세요${pending.length > 1 ? ` (${pending.length}개 남음)` : ''}</p>
-    <div class="perk-cards">${ABYSS_PERKS[lv].map((p) => `<button type="button" class="perk-card" data-action="${action}" data-level="${lv}" data-id="${p.id}"><b>${p.name}</b><small>${p.desc}</small></button>`).join('')}</div></div>` : '';
+    <div class="perk-cards">${ABYSS_PERKS[lv].map((p) => `<button type="button" class="perk-card" data-action="${action}" data-level="${lv}" data-id="${p.id}" style="--rar:${PERK_COLORS[Math.min(PERK_COLORS.length - 1, ABYSS_PERK_LEVELS.indexOf(lv))]}">${pictureIcon(perkIconName(p.id), 'transparent')}<b>${p.name}</b><small>${emphasize(p.desc)}</small></button>`).join('')}</div></div>` : '';
   const line = [
     next ? `다음 특성 Lv.${next}` : lv ? '' : '이번 회차 특성을 모두 골랐습니다',
     unlock ? `Lv.${unlock.level} 해금: ${unlock.text}` : '',
   ].filter(Boolean).join(' · ');
   return `<div class="perks">${cards}<h3>회차 특성 ${chosen.length}/${ABYSS_PERK_LEVELS.length} <small>Lv.10마다 하나 · 환생하면 초기화</small></h3>
-    ${chosen.length ? `<ul class="perk-list">${chosen.map((p) => `<li title="${p.desc}"><small>Lv.${p.level}</small><b>${p.name}</b><span>${p.desc}</span></li>`).join('')}</ul>` : ''}
+    ${chosen.length ? `<ul class="perk-list">${chosen.map((p) => `<li title="${p.desc}"><small>Lv.${p.level}</small>${pictureIcon(perkIconName(p.id), 'transparent')}<b>${p.name}</b><span>${p.desc}</span></li>`).join('')}</ul>` : ''}
     ${line ? `<p class="muted small">${line}</p>` : ''}</div>`;
 }
 

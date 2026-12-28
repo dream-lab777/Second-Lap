@@ -1,18 +1,20 @@
 import { ABYSS_VIEW, cssColor } from './theme.js';
-import { GEAR_RARITIES } from '../data/gearDrops.js';
 import { lootName } from './LootView.js';
 import { ABYSS_GEMS } from '../data/abyssSkills.js';
 import { ABYSS_KEY_LABELS as KEY } from '../data/abyssControls.js';
+import { ABYSS_MONSTERS, ABYSS_BOSS_RULES } from '../data/abyssMonsters.js';
 import { ABYSS_MAP } from '../data/abyssBalance.js';
 import { expRequired, actInfo, pendingPerks } from '../core/abyss/abyssProfile.js';
 import { TILE_CODES as T, FOG } from '../core/abyss/AbyssMap.js';
+import { bindLootGrid, dropIcon, lootGrid, lootSlot, pictureIcon, skillIconName, slotColor, stackSlots } from './dropArt.js';
+import { petSlotCount } from '../core/abyss/abyssPets.js';
 import { statsHtml, perksHtml, gemKindClass, equipmentHtml, equipmentStatsText, petsHtml } from './abyssBoardHtml.js';
 import { formatGemEffect } from '../core/abyss/abyssSkillEngine.js';
 import { SkillBoardUI } from './SkillBoardUI.js';
 import { socketInRun, unsocketInRun, swapSocketsInRun, mergeGemInRun } from '../core/abyss/abyssCommands.js';
 import { petIcons } from './petArt.js';
 import { elementIcon } from './elementBadge.js';
-import { iconHtml } from './assetLoader.js';
+import { iconHtml, spriteIcon } from './assetLoader.js';
 import { ABYSS_CONSUMABLES } from '../data/abyssEquipment.js';
 import { equipmentName } from '../core/abyss/abyssEquipment.js';
 import { PointerOwner, ActionGate, acceptsClick } from '../core/inputGate.js';
@@ -25,8 +27,8 @@ const INTERACT_LABEL = { chest: '상자 열기', merchant: '상인과 거래', p
 
 /**
  * 심연 탐사 HUD (HTML, MVP 5A). 상태를 읽어 그리고 입력은 콜백으로만 보낸다
- * - 왼쪽 위: 체력·경험치, 레벨·직업, 깊이·Act / 오른쪽 위: 전리품 / 위 가운데: [귀환] [정비] [지도]
- * - 아래: Q·E·대시 재사용 대기 / 터치 기기: 왼쪽 가상 조이스틱, 오른쪽 공격·대시 버튼
+ * - 왼쪽 위: 직업 초상화·체력·경험치·펫·깊이 / 오른쪽 위: 전리품 / 위 가운데: 지도·정비·귀환·설정 아이콘 (6K)
+ * - 아래: 장착한 스킬 아이콘이 보이는 Q·E·대시 칸 / 터치 기기: 왼쪽 가상 조이스틱, 오른쪽 공격·대시 버튼
  * - 창: 스탯/스킬, 전체 지도(끌어서 이동), 귀환 확인, 결과
  */
 export class AbyssHudView {
@@ -46,6 +48,8 @@ export class AbyssHudView {
     this.root = document.getElementById('abyss-hud');
     this.root.innerHTML = TEMPLATE;
     this.root.hidden = false;
+    for (const el of this.root.querySelectorAll('[data-hud-icon]')) el.innerHTML = iconHtml(el.dataset.hudIcon, el.textContent);
+    bindLootGrid(this.root.querySelector('.ab-result-body'));
     document.body.classList.add('in-abyss');
     this.q = (sel) => this.root.querySelector(sel);
     this.cache = {};
@@ -83,7 +87,13 @@ export class AbyssHudView {
   }
 
   setMuted(muted) {
-    this.q('[data-ab="mute"]').textContent = muted ? '🔇' : '🔊';
+    this.q('[data-ab="mute"]').textContent = `효과음 ${muted ? '끔' : '켬'}`;
+    this.q('[data-ab="mute"]').setAttribute('aria-pressed', String(!muted));
+  }
+
+  setDamageNumbers(on) {
+    this.q('[data-ab="dmg"]').textContent = `피해 숫자 ${on ? '켬' : '끔'}`;
+    this.q('[data-ab="dmg"]').setAttribute('aria-pressed', String(on));
   }
 
   // ── 입력 ─────────────────────────────────────────────
@@ -128,6 +138,14 @@ export class AbyssHudView {
         return this.cb.onEnterPortal();
       case 'mute':
         return this.setMuted(this.cb.onToggleMute());
+      case 'dmg':
+        return this.setDamageNumbers(this.cb.onToggleDamage());
+      case 'settings': {
+        const pop = this.q('.settings-pop');
+        pop.hidden = !pop.hidden;
+        el.setAttribute('aria-expanded', String(!pop.hidden));
+        return undefined;
+      }
       case 'to-hub':
         return this.cb.onToHub();
       default:
@@ -418,18 +436,17 @@ export class AbyssHudView {
     this.modal = 'result';
     const dead = outcome === 'dead';
     const kept = settled.kept;
-    const lootRows = [
-      kept.essence ? `심연의 정수 ${kept.essence}` : null,
-      ...Object.entries(kept.materials).map(([id, n]) => `${lootName(id)} ×${n}`),
-      ...kept.gems.map((g) => `${ABYSS_GEMS[g.id].name}${g.tier > 1 ? ` T${g.tier}` : ''} 젬`),
-      ...Object.entries(kept.banked ?? {}).map(([id, n]) => `${lootName(id)} +${n}`),
-      ...(kept.runes ?? []).map((r) => `${lootName(r.id)} T${r.tier}`),
-      ...(kept.gear ?? []).map((g) => `[${GEAR_RARITIES[g.rarity].name}] ${lootName(g.recipe)}`),
-      ...(kept.equipment ?? []).map((uid) => {
-        const it = settled.profile.equipment.inventory.find((x) => x.uid === uid);
-        return it ? `<b class="tier-${it.tier}">${equipmentName(it)}</b>` : null;
-      }),
-    ].filter(Boolean);
+    // 6K 인벤토리 칸: 장비 → 젬·룬 → 재료 순서. 이름은 올리거나 누르면 뜬다
+    const equips = (kept.equipment ?? []).map((uid) => settled.profile.equipment.inventory.find((x) => x.uid === uid)).filter(Boolean);
+    const slots = [
+      ...equips.map((it) => lootSlot({ kind: 'equip', base: it.base, tier: it.tier }, { note: equipmentStatsText(it) })),
+      ...(kept.gear ?? []).map((g) => lootSlot({ kind: 'gear', id: g.recipe, rarity: g.rarity }, { note: '원정 장비' })),
+      ...stackSlots('gem', kept.gems),
+      ...stackSlots('rune', kept.runes ?? [], '원정 룬'),
+      ...(kept.essence ? [lootSlot({ kind: 'essence' }, { count: kept.essence })] : []),
+      ...Object.entries(kept.materials).map(([id, n]) => lootSlot({ kind: 'material', id }, { count: n })),
+      ...Object.entries(kept.banked ?? {}).map(([id, n]) => lootSlot({ kind: 'material', id }, { count: n, note: '강화 재료' })),
+    ];
     const ledger = summary.ledger;
     const spent = ledger && ledger.purchases.length
       ? `<h3>상인 거래</h3><p>${ledger.purchases.length}건 · 정수 ◆${ledger.spentRunEssence + ledger.spentProfileEssence} (이번 판 ${ledger.spentRunEssence} + 보유 ${ledger.spentProfileEssence})</p>` : '';
@@ -444,7 +461,7 @@ export class AbyssHudView {
       <dl><div><dt>최대 깊이</dt><dd>${summary.maxDepth}m</dd></div><div><dt>처치</dt><dd>${summary.kills}</dd></div>
       <div><dt>부순 타일</dt><dd>${summary.blocks}</dd></div><div><dt>레벨</dt><dd>${levelBefore} → ${settled.profile.level}</dd></div>
       <div><dt>연 상자</dt><dd>${summary.chests ?? 0}</dd></div><div><dt>히든 보스</dt><dd>${summary.hiddenBossKills ?? 0}</dd></div></dl>
-      <h3>가져온 것</h3><p>${lootRows.length ? lootRows.join(', ') : '없음'}</p>${spent}
+      <h3>가져온 것</h3>${lootGrid(slots) || '<p>없음</p>'}${spent}
       ${dead ? `<h3 class="danger">잃은 것</h3><p>${lost.length ? lost.join(', ') : '없음'} <span class="muted small">(쌓이는 재료·정수 10%, 경험치 15% · 젬·룬·장비·레벨은 지킴)</span></p>` : ''}`;
     box.hidden = false;
     box.querySelector('button').focus();
@@ -470,32 +487,45 @@ export class AbyssHudView {
     const act = actInfo(state.act);
     this._set('.ab-bar.hp i', 'style.width', `${Math.max(0, (h.hp / h.maxHp) * 100)}%`);
     this._set('.ab-bar.hp s', 'style.width', `${Math.min(100, (h.shield / h.maxHp) * 100)}%`);
-    this._set('.ab-bar.hp span', 'textContent', `${Math.max(0, Math.ceil(h.hp))} / ${h.maxHp}${h.shield ? ` (+${h.shield})` : ''}`);
+    // 6K: 맞은 만큼은 흰 막대가 늦게 따라 내려간다 (.ab-bar.hp u의 transition)
+    this._set('.ab-bar.hp u', 'style.width', `${Math.max(0, (h.hp / h.maxHp) * 100)}%`);
+    this._set('.ab-bar.hp span', 'textContent', `${Math.max(0, Math.ceil(h.hp))}/${h.maxHp}${h.shield ? ` +${h.shield}` : ''}`);
     this._set('.ab-bar.exp i', 'style.width', `${(p.exp / need) * 100}%`);
-    this._set('.ab-bar.exp span', 'textContent', `EXP ${p.exp} / ${need}`);
-    this._set('.ab-level', 'textContent', `Lv ${p.level} ${state.classDef.name}`);
-    this._set('.ab-depth', 'textContent', state.dimension ? `차원 석실 · ${state.depth}m` : `${state.depth}m / Act ${state.act} ${act.name}`);
-    // 6H: 고를 회차 특성이 있으면 [정비] 버튼에 배지만 단다 (전투를 멈추지 않는다)
+    this._set('.ab-bar.exp', 'title', `경험치 ${p.exp} / ${need}`);
+    this._set('.ab-face u', 'innerHTML', spriteIcon('abyssClass', state.classDef.id) || state.classDef.name.slice(0, 1));
+    this._set('.ab-face', 'title', `Lv ${p.level} ${state.classDef.name}`);
+    this._set('.ab-level', 'textContent', `Lv${p.level}`);
+    this._set('.ab-depth b', 'textContent', `${state.depth}m`);
+    this._set('.ab-depth', 'title', state.dimension ? '차원 석실' : `Act ${state.act} ${act.name}`);
+    this._showPets(p);
+    // 6H: 고를 회차 특성이 있으면 정비 버튼에 배지만 단다 (전투를 멈추지 않는다)
     const perks = pendingPerks(p).length;
-    this._set('[data-ab="panel"]', 'className', perks ? 'alert' : '');
-    this._set('[data-ab="panel"]', 'innerHTML', `정비${perks ? ` <b class="perk-badge">특성 ${perks}</b>` : ''}`);
+    this._set('[data-ab="panel"]', 'className', perks ? 'ico-btn alert' : 'ico-btn');
+    this._set('[data-ab="panel"] .perk-badge', 'textContent', perks ? `특성 ${perks}` : '');
+    this._set('[data-ab="panel"] .perk-badge', 'hidden', !perks);
     // 전리품
     const loot = state.loot;
+    const chip = (cls, icon, name, n) => `<li class="${cls}" title="${name}">${icon}<b>${n}</b></li>`;
+    const extra = loot.runes.length + loot.gear.length;
     const chips = [
-      loot.essence ? `<li class="essence">◆ 정수 <b>×${loot.essence}</b></li>` : '',
-      ...Object.entries(loot.materials).map(([id, n]) => `<li>${lootName(id)} <b>×${n}</b></li>`),
-      ...Object.entries(loot.banked).map(([id, n]) => `<li class="rune">${lootName(id)} <b>×${n}</b></li>`),
-      ...Object.entries(countBy(loot.gems.map((g) => g.id))).map(([id, n]) => `<li class="gem ${gemKindClass(id)}">${ABYSS_GEMS[id].name} <b>×${n}</b></li>`),
-      loot.equipment.length ? `<li class="equip">장비 <b>×${loot.equipment.length}</b></li>` : '',
-      loot.runes.length + loot.gear.length ? `<li class="rune">원정 룬·장비 <b>×${loot.runes.length + loot.gear.length}</b></li>` : '',
+      loot.essence ? chip('essence', dropIcon({ kind: 'essence' }), '심연의 정수', loot.essence) : '',
+      ...[...Object.entries(loot.materials), ...Object.entries(loot.banked)].map(([id, n]) => chip('', dropIcon({ kind: 'material', id }), lootName(id), n)),
+      ...Object.entries(countBy(loot.gems.map((g) => g.id))).map(([id, n]) => chip(`gem ${gemKindClass(id)}`, dropIcon({ kind: 'gem', id }), ABYSS_GEMS[id].name, n)),
+      loot.equipment.length ? chip('equip', pictureIcon('hud_bag', slotColor({ kind: 'equip', tier: 3 })), '장비', loot.equipment.length) : '',
+      extra ? chip('rune', dropIcon({ kind: 'rune' }), '원정 룬·장비', extra) : '',
     ].join('');
-    this._set('.ab-loot', 'innerHTML', chips || '<li class="none">전리품 없음</li>');
+    this._set('.ab-loot', 'innerHTML', chips);
     // 스킬 칸
     for (const s of state.skillSlots()) {
       const el = this.q(`[data-ab="${s.key}"]`);
       const ready = !s.cdMs;
       this._set(`[data-ab="${s.key}"] span`, 'textContent', s.name ?? '비어 있음');
-      this._set(`[data-ab="${s.key}"] i`, 'style.height', `${s.maxMs ? (s.cdMs / s.maxMs) * 100 : 0}%`);
+      this._set(`[data-ab="${s.key}"]`, 'title', s.name ?? '비어 있음');
+      this._set(`[data-ab="${s.key}"] .ic`, 'innerHTML', s.key === 'dash' ? iconHtml('hud_dash', '»') : s.gemId ? iconHtml(skillIconName(s.gemId), s.name?.slice(0, 2)) : '');
+      // 커튼은 위 끝이 아래로 내려가며 그림을 드러낸다
+      this._set(`[data-ab="${s.key}"] .cd`, 'style.height', `${s.maxMs ? (s.cdMs / s.maxMs) * 100 : 0}%`);
+      if (ready && this.cache[`cool-${s.key}`]) this._flashSlot(el);
+      this.cache[`cool-${s.key}`] = !ready;
       // 6C: 속성 색 테두리와 남은 초
       const element = s.key === 'dash' ? null : state.skills[s.key]?.element;
       const color = element ? cssColor(ABYSS_VIEW.elements[element] ?? 0xe2b65a) : '#8fe3ff';
@@ -507,6 +537,7 @@ export class AbyssHudView {
       this._set(`[data-ab="${s.key}"] em`, 'textContent', ready ? '' : s.cdMs >= 1000 ? String(Math.ceil(s.cdMs / 1000)) : (s.cdMs / 1000).toFixed(1));
       el.classList.toggle('cooling', !ready);
       el.classList.toggle('ready', ready && !!s.name);
+      el.classList.toggle('empty', !s.name);
       el.classList.toggle('runeword', !!s.runeword);
     }
     const basic = cssColor(ABYSS_VIEW.elements[state.stats.basicElement] ?? 0xe2b65a);
@@ -526,8 +557,30 @@ export class AbyssHudView {
       this._set('.ab-boss b', 'textContent', boss.hidden ? `히든 보스 · ${boss.def.name}` : `Act ${boss.act} 보스 · ${boss.def.name}`);
       this._set('.ab-boss', 'className', boss.phase2 ? 'ab-boss phase2' : 'ab-boss');
       this._set('.ab-boss em', 'hidden', !boss.phase2);
-      this._set('.ab-boss i', 'style.width', `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`);
+      this._set('.ab-boss .face', 'innerHTML', spriteIcon('abyssBoss', boss.def.id));
+      this._set('.ab-bar.boss i', 'style.width', `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`);
     }
+  }
+
+  /** 동행 펫 3칸 미니 초상화. 잠긴 칸은 어둡게, 빈 칸은 테두리만 */
+  _showPets(profile) {
+    const open = petSlotCount(profile);
+    const { activeSlots, captured } = profile.pets;
+    const key = `${open}|${activeSlots.map((id) => `${id}${captured[id]?.level ?? ''}`)}`;
+    if (this.cache.pets === key) return;
+    this.cache.pets = key;
+    this.q('.ab-pets').innerHTML = activeSlots.map((id, i) => {
+      if (i >= open) return '<li class="locked" title="잠긴 동행 칸"></li>';
+      if (!id) return '<li title="빈 동행 칸"></li>';
+      return `<li class="on" title="${ABYSS_MONSTERS[id].name} Lv.${captured[id].level}">${spriteIcon('abyssMonster', id) || `<img src="${petIcons()[id] ?? ''}" alt="" />`}</li>`;
+    }).join('');
+  }
+
+  /** 재사용 대기가 끝난 순간 금색 테두리를 한 번 번쩍인다 */
+  _flashSlot(el) {
+    el.classList.remove('flash');
+    void el.offsetWidth;
+    el.classList.add('flash');
   }
 
   /** 바뀐 값만 DOM에 쓴다 */
@@ -546,28 +599,32 @@ const countBy = (list) => list.reduce((acc, id) => ({ ...acc, [id]: (acc[id] || 
 
 const TEMPLATE = `
   <div class="ab-status">
-    <div class="ab-bar hp"><i></i><s></s><span></span></div>
-    <div class="ab-bar exp"><i></i><span></span></div>
-    <p class="ab-level"></p>
-    <p class="ab-depth"></p>
+    <div class="ab-face"><u></u><b class="ab-level"></b></div>
+    <div class="ab-vitals">
+      <div class="ab-bar hp"><u></u><i></i><s></s><span></span></div>
+      <div class="ab-bar exp"><i></i></div>
+      <div class="ab-line"><ul class="ab-pets" aria-label="동행 펫"></ul><p class="ab-depth"><span data-hud-icon="hud_map">깊이</span><b></b></p></div>
+    </div>
+  </div>
+  <nav class="ab-top" aria-label="메뉴">
+    <button type="button" class="ico-btn" data-ab="map" title="전체 지도 (M)" aria-label="전체 지도"><span data-hud-icon="hud_map">지도</span><kbd>M</kbd></button>
+    <button type="button" class="ico-btn" data-ab="panel" title="회차 특성·장비·스킬 보드 (Tab)" aria-label="정비"><span data-hud-icon="hud_bag">정비</span><kbd>Tab</kbd><b class="perk-badge" hidden></b></button>
+    <button type="button" class="ico-btn" data-ab="return" title="귀환: 전리품을 모두 들고 거점으로" aria-label="귀환"><span data-hud-icon="hud_portal">귀환</span></button>
+    <button type="button" class="ico-btn" data-ab="settings" title="소리·표시 설정" aria-label="소리·표시 설정" aria-expanded="false"><span data-hud-icon="hud_settings">설정</span></button>
+    <div class="settings-pop" hidden><button type="button" data-ab="mute"></button><button type="button" data-ab="dmg"></button></div>
+  </nav>
+  <div class="ab-mid">
+    <div class="ab-boss" hidden><span class="face"></span><div><span class="ab-boss-name"><b></b><em hidden>2페이즈</em></span><div class="ab-bar boss"><i></i><s style="left:${ABYSS_BOSS_RULES.phase2At * 100}%"></s></div></div></div>
+    <div class="ab-rare" role="status"></div>
+    <div class="ab-toasts" role="status" aria-live="polite"></div>
   </div>
   <ul class="ab-loot" aria-label="이번 탐사 전리품"></ul>
-  <nav class="ab-top">
-    <button type="button" data-ab="return" title="전리품을 모두 들고 거점으로">귀환</button>
-    <button type="button" data-ab="panel" title="회차 특성·장비·스킬 보드 (Tab)">정비</button>
-    <button type="button" data-ab="map" title="전체 지도 (M)">지도</button>
-    <button type="button" data-ab="mute" title="효과음 끄기/켜기">🔊</button>
-  </nav>
-  <div class="ab-boss" hidden><span class="ab-boss-name"><b></b><em hidden>2페이즈</em></span><div class="ab-bar boss"><i></i></div></div>
-  <div class="ab-toasts" role="status" aria-live="polite"></div>
   <div class="ab-skills">
-    <button type="button" data-ab="q"><b data-touch="Q">${KEY.q}</b><span></span><i></i><u class="ab-el"></u><em></em></button>
-    <button type="button" data-ab="e"><b data-touch="E">${KEY.e}</b><span></span><i></i><u class="ab-el"></u><em></em></button>
-    <button type="button" data-ab="dash"><b data-touch="대시">${KEY.dash}</b><span></span><i></i><em></em></button>
+    ${['q', 'e', 'dash'].map((key) => `<button type="button" data-ab="${key}"><u class="ic"></u><s class="cd"></s>${key === 'dash' ? '' : '<u class="ab-el"></u>'}<em></em><b data-touch="${{ q: 'Q', e: 'E', dash: '대시' }[key]}">${KEY[key]}</b><span></span></button>`).join('')}
   </div>
   <div class="ab-stick-zone" aria-hidden="true"><div class="ab-stick"><i></i></div></div>
   <div class="ab-touch-buttons">
-    <button type="button" data-ab="attack" class="big"><u class="ab-el"></u>공격</button>
+    <button type="button" data-ab="attack" class="big" aria-label="공격"><u class="ic" data-hud-icon="hud_attack">공격</u><u class="ab-el"></u></button>
   </div>
   <button type="button" class="ab-interact" data-ab="interact" hidden><b>F</b><span></span></button>
   <p class="ab-help">WASD·방향키 이동 · ${KEY.attack} 공격·채굴 (마우스 누르기도 됨) · ${KEY.q} ${KEY.e} 스킬 · ${KEY.dash} 대시 · F 상호작용 · M 지도 · Tab 스탯</p>

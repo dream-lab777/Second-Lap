@@ -5,7 +5,7 @@ import { SPRITE_VIEW } from './theme.js';
  * - 목록에 없거나 못 읽은 그림은 null이 되고, 부르는 쪽이 코드 도트(textures.js)·그라데이션으로 대신한다
  * - manifest는 scripts/build-assets.mjs가 만든다
  */
-const EMPTY = Object.freeze({ ui: {}, icons: {}, sprites: {}, tiles: {} });
+const EMPTY = Object.freeze({ ui: {}, icons: {}, sprites: {}, tiles: {}, drops: {} });
 const ROLES = ['unit', 'abyssClass', 'boss', 'abyssBoss', 'abyssMonster', 'abyssObject', 'mob', 'expObject'];
 let assets = EMPTY;
 
@@ -16,7 +16,7 @@ const positive = (n) => Number.isFinite(n) && n > 0;
 
 /** manifest JSON을 검사해 쓸 수 있는 항목만 남긴다. 모양이 이상한 항목은 하나씩 버린다 (순수 함수) */
 export function parseManifest(json) {
-  if (!isRecord(json) || json.version !== 1) return { ui: {}, icons: {}, sprites: {}, tiles: {} };
+  if (!isRecord(json) || json.version !== 1) return { ui: {}, icons: {}, sprites: {}, tiles: {}, drops: {} };
   const images = (group) => Object.fromEntries(Object.entries(isRecord(group) ? group : {})
     .filter(([, u]) => isRecord(u) && safeUrl(u.url)).map(([key, u]) => [key, { url: u.url, width: u.width, height: u.height }]));
   const sprites = {};
@@ -26,7 +26,7 @@ export function parseManifest(json) {
     const anchor = Array.isArray(s.anchor) && s.anchor.length === 2 && s.anchor.every((n) => n >= 0 && n <= 1) ? s.anchor : [0.5, 1];
     sprites[name] = { name, key: `sheet-${name}`, url: s.url, role: s.role, id: s.id, frameWidth: s.frameWidth, frameHeight: s.frameHeight, bodyHeight: s.bodyHeight, anchor };
   }
-  return { ui: images(json.ui), icons: images(json.icons), sprites, tiles: images(json.tiles) };
+  return { ui: images(json.ui), icons: images(json.icons), sprites, tiles: images(json.tiles), drops: images(json.drops) };
 }
 
 /** 역할과 게임 id로 시트 찾기. 없으면 null (코드 도트를 쓴다) */
@@ -56,6 +56,15 @@ export function iconHtml(name, fallback = '', cls = '') {
   return icon ? `<i class="px-icon ${cls}" style="background-image:url('${assetUrl(icon.url)}')" aria-hidden="true"></i>` : fallback;
 }
 
+/** 드롭 아이템 그림 주소 (6K). 없으면 null */
+export const dropUrl = (name) => (assets.drops[name] ? assetUrl(assets.drops[name].url) : null);
+
+/** 드롭 그림이면 드롭에서, 아니면 아이콘에서 찾는다 (유물·특성 카드가 둘을 섞어 쓴다) */
+export function pictureHtml(name, fallback = '', cls = '') {
+  const url = dropUrl(name) ?? iconUrl(name);
+  return url ? `<i class="px-icon ${cls}" style="background-image:url('${url}')" aria-hidden="true"></i>` : fallback;
+}
+
 /** 아이콘 주소. 없으면 null */
 export const iconUrl = (name) => (assets.icons[name] ? assetUrl(assets.icons[name].url) : null);
 
@@ -80,6 +89,18 @@ export function preloadSheets(scene, roles) {
 export function preloadTiles(scene, prefix) {
   for (const [name, t] of Object.entries(assets.tiles)) {
     if (name.startsWith(prefix) && !scene.textures.exists(name)) scene.load.image(name, assetUrl(t.url));
+  }
+}
+
+/** 장면 preload(): 드롭 아이템 16종 (6K) */
+export function preloadDrops(scene) {
+  for (const [name, d] of Object.entries(assets.drops)) if (!scene.textures.exists(name)) scene.load.image(name, assetUrl(d.url));
+}
+
+/** 읽어 둔 드롭 그림도 작게 보일 때 자글거리지 않게 (장면 create에서) */
+export function smoothDrops(scene) {
+  for (const name of Object.keys(assets.drops)) {
+    if (scene.textures.exists(name)) smoothShrink(scene.renderer.gl, scene.textures.get(name).source[0].glTexture);
   }
 }
 

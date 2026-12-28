@@ -15,6 +15,9 @@ import { ABYSS_GEMS, SKILL_RUNEWORDS } from '../data/abyssSkills.js';
 import { cleanForge, addForgeLoot } from '../core/forgeLogic.js';
 import { GEAR_RARITIES } from '../data/gearDrops.js';
 import { lootName } from '../view/LootView.js';
+import { DropView } from '../view/DropView.js';
+import { RareBanner } from '../view/RareBanner.js';
+import { dropTier } from '../view/dropArt.js';
 import { TILE, ABYSS_VIEW, BOSS_VIEW, COLORS, toCell } from '../view/theme.js';
 import { createTextures } from '../view/textures.js';
 import { createAbyssTextures } from '../view/abyssTextures.js';
@@ -25,7 +28,7 @@ import { VfxManager } from '../view/VfxManager.js';
 import { SoundManager } from '../view/SoundManager.js';
 import { DamageNumberView } from '../view/DamageNumberView.js';
 import { showsDamageNumbers, pcAimModeOf } from '../core/saveStorage.js';
-import { preloadSheets, preloadTiles, smoothTiles, tileKey } from '../view/assetLoader.js';
+import { preloadSheets, preloadTiles, preloadDrops, smoothDrops, smoothTiles, tileKey } from '../view/assetLoader.js';
 
 const MAX_FRAME_MS = 250;
 const HIT_SOUND = { pickaxe: 'hitPickaxe', sword: 'hitSword', mage: 'hitMage', hammer: 'hitHammer' };
@@ -45,6 +48,7 @@ export class AbyssScene extends Phaser.Scene {
   preload() {
     preloadSheets(this, ['abyssClass', 'abyssBoss', 'abyssMonster', 'abyssObject']);
     preloadTiles(this, 'tile_abyss_');
+    preloadDrops(this);
   }
 
   /** @param data 로비 심연 탭 출격 { act } */
@@ -52,6 +56,7 @@ export class AbyssScene extends Phaser.Scene {
     createTextures(this);
     createAbyssTextures(this);
     smoothTiles(this, 'tile_abyss_');
+    smoothDrops(this);
     this.save = getSave();
     this.settled = false;
     this.paused = false;
@@ -73,6 +78,7 @@ export class AbyssScene extends Phaser.Scene {
     this.sfx = new SoundManager({ muted: !!this.save.get('settings', {}).muted });
     this.damageNumbers = new DamageNumberView(this);
     this.damageNumbers.setEnabled(showsDamageNumbers(this.save.get('settings')));
+    this.drops = new DropView(this, { vfx: this.vfx, sfx: this.sfx, target: () => this.state.hero }); // 6K 실물 드롭
     this.stick = { x: 0, y: 0 };
     this.sent = { mx: null, my: null };
     this.mouse = false;
@@ -107,6 +113,12 @@ export class AbyssScene extends Phaser.Scene {
         this.sfx.setMuted(muted);
         this.save.set('settings', { ...this.save.get('settings', {}), muted });
         return muted;
+      },
+      onToggleDamage: () => {
+        const on = !this.damageNumbers.enabled;
+        this.damageNumbers.setEnabled(on);
+        this.save.set('settings', { ...this.save.get('settings', {}), showDamageNumbers: on });
+        return on;
       },
       onToHub: () => this.scene.start('LobbyScene', { tab: 'abyss' }),
       onInteract: () => !this.paused && this._interact(),
@@ -144,7 +156,9 @@ export class AbyssScene extends Phaser.Scene {
         return undefined;
       },
     });
+    this.rare = new RareBanner(document.querySelector('#abyss-hud .ab-rare'));
     this.hud.setMuted(this.sfx.muted);
+    this.hud.setDamageNumbers(this.damageNumbers.enabled);
     this.hud.update(this.state);
     this.hud.toast(`Act ${this.state.act} ${actInfo(this.state.act).name} · ${this.state.depth}m에서 출발`, 'big');
 
@@ -165,6 +179,7 @@ export class AbyssScene extends Phaser.Scene {
       window.removeEventListener('pagehide', this.onPageHide);
       document.removeEventListener('visibilitychange', this.onVisibility);
       this.scale.off('resize', this._fitCamera, this);
+      this.rare.destroy();
       this.hud.destroy();
       this.sfx.destroy();
     });
@@ -260,6 +275,7 @@ export class AbyssScene extends Phaser.Scene {
     this._playEvents(this.state.drainEvents());
     this.world.update(time, delta);
     this.vfx.update(delta);
+    this.drops.update(delta);
     this.vfx.drawStatus(this.state.monsters.filter((m) => !m.dead && (m.burn || m.chillMs > 0)).map((m) => ({
       x: m.x, y: m.y, burning: !!m.burn, chilled: m.chillMs > 0, size: m.radius,
     })));
@@ -573,8 +589,7 @@ export class AbyssScene extends Phaser.Scene {
         case 'summonCharge':
           if (e.added) {
             this.hud.toast(`원정 [심연 영웅 소환]권 +1 (보유 ${e.total})`, 'gold');
-            this.sfx.play('relic');
-            this.effects.shockwave(e.x, e.y, TILE * 2.4, 400, ABYSS_VIEW.captureBanner);
+            this._drop({ kind: 'ticket', x: e.x, y: e.y });
           }
           break;
         case 'shopOpen':
@@ -719,20 +734,25 @@ export class AbyssScene extends Phaser.Scene {
     else this.hud.toast(`${e.name} 포획 (${e.count}마리)`);
   }
 
+  /** 6K: 실물 드롭을 떨어뜨리고, 에픽 이상이면 보물 배너를 띄운다. 배너를 띄웠으면 true */
+  _drop(e) {
+    this.drops.spawn(e);
+    if (dropTier(e) !== 'epic') return false;
+    this.rare.show(e);
+    return true;
+  }
+
   _lootToast(e) {
+    // 심연 장비 이벤트에는 고유 번호만 있어 가방에서 종류를 찾는다
+    const item = e.kind === 'equip' ? this.state.profile.equipment.inventory.find((it) => it.uid === e.uid) : null;
+    if (this._drop(item ? { ...e, base: item.base } : e)) return;
     if (e.kind === 'gem') {
       const g = ABYSS_GEMS[e.id];
       this.hud.toast(`${g.rare ? '희귀 ' : ''}젬 획득: ${g.name}${e.tier > 1 ? ` T${e.tier}` : ''}`, g.rare ? 'gold' : '');
-      this.sfx.play(g.rare ? 'rareSummon' : 'feed');
-      this.effects.shockwave(e.x, e.y, TILE * 2, 300, ABYSS_VIEW.crystal.base);
     } else if (e.kind === 'equip') {
-      this.hud.toast(`장비 획득: ${e.name}`, e.tier >= 3 ? 'gold' : '');
-      this.sfx.play(e.tier >= 3 ? 'rareSummon' : 'feed');
-      this.effects.shockwave(e.x, e.y, TILE * 2, 300, 0xffd23f);
+      this.hud.toast(`장비 획득: ${e.name}`);
     } else if (e.kind === 'rune' || e.kind === 'gear') {
-      this.hud.toast(e.kind === 'rune' ? `원정 룬 획득: ${lootName(e.id)} T${e.tier}` : `원정 장비 획득: [${GEAR_RARITIES[e.rarity].name}] ${lootName(e.id)}`, (e.tier ?? e.rarity) >= 3 ? 'gold' : '');
-      this.sfx.play((e.tier ?? e.rarity) >= 3 ? 'rareSummon' : 'feed');
-      this.effects.shockwave(e.x, e.y, TILE * 2, 300, 0xb57bff);
+      this.hud.toast(e.kind === 'rune' ? `원정 룬 획득: ${lootName(e.id)} T${e.tier}` : `원정 장비 획득: [${GEAR_RARITIES[e.rarity].name}] ${lootName(e.id)}`, e.tier >= 3 ? 'gold' : '');
     } else if (e.banked) {
       this.hud.toast(`원정 강화 재료: ${lootName(e.id)} ×${e.count}`);
     } else if (e.kind === 'material' && e.count > 1) {

@@ -1,6 +1,6 @@
 import {
   TILE, MAGIC_VFX, VFX_TIERS, VFX_TIER_EXTRAS, VFX_LIMITS, TURRET_VIEW, RARITY_VIEW, vfxColor, toWorld,
-  ELEMENT_HEX, ELEMENT_FX,
+  ELEMENT_HEX, ELEMENT_FX, DROP_FX,
 } from './theme.js';
 import { ImpactThrottle } from './ImpactThrottle.js';
 import { quality } from './quality.js';
@@ -49,6 +49,59 @@ export class VfxManager {
       speed: { min: 60, max: 210 }, lifespan: { min: 260, max: 560 }, scale: { start: 1.3, end: 0.2 },
       rotate: { start: 0, end: 360 }, gravityY: 320, tint: [0x9b95b3, 0x76708f, 0xcfc6b4],
     });
+    // 6K 드롭 착지: 별 파티클과, 매 프레임 다시 그리는 십자 섬광·빛기둥·도는 별
+    this.stars = particles('vfx-star', {
+      speed: { min: 40, max: 120 }, lifespan: { min: 320, max: 640 }, scale: { start: 0.6, end: 0.1 }, gravityY: 70, blendMode: 'ADD',
+    });
+    this.dropGfx = scene.add.graphics().setDepth(5.5).setBlendMode('ADD');
+    this.dropGlows = []; // { x, y, fx, color, age, ms, k }
+  }
+
+  // ── 6K 드롭 등급별 연출 ───────────────────────────────
+
+  /** 드롭이 바닥에 닿은 순간. x·y는 월드 px, holdMs는 바닥에 머무는 시간, k는 그림 크기 배율 */
+  dropLanded({ x, y, tier, color, holdMs, k = 1 }) {
+    const fx = DROP_FX[tier];
+    const cx = x / TILE - 0.5;
+    const cy = y / TILE - 0.5;
+    if (fx.sparkle) this._burst(this.stars, cx, cy, fx.sparkle, color);
+    if (fx.stars) this._burst(this.stars, cx, cy, fx.stars, color);
+    if (fx.ring) this._play('ring', cx, cy, { size: fx.ring * k, ms: 420, color, alpha: 0.85 });
+    if (fx.beam || fx.cross) this.dropGlows.push({ x, y, fx, color, k, age: 0, ms: holdMs });
+  }
+
+  /** 십자 섬광 → 세로 빛기둥, 에픽은 도는 별까지. 겹 수와 별 수는 그래픽 품질을 따른다 */
+  _drawDrops(deltaMs) {
+    const g = this.dropGfx.clear();
+    this.dropGlows = this.dropGlows.filter((d) => (d.age += deltaMs) < d.ms);
+    for (const { x, y, fx, color, k, age, ms } of this.dropGlows) {
+      const fade = Math.min(1, age / 140) * Math.min(1, (ms - age) / 320);
+      const pulse = quality.glow ? 0.86 + Math.sin(age / 110) * 0.14 : 1;
+      const steps = 7;
+      for (let l = 0; l < quality.beamLayers; l++) {
+        const w = Math.max(3, fx.beam.w * k * (1 - l * 0.33));
+        const h = fx.beam.h * k * Math.min(1, age / 220) * (1 - l * 0.1);
+        for (let s = 0; s < steps; s++) {
+          g.fillStyle(l === 2 ? 0xffffff : color, (fx.beam.alpha / quality.beamLayers) * (1 - s / steps) * fade * pulse * (l + 1) * 0.6);
+          g.fillRect(x - w / 2, y - (h * (s + 1)) / steps, w, h / steps);
+        }
+      }
+      if (age < fx.cross.ms) {
+        const t = age / fx.cross.ms;
+        const len = fx.cross.px * k * (0.4 + 0.6 * Math.min(1, t * 4));
+        const thick = 5 * k * (1 - t);
+        g.fillStyle(color, 0.9 * (1 - t)).fillRect(x - len, y - thick / 2, len * 2, thick).fillRect(x - thick / 2, y - len, thick, len * 2);
+        g.fillStyle(0xffffff, 1 - t).fillRect(x - len * 0.6, y - thick / 4, len * 1.2, thick / 2).fillRect(x - thick / 4, y - len * 0.6, thick / 2, len * 1.2);
+      }
+      const stars = fx.aura ? Math.ceil(fx.aura * quality.sprites) : 0;
+      for (let i = 0; i < stars; i++) {
+        const a = age / 520 + (i / stars) * Math.PI * 2;
+        const sx = x + Math.cos(a) * 24 * k;
+        const sy = y + Math.sin(a) * 11 * k;
+        const r = (i % 2 ? 2 : 3) * k;
+        g.fillStyle(i % 2 ? 0xffffff : color, fade).fillRect(sx - r, sy - r / 3, r * 2, (r * 2) / 3).fillRect(sx - r / 3, sy - r, (r * 2) / 3, r * 2);
+      }
+    }
   }
 
   /** 소인이 무기를 휘두른 순간 */
@@ -317,6 +370,7 @@ export class VfxManager {
     this.shakeWaitMs = Math.max(0, this.shakeWaitMs - deltaMs);
     for (const pool of Object.values(this.pools)) pool.update(deltaMs);
     this._drawLines(deltaMs);
+    this._drawDrops(deltaMs);
   }
 
   _play(key, x, y, options) {

@@ -11,6 +11,14 @@
 
 ---
 
+## 2026-12-28 MVP 6K단계 완료 (전투 HUD 게임화 · 실물 드롭 · 희귀 드롭 이펙트)
+- 작성 / 받는 쪽: Claude(클라우드 세션) / Claude(집 PC), Gemini
+- 내용:
+  - 그림 40종을 `assets-raw/sheet_{hud_actions,abyss_skills,drop_items}.png`에서 변환했다. 새 아이템을 더하면 `src/view/dropArt.js`에 그림과 등급을 짝지어 준다
+  - 규칙·수치·세이브는 그대로다. 표현 수치는 `theme.js`의 `DROP_VIEW`·`DROP_FX`, 스타일은 `src/hud.css`
+  - 의견이 필요한 것: 유물 20종과 특성 15종은 기존 그림을 나눠 쓴다. 전용 그림을 만들지
+- 상태: 완료
+
 ## 2026-12-28 로드맵 문서 추가
 - 작성 / 받는 쪽: Claude(클라우드 세션) / Claude(집 PC), Gemini
 - 내용:

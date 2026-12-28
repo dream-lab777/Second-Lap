@@ -3,7 +3,8 @@ import { RUNES } from '../data/runes.js';
 import { RECIPES } from '../data/forge.js';
 import { ABYSS_GEMS } from '../data/abyssSkills.js';
 import { GEAR_RARITIES } from '../data/gearDrops.js';
-import { MATERIAL_VIEW, RAID_VIEW, RARITY_VIEW, toWorld, cssColor } from './theme.js';
+import { MATERIAL_VIEW, RAID_VIEW, toWorld } from './theme.js';
+import { dropIcon, pictureIcon, slotColor } from './dropArt.js';
 
 const $ = (id) => document.getElementById(id);
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -11,21 +12,16 @@ const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** 재료·룬·장비·심연 젬 이름 */
 export const lootName = (id) => (MATERIALS[id] ?? RUNES[id] ?? RECIPES[id] ?? ABYSS_GEMS[id])?.name ?? id;
 
-/** 재료·룬 아이콘 색과 글자 (이름 첫 글자) */
-export function materialIcon(id) {
-  const m = MATERIALS[id] ?? (ABYSS_GEMS[id] ? { name: ABYSS_GEMS[id].name, kind: 'gem' } : { ...RUNES[id], kind: 'rune' });
-  const color = MATERIAL_VIEW.ids[id] ?? MATERIAL_VIEW.kinds[m.kind];
-  return `<i class="mat-icon ${m.kind}" style="--mat:${cssColor(color)}">${m.name[0]}</i>`;
-}
+/** 재료·룬·젬 아이콘 (6K: 글자 약칭 대신 드롭 그림) */
+export const materialIcon = (id) => dropIcon({ id });
 
 const GEAR_KEY = /^gear[1-4]$/;
 /** 전리품 칸 아이콘: 재료·룬, 또는 'gear2'처럼 희귀도로 묶은 장비 */
-const lootIcon = (id) => (GEAR_KEY.test(id)
-  ? `<i class="mat-icon gear" style="--mat:${cssColor(RARITY_VIEW[Number(id.slice(4)) - 1].color)}">장</i>` : materialIcon(id));
+const lootIcon = (id) => (GEAR_KEY.test(id) ? pictureIcon('hud_attack', slotColor({ kind: 'gear', rarity: Number(id.slice(4)) })) : materialIcon(id));
 
 /**
  * 이번 판 전리품 표시 (MVP 4.5A).
- * 떨어진 자리에 아이콘이 튀어 올랐다가 popMs 뒤 포물선을 그리며 오른쪽 위 전리품 칸으로 날아간다.
+ * 바닥에 떨어진 드롭(DropView)이 흡수될 때 그 자리에서 포물선을 그리며 오른쪽 위 전리품 칸으로 날아간다 (6K).
  * 도착하면 그 재료의 숫자가 늘고 통통 튄다. 위치가 없는 보상(클리어 보상)은 바로 더한다
  */
 export class LootView {
@@ -38,7 +34,7 @@ export class LootView {
     this.list.replaceChildren();
   }
 
-  /** @param e core의 lootGained 이벤트 { id, count, x, y, kind?, rarity?, tier? }. 장비는 희귀도별로 한 칸에 모은다 */
+  /** @param raw core의 lootGained 이벤트 { id, count, x, y, kind?, rarity?, tier? }. x·y는 날아가기 시작하는 칸. 장비는 희귀도별로 한 칸에 모은다 */
   gain(raw) {
     const e = raw.kind === 'gear' ? { ...raw, id: `gear${raw.rarity}` } : raw;
     if (e.x === null || calm) {
@@ -48,7 +44,7 @@ export class LootView {
     const from = this._screenOf(e.x, e.y);
     const icon = document.createElement('span');
     icon.className = 'loot-drop';
-    icon.innerHTML = `${lootIcon(e.id)}${e.count > 1 ? `<b>×${e.count}</b>` : ''}`;
+    icon.innerHTML = `${dropIcon(raw)}${e.count > 1 ? `<b>×${e.count}</b>` : ''}`;
     icon.style.left = `${from.x}px`;
     icon.style.top = `${from.y}px`;
     this.layer.append(icon);
@@ -57,20 +53,12 @@ export class LootView {
     const dy = to.y - from.y;
     const lift = -Math.max(60, Math.abs(dx) * 0.25);
     icon.animate([
-      { transform: 'translate(-50%, -50%) scale(0.4)', opacity: 0 },
-      { transform: 'translate(-50%, -110%) scale(1.15)', opacity: 1, offset: 0.12 },
-      { transform: 'translate(-50%, -80%) scale(1)', opacity: 1, offset: 0.4 },
-    ], { duration: MATERIAL_VIEW.popMs, easing: 'ease-out', fill: 'forwards' }).finished.then(() => {
-      if (!icon.isConnected) return undefined;
-      const fly = icon.animate([
-        { transform: 'translate(-50%, -80%) scale(1)' },
-        { transform: `translate(calc(-50% + ${dx * 0.5}px), calc(-80% + ${dy * 0.5 + lift}px)) scale(0.9)`, offset: 0.5 },
-        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.6)`, opacity: 0.9 },
-      ], { duration: MATERIAL_VIEW.flyMs, easing: 'ease-in', fill: 'forwards' });
-      return fly.finished.then(() => {
-        icon.remove();
-        this._add(e.id, e.count);
-      });
+      { transform: 'translate(-50%, -50%) scale(1)' },
+      { transform: `translate(calc(-50% + ${dx * 0.5}px), calc(-50% + ${dy * 0.5 + lift}px)) scale(0.95)`, offset: 0.5 },
+      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.7)`, opacity: 0.9 },
+    ], { duration: MATERIAL_VIEW.flyMs, easing: 'ease-in', fill: 'forwards' }).finished.then(() => {
+      icon.remove();
+      this._add(e.id, e.count);
     }).catch(() => icon.remove());
   }
 
@@ -89,7 +77,7 @@ export class LootView {
     for (let i = 0; i < n; i++) {
       const chunk = document.createElement('span');
       chunk.className = 'shard-chunk';
-      if (i === 0) chunk.textContent = `+${amount}`;
+      chunk.innerHTML = `${dropIcon({ kind: 'shard' })}${i === 0 ? `<b>+${amount}</b>` : ''}`;
       chunk.style.left = `${from.x}px`;
       chunk.style.top = `${from.y}px`;
       this.layer.append(chunk);

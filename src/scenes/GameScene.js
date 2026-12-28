@@ -26,9 +26,12 @@ import { HudView } from '../view/HudView.js';
 import { SoundManager } from '../view/SoundManager.js';
 import { DamageNumberView } from '../view/DamageNumberView.js';
 import { LootView } from '../view/LootView.js';
+import { DropView } from '../view/DropView.js';
+import { RareBanner } from '../view/RareBanner.js';
+import { dropTier } from '../view/dropArt.js';
 import { RaidView } from '../view/RaidView.js';
 import { BossPatternView } from '../view/BossPatternView.js';
-import { preloadSheets, preloadTiles, smoothShrink, smoothTiles, tileKey } from '../view/assetLoader.js';
+import { preloadSheets, preloadTiles, preloadDrops, smoothDrops, smoothShrink, smoothTiles, tileKey } from '../view/assetLoader.js';
 
 const MAX_FRAME_MS = 250; // 탭 전환 등으로 프레임이 크게 밀렸을 때 상한
 const HINT_MS = 15000;
@@ -56,12 +59,14 @@ export class GameScene extends Phaser.Scene {
   preload() {
     preloadSheets(this, ['unit', 'boss', 'abyssClass', 'mob', 'expObject']);
     preloadTiles(this, 'tile_exp_');
+    preloadDrops(this);
   }
 
   /** @param data 로비 출격이나 restart로 넘긴 { stage } 또는 보스 토벌전 { raid } */
   create(data) {
     createTextures(this);
     smoothTiles(this, 'tile_exp_');
+    smoothDrops(this);
     this.save = getSave();
     this.runSaved = false;
     this.skipSave = false;
@@ -101,6 +106,9 @@ export class GameScene extends Phaser.Scene {
     this.damageNumbers.setEnabled(showsDamageNumbers(this.save.get('settings')));
     this.speed = gameSpeedOf(this.save.get('settings')); // 배속: core 시간만 빨라진다 (연출 시간은 그대로)
     this.loot = new LootView(this);
+    // 6K 실물 드롭: 바닥에 떨어졌다가 흡수될 때 전리품 칸으로 날아간다
+    this.drops = new DropView(this, { vfx: this.vfx, sfx: this.sfx, onAbsorb: (e, x, y) => this.loot.gain({ ...e, x, y }) });
+    this.rare = new RareBanner(document.getElementById('rare-slot'));
     this.raidView = new RaidView(this);
     this.bossPatterns = new BossPatternView(this);
     this.hud = new HudView({
@@ -109,6 +117,7 @@ export class GameScene extends Phaser.Scene {
       onChooseRelic: (id) => this.state.applyCommand(chooseRelic(id)),
       onNextStage: () => this._startStage(this.state.stage.number + 1),
       onRetry: () => (this.state.isRaid ? this.scene.restart({ raid: this.state.stage.raid.id }) : this._startStage(this.state.stage.number)),
+      onClearRally: () => this.state.applyCommand(clearRally()),
       onMerge: (weaponId) => this.state.applyCommand(mergeUnits(weaponId)),
       onSummonHero: () => this._summonHero(),
       onToggleDamage: () => {
@@ -177,6 +186,7 @@ export class GameScene extends Phaser.Scene {
       saveNow();
       this.sfx.destroy();
       this.loot.clear();
+      this.rare.destroy();
       window.removeEventListener('pagehide', saveNow);
       this.scale.off('resize', this._fitCamera, this);
     });
@@ -187,6 +197,7 @@ export class GameScene extends Phaser.Scene {
     this._playEvents(this.state.drainEvents());
     this.lumpView.update(time, delta);
     this.vfx.update(delta);
+    this.drops.update(delta);
     this.damageNumbers.update(delta);
     const { units, monsters, projectiles, tickAlpha, isOver, rally, result } = this.state;
     this.unitView.update(units, tickAlpha, time, delta, result === 'clear');
@@ -362,9 +373,14 @@ export class GameScene extends Phaser.Scene {
           this.sfx.play('relic');
           break;
         case 'lootGained':
-          this.loot.gain(e);
-          // 룬과 보스 재료는 알림도 띄운다
-          if (e.kind || MATERIALS[e.id].kind === 'special' || MATERIALS[e.id].boss) this.hud.toastLoot(e);
+          // 자리가 없는 보상(클리어 보상)은 바로 전리품 칸에 더한다
+          if (e.x === null) this.loot.gain(e);
+          else this.drops.spawn(e);
+          // 에픽 이상은 보물 배너, 나머지 룬·장비·보스 재료는 알림
+          if (dropTier(e) === 'epic') {
+            this.rare.show(e);
+            if (e.x === null) this.sfx.play('dropEpic');
+          } else if (e.kind || MATERIALS[e.id].kind === 'special' || MATERIALS[e.id].boss) this.hud.toastLoot(e);
           break;
         case 'damage':
           this.damageNumbers.add(e);

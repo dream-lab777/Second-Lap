@@ -45,6 +45,7 @@ import {
 import { runeColor } from './gearArt.js';
 import { SkillBoardUI } from './SkillBoardUI.js';
 import { petIcons } from './petArt.js';
+import { dropIcon, pictureIcon } from './dropArt.js';
 import { artifactBonus } from '../core/abyss/abyssPets.js';
 import { ForgeRitualView } from './ForgeRitualView.js';
 
@@ -248,16 +249,15 @@ export class LobbyView {
     const all = Object.values(MATERIALS).sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
     const total = all.reduce((n, m) => n + (materials[m.id] ?? 0), 0);
     const depth = Math.max(abyss.classProgress.maxDepth, abyss.bestDepth);
-    const mat = (kind, text) => `<i class="mat-icon ${kind}" style="--mat:${cssColor(MATERIAL_VIEW.kinds[kind])}">${text}</i>`;
     const chip = (cls, icon, name, value, action = 'res-info') => `<li><button type="button" class="res ${cls}" data-action="${action}" data-text="${name} ${value}" title="${name}" aria-label="${name} ${value}">${icon}<b>${value}</b></button></li>`;
     $('lobby-res').innerHTML = [
       chip('stage', iconHtml('icon_nav_expedition', '⚔'), '최고 스테이지', progress.best),
       chip('depth', iconHtml('icon_nav_abyss', '◈'), '심연 최고 깊이', `${depth}m`),
-      chip('essence', '<i class="mat-icon essence">◆</i>', '심연의 정수', formatDamage(abyss.essence)),
+      chip('essence', dropIcon({ kind: 'essence' }), '심연의 정수', formatDamage(abyss.essence)),
       chip('rebirth', '<i class="mat-icon rebirth">◈</i>', '윤회의 정수', formatDamage(abyss.rebirthEssence)),
-      chip('mats', mat('region', '재'), '재료 전체 보기', formatDamage(total), 'res-open'),
-      chip('runes', mat('rune', '룬'), '룬 전체 보기', formatDamage(forge.runes.length), 'res-open'),
-      chip('ticket', '<i class="mat-icon ticket">★</i>', '심연 영웅 소환권', abyss.expeditionSummonCharges),
+      chip('mats', materialIcon('rockShard'), '재료 전체 보기', formatDamage(total), 'res-open'),
+      chip('runes', dropIcon({ kind: 'rune' }), '룬 전체 보기', formatDamage(forge.runes.length), 'res-open'),
+      chip('ticket', dropIcon({ kind: 'ticket' }), '심연 영웅 소환권', abyss.expeditionSummonCharges),
     ].join('');
     $('lobby-res-all').innerHTML = all.map((m) => `<li class="${m.kind}${materials[m.id] ? '' : ' none'}">${materialIcon(m.id)}<span>${m.name}</span><b>${formatDamage(materials[m.id] ?? 0)}</b></li>`).join('')
       + Object.values(RUNES).map((r) => [r, forge.runes.filter((x) => x.id === r.id).length]).map(([r, n]) => `<li class="rune${n ? '' : ' none'}">${materialIcon(r.id)}<span>${r.name}</span><b>${n}</b></li>`).join('');
@@ -590,7 +590,7 @@ export class LobbyView {
         return `<li class="${got ? 'found' : 'unknown'}" style="--weapon:${runeColor(recipe.id)}"><span class="thumb">${got ? materialIcon(recipe.id) : '<i class="mat-icon rune">?</i>'}</span><div><b>${got ? recipe.name : '[ ? ]'}</b><small>${got ? `${recipe.desc} (T1 기준)` : `룬 · ${recipe.tag}`}</small></div></li>`;
       }
       const el = forgeWeaponElement(recipe);
-      const icon = recipe.kind === 'weapon' ? `${spriteIcon('unit', recipe.frame)}${elementIcon(el, 'corner')}` : '<i class="mat-icon special" style="--mat:#5fe8ff">부</i>';
+      const icon = recipe.kind === 'weapon' ? `${spriteIcon('unit', recipe.frame)}${elementIcon(el, 'corner')}` : pictureIcon('drop_charm', '#5fe8ff');
       const color = recipe.kind === 'weapon' ? ` style="--weapon:${weaponColor(recipe.frame)}"` : '';
       if (forge.codex[recipe.id]) {
         return `<li class="found${recipe.boss ? ' boss' : ''}"${color}><span class="thumb">${icon}</span><div><b>${recipe.name}</b><small>${modsText(itemMods({ recipe: recipe.id, rarity: 1, level: 0, sockets: [], spent: {} }))}</small></div></li>`;

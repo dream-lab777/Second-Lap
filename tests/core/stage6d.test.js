@@ -39,7 +39,7 @@ describe('6D 커밋한 에셋', () => {
 
   it('메뉴 5종·속성 5종 아이콘은 48×48 투명 WebP다', async () => {
     const names = [...NAV.map((n) => `icon_nav_${n}`), ...ELEMENT_IDS.map((e) => `icon_elem_${e}`)];
-    expect(Object.keys(list.icons).sort()).toEqual([...names].sort());
+    expect(Object.keys(list.icons).filter((n) => n.startsWith('icon_')).sort()).toEqual([...names].sort()); // 6K의 hud_·skill_은 stage6k에서 본다
     for (const name of names) {
       expect(existsSync(fileOf(list.icons[name])), name).toBe(true);
       const { data, info } = await sharp(fileOf(list.icons[name])).ensureAlpha().raw().toBuffer({ resolveWithObject: true });

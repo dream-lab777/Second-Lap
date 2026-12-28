@@ -63,8 +63,26 @@ export const MATERIAL_VIEW = {
     runeAbyss: 0xa45bff, runeExtractor: 0x5fe8ff,
     runeEmber: 0xff9a3d, runeFrost: 0xa8ecff, runeBolt: 0xffe45c, runeLeech: 0xd8315b, runePierce: 0xe8eef5, runeLuck: 0x6fe38a,
   },
-  popMs: 500, // 떨어진 자리에서 튀어 오른 뒤 날아가기까지
-  flyMs: 650,
+  flyMs: 520, // 바닥의 드롭이 오른쪽 위 전리품 칸까지 날아가는 시간
+};
+
+/**
+ * 6K 바닥에 떨어지는 실물 드롭 (view/DropView.js). size 월드 px, minScreenPx 화면이 작게 보일 때도 지키는 크기,
+ * pop 포물선(높이·시간), bounce 한 번 튕김, restMs 등급별로 바닥에 머무는 시간, max 한 화면의 드롭 수 (넘으면 바로 흡수)
+ */
+export const DROP_VIEW = {
+  size: 26, minScreenPx: 26, max: 36,
+  popMs: 420, popPx: 34, spreadPx: 18, bounceMs: 190, bouncePx: 8, absorbMs: 360,
+  restMs: { common: 260, uncommon: 620, rare: 1300, epic: 2100 },
+  grow: { common: 1, uncommon: 1.1, rare: 1.25, epic: 1.4 }, // 등급이 높을수록 조금 크게
+  bannerMs: 2200, bannerMax: 4, flashMs: 620, flashGapMs: 900,
+};
+/** 6K 드롭 이펙트 등급 (view/VfxManager.js dropLanded). cross 십자 섬광(px·ms), beam 빛기둥(높이·폭 px·진하기), aura 도는 별 수 */
+export const DROP_FX = {
+  common: { color: 0xffffff, sparkle: 3, sound: 'dropPop' },
+  uncommon: { color: 0x6ff2c4, stars: 5, ring: 40, sound: 'dropNice' },
+  rare: { color: 0x8f8bff, stars: 6, ring: 52, cross: { px: 34, ms: 420 }, beam: { h: 92, w: 14, alpha: 0.5 }, sound: 'dropRare' },
+  epic: { color: 0xffd23f, stars: 10, ring: 74, cross: { px: 56, ms: 620 }, beam: { h: 168, w: 20, alpha: 0.62 }, aura: 6, sound: 'dropEpic' },
 };
 
 /** 무기별 구분 색 (모자·버튼 테두리). 무기를 추가하면 여기에도 색을 추가 */
@@ -242,7 +260,7 @@ export const SOUND = {
   limits: {
     maxVoices: 14,
     defaultGapMs: 60,
-    gapMs: { hitPickaxe: 45, hitSword: 60, hitMage: 70, hitHammer: 90, blockBreak: 50, summon: 50, ventWarn: 150, click: 30 },
+    gapMs: { hitPickaxe: 45, hitSword: 60, hitMage: 70, hitHammer: 90, blockBreak: 50, summon: 50, dropPop: 90, dropNice: 120, dropEpic: 700, ventWarn: 150, click: 30 },
   },
 };
 
@@ -384,12 +402,13 @@ export const ABYSS_HERO_VIEW = {
 
 /**
  * 그래픽 품질 (MVP 6C, settings.graphicsQuality).
- * particles 파티클 수 배율, damagePool 피해 숫자 글자 수, sprites 타격 이미지 풀 배율, ambient 배경 불씨·반짝임 배율, glow 오라 맥동·번쩍이는 빛
+ * particles 파티클 수 배율, damagePool 피해 숫자 글자 수, sprites 타격 이미지 풀 배율, ambient 배경 불씨·반짝임 배율, glow 오라 맥동·번쩍이는 빛,
+ * beamLayers 희귀 드롭 빛기둥 겹 수 (6K)
  */
 export const GRAPHICS = {
-  high: { name: '높음', particles: 1, damagePool: DAMAGE_TEXT.pool, sprites: 1, ambient: 1, glow: true },
-  medium: { name: '보통', particles: 0.55, damagePool: 35, sprites: 0.75, ambient: 0.5, glow: true },
-  low: { name: '낮음', particles: 0.2, damagePool: 18, sprites: 0.5, ambient: 0, glow: false },
+  high: { name: '높음', particles: 1, damagePool: DAMAGE_TEXT.pool, sprites: 1, ambient: 1, glow: true, beamLayers: 3 },
+  medium: { name: '보통', particles: 0.55, damagePool: 35, sprites: 0.75, ambient: 0.5, glow: true, beamLayers: 2 },
+  low: { name: '낮음', particles: 0.2, damagePool: 18, sprites: 0.5, ambient: 0, glow: false, beamLayers: 1 },
 };
 
 /**

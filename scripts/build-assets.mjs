@@ -96,13 +96,43 @@ const TILES = [
 ];
 
 /** 아이콘 시트: 칸마다 따로 48×48 그림으로 나눈다 */
-const ICONS = {
-  file: 'sheet_ui_icons', size: 48, dot: 5.25,
-  rows: [
-    ['icon_nav_expedition', 'icon_nav_forge', 'icon_nav_gear', 'icon_nav_codex', 'icon_nav_abyss'],
-    ['icon_elem_physical', 'icon_elem_fire', 'icon_elem_ice', 'icon_elem_lightning', 'icon_elem_abyss'],
-  ],
-};
+export const ICONS = [
+  {
+    file: 'sheet_ui_icons', group: 'icons', size: 48, dot: 5.25,
+    rows: [
+      ['icon_nav_expedition', 'icon_nav_forge', 'icon_nav_gear', 'icon_nav_codex', 'icon_nav_abyss'],
+      ['icon_elem_physical', 'icon_elem_fire', 'icon_elem_ice', 'icon_elem_lightning', 'icon_elem_abyss'],
+    ],
+  },
+  // 6K: HUD 버튼 12종 · 심연 스킬 10종과 소환권·출구 · 드롭 아이템 16종
+  {
+    file: 'sheet_hud_actions', group: 'icons', size: 64, keepCorner: true, rim: 1,
+    rows: [
+      ['hud_shard', 'hud_summon', 'hud_relic', 'hud_merge'],
+      ['hud_rally', 'hud_dash', 'hud_attack', 'hud_map'],
+      ['hud_bag', 'hud_portal', 'hud_speed', 'hud_settings'],
+    ],
+  },
+  {
+    file: 'sheet_abyss_skills', group: 'icons', size: 64, keepCorner: true,
+    rows: [
+      ['skill_heavy_mine', 'skill_fireball', 'skill_earth_slam', 'skill_whirlwind'],
+      ['skill_weapon_clone', 'skill_blink_strike', 'skill_weapon_throw', 'skill_sawblade'],
+      ['skill_chain_lightning', 'skill_meteor', 'hud_hero_summon', 'hud_exit'],
+    ],
+    // 문짝에 겹친 생성 도구 별표: 바로 위 나뭇결 6줄을 아래로 이어 덮는다
+    marks: [{ box: [1012 / 1152, 719 / 864, 1058 / 1152, 762 / 864], from: [1012 / 1152, 712 / 864], repeat: 6 / 864 }],
+  },
+  {
+    file: 'sheet_drop_items', group: 'drops', size: 64, keepCorner: true, rim: 1,
+    rows: [
+      ['drop_rock_ore', 'drop_iron_ingot', 'drop_ice_crystal', 'drop_gear_part'],
+      ['drop_lava_core', 'drop_abyss_crystal', 'drop_gold_coin', 'drop_boss_trophy'],
+      ['drop_weapon_pickaxe', 'drop_weapon_hammer', 'drop_weapon_sword', 'drop_weapon_staff'],
+      ['drop_charm', 'drop_rune_stone', 'drop_skill_gem', 'drop_summon_ticket'],
+    ],
+  },
+];
 
 const SEE = 24; // 이보다 옅은 픽셀은 빈 칸으로 본다 (알파)
 const SOLID = 128; // 몸통 판정 (글로우·연기 제외)
@@ -230,13 +260,14 @@ export function clearBrightRim({ data, w, h }, passes = 2) {
   }
 }
 
-/** 타일의 box 자리를 같은 타일의 다른 자리로 덮는다 (별표 지우기) */
-export function coverMark({ data, w, h }, { box, from, mirror }) {
+/** 타일의 box 자리를 같은 타일의 다른 자리로 덮는다 (별표 지우기). repeat이 있으면 그 높이만큼을 세로로 되풀이한다 */
+export function coverMark({ data, w, h }, { box, from, mirror, repeat }) {
   const [x0, y0, x1, y1] = [box[0] * w, box[1] * h, box[2] * w, box[3] * h].map(Math.round);
   const src = Buffer.from(data);
+  const lines = repeat ? Math.max(1, Math.round(repeat * h)) : Infinity;
   for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
     const sx = mirror ? w - 1 - x : x - x0 + Math.round(from[0] * w);
-    const sy = mirror ? y : y - y0 + Math.round(from[1] * h);
+    const sy = mirror ? y : ((y - y0) % lines) + Math.round(from[1] * h);
     src.copy(data, (y * w + x) * 4, (sy * w + sx) * 4, (sy * w + sx) * 4 + 4);
   }
 }
@@ -381,11 +412,12 @@ const round = (v) => +v.toFixed(4);
 async function main() {
   const { default: sharp } = await import('sharp');
   const old = await readFile(path.join(OUT, 'manifest.json'), 'utf8').then(JSON.parse, () => ({}));
-  const manifest = { version: 1, ui: { ...old.ui }, icons: { ...old.icons }, sprites: { ...old.sprites }, tiles: { ...old.tiles } };
+  const manifest = { version: 1, ui: { ...old.ui }, icons: { ...old.icons }, sprites: { ...old.sprites }, tiles: { ...old.tiles }, drops: { ...old.drops } };
   await mkdir(path.join(OUT, 'ui'), { recursive: true });
   await mkdir(path.join(OUT, 'sprites'), { recursive: true });
   await mkdir(path.join(OUT, 'icons'), { recursive: true });
   await mkdir(path.join(OUT, 'tiles'), { recursive: true });
+  await mkdir(path.join(OUT, 'drops'), { recursive: true });
   const missing = [];
   let total = 0;
   const save = async (rel, buf) => {
@@ -400,10 +432,11 @@ async function main() {
     return { data, w: info.width, h: info.height };
   };
   /** 배경을 지우고, 도트 크기를 알면 도트 한 칸 = 픽셀 하나로 되돌린다 */
-  const readSheet = async (file, dot, hole) => {
+  const readSheet = async (file, dot, hole, { marks = [], keepCorner = false } = {}) => {
     const img = await readRaw(file);
+    for (const m of marks) coverMark(img, m);
     clearWhiteBackground(img);
-    clearCornerMark(img);
+    if (!keepCorner) clearCornerMark(img);
     clearEnclosedWhite(img, HOLE_AREA);
     if (hole) clearEnclosedWhite(img, hole.area, Math.round(img.h * hole.from));
     if (!dot) return img;
@@ -449,10 +482,10 @@ async function main() {
     }
   }
 
-  const iconFile = path.join(RAW, `${ICONS.file}.png`);
-  if (await exists(iconFile)) {
-    const img = await readSheet(iconFile, ICONS.dot);
-    const { size, rows } = ICONS;
+  for (const { file, group, size, dot, rows, rim = 0, ...opts } of ICONS) {
+    const iconFile = path.join(RAW, `${file}.png`);
+    if (!(await exists(iconFile))) { missing.push(`${file}.png`); continue; }
+    const img = await readSheet(iconFile, dot, null, opts);
     const cw = img.w / rows[0].length;
     const ch = img.h / rows.length;
     for (const [r, names] of rows.entries()) for (const [c, name] of names.entries()) {
@@ -460,11 +493,12 @@ async function main() {
       const icon = crop(cell, boxOf(cell, (i) => cell.data[i * 4 + 3] > SEE));
       const fit = Math.max(icon.w, icon.h) / size;
       const dots = fit > 1 ? shrinkDots(icon, Math.round(icon.w / fit), Math.round(icon.h / fit)) : icon;
+      if (rim) clearPaleRim(dots, rim); // 흰 배경과 섞인 가장자리 도트
       const buf = await sharp({ create: { width: size, height: size, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
         .composite([{ input: await toSharp(dots).png().toBuffer(), left: (size - dots.w) >> 1, top: (size - dots.h) >> 1 }]).webp({ lossless: true, effort: 6 }).toBuffer();
-      manifest.icons[name] = { url: await save(`icons/${name}.webp`, buf), width: size, height: size };
+      manifest[group][name] = { url: await save(`${group}/${name}.webp`, buf), width: size, height: size };
     }
-  } else missing.push(`${ICONS.file}.png`);
+  }
 
   for (const s of TILES) {
     const file = path.join(RAW, `${s.file}.png`);
@@ -488,7 +522,7 @@ async function main() {
   }
 
   await writeFile(path.join(OUT, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
-  console.log(`합계 ${(total / 1024).toFixed(0)} KB · UI ${Object.keys(manifest.ui).length}종, 아이콘 ${Object.keys(manifest.icons).length}종, 스프라이트 ${Object.keys(manifest.sprites).length}종, 타일 ${Object.keys(manifest.tiles).length}종`);
+  console.log(`합계 ${(total / 1024).toFixed(0)} KB · UI ${Object.keys(manifest.ui).length}종, 아이콘 ${Object.keys(manifest.icons).length}종, 스프라이트 ${Object.keys(manifest.sprites).length}종, 타일 ${Object.keys(manifest.tiles).length}종, 드롭 ${Object.keys(manifest.drops).length}종`);
   if (missing.length) console.log(`원본이 없어 건너뜀 (게임은 예전 결과나 코드 도트를 쓴다): ${missing.join(', ')}`);
 }
 

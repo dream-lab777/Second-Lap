@@ -287,6 +287,27 @@ const RECIPES = {
     s.tone(t + 0.5, { freq: 70, slide: 40, ms: 350, type: 'sine', gain: 0.35 });
     s.notes(t + 0.55, [semi(-5), semi(0), semi(4), semi(7), semi(12)], { stepMs: 60, ms: 600, type: 'triangle', gain: 0.12 });
   } },
+  // ── 6K 드롭 등급별 획득음 ──
+  // 일반: 바닥에 톡
+  dropPop: { ms: 70, make: (s, t) => s.tone(t, { freq: 520, slide: 780, ms: 60, type: 'triangle', gain: 0.05 }) },
+  // 고급: 맑은 한 음
+  dropNice: { ms: 220, make: (s, t) => {
+    s.tone(t, { freq: semi(16), ms: 200, type: 'triangle', gain: 0.1 });
+    s.tone(t, { freq: semi(28), ms: 140, gain: 0.04 });
+  } },
+  // 희귀: 또렷한 2단 차임
+  dropRare: { ms: 620, make: (s, t) => {
+    s.tone(t, { freq: semi(12), ms: 260, type: 'triangle', gain: 0.17 });
+    s.tone(t + 0.13, { freq: semi(19), ms: 480, type: 'triangle', gain: 0.18 });
+    s.tone(t + 0.13, { freq: semi(31), ms: 360, gain: 0.05 });
+  } },
+  // 에픽·전설: 보물 팡파르 (따다단-딴!)
+  dropEpic: { ms: 1300, make: (s, t) => {
+    s.notes(t, [semi(7), semi(7), semi(7)], { stepMs: 85, ms: 110, type: 'square', gain: 0.07 });
+    s.notes(t + 0.27, [semi(12), semi(16), semi(19), semi(24)], { stepMs: 0, ms: 760, type: 'triangle', gain: 0.1 });
+    s.notes(t + 0.42, [semi(24), semi(28), semi(31), semi(36)], { stepMs: 70, ms: 320, type: 'sine', gain: 0.06 });
+    s.hiss(t + 0.27, { ms: 420, filter: 'highpass', freq: 5200, gain: 0.06 });
+  } },
   // ── 6A 스킬 확장팩 ──
   // 점멸 난타 '슈팍': 짧게 찢는 바람 + 날카로운 타격
   flicker: { ms: 90, make: (s, t) => {

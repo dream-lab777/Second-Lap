@@ -77,6 +77,126 @@
       "url": "icons/icon_elem_abyss.webp?v=520bbe1b",
       "width": 48,
       "height": 48
+    },
+    "hud_shard": {
+      "url": "icons/hud_shard.webp?v=45c3aba2",
+      "width": 64,
+      "height": 64
+    },
+    "hud_summon": {
+      "url": "icons/hud_summon.webp?v=d9549f47",
+      "width": 64,
+      "height": 64
+    },
+    "hud_relic": {
+      "url": "icons/hud_relic.webp?v=23fd4a3a",
+      "width": 64,
+      "height": 64
+    },
+    "hud_merge": {
+      "url": "icons/hud_merge.webp?v=28b7212f",
+      "width": 64,
+      "height": 64
+    },
+    "hud_rally": {
+      "url": "icons/hud_rally.webp?v=94799e08",
+      "width": 64,
+      "height": 64
+    },
+    "hud_dash": {
+      "url": "icons/hud_dash.webp?v=fd3029ab",
+      "width": 64,
+      "height": 64
+    },
+    "hud_attack": {
+      "url": "icons/hud_attack.webp?v=fac4efed",
+      "width": 64,
+      "height": 64
+    },
+    "hud_map": {
+      "url": "icons/hud_map.webp?v=1c5311bf",
+      "width": 64,
+      "height": 64
+    },
+    "hud_bag": {
+      "url": "icons/hud_bag.webp?v=4ac31517",
+      "width": 64,
+      "height": 64
+    },
+    "hud_portal": {
+      "url": "icons/hud_portal.webp?v=9061b469",
+      "width": 64,
+      "height": 64
+    },
+    "hud_speed": {
+      "url": "icons/hud_speed.webp?v=f69da3ee",
+      "width": 64,
+      "height": 64
+    },
+    "hud_settings": {
+      "url": "icons/hud_settings.webp?v=e38099bf",
+      "width": 64,
+      "height": 64
+    },
+    "skill_heavy_mine": {
+      "url": "icons/skill_heavy_mine.webp?v=6a10bfee",
+      "width": 64,
+      "height": 64
+    },
+    "skill_fireball": {
+      "url": "icons/skill_fireball.webp?v=bae3a155",
+      "width": 64,
+      "height": 64
+    },
+    "skill_earth_slam": {
+      "url": "icons/skill_earth_slam.webp?v=923c847f",
+      "width": 64,
+      "height": 64
+    },
+    "skill_whirlwind": {
+      "url": "icons/skill_whirlwind.webp?v=da9d2287",
+      "width": 64,
+      "height": 64
+    },
+    "skill_weapon_clone": {
+      "url": "icons/skill_weapon_clone.webp?v=37a2acdf",
+      "width": 64,
+      "height": 64
+    },
+    "skill_blink_strike": {
+      "url": "icons/skill_blink_strike.webp?v=ceb6874b",
+      "width": 64,
+      "height": 64
+    },
+    "skill_weapon_throw": {
+      "url": "icons/skill_weapon_throw.webp?v=50d7ff63",
+      "width": 64,
+      "height": 64
+    },
+    "skill_sawblade": {
+      "url": "icons/skill_sawblade.webp?v=c6fc3922",
+      "width": 64,
+      "height": 64
+    },
+    "skill_chain_lightning": {
+      "url": "icons/skill_chain_lightning.webp?v=96109328",
+      "width": 64,
+      "height": 64
+    },
+    "skill_meteor": {
+      "url": "icons/skill_meteor.webp?v=8e081615",
+      "width": 64,
+      "height": 64
+    },
+    "hud_hero_summon": {
+      "url": "icons/hud_hero_summon.webp?v=441ead43",
+      "width": 64,
+      "height": 64
+    },
+    "hud_exit": {
+      "url": "icons/hud_exit.webp?v=15c73d04",
+      "width": 64,
+      "height": 64
     }
   },
   "sprites": {
@@ -831,6 +951,88 @@
     },
     "tile_abyss_arena_wall": {
       "url": "tiles/tile_abyss_arena_wall.webp?v=bce478b2",
+      "width": 64,
+      "height": 64
+    }
+  },
+  "drops": {
+    "drop_rock_ore": {
+      "url": "drops/drop_rock_ore.webp?v=684adf19",
+      "width": 64,
+      "height": 64
+    },
+    "drop_iron_ingot": {
+      "url": "drops/drop_iron_ingot.webp?v=43607bbc",
+      "width": 64,
+      "height": 64
+    },
+    "drop_ice_crystal": {
+      "url": "drops/drop_ice_crystal.webp?v=6d741658",
+      "width": 64,
+      "height": 64
+    },
+    "drop_gear_part": {
+      "url": "drops/drop_gear_part.webp?v=9e15133d",
+      "width": 64,
+      "height": 64
+    },
+    "drop_lava_core": {
+      "url": "drops/drop_lava_core.webp?v=f900244e",
+      "width": 64,
+      "height": 64
+    },
+    "drop_abyss_crystal": {
+      "url": "drops/drop_abyss_crystal.webp?v=2093ee26",
+      "width": 64,
+      "height": 64
+    },
+    "drop_gold_coin": {
+      "url": "drops/drop_gold_coin.webp?v=ff0d2dcb",
+      "width": 64,
+      "height": 64
+    },
+    "drop_boss_trophy": {
+      "url": "drops/drop_boss_trophy.webp?v=ee3bce24",
+      "width": 64,
+      "height": 64
+    },
+    "drop_weapon_pickaxe": {
+      "url": "drops/drop_weapon_pickaxe.webp?v=260495f9",
+      "width": 64,
+      "height": 64
+    },
+    "drop_weapon_hammer": {
+      "url": "drops/drop_weapon_hammer.webp?v=a955d9b3",
+      "width": 64,
+      "height": 64
+    },
+    "drop_weapon_sword": {
+      "url": "drops/drop_weapon_sword.webp?v=d2192e02",
+      "width": 64,
+      "height": 64
+    },
+    "drop_weapon_staff": {
+      "url": "drops/drop_weapon_staff.webp?v=a62ae9fd",
+      "width": 64,
+      "height": 64
+    },
+    "drop_charm": {
+      "url": "drops/drop_charm.webp?v=0b86da54",
+      "width": 64,
+      "height": 64
+    },
+    "drop_rune_stone": {
+      "url": "drops/drop_rune_stone.webp?v=b65712c4",
+      "width": 64,
+      "height": 64
+    },
+    "drop_skill_gem": {
+      "url": "drops/drop_skill_gem.webp?v=936cc74c",
+      "width": 64,
+      "height": 64
+    },
+    "drop_summon_ticket": {
+      "url": "drops/drop_summon_ticket.webp?v=2aa14d2a",
       "width": 64,
       "height": 64
     }
