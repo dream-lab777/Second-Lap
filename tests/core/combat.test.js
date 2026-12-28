@@ -4,7 +4,7 @@ import { generateStage } from '../../src/core/stageGenerator.js';
 import { createRng } from '../../src/core/rng.js';
 import { summon, rallyAt, chooseRelic } from '../../src/core/commands.js';
 import { WEAPONS } from '../../src/data/weapons.js';
-import { MONSTERS } from '../../src/data/monsters.js';
+import { MONSTERS, NEST_POOLS } from '../../src/data/monsters.js';
 import { MASTERY } from '../../src/data/mastery.js';
 import { RELICS } from '../../src/data/relics.js';
 import { BLOCK_TYPES, SUMMON } from '../../src/data/balance.js';
@@ -68,11 +68,16 @@ describe('매장물 배치', () => {
 });
 
 describe('둥지와 몬스터', () => {
-  it('일반 둥지에서 진드기 3마리, 정예 둥지에서 딱정벌레 1마리가 나온다', () => {
-    for (const [ch, id, count] of [['n', 'mite', 3], ['N', 'beetle', 1]]) {
+  it('일반 둥지는 테마 풀에서 3마리, 정예 둥지는 정예 풀에서 1~2마리가 나온다 (6I)', () => {
+    for (const [ch, type, [min, max]] of [['n', 'nest', [3, 3]], ['N', 'eliteNest', [1, 2]]]) {
       const state = make(withBlock(ch));
       openNest(state);
-      expect(state.monsters.map((m) => m.def.id)).toEqual(Array(count).fill(id));
+      expect(state.monsters.length).toBeGreaterThanOrEqual(min);
+      expect(state.monsters.length).toBeLessThanOrEqual(max);
+      for (const m of state.monsters) {
+        expect(Object.keys(NEST_POOLS[type].rock)).toContain(m.def.id);
+        expect(!!m.elite).toBe(type === 'eliteNest');
+      }
     }
   });
 
@@ -89,7 +94,7 @@ describe('둥지와 몬스터', () => {
     const before = state.shards;
     tickUntil(state, () => state.monsters.length === 0);
     expect(state.monstersKilled).toBe(3);
-    expect(state.shards).toBeGreaterThanOrEqual(before + MONSTERS.mite.shards * 3);
+    expect(state.shards).toBeGreaterThanOrEqual(before + Math.min(...Object.keys(NEST_POOLS.nest.rock).map((id) => MONSTERS[id].shards)) * 3);
   });
 });
 
@@ -114,6 +119,7 @@ describe('마법사', () => {
     openNest(state);
     state.grid.setBlock(0, 0, 'shell');
     state.grid.refreshOpen();
+    state.monsters.splice(1);
     const [unit] = state.units;
     const [beetle] = state.monsters;
     beetle.def = { ...beetle.def, speed: 0 };

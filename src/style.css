@@ -864,6 +864,7 @@ span.pet-icon.unknown { display: grid; place-items: center; border: 2px dashed #
 .sprite-icon { display: inline-block; flex: none; width: 36px; height: 36px; background-size: 200% 100%; background-position: 0 100%; background-repeat: no-repeat; vertical-align: middle; }
 .sprite-icon.big { width: 56px; height: 56px; }
 .gear-sum li { display: flex; align-items: center; gap: 6px; }
+#lobby .mob-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
 #lobby .boss-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .raid.locked .sprite-icon { filter: brightness(0.15); }
 #lobby .stage-grid button.on { box-shadow: inset 0 0 0 2px var(--accent); }

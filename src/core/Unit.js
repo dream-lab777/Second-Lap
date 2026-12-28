@@ -17,7 +17,17 @@ export class Unit extends Mover {
     this.shield = 0; // [회전 베기] 보호막. 체력보다 먼저 깎인다
     this.stunLeft = 0; // 6G 골렘 지진에 맞아 굳은 남은 시간
     this.evading = null; // 6G 집결 핑으로 대피 중인 보스 예고
+    // 6I 몬스터 특성에 당한 상태 (core/monsterTraits.js): 독 { left, dps, tickSec, tickLeft }, 서리 둔화
+    this.poison = null;
+    this.chillLeft = 0;
+    this.chillMove = 1;
+    this.chillAtk = 1;
     this.counterLeft = 0; // [지휘관 오라] 검기 반격 재사용 대기
+  }
+
+  /** 지금 이동 속도 (6I 서리 둔화 반영) */
+  get moveSpeed() {
+    return this.stats.speed * (this.chillLeft > 0 ? this.chillMove : 1);
   }
 
   /** 스탯 갱신. 최대 체력이 늘면 늘어난 만큼 회복한다 */

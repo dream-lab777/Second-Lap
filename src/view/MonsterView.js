@@ -1,4 +1,4 @@
-import { toWorld, MONSTER_VIEW, MOTION, SPRITE_VIEW } from './theme.js';
+import { toWorld, MOB_FX, MONSTER_VIEW, MOTION, SPRITE_VIEW } from './theme.js';
 import { sheetPose } from './assetLoader.js';
 
 const STRIKE_MS = 220;
@@ -23,10 +23,12 @@ export class MonsterView {
     const image = this.scene.add.image(0, 0, pose ? pose.sheet.key : id).setDepth(3.5).setScale(0.1);
     const grow = { k: 0.1 }; // 등장할 때 커지는 정도
     this.scene.tweens.add({ targets: grow, k: 1, duration: monster.isBoss ? 600 : 260, ease: 'Back.Out' });
-    // 보스는 발밑에 맥동하는 오라
-    const aura = look.aura ? this.scene.add.image(0, 0, 'aura').setTint(look.aura).setDepth(3.4).setScale(look.scale * 1.8) : null;
+    // 보스는 발밑에 맥동하는 오라. 6I 준보스는 작게, 붉은 오라로 구분한다
+    const size = monster.def.sizeMul ?? 1;
+    const auraColor = monster.def.sizeMul ? MOB_FX.subAura : look.aura;
+    const aura = look.aura ? this.scene.add.image(0, 0, 'aura').setTint(auraColor).setDepth(3.4).setScale(look.scale * 1.8 * size) : null;
     this.items.set(monster.id, {
-      image, pose, grow, aura, look, baseScale: look.scale, actLeft: 0, motion: monster.isBoss ? MOTION.boss : MOTION.monster,
+      image, pose, grow, aura, look, size, baseScale: look.scale, actLeft: 0, motion: monster.isBoss ? MOTION.boss : MOTION.monster,
       facing: 1, lx: 1, ly: 0, strikeLeft: 0, flashLeft: 0,
     });
   }
@@ -74,7 +76,7 @@ export class MonsterView {
       const groundY = toWorld(m.prevY + (m.y - m.prevY) * alpha) + item.ly * lunge;
       const y = groundY - (moving ? step * bouncePx : 0);
       const land = moving ? (1 - step) * squash : 0;
-      const { k } = item.grow;
+      const k = item.grow.k * item.size;
       if (item.pose) {
         const breath = moving ? 0 : Math.sin(time / SPRITE_VIEW.breatheMs + m.id) * SPRITE_VIEW.breathe;
         item.pose.apply(item.image, groundX, y, item.facing, item.actLeft > 0, k * (1 + land), k * (1 - land + breath));

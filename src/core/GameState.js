@@ -11,13 +11,17 @@ import { calcUnitStats, calcGlobalStats, relicStarChances, EMPTY_EQUIPMENT } fro
 import { stageInfo, raidInfo } from './stageProgress.js';
 import { createRng, pickWeighted } from './rng.js';
 import { stageBand, clampBand, rollGearDrops, rollRuneTier } from './gearDrops.js';
+import { rollExpeditionGem } from './crossDrops.js';
+import {
+  subBossIds, subBossDef, stepTraits, canShoot, shoot, stepEnemyShot, stepUnitAilments, chillUnit, absorbBarrier, deathBurst,
+} from './monsterTraits.js';
 import { stepBossSkill, cancelCast, absorbShell, evadeCast } from './bossSkills.js';
 import {
   strongTargetMul, rockMineMul, pierceShield, countHit, burnOf, chillOf, iceShieldOf, FIRE_BURST, ICE_SHIELD, LIGHTNING_ARC,
 } from './elementEffects.js';
 import { DEFAULT_ELEMENT } from '../data/elements.js';
 import { WEAPONS } from '../data/weapons.js';
-import { MONSTERS, NESTS } from '../data/monsters.js';
+import { MONSTERS, NEST_POOLS } from '../data/monsters.js';
 import { MASTERY } from '../data/mastery.js';
 import { RELICS, RELIC_CHOICES, RELIC_SHOP } from '../data/relics.js';
 import { DROPS } from '../data/materials.js';
@@ -25,7 +29,7 @@ import { TURRETS } from '../data/turrets.js';
 import { RUNES } from '../data/runes.js';
 import { RUNE_GROWTH } from '../data/growth.js';
 import { BOSS_BAND_BONUS, RAID_BANDS, BOSS_BYPRODUCTS } from '../data/gearDrops.js';
-import { CORE_HINT, RAID_PHASES } from '../data/stages.js';
+import { CORE_HINT, RAID_PHASES, STAGES, DEFAULT_STAGE } from '../data/stages.js';
 import {
   TICK_MS, START_SHARDS, START_UNITS, UNIT_CAP, BLOCK_TYPES, RALLY_CLEAR_RADIUS, COMBAT, RARITIES, MERGE,
 } from '../data/balance.js';
@@ -41,7 +45,7 @@ const vfxOf = ({ weapon, stats }) => ({ weaponId: weapon.id, vfxTier: stats.vfxT
 
 /** 심연 아티팩트 판 규칙 보정의 기본값 (아티팩트가 없을 때) */
 const NO_ARTIFACT_FIELD = Object.freeze({
-  coreHintRadiusAdd: 0, buriedHintRadius: 0, monsterSpeedMul: 1, runeChanceAdd: 0, chillRelief: 0, ventDamageMul: 1,
+  coreHintRadiusAdd: 0, buriedHintRadius: 0, monsterSpeedMul: 1, runeChanceMul: 1, chillRelief: 0, ventDamageMul: 1,
 });
 
 /** 룬 드롭인지 (data/runes.js의 룬, 테마 룬) */
@@ -65,10 +69,11 @@ export class GameState {
    * raid: 보스 토벌전 id (data/stages.js의 RAIDS). 주면 스테이지 대신 토벌전 경기장으로 시작한다
    * artifacts: 5C 심연 아티팩트 (core/abyss/abyssPets.js artifactBonus(captured)의 결과). 없으면 없음
    * abyssHero: 5C 원정에 부를 심연 영웅 요약 (core/abyssHero.js buildAbyssHero). summonCharges: 보유 소환권 수
+   * raids: 6I 토벌전 클리어 기록 (세이브 'raids'). 깬 보스가 준보스로 일반 스테이지에 숨는다
    */
   constructor({
     stage, stageNumber = 1, grid, seed = 1, startUnits = START_UNITS, startShards,
-    equipment = EMPTY_EQUIPMENT, mastery = {}, raid = null, artifacts = null, abyssHero = null, summonCharges = 0,
+    equipment = EMPTY_EQUIPMENT, mastery = {}, raid = null, artifacts = null, abyssHero = null, summonCharges = 0, raids = null,
   }) {
     this.rng = createRng(seed);
     this.stage = (raid && raidInfo(raid)) || stageInfo(stageNumber);
@@ -80,6 +85,7 @@ export class GameState {
     this.units = [];
     this.monsters = [];
     this.projectiles = [];
+    this.enemyShots = []; // 6I 몬스터가 쏜 탄 (core/monsterTraits.js)
     this.mastery = new MasteryTracker(mastery);
     this.relics = []; // 얻은 유물 { id, star }. 같은 유물을 여러 번 얻으면 그만큼 들어 있다
     this.relicsBought = 0;
@@ -110,6 +116,7 @@ export class GameState {
     // 6H 드롭 전용 장비·룬: 판이 끝나면 forgeLogic.addForgeLoot로 가방에 들어간다
     this.gearLoot = []; // [{ recipe, rarity, sockets }]
     this.runeLoot = []; // [{ id, tier }]
+    this.gemLoot = []; // 6I 원정에서 나온 심연 젬 [{ id, tier }]. 판이 끝나면 심연 젬 가방에 들어간다
     this.dropBand = raidDef ? RAID_BANDS[this.stage.raid.id] ?? 0 : stageBand(this.stage.number); // 희귀도·룬 등급 구간
     // 6H 룬 사용 경험치: 병종마다 쌓아 두고 판이 끝나면 그 병종 무기의 룬에 준다 (forgeLogic.applyRuneUse)
     this.runeUse = {};
@@ -157,6 +164,7 @@ export class GameState {
       const { x, y } = this.grid.arenaCenter;
       this._events.push({ type: 'bossSpawned', monsters: this._spawnMonsters(this.stage.bosses, x, y) });
     }
+    this._hideSubBosses(raids);
     this._refreshTurrets();
     this._checkCoreRevealed();
   }
@@ -239,7 +247,7 @@ export class GameState {
     if (this.isOver || this.isPaused) return;
     const dtSec = TICK_MS / 1000;
     this.elapsedMs += TICK_MS;
-    for (const m of [...this.units, ...this.monsters, ...this.projectiles]) {
+    for (const m of [...this.units, ...this.monsters, ...this.projectiles, ...this.enemyShots]) {
       m.prevX = m.x;
       m.prevY = m.y;
     }
@@ -247,12 +255,14 @@ export class GameState {
     this.units.forEach((u) => this._stepUnit(u, dtSec));
     this.projectiles.forEach((p) => this._stepProjectile(p, dtSec));
     this.monsters.forEach((m) => this._stepMonster(m, dtSec));
+    this.enemyShots.forEach((s) => stepEnemyShot(this, s, dtSec));
     this.turrets.forEach((t) => this._stepTurret(t, dtSec));
     this._stepGimmick(dtSec);
     this._stepCoreHint(dtSec);
     this.units = this.units.filter((u) => u.alive);
     this.monsters = this.monsters.filter((m) => m.alive);
     this.projectiles = this.projectiles.filter((p) => !p.landed);
+    this.enemyShots = this.enemyShots.filter((s) => !s.landed);
     this.turrets = this.turrets.filter((t) => t.alive);
     if (this.isOver) return;
 
@@ -275,6 +285,8 @@ export class GameState {
 
   _stepUnit(unit, dtSec) {
     if (!unit.alive || this.isOver) return;
+    stepUnitAilments(this, unit, dtSec);
+    if (!unit.alive) return;
     if (unit.stunLeft > 0) {
       unit.stunLeft = Math.max(0, unit.stunLeft - dtSec);
       unit.attacking = false;
@@ -379,7 +391,7 @@ export class GameState {
       const path = tracePathToStart(this.grid, prev, this.grid.index(unit.cell.x, unit.cell.y));
       unit.path = [...path.slice(0, -1), { x: foe.x, y: foe.y }];
     }
-    unit.walk(unit.stats.speed * dtSec, this.grid);
+    unit.walk(unit.moveSpeed * dtSec, this.grid);
   }
 
   _dig(unit, dtSec) {
@@ -393,7 +405,7 @@ export class GameState {
 
     // 원거리 무기는 사거리 안에 들어오면 멈춰 서서 쏜다
     if (unit.stats.range && unit.distanceTo(unit.target) <= unit.stats.range) unit.path = [];
-    unit.attacking = unit.walk(unit.stats.speed * dtSec, this.grid);
+    unit.attacking = unit.walk(unit.moveSpeed * dtSec, this.grid);
     if (unit.attacking && unit.cooldown <= READY) this._attack(unit, unit.target);
   }
 
@@ -420,7 +432,7 @@ export class GameState {
   /** @param aim 블록 또는 몬스터 */
   _attack(unit, aim) {
     const { stats } = unit;
-    unit.cooldown += stats.attackIntervalSec;
+    unit.cooldown += stats.attackIntervalSec / (unit.chillLeft > 0 ? unit.chillAtk : 1);
     unit.hits++;
     // [고속 연타]·[대지 강타] every번째 공격은 강한 한 방
     const combo = stats.combo && unit.hits % stats.combo.every === 0 ? stats.combo : null;
@@ -651,6 +663,7 @@ export class GameState {
     if (block.type === 'relic') {
       this._rollDrops(DROPS.relicBlock, block, { bonus });
       this._rollGear('relicBlock', block, { bonus });
+      this._rollGem('relicBlock', block, bonus);
     }
     this._noteCoreDig(block);
     if (this._buried.length) this._buriedHint(block);
@@ -659,7 +672,7 @@ export class GameState {
     if (shatter && !this._shattering) this._shatter(attacker, block, shatter);
 
     if (block.type === 'relic') this._offersWaiting++;
-    if (NESTS[block.type]) this._hatch(block);
+    if (NEST_POOLS[block.type]) this._hatch(block);
     if (type.turret) this._turretDestroyed(block, attacker);
     if (block.type === 'powerCrystal') this._crystalDestroyed(block);
     this._refreshTurrets();
@@ -700,12 +713,15 @@ export class GameState {
     // 6B 심연: 보스·정예에게 +12% (상성 배율이 아니라 공격 속성의 특징. 몬스터 종류·테마와 무관)
     const strongMul = strongTargetMul(element, monster.isBoss || monster.elite);
     // 6G 암석 껍질: 껍질이 먼저 닳고, 깨고 남은 피해만 체력으로 간다
-    const { through, absorbed } = absorbShell(this, monster, amount * bossMul * strongMul, attacker);
+    const { through: raw, absorbed } = absorbShell(this, monster, amount * bossMul * strongMul * (monster.def.damageTakenMul ?? 1), attacker);
+    const through = absorbBarrier(monster, raw); // 6I 드론 보호막
     const dealt = Math.min(monster.hp, through);
     monster.hp = Math.max(0, monster.hp - dealt);
     if (this.isRaid && monster.isBoss && monster.alive) this._checkRaidPhase(monster);
     this._events.push({ type: 'monsterHit', monster });
-    this._damageNumber(monster, dealt + absorbed, attacker, monster.isBoss, `m${monster.id}`);
+    this._damageNumber(monster, dealt + absorbed + raw - through, attacker, monster.isBoss, `m${monster.id}`);
+    const { chillTouch } = monster.def; // 6I 서리 껍질: 가까이서 때린 소인이 느려진다
+    if (chillTouch && attacker instanceof Unit && attacker.distanceTo(monster) <= chillTouch.reach) chillUnit(attacker, chillTouch);
     if (attacker.stats.slow) monster.slow(attacker.stats.slow);
     if (attacker.stats.stun) this._stun(monster, attacker);
     this._elementStatus(monster, element, amount, attacker);
@@ -714,7 +730,7 @@ export class GameState {
     if (monster.alive) return;
 
     this.monstersKilled++;
-    if (monster.isBoss) this.bossesKilled++;
+    if (monster.isBoss && !monster.sub) this.bossesKilled++;
     this._events.push({ type: 'monsterDied', monster });
     this._gainShards(monster.def.shards);
     this._trainBy(attacker, 'kills');
@@ -722,7 +738,8 @@ export class GameState {
     // 토벌전 보스는 처치 드롭 대신 클리어 보상(RAIDS.drops)을 준다
     // 6G 수호자가 부른 증원은 재료를 떨어뜨리지 않는다 (보스를 살려 두고 모으는 것 방지)
     if (!(this.isRaid && monster.isBoss) && !monster.reinforcement) this._monsterDrops(monster, attacker);
-    if (attacker instanceof Unit) attacker.heal(attacker.stats.healOnKill);
+    deathBurst(this, monster);
+    if (attacker instanceof Unit && attacker.alive) attacker.heal(attacker.stats.healOnKill);
     const chance = this.globals.spawnOnKillChance;
     const free = Math.floor(chance) + (this.rng() < chance % 1 ? 1 : 0);
     for (let i = 0; i < free; i++) this._spawn(this._rollWeapon(), this._rollRarity(), monster.cell.x, monster.cell.y);
@@ -891,10 +908,12 @@ export class GameState {
     if (this.isRaid) {
       this._rollDrops(this.stage.raid.drops, null);
       this._rollGear('raid', null, { bossByproduct: BOSS_BYPRODUCTS[this.stage.raid.id] ?? null });
+      this._rollGem('raid', null);
     } else {
       const bonus = 1 + Math.max(0, ...this.units.filter((u) => u.alive).map((u) => u.stats.dropBonus ?? 0));
       this._rollDrops(DROPS.clear, null, { bonus });
       this._rollGear('clear', null, { bonus });
+      this._rollGem('clear', null, bonus);
       if (this.stage.bosses.length === 0) this._rollDrops(DROPS.clearNoBoss, null);
     }
     this._events.push({ type: 'cleared' });
@@ -905,8 +924,8 @@ export class GameState {
   /** 드롭 목록을 굴려 이번 판 전리품에 더한다. at은 떨어진 위치(블록·몬스터) 또는 null */
   _rollDrops(table, at, { bonus = 1, band = this.dropBand } = {}) {
     for (const { id, chance: base, count = 1 } of table) {
-      // 5C [수정 그물] 룬 드롭 확률 +%p
-      const chance = isRuneDrop(id) && base < 1 ? Math.min(1, (base + this.artifactField.runeChanceAdd) * bonus) : base * bonus;
+      // 5C [수정 그물] 룬 드롭 확률 배율
+      const chance = base * bonus * (isRuneDrop(id) && base < 1 ? this.artifactField.runeChanceMul : 1);
       if (chance < 1 && this.rng() >= chance) continue;
       const { theme } = this.stage;
       const realId = id === 'theme.material' ? theme.material : id === 'theme.rune' ? theme.runes[Math.floor(this.rng() * theme.runes.length)] : id;
@@ -923,9 +942,19 @@ export class GameState {
   _monsterDrops(monster, attacker) {
     const band = clampBand(this.dropBand + (monster.isBoss ? BOSS_BAND_BONUS : 0));
     const bonus = 1 + (attacker.stats.dropBonus ?? 0);
-    this._rollDrops(DROPS.monsters[monster.def.id] ?? [], monster, { bonus, band });
-    if (monster.isBoss) this._rollGear('boss', monster, { bonus, band, bossByproduct: BOSS_BYPRODUCTS[monster.def.id] ?? null });
+    this._rollDrops(monster.sub ? DROPS.subBoss : DROPS.monsters[monster.def.id] ?? [], monster, { bonus, band });
+    if (monster.isBoss || monster.elite) this._rollGem(monster.sub ? 'subBoss' : monster.isBoss ? 'boss' : 'elite', monster, bonus);
+    if (monster.sub) this._rollGear('subBoss', monster, { bonus, band, bossByproduct: BOSS_BYPRODUCTS[monster.def.id] ?? null });
+    else if (monster.isBoss) this._rollGear('boss', monster, { bonus, band, bossByproduct: BOSS_BYPRODUCTS[monster.def.id] ?? null });
     else if (monster.elite) this._rollGear('elite', monster, { bonus, band });
+  }
+
+  /** 6I 원정에서 나오는 심연 젬 (data/crossDrops.js의 자리 하나) */
+  _rollGem(place, at, bonus = 1) {
+    const gem = rollExpeditionGem(this.rng, place, { stageNumber: this.stage.number, raidId: this.stage.raid?.id ?? null, bonus });
+    if (!gem) return;
+    this.gemLoot.push(gem);
+    this._events.push({ type: 'lootGained', kind: 'gem', ...gem, count: 1, x: at?.x ?? null, y: at?.y ?? null });
   }
 
   _gainRune(id, tier, at) {
@@ -944,21 +973,43 @@ export class GameState {
   // ── 몬스터와 보스 ─────────────────────────────────────
 
   _hatch(block) {
-    const { monster, count } = NESTS[block.type];
     this._events.push({ type: 'nestOpened', block });
-    const spawned = this._spawnMonsters(Array(count).fill(monster), block.x, block.y);
+    const sub = this.subBossNests.get(block.index);
+    if (sub) {
+      this.subBossNests.delete(block.index);
+      const [boss] = this._spawnMonsters([subBossDef(sub)], block.x, block.y);
+      boss.sub = true;
+      this._events.push({ type: 'subBossSpawned', monster: boss });
+      return;
+    }
+    // 6I: 테마별 둥지 풀에서 한 마리씩 굴리고, 마릿수는 맵 크기를 따른다
+    const pool = NEST_POOLS[block.type][this.stage.theme.id];
+    const ids = Object.keys(pool);
+    const weights = Object.values(pool);
+    const [min, max] = (this.stage.map?.pack ?? STAGES[DEFAULT_STAGE].pack)[block.type];
+    const count = min + Math.floor(this.rng() * (max - min + 1));
+    const spawned = this._spawnMonsters(Array.from({ length: count }, () => ids[pickWeighted(weights, this.rng)]), block.x, block.y);
     if (block.type === 'eliteNest') for (const m of spawned) m.elite = true; // 6B: 심연 속성의 '강적'
   }
 
-  /** 같은 자리에서 여러 마리가 나오면 조금씩 벌려 놓는다 */
-  _spawnMonsters(ids, x, y) {
+  /** 6I 준보스: 정예 둥지 하나에 하나씩 숨긴다 (정예 대신 나온다). 정예 둥지가 모자라면 남은 준보스는 나오지 않는다 */
+  _hideSubBosses(raids) {
+    this.subBossNests = new Map(); // 정예 둥지 블록 index → 보스 id
+    const ids = subBossIds(raids, this.stage);
+    if (!ids.length) return;
+    const nests = shuffle(this.grid.blocks.filter((b) => b?.type === 'eliteNest'), this.rng);
+    ids.slice(0, nests.length).forEach((id, i) => this.subBossNests.set(nests[i].index, id));
+  }
+
+  /** 같은 자리에서 여러 마리가 나오면 조금씩 벌려 놓는다. kinds는 몬스터 id 또는 정의 객체(준보스) */
+  _spawnMonsters(kinds, x, y) {
     const spawned = [];
-    ids.forEach((monsterId, i) => {
-      const angle = (i / ids.length) * Math.PI * 2;
-      const offset = ids.length > 1 ? 0.3 : 0;
+    kinds.forEach((kind, i) => {
+      const angle = (i / kinds.length) * Math.PI * 2;
+      const offset = kinds.length > 1 ? 0.3 : 0;
       const m = new Monster({
         id: this._nextId++,
-        def: MONSTERS[monsterId],
+        def: typeof kind === 'string' ? MONSTERS[kind] : kind,
         x: x + Math.cos(angle) * offset,
         y: y + Math.sin(angle) * offset,
         rng: this.rng,
@@ -1003,6 +1054,7 @@ export class GameState {
       return;
     }
     if (monster.def.skills && stepBossSkill(this, monster, dtSec)) return; // 6G 예고 중에는 멈춰 선다
+    stepTraits(this, monster, dtSec);
     monster.cooldown = Math.max(0, monster.cooldown - dtSec);
     monster.repathLeft -= dtSec;
     if (monster.repathLeft <= 0 || !monster.prey?.alive) {
@@ -1011,15 +1063,25 @@ export class GameState {
     }
 
     const { prey, def } = monster;
-    monster.attacking = !!prey && monster.distanceTo(prey) <= reachTo(COMBAT.meleeReach, monster);
+    const ranged = canShoot(this, monster); // 6I 원거리 몬스터는 사거리 안에서 멈춰 쏜다
+    monster.attacking = ranged || (!!prey && !def.shot && monster.distanceTo(prey) <= reachTo(COMBAT.meleeReach, monster));
     if (monster.attacking) {
       if (monster.cooldown === 0) {
         monster.cooldown = def.attackIntervalSec / (monster.chillLeft > 0 ? monster.chillAtk : 1); // 6B 빙결: 공격 간격 ÷0.85
+        if (ranged) {
+          shoot(this, monster);
+          monster.slowLeft = Math.max(0, monster.slowLeft - dtSec);
+          return;
+        }
         this._events.push({ type: 'monsterStrike', monsterId: monster.id, x: prey.x, y: prey.y, splash: def.splash ?? 0 });
+        const hit = monster.damage * (monster.dashHit ? def.dash.damageMul : 1);
+        monster.dashHit = false;
+        monster.dashLeft = 0;
         if (def.splash) {
           for (const u of this.units) if (u.alive && u.distanceTo(prey) <= def.splash) this._damageUnit(u, monster.damage, monster);
         } else {
-          this._damageUnit(prey, monster.damage, monster);
+          this._damageUnit(prey, hit, monster);
+          if (def.chillTouch && prey.alive) chillUnit(prey, def.chillTouch);
         }
       }
     } else if (prey) {

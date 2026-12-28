@@ -60,6 +60,15 @@ const SHEETS = [
       ['obj_power_crystal', 'powerCrystal', [], 'expObject'], ['obj_mirror_crystal', 'mirrorCrystal', [], 'abyssMonster', true], ['obj_rally_flag', 'rallyFlag', [], 'expObject'],
     ],
   },
+  // 6I 원정 전용 몬스터 8종. 새 몬스터는 시트 한 줄과 data/monsters.js·theme.js 한 줄씩만 더하면 된다
+  {
+    file: 'sheet_monsters_expedition_1', role: 'mob', size: 64, dot: 5.76,
+    rows: [['mob_gravel_crab', 'gravelCrab'], ['mob_cave_shroom', 'caveShroom'], ['mob_icicle_hare', 'icicleHare'], ['mob_frost_crab', 'frostCrab']],
+  },
+  {
+    file: 'sheet_monsters_expedition_2', role: 'mob', size: 64, dot: 5.76,
+    rows: [['mob_gear_bug', 'gearBug'], ['mob_shield_drone', 'shieldDrone'], ['mob_ember_lizard', 'emberLizard'], ['mob_magma_snail', 'magmaSnail']],
+  },
 ];
 
 const EXP_KINDS = ['outer', 'inner', 'relic', 'nest', 'core', 'floor'];

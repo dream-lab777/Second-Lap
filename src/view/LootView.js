@@ -1,18 +1,19 @@
 import { MATERIALS } from '../data/materials.js';
 import { RUNES } from '../data/runes.js';
 import { RECIPES } from '../data/forge.js';
+import { ABYSS_GEMS } from '../data/abyssSkills.js';
 import { GEAR_RARITIES } from '../data/gearDrops.js';
 import { MATERIAL_VIEW, RAID_VIEW, RARITY_VIEW, toWorld, cssColor } from './theme.js';
 
 const $ = (id) => document.getElementById(id);
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** 재료·룬 이름 */
-export const lootName = (id) => (MATERIALS[id] ?? RUNES[id] ?? RECIPES[id])?.name ?? id;
+/** 재료·룬·장비·심연 젬 이름 */
+export const lootName = (id) => (MATERIALS[id] ?? RUNES[id] ?? RECIPES[id] ?? ABYSS_GEMS[id])?.name ?? id;
 
 /** 재료·룬 아이콘 색과 글자 (이름 첫 글자) */
 export function materialIcon(id) {
-  const m = MATERIALS[id] ?? { ...RUNES[id], kind: 'rune' };
+  const m = MATERIALS[id] ?? (ABYSS_GEMS[id] ? { name: ABYSS_GEMS[id].name, kind: 'gem' } : { ...RUNES[id], kind: 'rune' });
   const color = MATERIAL_VIEW.ids[id] ?? MATERIAL_VIEW.kinds[m.kind];
   return `<i class="mat-icon ${m.kind}" style="--mat:${cssColor(color)}">${m.name[0]}</i>`;
 }

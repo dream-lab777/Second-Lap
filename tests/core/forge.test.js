@@ -95,9 +95,9 @@ describe('재료 드롭 보정 (4단계)', () => {
     expect(DROPS.clearNoBoss).toEqual([{ id: 'runeExtractor', chance: 0.15 }]);
   });
 
-  it('테마 룬: 클리어 60%, 유물 블록 15%', () => {
-    expect(DROPS.clear).toContainEqual({ id: 'theme.rune', chance: 0.6 });
-    expect(DROPS.relicBlock).toContainEqual({ id: 'theme.rune', chance: 0.15 });
+  it('테마 룬: 클리어 25%, 유물 블록 6% (6I 하향)', () => {
+    expect(DROPS.clear).toContainEqual({ id: 'theme.rune', chance: 0.25 });
+    expect(DROPS.relicBlock).toContainEqual({ id: 'theme.rune', chance: 0.06 });
   });
 });
 

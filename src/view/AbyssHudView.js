@@ -422,6 +422,7 @@ export class AbyssHudView {
       kept.essence ? `심연의 정수 ${kept.essence}` : null,
       ...Object.entries(kept.materials).map(([id, n]) => `${lootName(id)} ×${n}`),
       ...kept.gems.map((g) => `${ABYSS_GEMS[g.id].name}${g.tier > 1 ? ` T${g.tier}` : ''} 젬`),
+      ...Object.entries(kept.banked ?? {}).map(([id, n]) => `${lootName(id)} +${n}`),
       ...(kept.runes ?? []).map((r) => `${lootName(r.id)} T${r.tier}`),
       ...(kept.gear ?? []).map((g) => `[${GEAR_RARITIES[g.rarity].name}] ${lootName(g.recipe)}`),
       ...(kept.equipment ?? []).map((uid) => {
@@ -483,6 +484,7 @@ export class AbyssHudView {
     const chips = [
       loot.essence ? `<li class="essence">◆ 정수 <b>×${loot.essence}</b></li>` : '',
       ...Object.entries(loot.materials).map(([id, n]) => `<li>${lootName(id)} <b>×${n}</b></li>`),
+      ...Object.entries(loot.banked).map(([id, n]) => `<li class="rune">${lootName(id)} <b>×${n}</b></li>`),
       ...Object.entries(countBy(loot.gems.map((g) => g.id))).map(([id, n]) => `<li class="gem ${gemKindClass(id)}">${ABYSS_GEMS[id].name} <b>×${n}</b></li>`),
       loot.equipment.length ? `<li class="equip">장비 <b>×${loot.equipment.length}</b></li>` : '',
       loot.runes.length + loot.gear.length ? `<li class="rune">원정 룬·장비 <b>×${loot.runes.length + loot.gear.length}</b></li>` : '',

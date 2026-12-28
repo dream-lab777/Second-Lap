@@ -319,6 +319,7 @@ export class AbyssScene extends Phaser.Scene {
   // ── core 이벤트 → 연출 ───────────────────────────────
 
   _playEvents(events) {
+    let bank = false; // 6I 원정으로 보낼 것을 얻었으면 끝에서 한 번 저장
     const hero = this.state.hero;
     const body = this.state.classDef.body;
     for (const e of events) {
@@ -479,6 +480,8 @@ export class AbyssScene extends Phaser.Scene {
           break;
         case 'loot':
           this._lootToast(e);
+          // 6I: 원정 룬·장비·강화 재료는 얻는 즉시 저장한다 (판 시작 기록에 더하므로 두 번 쌓이지 않는다)
+          if (e.kind === 'rune' || e.kind === 'gear' || e.banked) bank = true;
           break;
         case 'classUnlocked':
           this.hud.toast(`전직 조건 달성: ${e.name} (거점 전직소)`, 'gold');
@@ -677,6 +680,7 @@ export class AbyssScene extends Phaser.Scene {
           break;
       }
     }
+    if (bank) this._provisionalSave();
   }
 
   _skillVfx(e) {
@@ -729,6 +733,8 @@ export class AbyssScene extends Phaser.Scene {
       this.hud.toast(e.kind === 'rune' ? `원정 룬 획득: ${lootName(e.id)} T${e.tier}` : `원정 장비 획득: [${GEAR_RARITIES[e.rarity].name}] ${lootName(e.id)}`, (e.tier ?? e.rarity) >= 3 ? 'gold' : '');
       this.sfx.play((e.tier ?? e.rarity) >= 3 ? 'rareSummon' : 'feed');
       this.effects.shockwave(e.x, e.y, TILE * 2, 300, 0xb57bff);
+    } else if (e.banked) {
+      this.hud.toast(`원정 강화 재료: ${lootName(e.id)} ×${e.count}`);
     } else if (e.kind === 'material' && e.count > 1) {
       this.hud.toast(`${lootName(e.id)} ×${e.count}`);
     }

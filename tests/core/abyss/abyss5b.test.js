@@ -485,7 +485,7 @@ describe('차원 포탈', () => {
     const mats = s.loot.materials;
     expect((mats.golemCore ?? 0) + (mats.guardianHeart ?? 0)).toBe(1);
     expect(mats.runeExtractor).toBeGreaterThanOrEqual(1);
-    expect(s.loot.runes.some((r) => r.id === 'runeAbyss')).toBe(true); // 6H: 룬은 따로 쌓인다
+    expect(mats.runeAbyss).toBeUndefined(); // 6H: 룬은 재료에 섞이지 않는다 (6I: 확률 드롭)
     const chest = s.dimension.objects.find((o) => o.kind === 'chest');
     expect(chest).toMatchObject({ tier: 'abyss', x: s.map.cx, y: s.map.cy });
     expect(s.dimension.objects.find((o) => o.kind === 'exit').active).toBe(true);
@@ -502,7 +502,7 @@ describe('차원 포탈', () => {
     expect(s.dimension).toBe(null);
     expect(s.summary().hiddenBossKills).toBe(1);
     const settled = settleRun(s.profile, { runeExtractor: 2 }, { ...s.summary(), outcome: 'returned' });
-    expect(settled.materials.runeExtractor).toBe(2 + mats.runeExtractor);
+    expect(settled.materials.runeExtractor).toBe(2 + s.loot.materials.runeExtractor + (s.loot.banked.runeExtractor ?? 0));
     expect(settled.kept.runes).toEqual(s.loot.runes); // 대장간 가방에는 화면(AbyssScene)이 addForgeLoot로 넣는다
   });
 

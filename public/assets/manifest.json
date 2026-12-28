@@ -547,6 +547,110 @@
         0.9844
       ],
       "bodyHeight": 50
+    },
+    "mob_gravel_crab": {
+      "url": "sprites/mob_gravel_crab.webp?v=63a955ea",
+      "role": "mob",
+      "id": "gravelCrab",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4688,
+        0.9844
+      ],
+      "bodyHeight": 33
+    },
+    "mob_cave_shroom": {
+      "url": "sprites/mob_cave_shroom.webp?v=8436d607",
+      "role": "mob",
+      "id": "caveShroom",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4688,
+        0.9844
+      ],
+      "bodyHeight": 38
+    },
+    "mob_icicle_hare": {
+      "url": "sprites/mob_icicle_hare.webp?v=ff794402",
+      "role": "mob",
+      "id": "icicleHare",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.5625,
+        0.9844
+      ],
+      "bodyHeight": 40
+    },
+    "mob_frost_crab": {
+      "url": "sprites/mob_frost_crab.webp?v=70d93d24",
+      "role": "mob",
+      "id": "frostCrab",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4844,
+        0.9688
+      ],
+      "bodyHeight": 36
+    },
+    "mob_gear_bug": {
+      "url": "sprites/mob_gear_bug.webp?v=8801d188",
+      "role": "mob",
+      "id": "gearBug",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4375,
+        0.9844
+      ],
+      "bodyHeight": 38
+    },
+    "mob_shield_drone": {
+      "url": "sprites/mob_shield_drone.webp?v=d405fdc2",
+      "role": "mob",
+      "id": "shieldDrone",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.3906,
+        0.9063
+      ],
+      "bodyHeight": 30
+    },
+    "mob_ember_lizard": {
+      "url": "sprites/mob_ember_lizard.webp?v=bb90d0c4",
+      "role": "mob",
+      "id": "emberLizard",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4531,
+        0.9844
+      ],
+      "bodyHeight": 31
+    },
+    "mob_magma_snail": {
+      "url": "sprites/mob_magma_snail.webp?v=2ce240e9",
+      "role": "mob",
+      "id": "magmaSnail",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4688,
+        0.9844
+      ],
+      "bodyHeight": 34
     }
   },
   "tiles": {

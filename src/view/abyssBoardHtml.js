@@ -221,5 +221,5 @@ export function petsHtml(profile, { action = 'abyss', icons = {} } = {}) {
       <span class="muted small">· 동행 칸 ${open}/${R.maxSlots} · 도감 ${got}/${PET_IDS.length} · 포획한 펫의 원정 아티팩트는 장착하지 않아도 모두 적용</span></p>
     <ul class="pet-slots">${slots}</ul>
     <ul class="pet-codex">${cards}</ul>
-    <p class="muted small">포획 Lv: 누적 ${R.levels.join('/')}마리 · Lv마다 동행 공격·채굴 +${pct(R.powerPerLevel)}, 원정 아티팩트 +${pct(R.artifactPerLevel)} · 소환권: 광맥 ${pct(ABYSS_SUMMON_CHARGES.veinChance)} · 히든 보스 ${pct(ABYSS_SUMMON_CHARGES.hiddenBossChance)} (죽어도 잃지 않음, 최대 ${ABYSS_SUMMON_CHARGES.max})</p>`;
+    <p class="muted small">포획 Lv: 누적 ${R.levels.join('/')}마리 · Lv마다 동행 공격·채굴 +${pct(R.powerPerLevel)}, 원정 아티팩트 +${pct(R.artifactPerLevel)} · 소환권: ${ABYSS_SUMMON_CHARGES.crystalFromDepth}m 아래 수정 광맥 ${(ABYSS_SUMMON_CHARGES.crystalVeinChance * 100).toFixed(2)}% · Act ${ABYSS_SUMMON_CHARGES.bossFromAct}+ 보스 ${pct(ABYSS_SUMMON_CHARGES.actBossChance)} · 히든 보스 ${pct(ABYSS_SUMMON_CHARGES.hiddenBossChance)} (죽어도 잃지 않음, 최대 ${ABYSS_SUMMON_CHARGES.max})</p>`;
 }

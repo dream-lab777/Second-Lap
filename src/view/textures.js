@@ -128,6 +128,58 @@ export function createTextures(scene) {
     a.outline(O);
   });
 
+  // 6I 원정 전용 몬스터 (정식 그림이 없을 때): 오른쪽을 바라보는 모습
+  const crab = (id, spiky) => bake(id, 24, 20, (a) => {
+    const c = MONSTER_COLORS[id];
+    for (const x of [6, 10, 14]) a.line(x, 13, x - 2, 18, O);
+    a.ellipse(10, 10, 8, 6.5, c).shadeEdge(c, shade(c, 0.7));
+    if (spiky) for (const x of [5, 9, 13]) a.line(x, 5, x + 1, 1, shade(c, 1.4), 1, 2);
+    else a.rect(6, 6, 4, 3, shade(c, 1.2)).rect(11, 8, 4, 3, shade(c, 0.8));
+    a.disc(20, 13, 3, shade(c, 1.15)).set(15, 11, WHITE).set(17, 11, O);
+    a.outline(O);
+  });
+  crab('gravelCrab', false);
+  crab('frostCrab', true);
+  bake('caveShroom', 18, 20, (a) => {
+    const c = MONSTER_COLORS.caveShroom;
+    a.rect(5, 10, 8, 8, 0xe8d3b8).ellipse(9, 7, 8, 5.5, c).shadeEdge(c, shade(c, 0.7));
+    a.rect(4, 5, 2, 2, 0xc77bff).rect(10, 3, 2, 2, 0xc77bff).set(9, 13, O).set(12, 13, O);
+    a.outline(O);
+  });
+  bake('icicleHare', 18, 20, (a) => {
+    const c = MONSTER_COLORS.icicleHare;
+    a.line(10, 7, 8, 1, c, 1, 2).line(13, 7, 14, 1, c, 1, 2);
+    a.ellipse(7, 14, 6, 4.5, c).disc(12, 9, 3.6, c).shadeEdge(c, shade(c, 0.75));
+    a.set(14, 8, O);
+    a.outline(O);
+  });
+  bake('gearBug', 20, 16, (a) => {
+    const c = MONSTER_COLORS.gearBug;
+    for (const x of [6, 10, 14]) a.line(x, 10, x - 1, 14, O);
+    a.ellipse(9, 8, 7, 5, c).shadeEdge(c, shade(c, 0.7)).disc(8, 7, 2.6, shade(c, 1.4)).set(8, 7, O);
+    a.disc(16, 9, 2.6, shade(c, 0.85)).set(17, 8, WHITE);
+    a.outline(O);
+  });
+  bake('shieldDrone', 22, 20, (a) => {
+    const c = MONSTER_COLORS.shieldDrone;
+    a.disc(10, 10, 7, c).shadeEdge(c, shade(c, 0.7)).disc(13, 10, 3, 0x1f4a58).disc(13, 10, 1.6, 0x7fe8ff);
+    a.rect(18, 5, 2, 10, shade(c, 1.25));
+    a.outline(O);
+  });
+  bake('emberLizard', 24, 16, (a) => {
+    const c = MONSTER_COLORS.emberLizard;
+    a.line(7, 10, 2, 5, c, 1, 2).disc(2, 4, 2, 0xffc13d);
+    for (const x of [8, 14]) a.line(x, 11, x, 14, O, 1, 2);
+    a.ellipse(11, 9, 6, 3.4, c).disc(18, 7, 3.4, c).shadeEdge(c, shade(c, 0.7)).set(19, 6, O);
+    a.outline(O);
+  });
+  bake('magmaSnail', 26, 20, (a) => {
+    const c = MONSTER_COLORS.magmaSnail;
+    a.rect(3, 15, 19, 3, shade(c, 0.8)).line(20, 14, 23, 7, shade(c, 0.8), 1, 2);
+    a.disc(11, 9, 7, c).shadeEdge(c, shade(c, 0.7)).ring(11, 9, 5, 1.2, 0xff7a2d).disc(11, 9, 1.6, 0xffc13d);
+    a.outline(O);
+  });
+
   // 보스: 오른쪽을 바라보는 모습 (32×32 도트 이상)
   bake('golem', 32, 32, (a) => {
     const c = MONSTER_COLORS.golem;

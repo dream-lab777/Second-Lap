@@ -71,7 +71,7 @@ describe('포획 기록 · 펫 레벨 · 세이브', () => {
     const c = cleanAbyss(p);
     expect(c.pets.captured).toEqual({ oreSlime: { count: 7, level: 3 } });
     expect(c.pets.activeSlots).toEqual(['oreSlime', null, null]);
-    expect(c.expeditionSummonCharges).toBe(ABYSS_SUMMON_CHARGES.max);
+    expect(c.expeditionSummonCharges).toBe(ABYSS_SUMMON_CHARGES.legacyMax); // 6I: 전부터 가진 초과분은 지킨다
     expect(cleanPets(null)).toEqual({ captured: {}, activeSlots: [null, null, null] });
     expect(cleanAbyss({}).expeditionSummonCharges).toBe(0);
   });
@@ -207,11 +207,11 @@ describe('탐사 중 포획과 동행 펫', () => {
     expect(s.pulseMarks.some((mk) => mk.kind === 'chest')).toBe(true);
   });
 
-  it('소환권은 상한 99, 영구 기록에 바로 들어간다', () => {
+  it('소환권은 상한 5, 영구 기록에 바로 들어간다', () => {
     const p = defaultAbyss();
-    p.expeditionSummonCharges = 98;
+    p.expeditionSummonCharges = 4;
     expect(addSummonCharge(p, 5)).toBe(1);
-    expect(p.expeditionSummonCharges).toBe(99);
+    expect(p.expeditionSummonCharges).toBe(5);
     const s = freshState(cleanAbyss(defaultAbyss()));
     s._gainSummonCharge(s.hero.x, s.hero.y, 'vein');
     expect(s.profile.expeditionSummonCharges).toBe(1);

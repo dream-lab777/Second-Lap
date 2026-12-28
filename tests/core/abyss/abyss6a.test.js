@@ -462,13 +462,14 @@ describe('6A 젬 드롭 배분', () => {
     for (let i = 0; i < 1500; i++) s._veinDrops(CX, 10);
     expect(s.loot.gems.some((g) => NEW_IDS.includes(g.id))).toBe(false);
     s.loot.gems = [];
-    for (let i = 0; i < 1500; i++) s._veinDrops(CX, ABYSS_DROPS.sixA.fromDepth + 5);
+    for (let i = 0; i < 4000; i++) s._veinDrops(CX, ABYSS_DROPS.sixA.fromDepth + 5);
     const got = new Set(s.loot.gems.map((g) => g.id).filter((id) => NEW_IDS.includes(id)));
     expect(got.size).toBeGreaterThanOrEqual(8); // 고르게 모인다
   });
 
   it('Act 보스는 확장팩 액티브, 히든 보스는 확장팩 희귀 룬을 가진 수가 적은 것부터 준다', () => {
     const s = room(['heavyStrike']);
+    s.rng = () => 0.01; // 6I: 확률 드롭이 모두 나오는 판
     const boss = mon(s, CX + 2, CY, 10);
     Object.assign(boss, { boss: true, def: ABYSS_BOSSES.caveLord, act: 1, gateY: 50 });
     s._bossDown(boss);

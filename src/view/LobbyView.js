@@ -2,7 +2,9 @@ import { WEAPONS } from '../data/weapons.js';
 import { elementBadge, elementIcon } from './elementBadge.js';
 import { forgeWeaponElement } from '../core/elementEffects.js';
 import { MATERIALS, DROPS } from '../data/materials.js';
-import { MONSTERS } from '../data/monsters.js';
+import { MONSTERS, NEST_POOLS } from '../data/monsters.js';
+import { subBossIds } from '../core/monsterTraits.js';
+import { gemBand } from '../core/crossDrops.js';
 import { MASTERY } from '../data/mastery.js';
 import { RUNES, FORGE_RUNEWORDS } from '../data/runes.js';
 import { ABYSS_GEMS, SKILL_RUNEWORDS } from '../data/abyssSkills.js';
@@ -12,7 +14,7 @@ import { GROWTH, RUNE_GROWTH, RUNEWORD_TIER_POWER } from '../data/growth.js';
 import { stageBand } from '../core/gearDrops.js';
 import { pickMergeSet } from '../core/growth.js';
 import { stageInfo, unlockedRaids } from '../core/stageProgress.js';
-import { RAIDS, SILHOUETTES } from '../data/stages.js';
+import { RAIDS, SILHOUETTES, THEMES, THEME_CYCLE } from '../data/stages.js';
 import { SAVE_SLOTS, PC_AIM_MODES } from '../data/balance.js';
 import { calcUnitStats } from '../core/statCalculator.js';
 import {
@@ -294,7 +296,7 @@ export class LobbyView {
   }
 
   _stages() {
-    const { progress } = this.model;
+    const { progress, raids } = this.model;
     const chosen = Math.min(progress.best, this.selectedStage ?? progress.current);
     const info = stageInfo(chosen);
     const accent = cssColor(THEME_VIEW[info.theme.id].accent);
@@ -304,18 +306,22 @@ export class LobbyView {
         + `<b>${n}</b><small>${s.theme.name}${s.bosses.length ? ' · 보스' : ''}</small></button>`;
     }).join('');
     const bosses = info.bosses.map((id) => MONSTERS[id].name);
+    const subs = subBossIds(raids, info);
+    const mobs = [...new Set(['nest', 'eliteNest'].flatMap((n) => Object.keys(NEST_POOLS[n][info.theme.id])))];
     const drops = [
       `${MATERIALS[info.theme.material].name} (클리어 ×4, 중층 블록)`,
       `${info.theme.runes.map(lootName).join('·')} 중 하나 (클리어 ${pct(DROPS.clear.find((d) => d.id === 'theme.rune').chance)})`,
       `무기·부적: 유물 블록·정예·클리어·보스 <small>${rarityOdds(stageBand(chosen))}</small>`,
-      ...info.bosses.map((id) => `<b>${MONSTERS[id].name}</b> 처치 확정: ${DROPS.monsters[id].map((d) => `${lootName(d.id)}${d.count > 1 ? ` ×${d.count}` : ''}`).join(', ')}`),
+      `심연 젬·보조 룬: 클리어 ${pct(gemBand(chosen).chance.clear)} <small>보스·정예·유물에서도</small>`,
+      ...info.bosses.map((id) => `<b>${MONSTERS[id].name}</b> 처치: ${DROPS.monsters[id].map((d) => `${lootName(d.id)}${d.count > 1 ? ` ×${d.count}` : ''}${d.chance < 1 ? ` (${pct(d.chance)})` : ''}`).join(', ')}`),
       ...(info.bosses.length ? [] : [`${MATERIALS.runeExtractor.name} (클리어 ${pct(DROPS.clearNoBoss[0].chance)})`]),
     ];
     return pane({ key: 'stages', cls: 'list', title: `스테이지 선택 <span>클리어하면 다음이 열립니다</span>`, body: `<div class="stage-grid">${stages}</div>` })
       + pane({
         key: `stage-${chosen}`, cls: 'detail stage-detail', style: `--accent:${accent}`, title: `스테이지 ${chosen} · ${info.theme.name}`,
         body: `<p>${info.theme.desc}</p>
-          <p class="boss-line">${info.bosses.map((id) => spriteIcon('boss', id, 'big')).join('')}${bosses.length ? `<b class="danger">보스 출현:</b> ${bosses.join(', ')}` : '보스 없음'}</p>
+          <p class="boss-line">${info.bosses.map((id) => spriteIcon('boss', id, 'big')).join('')}${bosses.length ? `<b class="danger">보스 출현:</b> ${bosses.join(', ')}` : '보스 없음'}${subs.length ? ` <b class="danger">준보스:</b> ${subs.map((id) => MONSTERS[id].name).join(', ')}` : ''}</p>
+          <p class="mob-line">${mobs.map((id) => `<span title="${MONSTERS[id].name}">${spriteIcon('mob', id)}</span>`).join('')}<small class="muted">${mobs.map((id) => MONSTERS[id].name).join(', ')}</small></p>
           <p class="muted">블록 체력 ×${info.blockHpMul.toFixed(2)}, 몬스터 체력 ×${info.monsterHpMul.toFixed(2)}</p>
           <p class="muted">${info.map.sizeName} 맵 ${info.map.gridSize}×${info.map.gridSize} · ${SILHOUETTES[info.map.silhouette].name} · 레이저 포탑 ${info.map.turrets.join('~')}기 · 코어 위치 숨김</p>
           <h3>주요 드롭</h3><ul class="drops">${drops.map((d) => `<li>${d}</li>`).join('')}</ul>
@@ -634,12 +640,21 @@ export class LobbyView {
       return card(spriteIcon('abyssMonster', m.id, 'big') || `<img class="pet-icon" src="${icons[m.id]}" alt="" />`, m.name, found,
         found ? `${m.depth[0]}m~${m.depth[1] ? `${m.depth[1]}m` : ''} · ${m.attack === 'ranged' ? '원거리' : '근접'}${m.digs ? ' · 땅파기' : ''}${m.phase ? ' · 벽 통과' : ''}<br />${c ? `포획 ${c.count} · 펫 Lv.${c.level}` : `미포획 (기본 확률 ${pct(m.baseCaptureRate)})`}` : `${m.depth[0]}m보다 깊은 곳에 있습니다`);
     });
+    // 6I 원정 몬스터: 그 테마 스테이지에 한 번이라도 갔으면 보인다
+    const mobIds = Object.keys(MONSTERS).filter((id) => !MONSTERS[id].boss);
+    const mobs = mobIds.map((id) => {
+      const themes = THEME_CYCLE.filter((t) => NEST_POOLS.nest[t][id] || NEST_POOLS.eliteNest[t][id]);
+      const first = Math.min(...themes.map((t) => THEME_CYCLE.indexOf(t) + 1));
+      const elite = themes.every((t) => NEST_POOLS.eliteNest[t][id]);
+      return card(spriteIcon('mob', id, 'big'), MONSTERS[id].name, progress.best >= first,
+        progress.best >= first ? `${themes.length === THEME_CYCLE.length ? '모든 지역' : themes.map((t) => THEMES[t].name).join('·')} · ${elite ? '정예 둥지' : '둥지'}${MONSTERS[id].shot ? ' · 원거리' : ''}` : `원정 ${first}스테이지에서 만납니다`);
+    });
     const acts = Object.values(ABYSS_BOSSES).map((b) => card(spriteIcon('abyssBoss', b.id, 'big'), b.name, abyss.classProgress.actsCleared >= b.act,
       abyss.classProgress.actsCleared >= b.act ? `Act ${b.act} 보스 · 처치함` : `Act ${b.act} 끝에서 기다립니다`));
     const open = unlockedRaids(progress);
     const raids = Object.values(RAIDS).map((r) => card(spriteIcon('boss', r.boss, 'big'), MONSTERS[r.boss].name, open.includes(r.id),
       open.includes(r.id) ? `원정 보스 · ${r.name}` : `원정 ${r.unlockStage}스테이지에서 만납니다`));
-    return pane({ key: 'codex-monster', cls: 'full', body: `<h3>심연 몬스터</h3><ul class="codex">${list.join('')}</ul><h3>보스</h3><ul class="codex">${[...raids, ...acts].join('')}</ul>` });
+    return pane({ key: 'codex-monster', cls: 'full', body: `<h3>원정 몬스터</h3><ul class="codex">${mobs.join('')}</ul><h3>심연 몬스터</h3><ul class="codex">${list.join('')}</ul><h3>보스</h3><ul class="codex">${[...raids, ...acts].join('')}</ul>` });
   }
 
   // ── 심연 탐사 거점 (MVP 5A) ─────────────────────────────

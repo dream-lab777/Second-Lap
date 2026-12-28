@@ -122,7 +122,7 @@ const scaleAll = (obj, k) => Object.fromEntries(Object.entries(obj).map(([key, v
 export function artifactBonus(captured) {
   const list = [];
   const sources = [];
-  const field = { coreHintRadiusAdd: 0, buriedHintRadius: 0, monsterSpeedMul: 1, runeChanceAdd: 0, chillRelief: 0, ventDamageMul: 1 };
+  const field = { coreHintRadiusAdd: 0, buriedHintRadius: 0, monsterSpeedMul: 1, runeChanceMul: 1, chillRelief: 0, ventDamageMul: 1 };
   for (const id of PET_IDS) {
     const level = petLevelFor(Math.floor(Number(captured?.[id]?.count)) || 0);
     const def = ABYSS_ARTIFACTS[id];
@@ -140,9 +140,9 @@ export function artifactBonus(captured) {
   return { list, sources, field };
 }
 
-/** 소환권을 더한다 (상한 99). 실제로 늘어난 수를 돌려준다 */
+/** 소환권을 더한다 (상한 5. 이미 더 가졌으면 그대로 두고 더하지 않는다). 실제로 늘어난 수를 돌려준다 */
 export function addSummonCharge(profile, n = 1) {
   const before = profile.expeditionSummonCharges || 0;
-  profile.expeditionSummonCharges = Math.min(ABYSS_SUMMON_CHARGES.max, before + n);
+  profile.expeditionSummonCharges = Math.max(before, Math.min(ABYSS_SUMMON_CHARGES.max, before + n));
   return profile.expeditionSummonCharges - before;
 }

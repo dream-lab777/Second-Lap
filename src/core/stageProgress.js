@@ -57,6 +57,7 @@ export function mapLayout(number) {
     gridSize: size.gridSize,
     radius: size.gridSize * base.radiusRatio,
     buried: size.buried,
+    pack: size.pack,
     turrets: size.turrets,
     silhouette: silhouette.id,
   };

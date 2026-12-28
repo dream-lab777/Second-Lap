@@ -28,11 +28,20 @@ export class Monster extends Mover {
     this.cast = null;
     this.shell = 0;
     this.shellMax = 0;
+    // 6I 특성 (core/monsterTraits.js): 돌진, 짧은 보호막
+    this.dashLeft = 0;
+    this.dashWait = def.dash ? rng() * def.dash.everySec * 0.5 : 0;
+    this.dashHit = false;
+    this.barrier = 0;
+    this.barrierMax = 0;
+    this.barrierLeft = 0;
+    this.barrierWait = def.barrier ? rng() * def.barrier.everySec * 0.5 : 0;
     this._field = null;
   }
 
   get speed() {
-    return this.def.speed * this.speedMul * (this.slowLeft > 0 ? this.slowMul : 1) * (this.chillLeft > 0 ? this.chillMove : 1);
+    return this.def.speed * this.speedMul * (this.slowLeft > 0 ? this.slowMul : 1) * (this.chillLeft > 0 ? this.chillMove : 1)
+      * (this.dashLeft > 0 ? this.def.dash.speedMul : 1);
   }
 
   /** 6B 빙결 감속 (다시 맞으면 시간을 새로 쓴다) */

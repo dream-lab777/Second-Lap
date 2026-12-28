@@ -400,7 +400,7 @@ export class HudView {
 
   toastLoot({ id, count, kind, rarity, tier }) {
     const name = kind === 'gear' ? `[${GEAR_RARITIES[rarity].name}] ${lootName(id)}` : `${lootName(id)}${tier > 1 ? ` T${tier}` : ''}${count > 1 ? ` ×${count}` : ''}`;
-    this._toast(kind === 'gear' ? cssColor(RARITY_VIEW[rarity - 1].color) : '#c79bff', '획득', name);
+    this._toast(kind === 'gear' ? cssColor(RARITY_VIEW[rarity - 1].color) : kind === 'gem' ? '#ff9a5a' : '#c79bff', kind === 'gem' ? '심연 젬 획득' : '획득', name);
   }
 
   /** 잠깐 떴다 사라지는 알림 */
@@ -453,8 +453,9 @@ export class HudView {
       const [id, tier] = key.split(':');
       return `<li class="rune"><b>${lootName(id)}</b> <small>T${tier}</small> +${n}${fresh(id)}</li>`;
     });
+    const gems = state.gemLoot.map((g) => `<li class="rune"><b>${lootName(g.id)}</b> <small>심연 젬 T${g.tier}</small></li>`);
     const grown = levelUps.map((r) => `<li class="rune"><b>${lootName(r.id)}</b> <small>사용 레벨 ${r.from} → ${r.to}</small></li>`);
-    const extra = [...gear, ...runes, ...grown].join('');
+    const extra = [...gear, ...runes, ...gems, ...grown].join('');
     $('result-loot').innerHTML = got.length || extra
       ? `<h3>이번 판 획득</h3><ul>${extra}${got.map(([id, n]) => `<li class="${MATERIALS[id].kind}"><b>${MATERIALS[id].name}</b> +${n}`
         + ` <small>보유 ${totals[id] ?? n}</small></li>`).join('')}</ul>`

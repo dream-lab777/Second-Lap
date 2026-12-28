@@ -70,7 +70,7 @@ export const ABYSS_BOSS_RULES = {
  * - rockfall: 영웅 둘레 count[최소, 최대]곳 낙석을 waves번
  * summon: 패턴과 별도로 everyMs마다 adds 중 count마리 소환
  * rareRune: 처음 잡을 때 주는 희귀 보조 룬 (이후에는 RARE 목록에서 무작위)
- * materials: 원정 대장간 재료 (data/materials.js id)
+ * materials: 원정 대장간 재료 (data/materials.js id). chance가 있으면 그 확률로 (6I: 룬은 40%)
  */
 export const ABYSS_BOSSES = {
   caveLord: {
@@ -83,7 +83,7 @@ export const ABYSS_BOSSES = {
     venomFan: { count: 3, spreadDeg: 16, speed: 6.5, range: 9, damageMul: 0.8, telegraphMs: 450, id: 'venom', phase2: { count: 5 } },
     summon: { adds: ['oreSlime', 'sonicBat'], count: 2, everyMs: 9000 },
     rareRune: 'multiProjectile',
-    materials: [{ id: 'rockShard', count: 6 }, { id: 'runeStone', count: 1 }, { id: 'runeExtractor', count: 1 }],
+    materials: [{ id: 'rockShard', count: 6 }, { id: 'runeStone', count: 1, chance: 0.4 }, { id: 'runeExtractor', count: 1 }],
   },
   crystalQueen: {
     id: 'crystalQueen', name: '수정 여왕', act: 2, hp: 3600, damage: 26, speed: 1.6, radius: 0.95, exp: 1100, essence: 60,
@@ -95,7 +95,7 @@ export const ABYSS_BOSSES = {
     frostRing: { inner: 1.8, outer: 4.6, damageMul: 1.3, telegraphMs: 950, slow: { mul: 0.6, ms: 1500 } },
     summon: { adds: ['crystalSpider', 'frostSpirit'], count: 2, everyMs: 8500 },
     rareRune: 'chainBounce',
-    materials: [{ id: 'iceCrystal', count: 6 }, { id: 'runeWind', count: 1 }, { id: 'runeIron', count: 1 }],
+    materials: [{ id: 'iceCrystal', count: 6 }, { id: 'runeWind', count: 1, chance: 0.4 }, { id: 'runeIron', count: 1, chance: 0.4 }],
   },
   abyssColossus: {
     id: 'abyssColossus', name: '심연의 거신', act: 3, hp: 7800, damage: 36, speed: 1.2, radius: 1.1, exp: 2600, essence: 120,
@@ -107,7 +107,7 @@ export const ABYSS_BOSSES = {
     rockfall: { count: [5, 6], spread: 4.2, radius: 1.15, minGap: 1.5, damageMul: 1.1, telegraphMs: 900, waves: 1, waveGapMs: 550, phase2: { waves: 2 } },
     summon: { adds: ['lavaImp', 'fossilGolem'], count: 2, everyMs: 8000 },
     rareRune: 'blastWave',
-    materials: [{ id: 'obsidian', count: 6 }, { id: 'runeFlame', count: 1 }, { id: 'runeAbyss', count: 1 }],
+    materials: [{ id: 'obsidian', count: 6 }, { id: 'runeFlame', count: 1, chance: 0.4 }, { id: 'runeAbyss', count: 1, chance: 0.4 }],
   },
 };
 
@@ -162,7 +162,7 @@ export const ABYSS_HIDDEN_BOSS_IDS = Object.keys(ABYSS_HIDDEN_BOSSES);
 export const ABYSS_HIDDEN_BOSS_RULES = {
   rebirthMul: 0.25,
   bossMaterial: ['golemCore', 'guardianHeart'],
-  fixedMaterials: [{ id: 'runeExtractor', count: 1 }, { id: 'runeAbyss', count: 1 }],
+  fixedMaterials: [{ id: 'runeExtractor', count: 1 }, { id: 'runeAbyss', count: 1, chance: 0.4 }],
 };
 
 /** 수정 거울 군주가 부르는 반사 수정. 움직이지 않고 영웅에게 탄을 되쏜다 (피해는 보스 피해 × damageMul) */

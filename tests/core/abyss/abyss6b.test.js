@@ -183,6 +183,7 @@ function expeditionHit(element, monsterId, stageNumber = 1) {
   const unit = state._spawn(sword, 1, 1, 1);
   const [m] = state._spawnMonsters([monsterId], 6, 6);
   m.hp = 1e9;
+  m.def = { ...m.def, damageTakenMul: 1 }; // 6I 단단한 껍질은 속성과 무관한 몬스터 특성이라 뺀다
   state.drainEvents();
   state._damageMonster(m, 100, unit);
   return state.drainEvents().find((e) => e.type === 'damage').amount;

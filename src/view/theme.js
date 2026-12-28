@@ -56,7 +56,7 @@ export const UI_VIEW = { wideMinPx: 1024 };
 
 /** 재료 아이콘 색 (data/materials.js의 id). 없으면 kind 색 */
 export const MATERIAL_VIEW = {
-  kinds: { region: 0xc9a66b, byproduct: 0xe2557a, rune: 0xb57bff, special: 0x5fe8ff },
+  kinds: { region: 0xc9a66b, byproduct: 0xe2557a, rune: 0xb57bff, special: 0x5fe8ff, gem: 0xff9a5a },
   ids: {
     rockShard: 0xc9a66b, iceCrystal: 0x9fe0ff, ancientGear: 0x7fe3b0, obsidian: 0xff6a3d,
     golemCore: 0xffb347, guardianHeart: 0xff4fd8, runeStone: 0xe0b070, runeIron: 0x9fb8d8, runeWind: 0x7fe3b0, runeFlame: 0xff7840, runeFang: 0xff5a7a,
@@ -70,14 +70,37 @@ export const MATERIAL_VIEW = {
 /** 무기별 구분 색 (모자·버튼 테두리). 무기를 추가하면 여기에도 색을 추가 */
 export const WEAPON_COLORS = { pickaxe: 0xffd23f, sword: 0xf2f5f7, mage: 0xb57bff, hammer: 0x58c7f3 };
 
-export const MONSTER_COLORS = { mite: 0xe2557a, beetle: 0x9c3b2e, golem: 0x8a8f9e, guardian: 0x5b2a86 };
+export const MONSTER_COLORS = { mite: 0xe2557a, beetle: 0x9c3b2e, golem: 0x8a8f9e, guardian: 0x5b2a86,
+  // 6I 원정 전용 8종 (그림을 못 읽었을 때 쓰는 코드 도트와 부서지는 파편 색)
+  gravelCrab: 0x9a917f, caveShroom: 0x7a4a55, icicleHare: 0xbfe6f7, frostCrab: 0x6fb2dc,
+  gearBug: 0xb98a3c, shieldDrone: 0xa87f45, emberLizard: 0xe8572c, magmaSnail: 0x4a3a3c,
+};
 
 /** 몬스터 크기 배율과 공격할 때 앞으로 튀어나오는 거리(px). 보스는 오라 색도 */
 export const MONSTER_VIEW = {
   mite: { scale: 1.05, lungePx: 7 },
   beetle: { scale: 1.15, lungePx: 11 },
+  gravelCrab: { scale: 1.1, lungePx: 9 },
+  caveShroom: { scale: 1.1, lungePx: 4 },
+  icicleHare: { scale: 1.1, lungePx: 10 },
+  frostCrab: { scale: 1.15, lungePx: 10 },
+  gearBug: { scale: 1.05, lungePx: 6 },
+  shieldDrone: { scale: 1.15, lungePx: 3 },
+  emberLizard: { scale: 1.1, lungePx: 4 },
+  magmaSnail: { scale: 1.25, lungePx: 6 },
   golem: { scale: 1.55, lungePx: 14, aura: 0xffb347 },
   guardian: { scale: 1.75, lungePx: 16, aura: 0xc06bff },
+};
+
+/** 6I 준보스 오라·이름표, 몬스터 탄(kind별 색·크기), 보호막·독·폭발 색 */
+export const MOB_FX = {
+  subAura: 0xff5d5d, subLabel: '준보스',
+  shots: {
+    spore: { core: 0xe6b3ff, glow: 0xa35ad6, size: 4, trail: 3 },
+    beam: { core: 0xe8ffff, glow: 0x4fe3ff, size: 3, trail: 7 },
+    ember: { core: 0xfff1a8, glow: 0xff7a2d, size: 4, trail: 4 },
+  },
+  barrier: 0x7fe8ff, poison: 0xb06be0, chill: 0x8fd8ff, burst: 0xff7a2d,
 };
 
 /** 덩어리 테마별 색. tint는 블록에 곱하는 색, ground는 바탕색 (stages.js의 THEMES와 같은 키) */
@@ -384,7 +407,10 @@ export const SPRITE_VIEW = {
   petMul: 0.74,
   abyssObject: { 'chest-normal': 28, 'chest-golden': 32, 'chest-abyss': 32, merchant: 46, portal: 58 },
   // 6D 원정 잡몹과 포탑·동력 수정·집결 깃발
-  mob: { mite: 24, beetle: 31 },
+  mob: {
+    mite: 24, beetle: 31, gravelCrab: 30, caveShroom: 31, icicleHare: 31, frostCrab: 34,
+    gearBug: 27, shieldDrone: 30, emberLizard: 27, magmaSnail: 35,
+  },
   expObject: { turret: 38, powerCrystal: 42, rallyFlag: 44 },
   crystalFrameMs: 520, flagFrameMs: 260, turretFireMs: 220,
   portalFrameMs: 420, waveMs: 700, waveEveryMs: 2600,

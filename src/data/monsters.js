@@ -1,10 +1,44 @@
 // 몬스터. 체력과 피해는 스테이지 보정(stages.js의 STAGE_SCALING)을 곱해 쓴다.
 // boss: 'mid' 중간 보스, 'final' 최종 보스. bodyRadius: 몸집 반지름(칸). 근접 공격이 닿는 거리에 더한다
 // splash: 공격이 노린 소인 주변 몇 칸까지 함께 맞히는지 (0 = 한 명)
-// 특수 몬스터는 이후 스테이지 확장 때 같은 모양으로 추가한다
+// 6I 원정 전용 몬스터 8종. 심연 몬스터(data/abyssMonsters.js)와 섞지 않는다. 새 몬스터는 여기 한 줄 + NEST_POOLS + 시트 + theme.js로 추가한다
+// 특성(종류 이름이 아니라 데이터로):
+// - damageTakenMul 받는 피해 배율(단단한 껍질), shot 원거리 공격 { range, speed, kind(그림), dot: { ratio, sec, tickSec } 독 }
+// - dash 돌진 { min, max 거리, speedMul, sec, everySec, damageMul }, chillTouch 때린·근접으로 때린 소인 둔화 { moveMul, attackSpeedMul, sec, reach }
+// - barrier 짧은 보호막 { hpRatio, everySec, sec }, deathBurst 죽을 때 폭발 { radius, damageMul }
 export const MONSTERS = {
   mite: { id: 'mite', name: '땅굴 진드기', hp: 35, damage: 6, attackIntervalSec: 0.8, speed: 3.0, shards: 4 },
   beetle: { id: 'beetle', name: '바위 딱정벌레', hp: 140, damage: 14, attackIntervalSec: 1.3, speed: 2.0, shards: 15 },
+  // 암반
+  gravelCrab: { id: 'gravelCrab', name: '자갈 집게', hp: 95, damage: 9, attackIntervalSec: 1.3, speed: 1.8, shards: 9, damageTakenMul: 0.65 },
+  caveShroom: {
+    id: 'caveShroom', name: '동굴 버섯', hp: 34, damage: 5, attackIntervalSec: 2, speed: 1.9, shards: 4,
+    shot: { range: 3.2, speed: 4.5, kind: 'spore', dot: { ratio: 0.8, sec: 3, tickSec: 0.5 } },
+  },
+  // 빙결
+  icicleHare: {
+    id: 'icicleHare', name: '고드름 토끼', hp: 30, damage: 7, attackIntervalSec: 1.1, speed: 3.2, shards: 4,
+    dash: { min: 1.4, max: 4.5, speedMul: 2.4, sec: 0.8, everySec: 4, damageMul: 1.5 },
+  },
+  frostCrab: {
+    id: 'frostCrab', name: '서리 집게게', hp: 110, damage: 11, attackIntervalSec: 1.4, speed: 1.9, shards: 12, damageTakenMul: 0.75,
+    chillTouch: { moveMul: 0.75, attackSpeedMul: 0.8, sec: 2, reach: 1.6 },
+  },
+  // 고대 기계
+  gearBug: { id: 'gearBug', name: '태엽 톱니벌레', hp: 36, damage: 3.5, attackIntervalSec: 0.4, speed: 2.8, shards: 4 },
+  shieldDrone: {
+    id: 'shieldDrone', name: '방패 소형 드론', hp: 85, damage: 8, attackIntervalSec: 1.7, speed: 2.2, shards: 11,
+    shot: { range: 3.6, speed: 9, kind: 'beam' }, barrier: { hpRatio: 0.3, everySec: 7, sec: 3 },
+  },
+  // 화산
+  emberLizard: {
+    id: 'emberLizard', name: '불씨 도마뱀', hp: 40, damage: 7, attackIntervalSec: 1.5, speed: 2.4, shards: 5,
+    shot: { range: 3.4, speed: 6, kind: 'ember' },
+  },
+  magmaSnail: {
+    id: 'magmaSnail', name: '용암 달팽이', hp: 190, damage: 12, attackIntervalSec: 1.5, speed: 1.3, shards: 15,
+    deathBurst: { radius: 1.3, damageMul: 1.2 },
+  },
   golem: {
     id: 'golem', name: '암반 파수꾼 골렘', boss: 'mid', hp: 900, damage: 20, attackIntervalSec: 2.2, speed: 1.5,
     shards: 60, splash: 1.3, bodyRadius: 0.45,
@@ -21,8 +55,31 @@ export const MONSTERS = {
   },
 };
 
-/** 둥지 블록 종류 → 나오는 몬스터 */
-export const NESTS = {
-  nest: { monster: 'mite', count: 3 },
-  eliteNest: { monster: 'beetle', count: 1 },
+/**
+ * 둥지 블록 종류 → 테마별 몬스터 가중치 (6I). 둥지가 열릴 때 한 마리씩 따로 굴린다.
+ * 마릿수는 맵 크기를 따른다 (stages.js MAP_SIZES의 pack). 정예 둥지에서 나온 몬스터는 '정예'
+ */
+export const NEST_POOLS = {
+  nest: {
+    rock: { mite: 3, caveShroom: 2 },
+    ice: { icicleHare: 3, mite: 2 },
+    machine: { gearBug: 3, mite: 2 },
+    volcano: { emberLizard: 3, mite: 2 },
+  },
+  eliteNest: {
+    rock: { gravelCrab: 3, beetle: 2 },
+    ice: { frostCrab: 3, beetle: 2 },
+    machine: { shieldDrone: 3, beetle: 2 },
+    volcano: { magmaSnail: 3, beetle: 2 },
+  },
+};
+
+/**
+ * 준보스 (6I): 토벌전을 깬 보스가 약해져서 일반 스테이지 중층의 정예 둥지 하나에 숨어 나온다.
+ * raid: raids 기록에서 이 토벌전을 1회 이상 클리어해야 하고, from 스테이지부터, 그 보스가 정식으로 나오는 스테이지는 뺀다
+ * hpMul·damageMul·sizeMul: 원본 보스 대비 배율, skills: 쓰는 패턴, shards: 처치 파편
+ */
+export const SUB_BOSSES = {
+  golem: { raid: 'golem', from: 6, hpMul: 0.45, damageMul: 0.65, sizeMul: 0.8, skills: ['quake'], shards: 40 },
+  guardian: { raid: 'guardian', from: 11, hpMul: 0.45, damageMul: 0.65, sizeMul: 0.8, skills: ['sweep'], shards: 80 },
 };

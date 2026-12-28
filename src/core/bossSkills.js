@@ -163,7 +163,7 @@ export function evadeCast(state, unit, dtSec) {
   unit.foe = null;
   unit.attacking = false;
   if (!unit.path.length) unit.path = pathToRally(state, unit, cast);
-  unit.walk(unit.stats.speed * dtSec, state.grid);
+  unit.walk(unit.moveSpeed * dtSec, state.grid);
   return true;
 }
 

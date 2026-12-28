@@ -95,7 +95,7 @@ export const ABYSS_PETS = {
  * - mods: 판 전체 보정 (weapon이 있으면 그 무기만). core/statCalculator.js가 유물·장비처럼 합친다
  * - field: 판 규칙 보정 (core/GameState.js가 읽는다)
  *   coreHintRadiusAdd 코어 탐지 반경, buriedHintRadius 중층 유물·포탑 사전 힌트 반경, monsterSpeedMul 몬스터 이동,
- *   runeChanceAdd 룬 드롭 확률(+%p), chillRelief [한기] 페널티 완화 비율, ventDamageMul [지열 분출] 피해
+ *   runeChanceMul 룬 드롭 확률 배율, chillRelief [한기] 페널티 완화 비율, ventDamageMul [지열 분출] 피해
  */
 export const ABYSS_ARTIFACTS = {
   oreSlime: {
@@ -111,8 +111,8 @@ export const ABYSS_ARTIFACTS = {
     sources: [{ weapon: 'pickaxe', mods: { attackIntervalMul: 1 / 1.08 } }, { weapon: 'hammer', mods: { attackIntervalMul: 1 / 1.08 } }],
   },
   crystalSpider: {
-    name: '수정 그물', desc: '원정 몬스터 이동 속도 -10%, 룬 드롭 확률 +5%p',
-    field: { monsterSpeedMul: 0.9, runeChanceAdd: 0.05 },
+    name: '수정 그물', desc: '원정 몬스터 이동 속도 -10%, 룬 드롭 확률 +25%',
+    field: { monsterSpeedMul: 0.9, runeChanceMul: 1.25 },
   },
   frostSpirit: {
     name: '냉기 공명', desc: '빙결 [한기] 페널티 50% 완화, 마법사 사거리 +0.5칸',
@@ -135,12 +135,15 @@ export const ABYSS_ARTIFACTS = {
 };
 
 /**
- * 원정 [심연 영웅 소환]권 (abyss.expeditionSummonCharges)
- * - veinChance: 고경험치 특수 암석(광맥)을 부술 때 (심연 망령 동행 시 rareDropMul을 곱해 3.0%)
- * - hiddenBossChance: 차원 포탈 히든 보스 처치 때 추가로
- * - max: 보유 상한. 죽어도 잃지 않는다
+ * 원정 [심연 영웅 소환]권 (abyss.expeditionSummonCharges). 6I부터 아주 귀한 전략 자원
+ * - crystalVeinChance: crystalFromDepth(m) 아래 수정 광맥을 부술 때
+ * - actBossChance: bossFromAct 이상의 Act 보스 처치 때, hiddenBossChance: 차원 포탈 히든 보스 처치 때
+ * - 셋 모두 심연 망령을 동행하면 rareDropMul을 곱한다
+ * - max: 새로 얻을 수 있는 상한. 전부터 더 가진 소환권(legacyMax까지)은 그대로 두고 더 얻는 것만 막는다
  */
-export const ABYSS_SUMMON_CHARGES = { veinChance: 0.025, hiddenBossChance: 0.3, max: 99 };
+export const ABYSS_SUMMON_CHARGES = {
+  crystalVeinChance: 0.0015, crystalFromDepth: 100, actBossChance: 0.03, bossFromAct: 3, hiddenBossChance: 0.08, max: 5, legacyMax: 99,
+};
 
 /**
  * 원정 전장의 심연 영웅 (스테이지당 1회)
@@ -153,7 +156,7 @@ export const ABYSS_SUMMON_CHARGES = { veinChance: 0.025, hiddenBossChance: 0.3, 
  */
 export const ABYSS_HERO_SUMMON = {
   template: { melee: 'sword', bolt: 'mage', quake: 'hammer' },
-  power: { min: 1.5, max: 3, perPower: 0.3 },
-  skillRadius: 1, skillRadiusMax: 2, skillDamageCap: 6,
+  power: { min: 1.2, max: 2, perPower: 0.16 },
+  skillRadius: 1, skillRadiusMax: 2, skillDamageCap: 4,
   skillCooldownMinSec: 2,
 };

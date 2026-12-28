@@ -26,22 +26,33 @@ export const MATERIALS = {
  * - clear: 스테이지를 클리어했을 때
  * - clearNoBoss: 보스가 나오지 않는 스테이지를 클리어했을 때 추가로
  * - turret: 레이저 포탑을 부술 때
- * - monsters: 몬스터별 처치 보상. 보스는 확정 드롭
+ * - monsters: 몬스터별 처치 보상. 보스 재료는 확정
+ * - subBoss: 6I 준보스 처치 보상
+ * 6I: 몬스터가 늘고 심연에서도 원정 룬이 나와서 룬 확률을 전의 약 40%로 낮췄다
  */
 export const DROPS = {
   midBlock: [{ id: 'theme.material', chance: 0.06 }],
-  relicBlock: [{ id: 'theme.rune', chance: 0.15 }, { id: 'runeLuck', chance: 0.08 }],
+  relicBlock: [{ id: 'theme.rune', chance: 0.06 }, { id: 'runeLuck', chance: 0.03 }],
   clear: [
     { id: 'theme.material', chance: 1, count: 4 },
-    { id: 'theme.rune', chance: 0.6 }, // 3단계 40% → 4단계 60% (돌·불꽃 룬 부족 보정)
+    { id: 'theme.rune', chance: 0.25 },
   ],
   clearNoBoss: [{ id: 'runeExtractor', chance: 0.15 }],
   // 레이저 포탑을 부술 때: 지역 재료 1~2개 확정 (MVP 4.5A)
   turret: [{ id: 'theme.material', chance: 1 }, { id: 'theme.material', chance: 0.5 }],
   monsters: {
-    mite: [{ id: 'miteJaw', chance: 0.3 }, { id: 'runeWind', chance: 0.02 }, { id: 'runeLeech', chance: 0.02 }],
-    beetle: [{ id: 'beetleShell', chance: 0.6 }, { id: 'runeIron', chance: 0.08 }, { id: 'runeFang', chance: 0.06 }],
-    golem: [{ id: 'golemCore', chance: 1 }, { id: 'runeAbyss', chance: 1 }, { id: 'runeFang', chance: 1 }, { id: 'runeExtractor', chance: 1 }],
-    guardian: [{ id: 'guardianHeart', chance: 1 }, { id: 'runeAbyss', chance: 1, count: 2 }, { id: 'runeExtractor', chance: 1 }],
+    mite: [{ id: 'miteJaw', chance: 0.22 }, { id: 'runeWind', chance: 0.006 }, { id: 'runeLeech', chance: 0.006 }],
+    beetle: [{ id: 'beetleShell', chance: 0.5 }, { id: 'runeIron', chance: 0.032 }, { id: 'runeFang', chance: 0.024 }],
+    gravelCrab: [{ id: 'beetleShell', chance: 0.4 }, { id: 'theme.rune', chance: 0.03 }],
+    caveShroom: [{ id: 'miteJaw', chance: 0.22 }, { id: 'theme.rune', chance: 0.006 }],
+    icicleHare: [{ id: 'miteJaw', chance: 0.22 }, { id: 'theme.rune', chance: 0.006 }],
+    frostCrab: [{ id: 'beetleShell', chance: 0.4 }, { id: 'theme.rune', chance: 0.03 }],
+    gearBug: [{ id: 'miteJaw', chance: 0.22 }, { id: 'theme.rune', chance: 0.006 }],
+    shieldDrone: [{ id: 'beetleShell', chance: 0.4 }, { id: 'theme.rune', chance: 0.03 }],
+    emberLizard: [{ id: 'miteJaw', chance: 0.22 }, { id: 'theme.rune', chance: 0.006 }],
+    magmaSnail: [{ id: 'beetleShell', chance: 0.4 }, { id: 'theme.rune', chance: 0.03 }],
+    golem: [{ id: 'golemCore', chance: 1 }, { id: 'runeAbyss', chance: 0.4 }, { id: 'runeFang', chance: 0.4 }, { id: 'runeExtractor', chance: 1 }],
+    guardian: [{ id: 'guardianHeart', chance: 1 }, { id: 'runeAbyss', chance: 0.4, count: 2 }, { id: 'runeExtractor', chance: 1 }],
   },
+  subBoss: [{ id: 'theme.material', chance: 1, count: 3 }, { id: 'theme.rune', chance: 0.15 }, { id: 'runeExtractor', chance: 0.12 }],
 };

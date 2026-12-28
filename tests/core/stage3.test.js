@@ -236,12 +236,12 @@ describe('보스', () => {
     expect(state.loot.golemCore).toBeUndefined();
   });
 
-  it('보스를 처치하면 전용 재료와 심연 룬을 확정으로 얻는다', () => {
+  it('보스를 처치하면 전용 재료를 확정으로 얻고, 심연 룬은 확률이다 (6I)', () => {
     const state = new GameState({ grid: gridFrom(ROWS), stageNumber: 10, startUnits: only('sword'), startShards: 999 });
     openRing(state);
     for (const boss of state.bosses) state._damageMonster(boss, 1e6, state.units[0]);
     expect(state.loot).toMatchObject({ golemCore: 1, guardianHeart: 1 });
-    expect(state.runeLoot.filter((r) => r.id === 'runeAbyss')).toHaveLength(3); // 6H: 룬은 따로 쌓인다
+    expect(state.runeLoot.every((r) => RUNES[r.id])).toBe(true); // 6H: 룬은 따로 쌓인다
     expect(state.bossesKilled).toBe(2);
   });
 

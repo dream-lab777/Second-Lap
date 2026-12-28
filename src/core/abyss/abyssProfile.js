@@ -100,7 +100,7 @@ export function cleanAbyss(saved) {
   out.nextEquipId = Math.max(int(saved.nextEquipId, 1), ...out.equipment.inventory.map((it) => it.uid + 1), 1);
   // 5C: 모르는 종·같은 종 두 칸·잠긴 칸을 정리하고 레벨은 포획 수로 다시 계산한다
   out.pets = cleanPets(saved.pets, petSlotCount(out));
-  out.expeditionSummonCharges = int(saved.expeditionSummonCharges, 0, ABYSS_SUMMON_CHARGES.max);
+  out.expeditionSummonCharges = int(saved.expeditionSummonCharges, 0, ABYSS_SUMMON_CHARGES.legacyMax);
   return out;
 }
 
@@ -163,6 +163,7 @@ export function applyExpPenalty(profile) {
 export function applyLootPenalty(loot) {
   const lose = (n) => n - Math.floor(n * ABYSS_DEATH.lootLoss);
   return {
+    banked: { ...(loot.banked ?? {}) }, // 6I 원정 강화 재료: 얻는 순간 적립
     materials: Object.fromEntries(Object.entries(loot.materials).map(([id, n]) => [id, lose(n)]).filter(([, n]) => n > 0)),
     essence: lose(Math.max(0, loot.essence)),
     gems: [...loot.gems],
@@ -576,7 +577,7 @@ export function settleRun(profile, materials, run) {
   next.essence += Math.max(0, kept.essence);
   for (const g of kept.gems) addGem(next, g.id, g.tier);
   const mats = { ...materials };
-  for (const [id, n] of Object.entries(kept.materials)) mats[id] = (mats[id] || 0) + n;
+  for (const [id, n] of [...Object.entries(kept.materials), ...Object.entries(kept.banked ?? {})]) mats[id] = (mats[id] || 0) + n;
   return { profile: next, materials: mats, kept, expLost };
 }
 

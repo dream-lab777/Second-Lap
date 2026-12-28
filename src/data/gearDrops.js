@@ -31,13 +31,14 @@ export const RAID_BANDS = { golem: 2, guardian: 3 };
 
 /**
  * 장비 드롭 자리. chance: 확률, charm: 나온 장비가 부적일 비율, boss: 보스 부산물 장비일 비율 (그 보스의 부산물)
- * - relicBlock 묻힌 유물 블록, elite 정예 둥지 몬스터, clear 스테이지 클리어, boss 보스 처치, raid 토벌전 클리어(1개 확정 + chance로 하나 더)
+ * - relicBlock 묻힌 유물 블록, elite 정예 둥지 몬스터, subBoss 준보스, clear 스테이지 클리어, boss 보스 처치, raid 토벌전 클리어(1개 확정 + chance로 하나 더)
  * 지역은 그 스테이지 테마 주재료, 부산물은 몬스터 부산물 둘 중 하나. 무기 병종은 네 가지가 고르게 나온다
  */
 export const GEAR_DROPS = {
   relicBlock: { chance: 0.12, charm: 0.3, boss: 0 },
-  elite: { chance: 0.05, charm: 0.4, boss: 0 },
+  elite: { chance: 0.04, charm: 0.4, boss: 0 },
   clear: { chance: 0.35, charm: 0.25, boss: 0 },
+  subBoss: { chance: 0.25, charm: 0.25, boss: 0.35 }, // 6I 준보스
   boss: { chance: 0.7, charm: 0.2, boss: 0.75 },
   raid: { chance: 0.4, charm: 0.2, boss: 1, guaranteed: 1 },
 };

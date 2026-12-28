@@ -50,7 +50,7 @@ export function abyssHeroPower(stats) {
 /**
  * 원정에 부를 영웅의 요약. GameState의 abyssHero 옵션으로 넘긴다 (세이브의 abyss를 그대로 넘기지 않는다)
  * - template: 원정 병종 틀 (근접 → 검/방패, 마법탄 → 마법사, 강타 → 망치)
- * - power: 그 병종 전설 소인 대비 체급 1.5~3.0배
+ * - power: 그 병종 전설 소인 대비 체급 (ABYSS_HERO_SUMMON.power, 6I: 1.2~2.0배)
  * - skills: 6소켓에 장착한 Q/E를 원정 목표 둘레 광역 타격으로 바꾼 것
  *   ratio: 기본 공격 피해 대비 배율 (스킬 피해 ÷ 영웅 공격력, 상한 skillDamageCap), radius: 칸, cooldownSec
  * @param profile cleanAbyss()를 거친 심연 기록

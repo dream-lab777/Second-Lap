@@ -195,17 +195,19 @@ export const ABYSS_GEM_TIERS = [
  * 드롭. chance는 0~1
  * - vein: 특수 광맥을 부술 때. supportGem은 일반 보조 룬, activeGem은 액티브 젬
  * - monster: 일반 몬스터 처치 때 (material은 그 Act의 지역 재료)
+ * - bossGem: 6I Act 보스의 희귀 룬(첫 처치는 확정)·확장팩 액티브, 히든 보스의 확장팩 희귀 룬 확률
  * - rareFromDepth: 이 깊이부터 광맥에서 희귀 보조 룬이 rareVeinChance로 나온다
  */
 export const ABYSS_DROPS = {
-  vein: { supportGem: 0.07, activeGem: 0.025, material: 0.35, essence: { chance: 0.3, amount: 1 } },
-  monster: { material: 0.12, essence: { chance: 0.15, amount: 1 }, supportGem: 0.015 },
+  bossGem: { actRare: 0.4, actActive: 0.4, hiddenRare: 0.45 },
+  vein: { supportGem: 0.028, activeGem: 0.01, material: 0.35, essence: { chance: 0.3, amount: 1 } },
+  monster: { material: 0.12, essence: { chance: 0.15, amount: 1 }, supportGem: 0.006 },
   rareFromDepth: 100,
-  rareVeinChance: 0.01,
+  rareVeinChance: 0.004,
   // 6A 확장팩 젬: fromDepth부터 특수 광맥이 veinChance로 하나 더 준다 (액티브·일반·희귀 가중치)
   // 상자는 fromDepth부터 젬 칸과 희귀 룬 칸이 확장팩까지 포함한 목록에서 고른다. 상인은 깊이와 상관없이 포함
-  // Act 보스는 잡을 때마다 확장팩 액티브 하나, 히든 보스는 확장팩 희귀 룬 하나 (가진 수가 가장 적은 것부터)
-  sixA: { fromDepth: 40, veinChance: 0.02, weights: { active: 1, common: 1.5, rare: 0.6 } },
+  // Act 보스는 확장팩 액티브, 히든 보스는 확장팩 희귀 룬 (확률은 bossGem, 가진 수가 가장 적은 것부터)
+  sixA: { fromDepth: 40, veinChance: 0.008, weights: { active: 1, common: 1.5, rare: 0.6 } },
 };
 
 /** 기본 공격과 몬스터 접촉 판정 */
@@ -237,17 +239,17 @@ export const ABYSS_INTERACT = { reach: 1.3, touch: 0.7 };
 /**
  * 보물 상자 3등급. 청크마다 perChunk번 굴리고 하나마다 chance(× (1 + 상자·상인 특성))로 놓는다
  * 등급 무게 = base + 깊이 × perMeter (깊을수록 황금·심연 비율 상승)
- * equip: [최저, 최고] 장비 희귀도, equipChance: 장비가 나올 확률(1이면 확정, 아니면 젬)
+ * equip: [최저, 최고] 장비 희귀도, equipChance: 장비가 나올 확률, 장비가 아니면 gemChance로 젬
  * rareRune: 희귀 보조 룬 확률, essence: [최소, 최대] (깊이 비례 ×(1 + 깊이 × essencePerMeter))
  * material: [최소, 최대] 그 Act의 지역 재료, special: 추가 원정 재료 확률과 후보
  */
 export const ABYSS_CHESTS = {
   perChunk: 3, chance: 0.4, essencePerMeter: 0.01,
   tiers: {
-    normal: { name: '일반 상자', weight: { base: 1, perMeter: 0 }, equip: [1, 2], equipChance: 0.6, rareRune: 0, essence: [3, 6], material: [1, 2] },
-    golden: { name: '황금 상자', weight: { base: 0.12, perMeter: 0.004 }, equip: [2, 3], equipChance: 1, rareRune: 0.25, essence: [8, 14], material: [2, 3] },
+    normal: { name: '일반 상자', weight: { base: 1, perMeter: 0 }, equip: [1, 2], equipChance: 0.6, gemChance: 0.4, rareRune: 0, essence: [3, 6], material: [1, 2] },
+    golden: { name: '황금 상자', weight: { base: 0.12, perMeter: 0.004 }, equip: [2, 3], equipChance: 1, gemChance: 0, rareRune: 0.1, essence: [8, 14], material: [2, 3] },
     abyss: {
-      name: '심연 상자', weight: { base: 0.02, perMeter: 0.0015 }, equip: [3, 4], equipChance: 1, rareRune: 0.6, essence: [20, 35], material: [2, 4],
+      name: '심연 상자', weight: { base: 0.02, perMeter: 0.0015 }, equip: [3, 4], equipChance: 1, gemChance: 0, rareRune: 0.25, essence: [20, 35], material: [2, 4],
       special: { chance: 0.5, ids: ['runeExtractor', 'golemCore', 'guardianHeart'] },
     },
   },

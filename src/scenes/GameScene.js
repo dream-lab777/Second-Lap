@@ -1,21 +1,22 @@
 import Phaser from 'phaser';
 import { GameState } from '../core/GameState.js';
 import { summon, rallyAt, clearRally, buyRelic, chooseRelic, resetMastery, mergeUnits, summonAbyssHero } from '../core/commands.js';
-import { cleanAbyss } from '../core/abyss/abyssProfile.js';
+import { cleanAbyss, addGem } from '../core/abyss/abyssProfile.js';
 import { artifactBonus } from '../core/abyss/abyssPets.js';
 import { buildAbyssHero } from '../core/abyssHero.js';
-import { cleanProgress, afterRun, afterRaid, chooseStage, addLoot } from '../core/metaProgress.js';
+import { cleanProgress, cleanRaids, afterRun, afterRaid, chooseStage, addLoot } from '../core/metaProgress.js';
 import { cleanForge, buildEquipment, applyRuneUse, addForgeLoot } from '../core/forgeLogic.js';
 import { unlockedRaids } from '../core/stageProgress.js';
 import { showsDamageNumbers, gameSpeedOf, nextGameSpeed } from '../core/saveStorage.js';
 import { getSave } from './sharedSave.js';
 import { MATERIALS } from '../data/materials.js';
-import { TILE, COLORS, RARITY_VIEW, THEME_VIEW, EXP_TILE_VIEW, CAMERA_VIEW, RAID_VIEW, BOSS_VIEW, ABYSS_HERO_VIEW, toCell } from '../view/theme.js';
+import { TILE, COLORS, RARITY_VIEW, THEME_VIEW, EXP_TILE_VIEW, CAMERA_VIEW, RAID_VIEW, BOSS_VIEW, MOB_FX, ABYSS_HERO_VIEW, toCell } from '../view/theme.js';
 import { CameraControl } from '../view/CameraControl.js';
 import { createTextures } from '../view/textures.js';
 import { LumpView } from '../view/LumpView.js';
 import { UnitView } from '../view/UnitView.js';
 import { MonsterView } from '../view/MonsterView.js';
+import { MobFxView } from '../view/MobFxView.js';
 import { ProjectileView } from '../view/ProjectileView.js';
 import { HealthBarView } from '../view/HealthBarView.js';
 import { EffectsView } from '../view/EffectsView.js';
@@ -78,6 +79,7 @@ export class GameScene extends Phaser.Scene {
       artifacts: artifactBonus(abyss.pets.captured),
       abyssHero: buildAbyssHero(abyss),
       summonCharges: abyss.expeditionSummonCharges,
+      raids: cleanRaids(this.save.get('raids')), // 6I 토벌전을 깬 보스는 준보스로 숨는다
     });
     const look = THEME_VIEW[this.state.stage.theme.id];
     this.cameras.main.setBackgroundColor(look.ground);
@@ -89,6 +91,7 @@ export class GameScene extends Phaser.Scene {
     this.unitView = new UnitView(this);
     this.monsterView = new MonsterView(this);
     this.projectileView = new ProjectileView(this);
+    this.mobFx = new MobFxView(this);
     this.healthBars = new HealthBarView(this);
     this.effects = new EffectsView(this, tileKey(this, `tile_exp_${themeId}_inner`) ? EXP_TILE_VIEW.debris[themeId] : {});
     this.vfx = new VfxManager(this, { lumpView: this.lumpView, effects: this.effects });
@@ -191,6 +194,7 @@ export class GameScene extends Phaser.Scene {
     this.bossPatterns.update(isOver ? [] : monsters, tickAlpha, time, delta);
     this.vfx.drawStatus(statusList(monsters, tickAlpha));
     this.projectileView.update(isOver ? [] : projectiles, tickAlpha, delta);
+    this.mobFx.update(this.state, tickAlpha, time);
     this.healthBars.update(units, result === 'clear' ? [] : monsters, tickAlpha, (id) => this.unitView.barLift(id));
     this.rallyView.update(isOver ? null : rally, time);
     if (this.state.isRaid) this.raidView.update(this.state, tickAlpha, time);
@@ -254,6 +258,29 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'bossSpawned':
           this._bossArrives(e.monsters);
+          break;
+        case 'subBossSpawned': {
+          const m = e.monster;
+          this.effects.shockwave(m.x, m.y, TILE * 6, 700, MOB_FX.subAura);
+          this.effects.shake(380, 0.008);
+          this.hud.toastRaid('#ff5d5d', '준보스 출현!', `${m.def.name.replace('준보스 ', '')} — 약해졌지만 강화 재료와 파편을 품고 있다`);
+          this.sfx.play('boss');
+          break;
+        }
+        // ── 6I 몬스터 특성 (탄·보호막·독 그림은 MobFxView가 상태를 읽어 그린다) ──
+        case 'enemyShotLanded':
+          this.effects.shockwave(e.x, e.y, TILE * 0.9, 180, MOB_FX.shots[e.kind].glow);
+          break;
+        case 'monsterDash':
+          this.effects.shockwave(e.x, e.y, TILE * 1.3, 220, MOB_FX.chill);
+          break;
+        case 'monsterBarrier':
+          this.effects.shockwave(e.monster.x, e.monster.y, TILE * 1.8, 260, MOB_FX.barrier);
+          break;
+        case 'monsterBurst':
+          this.effects.shockwave(e.x, e.y, TILE * e.radius * 2.2, 320, MOB_FX.burst);
+          this.effects.pop('vent', e.x, e.y, 22);
+          this.effects.shake(140, 0.005);
           break;
         case 'monsterStrike':
           this.monsterView.strike(e.monsterId);
@@ -512,6 +539,12 @@ export class GameScene extends Phaser.Scene {
     const used = applyRuneUse(cleanForge(this.save.get('forge')), this.state.runeUse);
     const { forge, discovered } = addForgeLoot(used.forge, { gear: this.state.gearLoot, runes: this.state.runeLoot });
     this.save.set('forge', forge);
+    // 6I: 원정에서 나온 심연 젬은 심연 젬 가방으로
+    if (this.state.gemLoot.length) {
+      const abyss = cleanAbyss(this.save.get('abyss'));
+      for (const g of this.state.gemLoot) addGem(abyss, g.id, g.tier);
+      this.save.set('abyss', abyss);
+    }
     this.growth = { discovered, levelUps: used.levelUps };
   }
 

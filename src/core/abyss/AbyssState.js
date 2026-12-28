@@ -31,6 +31,7 @@ import { RUNES } from '../../data/runes.js';
 import { rollAbyssEquipment, addEquipment, dismantleValue, rollTier, equipmentName } from './abyssEquipment.js';
 import { AbyssCommandType } from './abyssCommands.js';
 import { calculateCaptureChance } from './abyssProfile.js';
+import { rollAbyssToExpedition } from '../crossDrops.js';
 import { recordCapture, addSummonCharge } from './abyssPets.js';
 import { buildPets, stepPets, tauntTarget, hurtPet, warpToHero } from './AbyssPet.js';
 import { ABYSS_SUMMON_CHARGES, ABYSS_PET_AI } from '../../data/abyssPets.js';
@@ -93,7 +94,7 @@ export class AbyssState {
     this.outcome = null; // 'returned' | 'dead'
     // equipment: 이번 판에 얻은 장비 uid (얻는 순간 영구 가방에 들어가 죽어도 지킨다)
     // gems: [{ id, tier }], runes: 원정 룬 [{ id, tier }], gear: 원정 장비 (둘 다 죽어도 지킨다, 6H)
-    this.loot = { materials: {}, essence: 0, gems: [], equipment: [], runes: [], gear: [] };
+    this.loot = { materials: {}, essence: 0, gems: [], equipment: [], runes: [], gear: [], banked: {} };
     this.gemUse = {}; // 6H 아직 젬에 넣지 않은 사용 경험치 { uid: 양 } (틱마다 한 번에 넣는다)
     this.wardMs = 0; // 6H [암반 가호] 다음 보호막까지
     this.reviveUsed = false; // 6H [불굴]
@@ -671,16 +672,16 @@ export class AbyssState {
     this.profile.classProgress.blocks += 1;
     this._gainExp(def.exp * depthScale(ABYSS_SCALING.monsterExpPerMeter, y), x, y);
     if (def.vein) {
-      this._veinDrops(x, y);
+      this._veinDrops(x, y, r.code);
       // 차원 천공기: 특수 광맥이 한 번 더 굴린다 (veinBonus 확률)
-      if (src?.veinBonus && this.rng() < src.veinBonus) this._veinDrops(x, y);
+      if (src?.veinBonus && this.rng() < src.veinBonus) this._veinDrops(x, y, r.code);
     }
     if (full) shatterAt(this, x, y, src, src.damage, amount);
     this._checkUnlocks();
     return r;
   }
 
-  _veinDrops(x, y) {
+  _veinDrops(x, y, code) {
     const D = ABYSS_DROPS.vein;
     const rng = this.rng;
     const rare = this.stats.rareDropMul ?? 1; // 5C 심연 망령 동행
@@ -693,8 +694,10 @@ export class AbyssState {
     if (rng() < D.essence.chance * loot) this._dropEssence(D.essence.amount, x, y);
     const E = ABYSS_EQUIP_DROPS.vein;
     if (rng() < E.chance) this._gainEquipment(rollTier(rng, E.tiers), y, x, y);
-    // 5C 원정 [심연 영웅 소환]권: 특수 암석 2.5% (망령 동행 3.0%)
-    if (rng() < ABYSS_SUMMON_CHARGES.veinChance * rare) this._gainSummonCharge(x, y, 'vein');
+    // 원정 [심연 영웅 소환]권 (6I): 100m 아래 수정 광맥에서만 아주 드물게
+    const C = ABYSS_SUMMON_CHARGES;
+    if (code === T.crystalVein && y >= C.crystalFromDepth && rng() < C.crystalVeinChance * rare) this._gainSummonCharge(x, y, 'vein');
+    this._expeditionDrops('vein', y, x, y);
     // 6A 확장팩 젬: 40m부터 (얕은 곳은 난수를 쓰지 않아 5C 이전과 같은 결과가 나온다)
     const S = ABYSS_DROPS.sixA;
     if (y >= S.fromDepth && rng() < S.veinChance * rare) {
@@ -712,7 +715,7 @@ export class AbyssState {
     return pick(list.filter((_, i) => counts[i] === min), this.rng);
   }
 
-  /** 5C 소환권 1개를 바로 영구 기록에 더한다 (상한 99, 죽어도 잃지 않는다) */
+  /** 5C 소환권 1개를 바로 영구 기록에 더한다 (상한 5, 죽어도 잃지 않는다) */
   _gainSummonCharge(x, y, from) {
     const added = addSummonCharge(this.profile, 1);
     if (added) this.summonChargesGained += added;
@@ -737,6 +740,29 @@ export class AbyssState {
     const tier = this._rollGemTier(this.rng, y, bonus);
     this.loot.runes.push({ id, tier });
     this.events.push({ type: 'loot', kind: 'rune', id, tier, x, y });
+  }
+
+  /** 6I 심연 → 원정 드롭 (data/crossDrops.js의 자리 하나). 룬·장비·강화 재료는 바로 적립되어 쓰러져도 지킨다 */
+  _expeditionDrops(place, depth, x, y) {
+    const d = this.dimension?.depth ?? depth;
+    const got = rollAbyssToExpedition(this.rng, place, { depth: d, region: actInfo(actOfDepth(d)).material });
+    for (const r of got.runes) {
+      this.loot.runes.push(r);
+      this.events.push({ type: 'loot', kind: 'rune', ...r, x, y });
+    }
+    for (const g of got.gear) {
+      this.loot.gear.push(g);
+      this.events.push({ type: 'loot', kind: 'gear', id: g.recipe, rarity: g.rarity, sockets: g.sockets, x, y });
+    }
+    for (const { id, count } of got.materials) {
+      this.loot.banked[id] = (this.loot.banked[id] ?? 0) + count;
+      this.events.push({ type: 'loot', kind: 'material', id, count, x, y, banked: true });
+    }
+  }
+
+  /** 보스 재료 목록: chance가 있으면 그 확률로 */
+  _dropMaterialList(list, x, y) {
+    for (const mat of list) if (!(mat.chance < 1) || this.rng() < mat.chance) this._dropMaterial(mat.id, mat.count, x, y);
   }
 
   _dropMaterial(id, count, x, y) {
@@ -950,6 +976,7 @@ export class AbyssState {
       if (rng() < D.material * loot) this._dropMaterial(actInfo(actOfDepth(this.depth)).material, 1, m.x, m.y);
       if (rng() < D.essence.chance * loot) this._dropEssence(D.essence.amount, m.x, m.y);
       if (rng() < D.supportGem * (this.stats.gemDropMul ?? 1)) this._dropGem(pick(COMMON_SUPPORT_IDS, rng), m.x, m.y);
+      this._expeditionDrops('monster', this.depth, m.x, m.y);
       this._tryCapture(m);
     }
     this._checkUnlocks();
@@ -983,11 +1010,16 @@ export class AbyssState {
     this.map.openGate(m.gateY);
     recordActCleared(this.profile, act);
     this._dropEssence(def.essence, m.x, m.y);
-    // 처음 잡으면 정해진 희귀 룬, 이후에는 희귀 룬 무작위
+    // 처음 잡으면 정해진 희귀 룬 확정, 이후에는 희귀 룬 무작위 (6I: 확률)
+    const G = ABYSS_DROPS.bossGem;
     const owned = this.profile.gems.some((g) => g.id === def.rareRune) || this.loot.gems.some((g) => g.id === def.rareRune);
-    this._dropGem(owned ? pick(RARE_SUPPORT_IDS, this.rng) : def.rareRune, m.x, m.y, 1);
-    for (const mat of def.materials) this._dropMaterial(mat.id, mat.count, m.x, m.y);
-    this._dropGem(this._pickFair(ACTIVE_6A_IDS), m.x, m.y, 1); // 6A 확장팩 액티브
+    if (!owned) this._dropGem(def.rareRune, m.x, m.y, 1);
+    else if (this.rng() < G.actRare) this._dropGem(pick(RARE_SUPPORT_IDS, this.rng), m.x, m.y, 1);
+    this._dropMaterialList(def.materials, m.x, m.y);
+    if (this.rng() < G.actActive) this._dropGem(this._pickFair(ACTIVE_6A_IDS), m.x, m.y, 1); // 6A 확장팩 액티브
+    this._expeditionDrops('actBoss', m.gateY, m.x, m.y);
+    const S = ABYSS_SUMMON_CHARGES;
+    if (act >= S.bossFromAct && this.rng() < S.actBossChance * (this.stats.rareDropMul ?? 1)) this._gainSummonCharge(m.x, m.y, 'actBoss');
     this._gainEquipment(rollTier(this.rng, ABYSS_EQUIP_DROPS.actBoss.tiers), m.gateY, m.x, m.y);
     this.events.push({ type: 'bossDown', id: def.id, name: def.name, act, x: m.x, y: m.y });
     this.events.push({ type: 'gateOpen', y: m.gateY });
@@ -1731,13 +1763,14 @@ export class AbyssState {
     const deep = depth >= ABYSS_DROPS.sixA.fromDepth;
     const [actives, commons, rares] = deep ? [ALL_ACTIVE_IDS, ALL_COMMON_SUPPORT_IDS, ALL_RARE_SUPPORT_IDS] : [ACTIVE_GEM_IDS, COMMON_SUPPORT_IDS, RARE_SUPPORT_IDS];
     if (rng() < C.equipChance) this._gainEquipment(rollTier(rng, C.equip, ABYSS_CHESTS.equipTierWeights), depth, x, y);
-    else this._dropGem(rng() < 0.5 ? pick(commons, rng) : pick(actives, rng), x, y, bonus);
+    else if (rng() < C.gemChance) this._dropGem(rng() < 0.5 ? pick(commons, rng) : pick(actives, rng), x, y, bonus);
     if (C.rareRune && rng() < C.rareRune) this._dropGem(pick(rares, rng), x, y, bonus);
     const [eLo, eHi] = C.essence;
     this._dropEssence(Math.round((eLo + Math.floor(rng() * (eHi - eLo + 1))) * (1 + depth * ABYSS_CHESTS.essencePerMeter)), x, y);
     const [mLo, mHi] = C.material;
     this._dropMaterial(actInfo(actOfDepth(depth)).material, mLo + Math.floor(rng() * (mHi - mLo + 1)), x, y);
     if (C.special && rng() < C.special.chance) this._dropMaterial(pick(C.special.ids, rng), 1, x, y);
+    this._expeditionDrops(o.tier, depth, x, y);
     return true;
   }
 
@@ -1927,9 +1960,10 @@ export class AbyssState {
     this.monsters = [];
     this._dropEssence(Math.round(m.def.essence * (m.essenceMul ?? 1)), m.x, m.y);
     this._dropMaterial(pick(R.bossMaterial, this.rng), 1, m.x, m.y);
-    for (const mat of R.fixedMaterials) this._dropMaterial(mat.id, mat.count, m.x, m.y);
-    this._dropGem(this._pickFair(RARE_SUPPORT_6A_IDS), m.x, m.y, 1); // 6A 확장팩 희귀 룬
-    // 5C 소환권 30% (망령 동행 시 ×1.2)
+    this._dropMaterialList(R.fixedMaterials, m.x, m.y);
+    this._expeditionDrops('hiddenBoss', m.y, m.x, m.y);
+    if (this.rng() < ABYSS_DROPS.bossGem.hiddenRare) this._dropGem(this._pickFair(RARE_SUPPORT_6A_IDS), m.x, m.y, 1); // 6A 확장팩 희귀 룬
+    // 소환권 (망령 동행 시 ×1.2)
     if (this.rng() < ABYSS_SUMMON_CHARGES.hiddenBossChance * (this.stats.rareDropMul ?? 1)) this._gainSummonCharge(m.x, m.y, 'hiddenBoss');
     if (d) {
       d.cleared = true;

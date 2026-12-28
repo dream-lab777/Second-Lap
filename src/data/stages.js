@@ -11,6 +11,7 @@ export const STAGES = {
     coreHalf: 1, // 1 = 3×3 코어
     coreDepth: 0.7, // 코어는 바깥에서 가장 깊은 자리 깊이의 이 비율 이상인 곳 중 무작위 (얕으면 보스가 너무 일찍 나온다)
     buried: { relic: 3, nest: 3, eliteNest: 2 }, // 중층에 묻는 특수 블록 수
+    pack: { nest: [3, 3], eliteNest: [1, 1] }, // 둥지 하나에서 나오는 몬스터 수
     buriedSpacing: 3, // 특수 블록끼리 떨어지는 최소 칸 수
     turrets: [0, 0], // 레이저 포탑 수 [최소, 최대]. 스테이지별 수는 MAP_SIZES
     turretSpacing: 5, // 포탑끼리 떨어지는 최소 칸 수
@@ -21,12 +22,13 @@ export const STAGES = {
 /**
  * 스테이지 번호별 맵 크기 (MVP 4.5A). 위에서부터 처음 맞는 규칙을 쓴다.
  * every 스테이지마다 offset번째 (5, 15, 25... 대형 / 10, 20, 30... 초대형)
- * buried·turrets는 그 크기에서 묻는 특수 블록과 포탑 수
+ * buried·turrets는 그 크기에서 묻는 특수 블록과 포탑 수, pack은 둥지 하나에서 나오는 몬스터 수 [최소, 최대]
+ * 6I 전체 마릿수: 25칸 14~16, 31칸 22~24, 35칸 32~34 (준보스가 숨으면 정예 둥지 하나를 대신한다)
  */
 export const MAP_SIZES = [
-  { every: 10, offset: 0, name: '초대형', gridSize: 35, buried: { relic: 5, nest: 3, eliteNest: 2 }, turrets: [4, 5] },
-  { every: 10, offset: 5, name: '대형', gridSize: 31, buried: { relic: 4, nest: 3, eliteNest: 2 }, turrets: [2, 3] },
-  { every: 1, offset: 0, name: '보통', gridSize: 25, buried: { relic: 3, nest: 3, eliteNest: 2 }, turrets: [1, 2] },
+  { every: 10, offset: 0, name: '초대형', gridSize: 35, buried: { relic: 5, nest: 6, eliteNest: 2 }, pack: { nest: [5, 5], eliteNest: [1, 2] }, turrets: [4, 5] },
+  { every: 10, offset: 5, name: '대형', gridSize: 31, buried: { relic: 4, nest: 5, eliteNest: 2 }, pack: { nest: [4, 4], eliteNest: [1, 2] }, turrets: [2, 3] },
+  { every: 1, offset: 0, name: '보통', gridSize: 25, buried: { relic: 3, nest: 4, eliteNest: 2 }, pack: { nest: [3, 3], eliteNest: [1, 2] }, turrets: [1, 2] },
 ];
 
 /**
@@ -65,7 +67,7 @@ export const RAIDS = {
     phase: { phaseShards: 130, groggyShards: 90, crystalHp: 90 },
     drops: [
       { id: 'golemCore', chance: 1 }, { id: 'golemCore', chance: 0.5 },
-      { id: 'runeExtractor', chance: 1 }, { id: 'runeAbyss', chance: 1 },
+      { id: 'runeExtractor', chance: 1 }, { id: 'runeAbyss', chance: 0.4 },
     ],
   },
   guardian: {
@@ -74,7 +76,7 @@ export const RAIDS = {
     phase: { phaseShards: 220, groggyShards: 150, crystalHp: 130 },
     drops: [
       { id: 'guardianHeart', chance: 1 }, { id: 'guardianHeart', chance: 0.5 },
-      { id: 'runeExtractor', chance: 1 }, { id: 'runeAbyss', chance: 1 },
+      { id: 'runeExtractor', chance: 1 }, { id: 'runeAbyss', chance: 0.45 },
     ],
   },
 };
