@@ -7,6 +7,7 @@ Gemini 리뷰와 다음 작업자(집 PC의 Claude) 인계용 요약. 매 단계
 - 이전 단계: **MVP 6H단계 구현 완료 (제작 폐지와 드롭 장비, 룬 12종·3합성·사용 레벨, 히든 룬워드 힌트 도감과 등급 비례, 레벨 50 만렙·회차 특성 5번, 윤회의 정수 분리). 세이브 v6**
 - 이전 단계: **MVP 6G단계 구현 완료 (원정 보스 2종·심연 Act 보스 3종·히든 보스 3종 패턴 다변화, 심연 보스 체력 50% 이하 2페이즈). 세이브는 v5 그대로**
 - 이전 단계: **MVP 6F단계 구현 완료 (대장간·로비 RPG 비주얼, PC 1024px 이상 3단 올인원 화면, 심연 이동 방향 조준과 방향키 단축키, 발밑 방향 화살표). 규칙·밸런스 변화 없음. 세이브는 v5 그대로**
+- 로드맵: [docs/ROADMAP.md](docs/ROADMAP.md) (v0.8 기준선, v0.9~v1.3+ 패치 계획, 확장성 원칙)
 - 작업 브랜치: `tiny-breakers` (이전 게임 "팩션 워즈"는 `archive/faction-wars`에 보관)
 - 테스트: 단위 테스트 591개, `npm test`와 `npm run build` 통과
 
@@ -16,6 +17,7 @@ Gemini 리뷰와 다음 작업자(집 PC의 Claude) 인계용 요약. 매 단계
 Second-Lap/
 ├─ CLAUDE.md, GEMINI.md, PROJECT_CONTEXT.md, DEVLOG.md, README.md
 ├─ docs/GDD.md               기획서 (로비와 대장간 10장, 4.5A 맵·포탑·합체·토벌전 11장, 4.5B 도트·체험형 대장간 12장, 4.5C 원정 폴리싱 13장, 5단계 심연 탐사 14장(5A 확정·5B·5C 골격), 로드맵 15장)
+├─ docs/ROADMAP.md           개발 로드맵 (목표 플레이타임, 버전별 계획, 확장성 원칙)
 ├─ docs/handoff.md           Claude와 Gemini 연락장
 ├─ scripts/simulate.mjs      난이도 시뮬레이션 (node scripts/simulate.mjs [판 수] [구역] [쉼표 필터]). 구역: target(목표 승률)·abyss(심연 보스)·base·ab·raid·c5·el·mastery·all
 ├─ scripts/simulateAbyss.mjs 6J 심연 보스 벤치마크
@@ -1177,7 +1179,6 @@ Second-Lap/
 
 ## 다음 할 일
 
-0. 6J 난이도 재조정
 0. 플레이 테스트: 6H 드롭 장비 빈도, 룬 3합성과 사용 레벨 속도, 추리 힌트 난이도, 회차 특성 균형
 
 0. 플레이 테스트: 6J 난이도 (20스테이지 벽, 토벌전, 심연 보스 시간)와 6G 보스 8종의 패턴 회피·2페이즈 (특히 거울 군주 연결 빔, 거신 중력 흡인)
