@@ -2,7 +2,7 @@
 // 6Q: 자세는 정해진 컷(대기·걸음 2·준비·타격) 가운데 하나다. 컷 사이를 잇지 않고 딱딱 바꿔 도트 애니메이션처럼 보이게 한다
 import { BODY_SNAP, HANDS, HELD, SWING } from './theme.js';
 
-const DEFAULT_HAND = { idle: [44, 48], act: [55, 34], grab: [4, 4] };
+const DEFAULT_HAND = { idle: [44, 48], act: [55, 34], fingers: 3 };
 
 /** 빈손 시트의 손 자리와 손 크기 */
 export const handsOf = (name) => HANDS[name] ?? DEFAULT_HAND;

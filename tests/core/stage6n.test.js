@@ -72,8 +72,7 @@ describe('6N 무기 착용감', () => {
       for (const [x, y] of [h.idle, h.act]) {
         expect(x > 0 && x < s.frameWidth && y > 0 && y < s.frameHeight, s.name).toBe(true);
       }
-      expect(h.grab).toHaveLength(2);
-      expect(h.grab.every((r) => r >= 3 && r <= 6)).toBe(true);
+      expect([3, 4]).toContain(h.fingers);
     }
   });
 

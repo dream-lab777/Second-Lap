@@ -132,13 +132,20 @@ export function smoothDrops(scene) {
 /** 이 장면에서 쓸 수 있는 타일 텍스처 이름. 못 읽었으면 null (부르는 쪽이 코드 도트를 쓴다) */
 export const tileKey = (scene, name) => (scene.textures.exists(name) ? name : null);
 
+const isPowerOfTwo = (n) => n > 0 && (n & (n - 1)) === 0;
+/** 이 크기의 그림에 밉맵을 쓸 수 있는지 */
+export const canMipmap = (width, height) => isPowerOfTwo(width) && isPowerOfTwo(height);
+
 /**
  * 타일은 화면에서 원본(64px)보다 작게 보일 때가 많다. 그대로 두면 도트가 듬성듬성 빠져 자글거리므로
  * 줄일 때만 밉맵으로 고르게 줄이고, 키울 때는 도트를 또렷하게 둔다. Canvas 렌더러면 아무 일도 하지 않는다
+ * WebGL1은 한 변이 2의 거듭제곱인 그림만 밉맵을 만든다. 48×48 아이템 그림에 걸면 검은 네모가 되므로 보간만 켠다
  */
 export function smoothShrink(gl, texture) {
-  if (!gl || !texture?.update || texture.minFilter === gl.LINEAR_MIPMAP_NEAREST) return;
-  texture.update(texture.pixels, texture.width, texture.height, texture.flipY, texture.wrapS, texture.wrapT, gl.LINEAR_MIPMAP_NEAREST, texture.magFilter, texture.format);
+  if (!gl || !texture?.update) return;
+  const filter = canMipmap(texture.width, texture.height) ? gl.LINEAR_MIPMAP_NEAREST : gl.LINEAR;
+  if (texture.minFilter === filter) return;
+  texture.update(texture.pixels, texture.width, texture.height, texture.flipY, texture.wrapS, texture.wrapT, filter, texture.magFilter, texture.format);
 }
 
 /** 읽어 둔 타일 전부에 smoothShrink (장면 create에서) */

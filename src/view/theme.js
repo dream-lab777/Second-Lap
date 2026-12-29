@@ -450,18 +450,18 @@ export const SPRITE_VIEW = {
 /**
  * 6L 빈손 몸통에서 무기를 쥔 손의 자리 (64×64 프레임 안의 도트 좌표, 오른쪽을 볼 때). 그림을 바꾸면 여기만 고친다
  * idle 대기 프레임, act 행동 프레임의 주먹 한가운데 (6N: 도트를 찍어 보며 1:1로 맞췄다)
- * grab: 손잡이 위에 다시 얹을 손의 반지름 [대기, 행동] (도트). 6R: 몸 그림의 진짜 손을 이만큼 둥글게 오린다
+ * fingers: 손잡이를 감은 손가락 수. 몸집이 크면 4(주먹 10도트), 아니면 3(8도트). 주먹 그림은 view/handArt.js
  */
 export const HANDS = {
-  unit_base_miner: { idle: [45, 48], act: [55, 32], grab: [4, 6] },
-  unit_base_knight: { idle: [43, 48], act: [54, 34], grab: [4, 5] },
-  unit_base_wizard: { idle: [43, 51], act: [55, 35], grab: [3, 4] },
-  unit_base_warrior: { idle: [47, 49], act: [57, 29], grab: [4, 6] },
-  abyss_base_novice: { idle: [43, 48], act: [55, 36], grab: [4, 4] },
-  abyss_base_knight: { idle: [47, 49], act: [54, 37], grab: [4, 4] },
-  abyss_base_mage: { idle: [45, 50], act: [56, 35], grab: [4, 4] },
-  abyss_base_breaker: { idle: [47, 49], act: [57, 33], grab: [4, 5] },
-  abyss_base_void: { idle: [46, 48], act: [58, 37], grab: [4, 4] },
+  unit_base_miner: { idle: [45, 48], act: [55, 32], fingers: 4 },
+  unit_base_knight: { idle: [43, 48], act: [54, 34], fingers: 3 },
+  unit_base_wizard: { idle: [43, 51], act: [55, 35], fingers: 3 },
+  unit_base_warrior: { idle: [47, 49], act: [57, 29], fingers: 4 },
+  abyss_base_novice: { idle: [43, 48], act: [55, 36], fingers: 3 },
+  abyss_base_knight: { idle: [47, 49], act: [54, 37], fingers: 3 },
+  abyss_base_mage: { idle: [45, 50], act: [56, 35], fingers: 3 },
+  abyss_base_breaker: { idle: [47, 49], act: [57, 33], fingers: 4 },
+  abyss_base_void: { idle: [46, 48], act: [58, 37], fingers: 3 },
 };
 /**
  * 손에 든 무기. 각도는 손목 회전(라디안): 0이면 그림처럼 오른쪽 위 45도, -0.785면 똑바로 선다. 더 작으면 등 뒤로 눕는다
@@ -471,10 +471,10 @@ export const HANDS = {
  * front: 몸 앞에 그리는 컷 (나머지는 몸 뒤)
  */
 export const HELD = {
-  pickaxe: { grip: [0.25, 0.75], size: 0.65, head: 0.72, idle: -0.82, walk: [-0.88, -0.74], ready: -1.05, strike: 0.85, front: ['strike'] },
-  sword: { grip: [0.2, 0.8], size: 0.7, head: 0.85, idle: -0.62, walk: [-0.7, -0.54], ready: -1.1, strike: 0.95, front: ['strike'] },
-  mage: { grip: [0.25, 0.75], size: 0.68, head: 0.72, idle: -0.5, walk: [-0.57, -0.45], ready: -0.95, strike: 0.15, front: ['idle', 'walk0', 'walk1', 'strike'] },
-  hammer: { grip: [0.23, 0.77], size: 0.7, head: 0.66, idle: -0.86, walk: [-0.92, -0.78], ready: -1.1, strike: 0.9, front: ['strike'] },
+  pickaxe: { grip: [0.25, 0.75], size: 0.65, head: 0.72, idle: -0.12, walk: [-0.2, -0.04], ready: -1.05, strike: 0.85, front: ['idle', 'walk0', 'walk1'] },
+  sword: { grip: [0.2, 0.8], size: 0.7, head: 0.85, idle: -0.45, walk: [-0.53, -0.37], ready: -1.1, strike: 0.95, front: ['idle', 'walk0', 'walk1'] },
+  mage: { grip: [0.25, 0.75], size: 0.68, head: 0.72, idle: -0.45, walk: [-0.52, -0.38], ready: -0.95, strike: 0.5, front: ['idle', 'walk0', 'walk1'] },
+  hammer: { grip: [0.23, 0.77], size: 0.7, head: 0.66, idle: -0.12, walk: [-0.2, -0.04], ready: -1.1, strike: 0.9, front: ['idle', 'walk0', 'walk1'] },
 };
 /**
  * 6Q 컷마다 몸 전체(몸통·무기·주먹 한 덩어리)에 똑같이 거는 변형. frame 시트 프레임, tilt 기울기(라디안, 앞이 +),

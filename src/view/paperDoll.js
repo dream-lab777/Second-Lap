@@ -3,7 +3,7 @@
 import { HELD, SWING, GEAR_GLOW, ELEMENT_COLORS, cssColor } from './theme.js';
 import { sheetInfo, dropUrl, spriteIcon, weaponGrip } from './assetLoader.js';
 import { arcCells, handDot, heldDots, snapPose } from './heldPose.js';
-import { handCanvases, handOrigin } from './handArt.js';
+import { gripParts, HAND_SIZE, isLying } from './handArt.js';
 import { elementIcon } from './elementBadge.js';
 
 /** 캔버스가 담는 범위(몸 도트). 휘두른 무기 끝까지 들어가게 64×64 프레임보다 넓다 */
@@ -25,7 +25,7 @@ function image(url) {
 }
 
 /** 컷 하나를 그린다. (0, 0)은 발 기준점, 단위는 몸 도트 */
-export function drawDoll(ctx, { body, sheet, weapon, grip, hands, look }, cut) {
+export function drawDoll(ctx, { body, sheet, weapon, grip, fists, look }, cut) {
   const step = { dip: 'idle', arc: 'strike' }[cut] ?? cut;
   const { kind, glow, element } = look.weapon;
   const pose = snapPose(kind, step);
@@ -71,10 +71,7 @@ export function drawDoll(ctx, { body, sheet, weapon, grip, hands, look }, cut) {
     }
     ctx.globalAlpha = 1;
   }
-  if (pose.front) {
-    const [ox, oy] = handOrigin(sheet.name, pose.frame);
-    ctx.drawImage(hands[pose.frame], ox - anchor[0] * fw, oy - anchor[1] * fh);
-  }
+  ctx.drawImage(fists[isLying(pose.rot) ? 1 : 0], hx - HAND_SIZE / 2, hy - HAND_SIZE / 2);
   ctx.restore();
 }
 
@@ -103,7 +100,7 @@ if (globalThis.customElements && !customElements.get('tiny-doll')) {
         return;
       }
       const V = DOLL_VIEW;
-      const parts = { body, sheet, weapon, hands: handCanvases(body, sheet), look, grip: weaponGrip(art) ?? HELD[look.weapon.kind].grip };
+      const parts = { ...gripParts(body, sheet), sheet, weapon, look, grip: weaponGrip(art) ?? HELD[look.weapon.kind].grip };
       const paint = (cut) => {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, canvas.width, canvas.height);

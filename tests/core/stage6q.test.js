@@ -1,11 +1,11 @@
 // MVP 6Q단계: 몸통·무기·주먹 한 덩어리, 컷 단위 자세(대기·걸음 2·준비·타격), 무기 비율과 레이어
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { parseManifest } from '../../src/view/assetLoader.js';
+import { parseManifest, smoothShrink } from '../../src/view/assetLoader.js';
 import { BODY_SNAP, HANDS, HELD, SWING } from '../../src/view/theme.js';
 import { arcCells, beatOf, handDot, heldDots, snapPose, stepOf, swingPose } from '../../src/view/heldPose.js';
 import { DOLL_VIEW, drawDoll } from '../../src/view/paperDoll.js';
-import { HAND_SIZE, handOrigin, inHand } from '../../src/view/handArt.js';
+import { HAND_SIZE, fistDots, isLying } from '../../src/view/handArt.js';
 import { WEAPONS } from '../../src/data/weapons.js';
 
 const manifest = parseManifest(JSON.parse(readFileSync(new URL('../../public/assets/manifest.json', import.meta.url), 'utf8')));
@@ -69,14 +69,18 @@ describe('6Q 무기 비율·거치·레이어', () => {
       expect(H.walk).toHaveLength(2);
       expect(H.ready).toBeLessThan(H.idle);
       expect(H.strike).toBeGreaterThan(H.idle);
-      expect(H.front).toContain('strike');
+      // 6T: 서 있을 때는 무기가 몸 앞, 휘두를 때는 팔 뒤. 주먹은 늘 무기 앞이다
+      expect(H.front).toEqual(['idle', 'walk0', 'walk1']);
       expect(H.front.every((s) => STEPS.includes(s))).toBe(true);
-      // 대기·걸음은 똑바로 선 각도(-45도)에서 ±20도 안: 앞으로 길게 눕지 않는다
-      for (const rot of [H.idle, ...H.walk]) expect(Math.abs(rot + Math.PI / 4), kind).toBeLessThan(0.35);
+      // 대기·걸음은 바깥으로 기울되 45도를 넘게 눕지 않는다 (머리가 넓은 곡괭이·망치가 얼굴을 가리지 않게)
+      for (const rot of [H.idle, ...H.walk]) {
+        expect(rot, kind).toBeGreaterThan(-Math.PI / 4);
+        expect(rot, kind).toBeLessThan(0);
+      }
     }
   });
 
-  it('몸통 9종 모두 대기 때 무기 머리가 어깨보다 위에 있고, 몸 앞으로 튀어나오지 않는다', () => {
+  it('몸통 9종 모두 대기 때 무기 머리가 허리보다 위에 있고, 몸 앞으로 지나치게 튀어나오지 않는다', () => {
     expect(bases).toHaveLength(9);
     for (const sheet of bases) {
       expect(HANDS[sheet.name], sheet.name).toBeTruthy();
@@ -85,28 +89,43 @@ describe('6Q 무기 비율·거치·레이어', () => {
         const { rot } = snapPose(kind, 'idle');
         const reach = heldDots(kind, sheet) * HELD[kind].head;
         const a = rot - Math.PI / 4;
-        expect(hy + Math.sin(a) * reach, `${sheet.name} ${kind}`).toBeLessThan(-sheet.bodyHeight * 0.55);
-        expect(hx + Math.cos(a) * reach, `${sheet.name} ${kind}`).toBeLessThan(sheet.frameWidth / 2);
+        expect(hy + Math.sin(a) * reach, `${sheet.name} ${kind}`).toBeLessThan(-sheet.bodyHeight * 0.48);
+        expect(hx + Math.cos(a) * reach, `${sheet.name} ${kind}`).toBeLessThan(sheet.frameWidth * 0.6);
       }
     }
   });
 
-  it('손은 몸 그림에서 손 자리를 가운데로 둥글게 오리고, 베기 잔상은 도트 칸에 맞는다', () => {
-    const mid = HAND_SIZE >> 1;
-    for (const s of bases) {
-      for (const f of [0, 1]) {
-        const [ox, oy] = handOrigin(s.name, f);
-        expect([ox + mid, oy + mid], s.name).toEqual(HANDS[s.name][f ? 'act' : 'idle']);
-        expect(inHand(s.name, f, 0, 0)).toBe(true);
-        expect(inHand(s.name, f, mid, mid), s.name).toBe(false); // 네모가 아니라 둥글다
-        expect(HANDS[s.name].grab[f]).toBeLessThanOrEqual(mid);
-      }
+  it('주먹은 손잡이와 직각으로 감고 손 자리가 가운데이며, 베기 잔상은 도트 칸에 맞는다', () => {
+    const half = HAND_SIZE >> 1;
+    for (const { name } of bases) {
+      const up = fistDots(name, false);
+      const lying = fistDots(name, true);
+      expect(up.length, name).toBe(lying.length);
+      expect(up.some(([x, y]) => x === 0 && y === 0)).toBe(true);
+      expect([...up, ...lying].every(([x, y]) => Math.abs(x) <= half && Math.abs(y) <= half), name).toBe(true);
+      const span = (dots, i) => Math.max(...dots.map((d) => d[i])) - Math.min(...dots.map((d) => d[i])) + 1;
+      expect(span(up, 1)).toBe(span(lying, 0));
     }
+    // 세운 자세에서는 가로 손가락, 뻗은 타격 컷에서는 세로 손가락
+    for (const kind of kinds) for (const step of STEPS) expect(isLying(snapPose(kind, step).rot), `${kind} ${step}`).toBe(step === 'strike');
     for (const kind of kinds) {
       const cells = arcCells(kind, bases[0]);
       expect(cells.length).toBeGreaterThan(20);
       expect(cells.every(([x, y, a]) => Number.isInteger(x) && Number.isInteger(y) && a > 0 && a <= 1)).toBe(true);
     }
+  });
+});
+
+describe('6T 줄여 그리는 그림의 필터', () => {
+  it('밉맵은 한 변이 2의 거듭제곱인 그림에만 건다 (48×48에 걸면 검은 네모가 된다)', () => {
+    const gl = { LINEAR: 'linear', LINEAR_MIPMAP_NEAREST: 'mip' };
+    const filterOf = (size) => {
+      let used = null;
+      smoothShrink(gl, { width: size, height: size, update: (...args) => { used = args[6]; } });
+      return used;
+    };
+    expect(filterOf(64)).toBe('mip');
+    expect(filterOf(48)).toBe('linear');
   });
 });
 
@@ -117,14 +136,14 @@ describe('6Q 페이퍼돌 캔버스', () => {
       get: (t, k) => t[k] ?? ((...args) => { calls.push([k, ...args]); return { addColorStop() {} }; }),
       set: () => true,
     });
-    drawDoll(ctx, { body: 'body', sheet: bases[0], weapon: 'weapon', hands: ['hand', 'hand'], grip: [0.25, 0.75], look: { weapon: { kind, glow: 2, element: 'ice' } } }, cut);
+    drawDoll(ctx, { body: 'body', sheet: bases[0], weapon: 'weapon', fists: ['hand', 'hand'], grip: [0.25, 0.75], look: { weapon: { kind, glow: 2, element: 'ice' } } }, cut);
     return { order: calls.filter(([k]) => k === 'drawImage').map(([, img]) => img), calls };
   };
 
-  it('몸통·무기를 한 캔버스에 그리고, 무기가 앞이면 손을 그 위에 얹고 뒤면 몸의 손이 덮는다', () => {
+  it('몸통·무기를 한 캔버스에 그리고, 주먹은 늘 맨 위에서 손잡이를 덮는다', () => {
     for (const kind of kinds) {
-      expect(paint(kind, 'strike').order).toEqual(['body', 'weapon', 'hand']);
-      expect(paint(kind, 'idle').order).toEqual(HELD[kind].front.includes('idle') ? ['body', 'weapon', 'hand'] : ['weapon', 'body']);
+      expect(paint(kind, 'strike').order).toEqual(['weapon', 'body', 'hand']);
+      expect(paint(kind, 'idle').order).toEqual(['body', 'weapon', 'hand']);
     }
   });
 

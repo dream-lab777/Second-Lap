@@ -286,6 +286,9 @@ body:is(.in-lobby, .in-abyss) :is(#topbar, #relic-open, .hud-pop) { display: non
 .ab-bless[hidden] { display: none; }
 #abyss-hud .ab-talk { inset: auto auto calc(24px + env(safe-area-inset-bottom)) 50%; translate: -50% 0; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 14px; width: min(680px, 94vw); background: var(--dot-corners), linear-gradient(#1c2334, #10141f); }
 #abyss-hud .ab-talk[hidden] { display: none; }
+/* ✕는 격자 칸을 차지하지 않는다: 칸에 넣으면 글이 얼굴 아래로 밀리고 좁은 화면에서 ✕가 창 밖으로 잘린다 */
+#abyss-hud .ab-talk > .x-close { position: absolute; top: 10px; right: 10px; z-index: 1; }
+#abyss-hud .ab-talk:not(.story) h2 { padding-right: 46px; }
 .talk-face { display: grid; place-items: end center; width: 108px; height: 108px; border: 2px solid #c8973f; background: radial-gradient(circle at 50% 70%, #5a3a1c, #0d111b 75%); }
 .talk-face img { width: 96px; height: 96px; image-rendering: pixelated; }
 .talk-body { display: grid; gap: 6px; min-width: 0; }
