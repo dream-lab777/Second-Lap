@@ -197,7 +197,7 @@ describe('6L 방식 A: 장착 무기 → 손 무기 그림', () => {
     expect(act[1]).toBeLessThan(idle[1]);
     for (const kind of Object.keys(WEAPONS)) {
       expect(swingPose(kind, { s: 1 }).rot).toBeCloseTo(HELD[kind].strike);
-      expect(swingPose(kind, { ready: 1 }).rot).toBeCloseTo(HELD[kind].ready);
+      expect(swingPose(kind, { ready: 0.5 }).rot).toBeCloseTo(HELD[kind].ready);
       expect(swingPose(kind).rot).toBeCloseTo(HELD[kind].idle);
     }
   });

@@ -471,11 +471,36 @@ export const HANDS = {
  * front: 몸 앞에 그리는 컷 (나머지는 몸 뒤)
  */
 export const HELD = {
-  pickaxe: { grip: [0.25, 0.75], size: 0.65, head: 0.72, idle: -0.12, walk: [-0.2, -0.04], ready: -1.05, strike: 0.85, front: ['idle', 'walk0', 'walk1'] },
-  sword: { grip: [0.2, 0.8], size: 0.7, head: 0.85, idle: -0.45, walk: [-0.53, -0.37], ready: -1.1, strike: 0.95, front: ['idle', 'walk0', 'walk1'] },
-  mage: { grip: [0.25, 0.75], size: 0.68, head: 0.72, idle: -0.45, walk: [-0.52, -0.38], ready: -0.95, strike: 0.5, front: ['idle', 'walk0', 'walk1'] },
-  hammer: { grip: [0.23, 0.77], size: 0.7, head: 0.66, idle: -0.12, walk: [-0.2, -0.04], ready: -1.1, strike: 0.9, front: ['idle', 'walk0', 'walk1'] },
+  pickaxe: { grip: [0.25, 0.75], size: 0.65, head: 0.72, idle: -0.12, walk: [-0.24, 0], lift: -0.6, ready: -1.5, swing: -0.35, strike: 0.85, follow: 1.35, front: ['idle', 'walk0', 'walk1'] },
+  sword: { grip: [0.2, 0.8], size: 0.7, head: 0.85, idle: -0.45, walk: [-0.57, -0.33], lift: -0.8, ready: -1.55, swing: -0.3, strike: 0.9, follow: 1.45, front: ['idle', 'walk0', 'walk1'] },
+  mage: { grip: [0.25, 0.75], size: 0.68, head: 0.72, idle: -0.45, walk: [-0.56, -0.34], lift: -0.7, ready: -1.15, swing: -0.4, strike: 0.5, follow: 0.7, front: ['idle', 'walk0', 'walk1'] },
+  hammer: { grip: [0.23, 0.77], size: 0.7, head: 0.66, idle: -0.12, walk: [-0.24, 0], lift: -0.65, ready: -1.6, swing: -0.4, strike: 0.9, follow: 1.4, front: ['idle', 'walk0', 'walk1'] },
 };
+
+/**
+ * 6U 무기를 든 팔을 몸 그림에서 떼어 내는 자리 (64×64 프레임 안의 도트 좌표). 어깨 → 팔꿈치 → 손(HANDS)으로 이어진다
+ * shoulder 어깨 관절, bend 어깨에서 손까지 중 팔꿈치가 있는 곳(0~1)
+ * wide: 어깨→손 축에서 팔로 볼 폭 [바깥·위쪽, 안쪽·아래쪽]
+ */
+export const ARMS = {
+  unit_base_miner: { idle: { shoulder: [43, 39], bend: 0.5, wide: [5, 2] }, act: { shoulder: [45, 38], bend: 0.45, wide: [6, 5] } },
+  unit_base_knight: { idle: { shoulder: [42, 38], bend: 0.5, wide: [4, 2] }, act: { shoulder: [42, 38], bend: 0.45, wide: [4, 5] } },
+  unit_base_wizard: { idle: { shoulder: [41, 40], bend: 0.55, wide: [6, 2] }, act: { shoulder: [43, 39], bend: 0.5, wide: [4, 9] } },
+  unit_base_warrior: { idle: { shoulder: [44, 36], bend: 0.5, wide: [6, 3] }, act: { shoulder: [44, 35], bend: 0.45, wide: [5, 5] } },
+  abyss_base_novice: { idle: { shoulder: [41, 39], bend: 0.5, wide: [5, 2] }, act: { shoulder: [41, 37], bend: 0.45, wide: [3, 5] } },
+  abyss_base_knight: { idle: { shoulder: [44, 36], bend: 0.5, wide: [6, 2] }, act: { shoulder: [43, 37], bend: 0.45, wide: [4, 5] } },
+  abyss_base_mage: { idle: { shoulder: [41, 38], bend: 0.55, wide: [6, 2] }, act: { shoulder: [43, 38], bend: 0.5, wide: [4, 7] } },
+  abyss_base_breaker: { idle: { shoulder: [43, 32], bend: 0.5, wide: [6, 3] }, act: { shoulder: [47, 31], bend: 0.4, wide: [8, 5] } },
+  abyss_base_void: { idle: { shoulder: [44, 37], bend: 0.5, wide: [5, 2] }, act: { shoulder: [47, 36], bend: 0.45, wide: [4, 6] } },
+};
+
+/** 6U 컷마다 어깨와 팔꿈치를 그림에서 얼마나 돌릴지 (라디안, 음수가 위로). 무기 각도(HELD)와 같은 순서로 이어진다 */
+export const ARM_SNAP = {
+  idle: [0, -0.45], walk0: [0.14, -0.4], walk1: [-0.14, -0.55],
+  lift: [-0.3, -0.2], ready: [-0.75, 0.1], swing: [-0.45, 0.05], strike: [0.2, 0.05], follow: [0.6, 0.15],
+};
+/** 지팡이는 내려치지 않고 앞으로 내민다 */
+export const ARM_SNAP_MAGE = { strike: [0.05, 0], follow: [0.15, 0.05] };
 /**
  * 6Q 컷마다 몸 전체(몸통·무기·주먹 한 덩어리)에 똑같이 거는 변형. frame 시트 프레임, tilt 기울기(라디안, 앞이 +),
  * push 앞으로 나가는 정도(1이 타격 돌진 거리), lift 뜨는 높이(몸 도트), sx·sy 눌림
@@ -484,8 +509,11 @@ export const BODY_SNAP = {
   idle: { frame: 0, tilt: 0, push: 0, lift: 0, sx: 1, sy: 1 },
   walk0: { frame: 0, tilt: 0, push: 0, lift: 0, sx: 1.03, sy: 0.97 },
   walk1: { frame: 0, tilt: 0.03, push: 0, lift: 2, sx: 1, sy: 1 },
+  lift: { frame: 1, tilt: -0.08, push: -0.15, lift: 0, sx: 1, sy: 1 },
   ready: { frame: 1, tilt: -0.16, push: -0.35, lift: 0, sx: 1.04, sy: 0.96 },
+  swing: { frame: 1, tilt: 0, push: 0.45, lift: 1, sx: 0.98, sy: 1.03 },
   strike: { frame: 1, tilt: 0.1, push: 1, lift: 0, sx: 1.05, sy: 0.96 },
+  follow: { frame: 1, tilt: 0.15, push: 0.7, lift: 0, sx: 1.03, sy: 0.96 },
 };
 /**
  * 컷을 바꾸는 때. s는 맞은 순간 1 → 동작 끝 0
@@ -495,10 +523,12 @@ export const BODY_SNAP = {
  * arc*: 잔상의 길이(라디안)·가장 두꺼운 곳(도트)·투명도
  */
 export const SWING = {
-  strikeUntil: 0.6, arcUntil: 0.4, castReady: 0.25, castStrike: 0.75, castArc: 0.55,
+  liftUntil: 0.25, readyUntil: 0.72, // 원정: 다음 타격 직전 0 → 1에서 들기, 젖히기, 나머지는 내려치는 중
+  strikeUntil: 0.38, arcUntil: 0.3, followUntil: 0.75,
+  castReady: 0.22, castSwing: 0.34, castStrike: 0.6, castArc: 0.52, castFollow: 0.86,
   walkMs: 130, idleMs: 620, idleDip: 0.982,
   arcSpan: 1.35, arcDots: 3, arcAlpha: 0.75,
-  loop: [['idle', 700], ['dip', 620], ['idle', 700], ['dip', 420], ['ready', 240], ['arc', 90], ['strike', 170]], // 페이퍼돌이 되풀이하는 컷과 ms
+  loop: [['idle', 700], ['dip', 620], ['idle', 700], ['dip', 420], ['lift', 90], ['ready', 200], ['swing', 60], ['arc', 80], ['strike', 60], ['follow', 150], ['lift', 80]], // 페이퍼돌이 되풀이하는 컷과 ms
 };
 /** 6L 강화 광채(steps: +5, +8부터)와 방어구 보호 링. armor: 방어구 id → 테마 색 */
 export const GEAR_GLOW = {

@@ -2,12 +2,12 @@
 // 6Q: 겹친 HTML 그림을 없앴다. 문자열로 끼워 넣어도 스스로 그리도록 사용자 정의 요소 <tiny-doll>로 만들었다
 import { HELD, SWING, GEAR_GLOW, ELEMENT_COLORS, cssColor } from './theme.js';
 import { sheetInfo, dropUrl, spriteIcon, weaponGrip } from './assetLoader.js';
-import { arcCells, handDot, heldDots, snapPose } from './heldPose.js';
-import { gripParts, HAND_SIZE, isLying } from './handArt.js';
+import { arcCells, armOf, armPose, heldDots, snapPose } from './heldPose.js';
+import { fistTurn, gripParts, HAND_SIZE } from './handArt.js';
 import { elementIcon } from './elementBadge.js';
 
 /** 캔버스가 담는 범위(몸 도트). 휘두른 무기 끝까지 들어가게 64×64 프레임보다 넓다 */
-export const DOLL_VIEW = { left: 26, right: 54, top: 22, bottom: 4, zoom: 4, push: 4 };
+export const DOLL_VIEW = { left: 26, right: 54, top: 22, bottom: 14, zoom: 4, push: 4 };
 /** 작은 썸네일이 오려 내는 얼굴·어깨 크기(몸 도트) */
 export const PORTRAIT_DOTS = 40;
 
@@ -25,12 +25,14 @@ function image(url) {
 }
 
 /** 컷 하나를 그린다. (0, 0)은 발 기준점, 단위는 몸 도트 */
-export function drawDoll(ctx, { body, sheet, weapon, grip, fists, look }, cut) {
+export function drawDoll(ctx, { body, sheet, weapon, grip, uppers, fores, fist, look }, cut) {
   const step = { dip: 'idle', arc: 'strike' }[cut] ?? cut;
   const { kind, glow, element } = look.weapon;
   const pose = snapPose(kind, step);
   const color = ELEMENT_COLORS[element] ?? 0xffffff;
-  const [hx, hy] = handDot(sheet, pose.frame);
+  const arm = armPose(sheet, pose.frame, pose.arm);
+  const joint = armOf(sheet.name, pose.frame);
+  const [hx, hy] = arm.hand;
   const { frameWidth: fw, frameHeight: fh, anchor } = sheet;
   const zoom = ctx.getTransform().a;
   ctx.save();
@@ -63,6 +65,16 @@ export function drawDoll(ctx, { body, sheet, weapon, grip, fists, look }, cut) {
   if (!pose.front) drawWeapon();
   ctx.drawImage(body, pose.frame * fw, 0, fw, fh, -anchor[0] * fw, -anchor[1] * fh, fw, fh);
   if (pose.front) drawWeapon();
+  // 관절을 축으로 돌려 그린다 (전투의 HeldGear._snap과 같다)
+  const hang = (image, at, pivot, angle) => {
+    ctx.save();
+    ctx.translate(at[0] + 0.5, at[1] + 0.5);
+    ctx.rotate(angle);
+    ctx.drawImage(image, -pivot[0] - 0.5, -pivot[1] - 0.5);
+    ctx.restore();
+  };
+  hang(uppers[pose.frame], arm.shoulder, joint.shoulder, arm.up);
+  hang(fores[pose.frame], arm.elbow, joint.elbow, arm.fore);
   if (cut === 'arc') {
     ctx.fillStyle = cssColor(element === 'physical' ? 0xffffff : color);
     for (const [x, y, alpha] of arcCells(kind, sheet)) {
@@ -71,7 +83,11 @@ export function drawDoll(ctx, { body, sheet, weapon, grip, fists, look }, cut) {
     }
     ctx.globalAlpha = 1;
   }
-  ctx.drawImage(fists[isLying(pose.rot) ? 1 : 0], hx - HAND_SIZE / 2, hy - HAND_SIZE / 2);
+  ctx.save();
+  ctx.translate(hx, hy);
+  ctx.rotate(fistTurn(pose.rot));
+  ctx.drawImage(fist, -HAND_SIZE / 2, -HAND_SIZE / 2);
+  ctx.restore();
   ctx.restore();
 }
 
