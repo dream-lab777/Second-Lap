@@ -5,7 +5,7 @@ import {
 } from '../../../src/core/abyss/abyssProfile.js';
 import { AbyssState, depthScale } from '../../../src/core/abyss/AbyssState.js';
 import { AbyssMap, FOG, TILE_CODES as T } from '../../../src/core/abyss/AbyssMap.js';
-import { moveHero, returnToHub, castSkill, aimHero, choosePerkInRun } from '../../../src/core/abyss/abyssCommands.js';
+import { moveHero, returnToHub, castSkill, aimHero, choosePerkInRun, warpTo } from '../../../src/core/abyss/abyssCommands.js';
 import { ABYSS_MONSTERS, ABYSS_BOSSES } from '../../../src/data/abyssMonsters.js';
 import { ABYSS_MAP, ABYSS_TILES, ABYSS_SCALING, ABYSS_LEVEL, ABYSS_STATS } from '../../../src/data/abyssBalance.js';
 
@@ -122,14 +122,13 @@ describe('보스 처치와 체크포인트', () => {
     expect(eventsOf(s, 'bossSpawn')).toHaveLength(1);
   });
 
-  it('체크포인트 Act 2로 출격하면 50m 관문 아래에서 시작한다', () => {
+  it('6Y: 차원문으로 50m에 가면 관문 아래에서 시작한다', () => {
     const p = { ...defaultAbyss(), checkpointAct: 2 };
-    const s = freshState(p, { startAct: 2 });
+    const s = freshState(p);
+    expect(s.applyCommand(warpTo(50)).ok).toBe(true);
     expect(s.hero.y).toBe(52);
     expect(s.map.get(CX, 50)).toBe(T.empty);
     expect(s.map.isSolid(CX, 52)).toBe(false);
-    // 열리지 않은 Act는 고를 수 없다
-    expect(freshState(defaultAbyss(), { startAct: 3 }).startAct).toBe(1);
   });
 });
 
@@ -164,6 +163,7 @@ describe('죽음과 귀환', () => {
 
   it('체력이 0이 되면 판이 끝나고, [귀환] 명령도 판을 끝낸다', () => {
     const s = freshState();
+    s.hero.y = 12; // 6Y 입구 캠프는 안전하다
     s.hero.hp = 1;
     s._hurtHero(50, 0, 0);
     s.tick();
@@ -180,6 +180,7 @@ describe('죽음과 귀환', () => {
     s.tick();
     expect(s._hurtHero(30, 0, 0)).toBe(false);
     const t = freshState();
+    t.hero.y = 12;
     t.hero.shield = 20;
     const hp = t.hero.hp;
     t._hurtHero(30, 0, 0);

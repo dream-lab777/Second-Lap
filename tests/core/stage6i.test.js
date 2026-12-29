@@ -205,8 +205,8 @@ describe('6I 양방향 드롭', () => {
   });
 
   it('심연: Act 1에서도 원정 룬·장비가 나오고, 깊을수록·좋은 자리일수록 많고 좋다', () => {
-    const near = toExp('normal', 10);
-    const deep = toExp('normal', 160);
+    const near = toExp('golden', 10);
+    const deep = toExp('golden', 160);
     expect(near.runes.length * near.gear.length).toBeGreaterThan(0);
     expect(near.runes.every((r) => RUNES[r.id])).toBe(true);
     expect(near.materials.every((m) => MATERIALS[m.id])).toBe(true);
@@ -214,7 +214,7 @@ describe('6I 양방향 드롭', () => {
     expect(avg(deep.gear, 'rarity')).toBeGreaterThan(avg(near.gear, 'rarity') + 0.5);
     expect(avg(deep.gear.filter((g) => g.sockets), 'sockets')).toBeGreaterThan(avg(near.gear.filter((g) => g.sockets), 'sockets'));
     expect(deep.runes.some((r) => r.tier >= 3)).toBe(true);
-    for (const place of ['golden', 'abyss', 'actBoss', 'hiddenBoss']) expect(toExp(place, 160).gear.length).toBeGreaterThan(deep.gear.length);
+    for (const place of ['abyss', 'actBoss', 'hiddenBoss']) expect(toExp(place, 160).gear.length).toBeGreaterThan(deep.gear.length);
   });
 
   it('심연에서 얻은 강화 재료·룬·장비는 쓰러져도 그대로 정산된다', () => {

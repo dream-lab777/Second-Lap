@@ -38,6 +38,14 @@ export class DimensionArena {
     return null;
   }
 
+  safeZoneAt() {
+    return null;
+  }
+
+  onCampPath() {
+    return false;
+  }
+
   get(x, y) {
     x = Math.round(x);
     y = Math.round(y);

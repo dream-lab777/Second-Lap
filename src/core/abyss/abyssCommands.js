@@ -14,6 +14,8 @@ export const AbyssCommandType = {
   HOLD_AUTO_CAST: 'HOLD_AUTO_CAST',
   // 6M: 프롤로그를 봤다, 치유의 샘 축복 고르기
   SEE_PROLOGUE: 'SEE_PROLOGUE', CHOOSE_BLESSING: 'CHOOSE_BLESSING',
+  // 6Y: 0m 캠프 차원문
+  WARP: 'WARP',
 };
 
 /** 이동 방향 (WASD·방향키·가상 조이스틱). 길이가 1보다 크면 1로 줄인다 */
@@ -44,6 +46,9 @@ export const closeShop = () => ({ type: AbyssCommandType.CLOSE_SHOP });
 export const equipInRun = (uid) => ({ type: AbyssCommandType.EQUIP_ABYSS_ITEM, uid });
 export const unequipInRun = (slot) => ({ type: AbyssCommandType.UNEQUIP_ABYSS_ITEM, slot });
 export const dismantleInRun = (uid) => ({ type: AbyssCommandType.DISMANTLE_ABYSS_ITEM, uid });
+
+/** 6Y 0m 캠프의 고대 차원문에서 열린 깊이(m)로 이동한다 */
+export const warpTo = (depth) => ({ type: AbyssCommandType.WARP, depth });
 
 // ── 5C 펫과 장비 잠금 ─────────────────────────────────
 

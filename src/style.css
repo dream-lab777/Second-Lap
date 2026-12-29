@@ -1086,3 +1086,12 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .stat-grid .stat-pic { width: 20px; height: 20px; }
 .stat-grid b { color: #fff4d8; font-size: 16px; }
 .stat-grid small { margin-left: auto; color: #7fe39a; font-size: 12px; }
+
+/* 6Y 고대 차원문 창 */
+#abyss-hud .ab-warp { --fr: #4a7fb8; width: min(300px, 88vw); }
+.ab-warp-body { display: grid; gap: 6px; max-height: 50vh; overflow-y: auto; }
+#abyss-hud .ab-warp-body button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 12px; text-align: left; }
+.ab-warp-body b { min-width: 52px; color: #9fd0ff; font-size: 18px; }
+.ab-warp-body span { flex: 1; color: #cfd6e4; }
+.ab-warp-body em { padding: 1px 6px; background: #2b5f96; color: #e8f4ff; font-size: 12px; font-style: normal; }
+#abyss-hud .ab-warp-body button.on { border-color: #6fb4ff; background: #1d3350; }

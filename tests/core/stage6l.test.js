@@ -274,6 +274,7 @@ describe('6L 방어구 8종', () => {
     expect(heroStats(clad).maxHp).toBeGreaterThan(heroStats(bare).maxHp);
     const hit = (profile, harm) => {
       const s = new AbyssState({ profile: structuredClone(profile), seed: 5 });
+      s.hero.y = 12; // 6Y 입구 캠프는 안전하다
       s.hero.hp = s.hero.maxHp = 1e4;
       s.hero.invulnMs = 0;
       s._hurtHero(1000, 0, 0, undefined, harm);

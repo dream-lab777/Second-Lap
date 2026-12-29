@@ -29,52 +29,52 @@
   },
   "icons": {
     "icon_nav_expedition": {
-      "url": "icons/icon_nav_expedition.webp?v=50773c74",
+      "url": "icons/icon_nav_expedition.webp?v=5c4ebade",
       "width": 48,
       "height": 48
     },
     "icon_nav_forge": {
-      "url": "icons/icon_nav_forge.webp?v=e1078bdb",
+      "url": "icons/icon_nav_forge.webp?v=ac32cd29",
       "width": 48,
       "height": 48
     },
     "icon_nav_gear": {
-      "url": "icons/icon_nav_gear.webp?v=1620df5c",
+      "url": "icons/icon_nav_gear.webp?v=b0fc9037",
       "width": 48,
       "height": 48
     },
     "icon_nav_codex": {
-      "url": "icons/icon_nav_codex.webp?v=e39ae037",
+      "url": "icons/icon_nav_codex.webp?v=31157e96",
       "width": 48,
       "height": 48
     },
     "icon_nav_abyss": {
-      "url": "icons/icon_nav_abyss.webp?v=ba105747",
+      "url": "icons/icon_nav_abyss.webp?v=26116b54",
       "width": 48,
       "height": 48
     },
     "icon_elem_physical": {
-      "url": "icons/icon_elem_physical.webp?v=95d1c818",
+      "url": "icons/icon_elem_physical.webp?v=089c3f3d",
       "width": 48,
       "height": 48
     },
     "icon_elem_fire": {
-      "url": "icons/icon_elem_fire.webp?v=aa90ec82",
+      "url": "icons/icon_elem_fire.webp?v=d11f4fe9",
       "width": 48,
       "height": 48
     },
     "icon_elem_ice": {
-      "url": "icons/icon_elem_ice.webp?v=b50b5b14",
+      "url": "icons/icon_elem_ice.webp?v=8eae1482",
       "width": 48,
       "height": 48
     },
     "icon_elem_lightning": {
-      "url": "icons/icon_elem_lightning.webp?v=3c02c46a",
+      "url": "icons/icon_elem_lightning.webp?v=eab0b9c9",
       "width": 48,
       "height": 48
     },
     "icon_elem_abyss": {
-      "url": "icons/icon_elem_abyss.webp?v=520bbe1b",
+      "url": "icons/icon_elem_abyss.webp?v=24df19e0",
       "width": 48,
       "height": 48
     },
@@ -774,32 +774,6 @@
       ],
       "bodyHeight": 58.297
     },
-    "object_chest_normal": {
-      "url": "sprites/object_chest_normal.webp?v=88b3f6e4",
-      "role": "abyssObject",
-      "id": "chest-normal",
-      "frameWidth": 64,
-      "frameHeight": 64,
-      "frames": 2,
-      "anchor": [
-        0.4718,
-        0.9949
-      ],
-      "bodyHeight": 49.559
-    },
-    "object_chest_golden": {
-      "url": "sprites/object_chest_golden.webp?v=923ae7d3",
-      "role": "abyssObject",
-      "id": "chest-golden",
-      "frameWidth": 64,
-      "frameHeight": 64,
-      "frames": 2,
-      "anchor": [
-        0.4796,
-        0.9949
-      ],
-      "bodyHeight": 49.6327
-    },
     "mob_mite": {
       "url": "sprites/mob_mite.webp?v=308e2ffe",
       "role": "mob",
@@ -1098,6 +1072,32 @@
         0.996
       ],
       "bodyHeight": 55.0757
+    },
+    "chest_normal": {
+      "url": "sprites/chest_normal.webp?v=7f9f2e65",
+      "role": "abyssObject",
+      "id": "chest_normal",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4718,
+        0.9949
+      ],
+      "bodyHeight": 49.559
+    },
+    "chest_gold": {
+      "url": "sprites/chest_gold.webp?v=78b197c4",
+      "role": "abyssObject",
+      "id": "chest_gold",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4796,
+        0.9949
+      ],
+      "bodyHeight": 49.6327
     }
   },
   "tiles": {
@@ -1284,82 +1284,82 @@
   },
   "drops": {
     "drop_rock_ore": {
-      "url": "drops/drop_rock_ore.webp?v=d1df2734",
+      "url": "drops/drop_rock_ore.webp?v=8d725c3f",
       "width": 48,
       "height": 48
     },
     "drop_iron_ingot": {
-      "url": "drops/drop_iron_ingot.webp?v=fcbc1ae1",
+      "url": "drops/drop_iron_ingot.webp?v=61a4d7f1",
       "width": 48,
       "height": 48
     },
     "drop_ice_crystal": {
-      "url": "drops/drop_ice_crystal.webp?v=69f10f7b",
+      "url": "drops/drop_ice_crystal.webp?v=c9b09f21",
       "width": 48,
       "height": 48
     },
     "drop_gear_part": {
-      "url": "drops/drop_gear_part.webp?v=a3e8bff6",
+      "url": "drops/drop_gear_part.webp?v=0d2c4a9c",
       "width": 48,
       "height": 48
     },
     "drop_lava_core": {
-      "url": "drops/drop_lava_core.webp?v=e9e28170",
+      "url": "drops/drop_lava_core.webp?v=9f4b1bce",
       "width": 48,
       "height": 48
     },
     "drop_abyss_crystal": {
-      "url": "drops/drop_abyss_crystal.webp?v=16aef77e",
+      "url": "drops/drop_abyss_crystal.webp?v=9249ba8d",
       "width": 48,
       "height": 48
     },
     "drop_gold_coin": {
-      "url": "drops/drop_gold_coin.webp?v=371ad386",
+      "url": "drops/drop_gold_coin.webp?v=6865c437",
       "width": 48,
       "height": 48
     },
     "drop_boss_trophy": {
-      "url": "drops/drop_boss_trophy.webp?v=6ae9aedf",
+      "url": "drops/drop_boss_trophy.webp?v=94529929",
       "width": 48,
       "height": 48
     },
     "drop_weapon_pickaxe": {
-      "url": "drops/drop_weapon_pickaxe.webp?v=4c50f564",
+      "url": "drops/drop_weapon_pickaxe.webp?v=0e048281",
       "width": 48,
       "height": 48
     },
     "drop_weapon_hammer": {
-      "url": "drops/drop_weapon_hammer.webp?v=f2ee5acd",
+      "url": "drops/drop_weapon_hammer.webp?v=0358cf6b",
       "width": 48,
       "height": 48
     },
     "drop_weapon_sword": {
-      "url": "drops/drop_weapon_sword.webp?v=ec5e1cd0",
+      "url": "drops/drop_weapon_sword.webp?v=6b123b08",
       "width": 48,
       "height": 48
     },
     "drop_weapon_staff": {
-      "url": "drops/drop_weapon_staff.webp?v=a15f5ea0",
+      "url": "drops/drop_weapon_staff.webp?v=f565eb45",
       "width": 48,
       "height": 48
     },
     "drop_charm": {
-      "url": "drops/drop_charm.webp?v=a05bdfb8",
+      "url": "drops/drop_charm.webp?v=ea60bf74",
       "width": 48,
       "height": 48
     },
     "drop_rune_stone": {
-      "url": "drops/drop_rune_stone.webp?v=b2a498ef",
+      "url": "drops/drop_rune_stone.webp?v=29e3df5b",
       "width": 48,
       "height": 48
     },
     "drop_skill_gem": {
-      "url": "drops/drop_skill_gem.webp?v=0f3dbd01",
+      "url": "drops/drop_skill_gem.webp?v=4f777ce2",
       "width": 48,
       "height": 48
     },
     "drop_summon_ticket": {
-      "url": "drops/drop_summon_ticket.webp?v=4311a5b2",
+      "url": "drops/drop_summon_ticket.webp?v=ee0ef97a",
       "width": 48,
       "height": 48
     },
@@ -1406,7 +1406,7 @@
   },
   "weapons": {
     "eq_pickaxe_phys": {
-      "url": "weapons/eq_pickaxe_phys.webp?v=cfc4859f",
+      "url": "weapons/eq_pickaxe_phys.webp?v=51803300",
       "width": 48,
       "height": 48,
       "grip": [
@@ -1415,7 +1415,7 @@
       ]
     },
     "eq_pickaxe_fire": {
-      "url": "weapons/eq_pickaxe_fire.webp?v=cfcf76d1",
+      "url": "weapons/eq_pickaxe_fire.webp?v=b8470e9e",
       "width": 48,
       "height": 48,
       "grip": [
@@ -1424,7 +1424,7 @@
       ]
     },
     "eq_pickaxe_ice": {
-      "url": "weapons/eq_pickaxe_ice.webp?v=a2079fa2",
+      "url": "weapons/eq_pickaxe_ice.webp?v=f790c95b",
       "width": 48,
       "height": 48,
       "grip": [
@@ -1433,7 +1433,7 @@
       ]
     },
     "eq_pickaxe_volt": {
-      "url": "weapons/eq_pickaxe_volt.webp?v=d314097f",
+      "url": "weapons/eq_pickaxe_volt.webp?v=b0434e1b",
       "width": 48,
       "height": 48,
       "grip": [
@@ -1442,7 +1442,7 @@
       ]
     },
     "eq_pickaxe_abyss": {
-      "url": "weapons/eq_pickaxe_abyss.webp?v=62b10c78",
+      "url": "weapons/eq_pickaxe_abyss.webp?v=0f16e413",
       "width": 48,
       "height": 48,
       "grip": [
@@ -1451,7 +1451,7 @@
       ]
     },
     "eq_sword_phys": {
-      "url": "weapons/eq_sword_phys.webp?v=1cf30697",
+      "url": "weapons/eq_sword_phys.webp?v=1d367b93",
       "width": 48,
       "height": 48,
       "grip": [
@@ -1460,7 +1460,7 @@
       ]
     },
     "eq_sword_fire": {
-      "url": "weapons/eq_sword_fire.webp?v=d4e1736d",
+      "url": "weapons/eq_sword_fire.webp?v=77bafc86",
       "width": 48,
       "height": 48,
       "grip": [
@@ -1469,7 +1469,7 @@
       ]
     },
     "eq_sword_ice": {
-      "url": "weapons/eq_sword_ice.webp?v=72b4a5f3",
+      "url": "weapons/eq_sword_ice.webp?v=ae93b74d",
       "width": 48,
       "height": 48,
       "grip": [
@@ -1478,7 +1478,7 @@
       ]
     },
     "eq_sword_volt": {
-      "url": "weapons/eq_sword_volt.webp?v=3c0de67d",
+      "url": "weapons/eq_sword_volt.webp?v=aa778a34",
       "width": 48,
       "height": 48,
       "grip": [
@@ -1487,7 +1487,7 @@
       ]
     },
     "eq_sword_abyss": {
-      "url": "weapons/eq_sword_abyss.webp?v=0d34963d",
+      "url": "weapons/eq_sword_abyss.webp?v=6c61dbee",
       "width": 48,
       "height": 48,
       "grip": [
@@ -1496,7 +1496,7 @@
       ]
     },
     "eq_staff_phys": {
-      "url": "weapons/eq_staff_phys.webp?v=b0568cb0",
+      "url": "weapons/eq_staff_phys.webp?v=0f5a402d",
       "width": 48,
       "height": 48,
       "grip": [
@@ -1505,7 +1505,7 @@
       ]
     },
     "eq_staff_fire": {
-      "url": "weapons/eq_staff_fire.webp?v=c2b5cff4",
+      "url": "weapons/eq_staff_fire.webp?v=1872ef26",
       "width": 48,
       "height": 48,
       "grip": [
@@ -1514,7 +1514,7 @@
       ]
     },
     "eq_staff_ice": {
-      "url": "weapons/eq_staff_ice.webp?v=dc8e4402",
+      "url": "weapons/eq_staff_ice.webp?v=5e30f264",
       "width": 48,
       "height": 48,
       "grip": [
@@ -1523,7 +1523,7 @@
       ]
     },
     "eq_staff_volt": {
-      "url": "weapons/eq_staff_volt.webp?v=0fbc708b",
+      "url": "weapons/eq_staff_volt.webp?v=081f9481",
       "width": 48,
       "height": 48,
       "grip": [
@@ -1532,7 +1532,7 @@
       ]
     },
     "eq_staff_abyss": {
-      "url": "weapons/eq_staff_abyss.webp?v=2b8a001c",
+      "url": "weapons/eq_staff_abyss.webp?v=ae4b14dd",
       "width": 48,
       "height": 48,
       "grip": [
@@ -1541,7 +1541,7 @@
       ]
     },
     "eq_hammer_phys": {
-      "url": "weapons/eq_hammer_phys.webp?v=36b0bc45",
+      "url": "weapons/eq_hammer_phys.webp?v=8a47e0da",
       "width": 48,
       "height": 48,
       "grip": [
@@ -1550,7 +1550,7 @@
       ]
     },
     "eq_hammer_fire": {
-      "url": "weapons/eq_hammer_fire.webp?v=aa0c4acb",
+      "url": "weapons/eq_hammer_fire.webp?v=1771804d",
       "width": 48,
       "height": 48,
       "grip": [
@@ -1559,7 +1559,7 @@
       ]
     },
     "eq_hammer_ice": {
-      "url": "weapons/eq_hammer_ice.webp?v=77f073af",
+      "url": "weapons/eq_hammer_ice.webp?v=bfd487a9",
       "width": 48,
       "height": 48,
       "grip": [
@@ -1568,7 +1568,7 @@
       ]
     },
     "eq_hammer_volt": {
-      "url": "weapons/eq_hammer_volt.webp?v=fef5af4f",
+      "url": "weapons/eq_hammer_volt.webp?v=5f3dc387",
       "width": 48,
       "height": 48,
       "grip": [
@@ -1577,7 +1577,7 @@
       ]
     },
     "eq_hammer_abyss": {
-      "url": "weapons/eq_hammer_abyss.webp?v=03426882",
+      "url": "weapons/eq_hammer_abyss.webp?v=97a601b4",
       "width": 48,
       "height": 48,
       "grip": [
@@ -1588,42 +1588,42 @@
   },
   "armors": {
     "armor_leather_vest": {
-      "url": "armors/armor_leather_vest.webp?v=51302783",
+      "url": "armors/armor_leather_vest.webp?v=3460fe51",
       "width": 48,
       "height": 48
     },
     "armor_quarry_plate": {
-      "url": "armors/armor_quarry_plate.webp?v=7c0d594f",
+      "url": "armors/armor_quarry_plate.webp?v=17deb4b0",
       "width": 48,
       "height": 48
     },
     "armor_frost_cloak": {
-      "url": "armors/armor_frost_cloak.webp?v=8b9f8f17",
+      "url": "armors/armor_frost_cloak.webp?v=354244b1",
       "width": 48,
       "height": 48
     },
     "armor_clockwork_mail": {
-      "url": "armors/armor_clockwork_mail.webp?v=e57a6405",
+      "url": "armors/armor_clockwork_mail.webp?v=fd239992",
       "width": 48,
       "height": 48
     },
     "armor_obsidian_plate": {
-      "url": "armors/armor_obsidian_plate.webp?v=235ab791",
+      "url": "armors/armor_obsidian_plate.webp?v=279a9e73",
       "width": 48,
       "height": 48
     },
     "armor_abyss_robe": {
-      "url": "armors/armor_abyss_robe.webp?v=e604bf36",
+      "url": "armors/armor_abyss_robe.webp?v=5e4c8022",
       "width": 48,
       "height": 48
     },
     "armor_golem_fortress": {
-      "url": "armors/armor_golem_fortress.webp?v=6d265bdb",
+      "url": "armors/armor_golem_fortress.webp?v=a104178b",
       "width": 48,
       "height": 48
     },
     "armor_guardian_plate": {
-      "url": "armors/armor_guardian_plate.webp?v=584932c6",
+      "url": "armors/armor_guardian_plate.webp?v=b18202c4",
       "width": 48,
       "height": 48
     }
@@ -1672,284 +1672,284 @@
   },
   "runes": {
     "rune_stone": {
-      "url": "runes/rune_stone.webp?v=bda0104f",
+      "url": "runes/rune_stone.webp?v=650ed862",
       "width": 48,
       "height": 48
     },
     "rune_iron": {
-      "url": "runes/rune_iron.webp?v=5003f641",
+      "url": "runes/rune_iron.webp?v=ed7462e3",
       "width": 48,
       "height": 48
     },
     "rune_wind": {
-      "url": "runes/rune_wind.webp?v=0136ccb0",
+      "url": "runes/rune_wind.webp?v=9fa14d01",
       "width": 48,
       "height": 48
     },
     "rune_flame": {
-      "url": "runes/rune_flame.webp?v=b0e51983",
+      "url": "runes/rune_flame.webp?v=f3c4ff0a",
       "width": 48,
       "height": 48
     },
     "rune_fang": {
-      "url": "runes/rune_fang.webp?v=e1572c68",
+      "url": "runes/rune_fang.webp?v=5fce437b",
       "width": 48,
       "height": 48
     },
     "rune_abyss": {
-      "url": "runes/rune_abyss.webp?v=bcb7457d",
+      "url": "runes/rune_abyss.webp?v=f27d67e0",
       "width": 48,
       "height": 48
     },
     "rune_ember": {
-      "url": "runes/rune_ember.webp?v=add27799",
+      "url": "runes/rune_ember.webp?v=78155d7b",
       "width": 48,
       "height": 48
     },
     "rune_frost": {
-      "url": "runes/rune_frost.webp?v=9858b15e",
+      "url": "runes/rune_frost.webp?v=079dabc9",
       "width": 48,
       "height": 48
     },
     "rune_bolt": {
-      "url": "runes/rune_bolt.webp?v=61135286",
+      "url": "runes/rune_bolt.webp?v=6cb4423e",
       "width": 48,
       "height": 48
     },
     "rune_leech": {
-      "url": "runes/rune_leech.webp?v=d9ffd0a0",
+      "url": "runes/rune_leech.webp?v=ae212d82",
       "width": 48,
       "height": 48
     },
     "rune_pierce": {
-      "url": "runes/rune_pierce.webp?v=ac72e683",
+      "url": "runes/rune_pierce.webp?v=4b58437d",
       "width": 48,
       "height": 48
     },
     "rune_luck": {
-      "url": "runes/rune_luck.webp?v=679341fe",
+      "url": "runes/rune_luck.webp?v=e82e5d0a",
       "width": 48,
       "height": 48
     },
     "sup_mine": {
-      "url": "runes/sup_mine.webp?v=a78ba3a1",
+      "url": "runes/sup_mine.webp?v=27fcda75",
       "width": 48,
       "height": 48
     },
     "sup_area": {
-      "url": "runes/sup_area.webp?v=4ff5a79a",
+      "url": "runes/sup_area.webp?v=4737e415",
       "width": 48,
       "height": 48
     },
     "sup_haste": {
-      "url": "runes/sup_haste.webp?v=115b07ab",
+      "url": "runes/sup_haste.webp?v=3eecf398",
       "width": 48,
       "height": 48
     },
     "sup_power": {
-      "url": "runes/sup_power.webp?v=15f6601f",
+      "url": "runes/sup_power.webp?v=f741e80d",
       "width": 48,
       "height": 48
     },
     "sup_nova": {
-      "url": "runes/sup_nova.webp?v=7d670966",
+      "url": "runes/sup_nova.webp?v=96ebc22c",
       "width": 48,
       "height": 48
     },
     "sup_vortex": {
-      "url": "runes/sup_vortex.webp?v=56687e26",
+      "url": "runes/sup_vortex.webp?v=a7052b08",
       "width": 48,
       "height": 48
     },
     "sup_multishot": {
-      "url": "runes/sup_multishot.webp?v=f5f21683",
+      "url": "runes/sup_multishot.webp?v=5746d893",
       "width": 48,
       "height": 48
     },
     "sup_blast": {
-      "url": "runes/sup_blast.webp?v=75b2010a",
+      "url": "runes/sup_blast.webp?v=428f835d",
       "width": 48,
       "height": 48
     },
     "sup_chain": {
-      "url": "runes/sup_chain.webp?v=4f302d38",
+      "url": "runes/sup_chain.webp?v=7ac65957",
       "width": 48,
       "height": 48
     },
     "sup_echo": {
-      "url": "runes/sup_echo.webp?v=6ba00113",
+      "url": "runes/sup_echo.webp?v=937f78c5",
       "width": 48,
       "height": 48
     },
     "sup_fork": {
-      "url": "runes/sup_fork.webp?v=bef1578e",
+      "url": "runes/sup_fork.webp?v=3865383e",
       "width": 48,
       "height": 48
     },
     "sup_return": {
-      "url": "runes/sup_return.webp?v=2e9c2ed3",
+      "url": "runes/sup_return.webp?v=75978f60",
       "width": 48,
       "height": 48
     },
     "sup_summon": {
-      "url": "runes/sup_summon.webp?v=8236f488",
+      "url": "runes/sup_summon.webp?v=a3a8dba3",
       "width": 48,
       "height": 48
     },
     "sup_blink_leap": {
-      "url": "runes/sup_blink_leap.webp?v=8e9dfacf",
+      "url": "runes/sup_blink_leap.webp?v=73b5427f",
       "width": 48,
       "height": 48
     },
     "sup_auto_cast": {
-      "url": "runes/sup_auto_cast.webp?v=03d39992",
+      "url": "runes/sup_auto_cast.webp?v=2a3d2875",
       "width": 48,
       "height": 48
     },
     "sup_shatter": {
-      "url": "runes/sup_shatter.webp?v=2c6efaf7",
+      "url": "runes/sup_shatter.webp?v=26a3c200",
       "width": 48,
       "height": 48
     },
     "gem_heavy_mine": {
-      "url": "runes/gem_heavy_mine.webp?v=918ae668",
+      "url": "runes/gem_heavy_mine.webp?v=4babb665",
       "width": 48,
       "height": 48
     },
     "gem_fireball": {
-      "url": "runes/gem_fireball.webp?v=a8fe9247",
+      "url": "runes/gem_fireball.webp?v=c8cd9158",
       "width": 48,
       "height": 48
     },
     "gem_earth_slam": {
-      "url": "runes/gem_earth_slam.webp?v=a460b175",
+      "url": "runes/gem_earth_slam.webp?v=405f73a7",
       "width": 48,
       "height": 48
     },
     "gem_whirlwind": {
-      "url": "runes/gem_whirlwind.webp?v=75052d37",
+      "url": "runes/gem_whirlwind.webp?v=232529d7",
       "width": 48,
       "height": 48
     },
     "gem_weapon_clone": {
-      "url": "runes/gem_weapon_clone.webp?v=45bac316",
+      "url": "runes/gem_weapon_clone.webp?v=c2deb490",
       "width": 48,
       "height": 48
     },
     "gem_blink_strike": {
-      "url": "runes/gem_blink_strike.webp?v=f4ba50cc",
+      "url": "runes/gem_blink_strike.webp?v=50cc0820",
       "width": 48,
       "height": 48
     },
     "gem_weapon_throw": {
-      "url": "runes/gem_weapon_throw.webp?v=a2320374",
+      "url": "runes/gem_weapon_throw.webp?v=6026bf5b",
       "width": 48,
       "height": 48
     },
     "gem_sawblade": {
-      "url": "runes/gem_sawblade.webp?v=b8c071ed",
+      "url": "runes/gem_sawblade.webp?v=7687b806",
       "width": 48,
       "height": 48
     },
     "gem_chain_lightning": {
-      "url": "runes/gem_chain_lightning.webp?v=7b4f45c6",
+      "url": "runes/gem_chain_lightning.webp?v=25483c76",
       "width": 48,
       "height": 48
     },
     "gem_meteor": {
-      "url": "runes/gem_meteor.webp?v=e1c65ea3",
+      "url": "runes/gem_meteor.webp?v=705662a7",
       "width": 48,
       "height": 48
     },
     "gem_active_core": {
-      "url": "runes/gem_active_core.webp?v=3ef23466",
+      "url": "runes/gem_active_core.webp?v=9c47178b",
       "width": 48,
       "height": 48
     },
     "gem_runeword_core": {
-      "url": "runes/gem_runeword_core.webp?v=5c5e493d",
+      "url": "runes/gem_runeword_core.webp?v=3bbc4bb6",
       "width": 48,
       "height": 48
     }
   },
   "trinkets": {
     "charm_miner_stone": {
-      "url": "trinkets/charm_miner_stone.webp?v=2395234a",
+      "url": "trinkets/charm_miner_stone.webp?v=9fbcddc2",
       "width": 48,
       "height": 48
     },
     "charm_iron_shield": {
-      "url": "trinkets/charm_iron_shield.webp?v=d57761f0",
+      "url": "trinkets/charm_iron_shield.webp?v=627f6243",
       "width": 48,
       "height": 48
     },
     "charm_ice_drop": {
-      "url": "trinkets/charm_ice_drop.webp?v=c4338f7b",
+      "url": "trinkets/charm_ice_drop.webp?v=557b8d16",
       "width": 48,
       "height": 48
     },
     "charm_magma_heart": {
-      "url": "trinkets/charm_magma_heart.webp?v=39a4cf6d",
+      "url": "trinkets/charm_magma_heart.webp?v=94dc8d6e",
       "width": 48,
       "height": 48
     },
     "charm_clockwork_spark": {
-      "url": "trinkets/charm_clockwork_spark.webp?v=5b24bb1e",
+      "url": "trinkets/charm_clockwork_spark.webp?v=558d5b5a",
       "width": 48,
       "height": 48
     },
     "charm_abyss_eye": {
-      "url": "trinkets/charm_abyss_eye.webp?v=0391a6c8",
+      "url": "trinkets/charm_abyss_eye.webp?v=76cd9afe",
       "width": 48,
       "height": 48
     },
     "charm_lucky_clover": {
-      "url": "trinkets/charm_lucky_clover.webp?v=be5fbbcc",
+      "url": "trinkets/charm_lucky_clover.webp?v=c14dc2e0",
       "width": 48,
       "height": 48
     },
     "charm_ancient_rune": {
-      "url": "trinkets/charm_ancient_rune.webp?v=947dc707",
+      "url": "trinkets/charm_ancient_rune.webp?v=ea88c080",
       "width": 48,
       "height": 48
     },
     "ench_iron_ring": {
-      "url": "trinkets/ench_iron_ring.webp?v=e41b14c5",
+      "url": "trinkets/ench_iron_ring.webp?v=61ab27f5",
       "width": 48,
       "height": 48
     },
     "ench_flame_seal": {
-      "url": "trinkets/ench_flame_seal.webp?v=e43f0b89",
+      "url": "trinkets/ench_flame_seal.webp?v=7c04e15c",
       "width": 48,
       "height": 48
     },
     "ench_frost_seal": {
-      "url": "trinkets/ench_frost_seal.webp?v=7e3ec9c0",
+      "url": "trinkets/ench_frost_seal.webp?v=947976b2",
       "width": 48,
       "height": 48
     },
     "ench_volt_seal": {
-      "url": "trinkets/ench_volt_seal.webp?v=8e806a18",
+      "url": "trinkets/ench_volt_seal.webp?v=42ddab37",
       "width": 48,
       "height": 48
     },
     "ench_wind_compass": {
-      "url": "trinkets/ench_wind_compass.webp?v=26198105",
+      "url": "trinkets/ench_wind_compass.webp?v=85db3911",
       "width": 48,
       "height": 48
     },
     "ench_void_crystal": {
-      "url": "trinkets/ench_void_crystal.webp?v=438f0468",
+      "url": "trinkets/ench_void_crystal.webp?v=5b6d5ba1",
       "width": 48,
       "height": 48
     },
     "ench_berserk_fang": {
-      "url": "trinkets/ench_berserk_fang.webp?v=24995986",
+      "url": "trinkets/ench_berserk_fang.webp?v=70ba570f",
       "width": 48,
       "height": 48
     },
     "ench_guardian_crown": {
-      "url": "trinkets/ench_guardian_crown.webp?v=c02e5b51",
+      "url": "trinkets/ench_guardian_crown.webp?v=e065b152",
       "width": 48,
       "height": 48
     },
@@ -1976,7 +1976,7 @@
   },
   "variants": {
     "w_pickaxe_rockShard_miteJaw": {
-      "url": "variants/w_pickaxe_rockShard_miteJaw.webp?v=81109e6e",
+      "url": "variants/w_pickaxe_rockShard_miteJaw.webp?v=6131114a",
       "width": 48,
       "height": 48,
       "grip": [
@@ -1985,7 +1985,7 @@
       ]
     },
     "w_pickaxe_rockShard_beetleShell": {
-      "url": "variants/w_pickaxe_rockShard_beetleShell.webp?v=19b34307",
+      "url": "variants/w_pickaxe_rockShard_beetleShell.webp?v=1c9d277e",
       "width": 48,
       "height": 48,
       "grip": [
@@ -1994,7 +1994,7 @@
       ]
     },
     "w_pickaxe_rockShard_golemCore": {
-      "url": "variants/w_pickaxe_rockShard_golemCore.webp?v=6c31200e",
+      "url": "variants/w_pickaxe_rockShard_golemCore.webp?v=7f099a94",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2003,7 +2003,7 @@
       ]
     },
     "w_pickaxe_rockShard_guardianHeart": {
-      "url": "variants/w_pickaxe_rockShard_guardianHeart.webp?v=cc2649de",
+      "url": "variants/w_pickaxe_rockShard_guardianHeart.webp?v=b7b260aa",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2012,7 +2012,7 @@
       ]
     },
     "w_pickaxe_iceCrystal_miteJaw": {
-      "url": "variants/w_pickaxe_iceCrystal_miteJaw.webp?v=db881af9",
+      "url": "variants/w_pickaxe_iceCrystal_miteJaw.webp?v=1058b2f8",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2021,7 +2021,7 @@
       ]
     },
     "w_pickaxe_iceCrystal_beetleShell": {
-      "url": "variants/w_pickaxe_iceCrystal_beetleShell.webp?v=f68a23fd",
+      "url": "variants/w_pickaxe_iceCrystal_beetleShell.webp?v=c8ba2857",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2030,7 +2030,7 @@
       ]
     },
     "w_pickaxe_iceCrystal_golemCore": {
-      "url": "variants/w_pickaxe_iceCrystal_golemCore.webp?v=843c7571",
+      "url": "variants/w_pickaxe_iceCrystal_golemCore.webp?v=dff2be41",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2039,7 +2039,7 @@
       ]
     },
     "w_pickaxe_iceCrystal_guardianHeart": {
-      "url": "variants/w_pickaxe_iceCrystal_guardianHeart.webp?v=40c0524b",
+      "url": "variants/w_pickaxe_iceCrystal_guardianHeart.webp?v=7b1da041",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2048,7 +2048,7 @@
       ]
     },
     "w_pickaxe_ancientGear_miteJaw": {
-      "url": "variants/w_pickaxe_ancientGear_miteJaw.webp?v=3bf3e773",
+      "url": "variants/w_pickaxe_ancientGear_miteJaw.webp?v=6aa3cabf",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2057,7 +2057,7 @@
       ]
     },
     "w_pickaxe_ancientGear_beetleShell": {
-      "url": "variants/w_pickaxe_ancientGear_beetleShell.webp?v=7ba932cf",
+      "url": "variants/w_pickaxe_ancientGear_beetleShell.webp?v=d29800ae",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2066,7 +2066,7 @@
       ]
     },
     "w_pickaxe_ancientGear_golemCore": {
-      "url": "variants/w_pickaxe_ancientGear_golemCore.webp?v=740ae5dc",
+      "url": "variants/w_pickaxe_ancientGear_golemCore.webp?v=e21cc364",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2075,7 +2075,7 @@
       ]
     },
     "w_pickaxe_ancientGear_guardianHeart": {
-      "url": "variants/w_pickaxe_ancientGear_guardianHeart.webp?v=eac60b83",
+      "url": "variants/w_pickaxe_ancientGear_guardianHeart.webp?v=0e980ab8",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2084,7 +2084,7 @@
       ]
     },
     "w_pickaxe_obsidian_miteJaw": {
-      "url": "variants/w_pickaxe_obsidian_miteJaw.webp?v=efe1c0ef",
+      "url": "variants/w_pickaxe_obsidian_miteJaw.webp?v=e0a3b29f",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2093,7 +2093,7 @@
       ]
     },
     "w_pickaxe_obsidian_beetleShell": {
-      "url": "variants/w_pickaxe_obsidian_beetleShell.webp?v=4afc263d",
+      "url": "variants/w_pickaxe_obsidian_beetleShell.webp?v=2098b722",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2102,7 +2102,7 @@
       ]
     },
     "w_pickaxe_obsidian_golemCore": {
-      "url": "variants/w_pickaxe_obsidian_golemCore.webp?v=d921689c",
+      "url": "variants/w_pickaxe_obsidian_golemCore.webp?v=95cbbce9",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2111,7 +2111,7 @@
       ]
     },
     "w_pickaxe_obsidian_guardianHeart": {
-      "url": "variants/w_pickaxe_obsidian_guardianHeart.webp?v=43ca9ed0",
+      "url": "variants/w_pickaxe_obsidian_guardianHeart.webp?v=4049c939",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2120,7 +2120,7 @@
       ]
     },
     "w_sword_rockShard_miteJaw": {
-      "url": "variants/w_sword_rockShard_miteJaw.webp?v=8a256dc5",
+      "url": "variants/w_sword_rockShard_miteJaw.webp?v=c6fffd53",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2129,7 +2129,7 @@
       ]
     },
     "w_sword_rockShard_beetleShell": {
-      "url": "variants/w_sword_rockShard_beetleShell.webp?v=2fc79d05",
+      "url": "variants/w_sword_rockShard_beetleShell.webp?v=aa75044a",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2138,7 +2138,7 @@
       ]
     },
     "w_sword_rockShard_golemCore": {
-      "url": "variants/w_sword_rockShard_golemCore.webp?v=90b27a09",
+      "url": "variants/w_sword_rockShard_golemCore.webp?v=8242f114",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2147,7 +2147,7 @@
       ]
     },
     "w_sword_rockShard_guardianHeart": {
-      "url": "variants/w_sword_rockShard_guardianHeart.webp?v=dfc2012e",
+      "url": "variants/w_sword_rockShard_guardianHeart.webp?v=36823347",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2156,7 +2156,7 @@
       ]
     },
     "w_sword_iceCrystal_miteJaw": {
-      "url": "variants/w_sword_iceCrystal_miteJaw.webp?v=f2179493",
+      "url": "variants/w_sword_iceCrystal_miteJaw.webp?v=d9b7c54f",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2165,7 +2165,7 @@
       ]
     },
     "w_sword_iceCrystal_beetleShell": {
-      "url": "variants/w_sword_iceCrystal_beetleShell.webp?v=17f8a81b",
+      "url": "variants/w_sword_iceCrystal_beetleShell.webp?v=269e673d",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2174,7 +2174,7 @@
       ]
     },
     "w_sword_iceCrystal_golemCore": {
-      "url": "variants/w_sword_iceCrystal_golemCore.webp?v=00cc1f65",
+      "url": "variants/w_sword_iceCrystal_golemCore.webp?v=7144bab5",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2183,7 +2183,7 @@
       ]
     },
     "w_sword_iceCrystal_guardianHeart": {
-      "url": "variants/w_sword_iceCrystal_guardianHeart.webp?v=2f1d560f",
+      "url": "variants/w_sword_iceCrystal_guardianHeart.webp?v=8f99e9c6",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2192,7 +2192,7 @@
       ]
     },
     "w_sword_ancientGear_miteJaw": {
-      "url": "variants/w_sword_ancientGear_miteJaw.webp?v=4233cb69",
+      "url": "variants/w_sword_ancientGear_miteJaw.webp?v=a3d0ce1e",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2201,7 +2201,7 @@
       ]
     },
     "w_sword_ancientGear_beetleShell": {
-      "url": "variants/w_sword_ancientGear_beetleShell.webp?v=138b4087",
+      "url": "variants/w_sword_ancientGear_beetleShell.webp?v=91360eab",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2210,7 +2210,7 @@
       ]
     },
     "w_sword_ancientGear_golemCore": {
-      "url": "variants/w_sword_ancientGear_golemCore.webp?v=d05dd5bd",
+      "url": "variants/w_sword_ancientGear_golemCore.webp?v=b6ac03e2",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2219,7 +2219,7 @@
       ]
     },
     "w_sword_ancientGear_guardianHeart": {
-      "url": "variants/w_sword_ancientGear_guardianHeart.webp?v=55eb92c0",
+      "url": "variants/w_sword_ancientGear_guardianHeart.webp?v=0a066318",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2228,7 +2228,7 @@
       ]
     },
     "w_sword_obsidian_miteJaw": {
-      "url": "variants/w_sword_obsidian_miteJaw.webp?v=656e2c6c",
+      "url": "variants/w_sword_obsidian_miteJaw.webp?v=ae860bed",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2237,7 +2237,7 @@
       ]
     },
     "w_sword_obsidian_beetleShell": {
-      "url": "variants/w_sword_obsidian_beetleShell.webp?v=7511cbe0",
+      "url": "variants/w_sword_obsidian_beetleShell.webp?v=64b72938",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2246,7 +2246,7 @@
       ]
     },
     "w_sword_obsidian_golemCore": {
-      "url": "variants/w_sword_obsidian_golemCore.webp?v=e8016ea5",
+      "url": "variants/w_sword_obsidian_golemCore.webp?v=669b5089",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2255,7 +2255,7 @@
       ]
     },
     "w_sword_obsidian_guardianHeart": {
-      "url": "variants/w_sword_obsidian_guardianHeart.webp?v=bc2fe3b4",
+      "url": "variants/w_sword_obsidian_guardianHeart.webp?v=d8521d28",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2264,7 +2264,7 @@
       ]
     },
     "w_mage_rockShard_miteJaw": {
-      "url": "variants/w_mage_rockShard_miteJaw.webp?v=c6cf285d",
+      "url": "variants/w_mage_rockShard_miteJaw.webp?v=0f044f99",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2273,7 +2273,7 @@
       ]
     },
     "w_mage_rockShard_beetleShell": {
-      "url": "variants/w_mage_rockShard_beetleShell.webp?v=b4cdcee6",
+      "url": "variants/w_mage_rockShard_beetleShell.webp?v=f55b108c",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2282,7 +2282,7 @@
       ]
     },
     "w_mage_rockShard_golemCore": {
-      "url": "variants/w_mage_rockShard_golemCore.webp?v=605419d5",
+      "url": "variants/w_mage_rockShard_golemCore.webp?v=8ca20e98",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2291,7 +2291,7 @@
       ]
     },
     "w_mage_rockShard_guardianHeart": {
-      "url": "variants/w_mage_rockShard_guardianHeart.webp?v=0aec284d",
+      "url": "variants/w_mage_rockShard_guardianHeart.webp?v=3251c127",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2300,7 +2300,7 @@
       ]
     },
     "w_mage_iceCrystal_miteJaw": {
-      "url": "variants/w_mage_iceCrystal_miteJaw.webp?v=4bb51ada",
+      "url": "variants/w_mage_iceCrystal_miteJaw.webp?v=c0aaabb5",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2309,7 +2309,7 @@
       ]
     },
     "w_mage_iceCrystal_beetleShell": {
-      "url": "variants/w_mage_iceCrystal_beetleShell.webp?v=f5b3fa84",
+      "url": "variants/w_mage_iceCrystal_beetleShell.webp?v=51303459",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2318,7 +2318,7 @@
       ]
     },
     "w_mage_iceCrystal_golemCore": {
-      "url": "variants/w_mage_iceCrystal_golemCore.webp?v=fbf8df70",
+      "url": "variants/w_mage_iceCrystal_golemCore.webp?v=2a3fb39f",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2327,7 +2327,7 @@
       ]
     },
     "w_mage_iceCrystal_guardianHeart": {
-      "url": "variants/w_mage_iceCrystal_guardianHeart.webp?v=9a8b9e1c",
+      "url": "variants/w_mage_iceCrystal_guardianHeart.webp?v=443d3d83",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2336,7 +2336,7 @@
       ]
     },
     "w_mage_ancientGear_miteJaw": {
-      "url": "variants/w_mage_ancientGear_miteJaw.webp?v=5818c8b9",
+      "url": "variants/w_mage_ancientGear_miteJaw.webp?v=7f8ac0de",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2345,7 +2345,7 @@
       ]
     },
     "w_mage_ancientGear_beetleShell": {
-      "url": "variants/w_mage_ancientGear_beetleShell.webp?v=e3b22a1b",
+      "url": "variants/w_mage_ancientGear_beetleShell.webp?v=6916e5f8",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2354,7 +2354,7 @@
       ]
     },
     "w_mage_ancientGear_golemCore": {
-      "url": "variants/w_mage_ancientGear_golemCore.webp?v=082cea4c",
+      "url": "variants/w_mage_ancientGear_golemCore.webp?v=f445b600",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2363,7 +2363,7 @@
       ]
     },
     "w_mage_ancientGear_guardianHeart": {
-      "url": "variants/w_mage_ancientGear_guardianHeart.webp?v=4c241cf4",
+      "url": "variants/w_mage_ancientGear_guardianHeart.webp?v=dba31ef7",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2372,7 +2372,7 @@
       ]
     },
     "w_mage_obsidian_miteJaw": {
-      "url": "variants/w_mage_obsidian_miteJaw.webp?v=401d3dec",
+      "url": "variants/w_mage_obsidian_miteJaw.webp?v=16f9c2ba",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2381,7 +2381,7 @@
       ]
     },
     "w_mage_obsidian_beetleShell": {
-      "url": "variants/w_mage_obsidian_beetleShell.webp?v=47d45d84",
+      "url": "variants/w_mage_obsidian_beetleShell.webp?v=b2df4104",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2390,7 +2390,7 @@
       ]
     },
     "w_mage_obsidian_golemCore": {
-      "url": "variants/w_mage_obsidian_golemCore.webp?v=6df9ca07",
+      "url": "variants/w_mage_obsidian_golemCore.webp?v=7bcad202",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2399,7 +2399,7 @@
       ]
     },
     "w_mage_obsidian_guardianHeart": {
-      "url": "variants/w_mage_obsidian_guardianHeart.webp?v=55d3a8a7",
+      "url": "variants/w_mage_obsidian_guardianHeart.webp?v=a4834735",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2408,7 +2408,7 @@
       ]
     },
     "w_hammer_rockShard_miteJaw": {
-      "url": "variants/w_hammer_rockShard_miteJaw.webp?v=b6e535fc",
+      "url": "variants/w_hammer_rockShard_miteJaw.webp?v=2d6c12f9",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2417,7 +2417,7 @@
       ]
     },
     "w_hammer_rockShard_beetleShell": {
-      "url": "variants/w_hammer_rockShard_beetleShell.webp?v=7af87584",
+      "url": "variants/w_hammer_rockShard_beetleShell.webp?v=fb8b40ca",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2426,7 +2426,7 @@
       ]
     },
     "w_hammer_rockShard_golemCore": {
-      "url": "variants/w_hammer_rockShard_golemCore.webp?v=2731dc4f",
+      "url": "variants/w_hammer_rockShard_golemCore.webp?v=0a51119a",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2435,7 +2435,7 @@
       ]
     },
     "w_hammer_rockShard_guardianHeart": {
-      "url": "variants/w_hammer_rockShard_guardianHeart.webp?v=afff8701",
+      "url": "variants/w_hammer_rockShard_guardianHeart.webp?v=474d9a79",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2444,7 +2444,7 @@
       ]
     },
     "w_hammer_iceCrystal_miteJaw": {
-      "url": "variants/w_hammer_iceCrystal_miteJaw.webp?v=3c860e9c",
+      "url": "variants/w_hammer_iceCrystal_miteJaw.webp?v=cb0115ca",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2453,7 +2453,7 @@
       ]
     },
     "w_hammer_iceCrystal_beetleShell": {
-      "url": "variants/w_hammer_iceCrystal_beetleShell.webp?v=e82b3e18",
+      "url": "variants/w_hammer_iceCrystal_beetleShell.webp?v=afcec392",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2462,7 +2462,7 @@
       ]
     },
     "w_hammer_iceCrystal_golemCore": {
-      "url": "variants/w_hammer_iceCrystal_golemCore.webp?v=3acd68a4",
+      "url": "variants/w_hammer_iceCrystal_golemCore.webp?v=b8feb9ae",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2471,7 +2471,7 @@
       ]
     },
     "w_hammer_iceCrystal_guardianHeart": {
-      "url": "variants/w_hammer_iceCrystal_guardianHeart.webp?v=e6ac2de3",
+      "url": "variants/w_hammer_iceCrystal_guardianHeart.webp?v=6de755d7",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2480,7 +2480,7 @@
       ]
     },
     "w_hammer_ancientGear_miteJaw": {
-      "url": "variants/w_hammer_ancientGear_miteJaw.webp?v=f646a9a7",
+      "url": "variants/w_hammer_ancientGear_miteJaw.webp?v=afab37d9",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2489,7 +2489,7 @@
       ]
     },
     "w_hammer_ancientGear_beetleShell": {
-      "url": "variants/w_hammer_ancientGear_beetleShell.webp?v=d0d79648",
+      "url": "variants/w_hammer_ancientGear_beetleShell.webp?v=bac8f69a",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2498,7 +2498,7 @@
       ]
     },
     "w_hammer_ancientGear_golemCore": {
-      "url": "variants/w_hammer_ancientGear_golemCore.webp?v=66b46bc3",
+      "url": "variants/w_hammer_ancientGear_golemCore.webp?v=569c9495",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2507,7 +2507,7 @@
       ]
     },
     "w_hammer_ancientGear_guardianHeart": {
-      "url": "variants/w_hammer_ancientGear_guardianHeart.webp?v=ef9442ed",
+      "url": "variants/w_hammer_ancientGear_guardianHeart.webp?v=d8b8d525",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2516,7 +2516,7 @@
       ]
     },
     "w_hammer_obsidian_miteJaw": {
-      "url": "variants/w_hammer_obsidian_miteJaw.webp?v=21116eb8",
+      "url": "variants/w_hammer_obsidian_miteJaw.webp?v=ffd31676",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2525,7 +2525,7 @@
       ]
     },
     "w_hammer_obsidian_beetleShell": {
-      "url": "variants/w_hammer_obsidian_beetleShell.webp?v=c1d4c913",
+      "url": "variants/w_hammer_obsidian_beetleShell.webp?v=f60aba42",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2534,7 +2534,7 @@
       ]
     },
     "w_hammer_obsidian_golemCore": {
-      "url": "variants/w_hammer_obsidian_golemCore.webp?v=d2ddcde8",
+      "url": "variants/w_hammer_obsidian_golemCore.webp?v=72e8c566",
       "width": 48,
       "height": 48,
       "grip": [
@@ -2543,7 +2543,7 @@
       ]
     },
     "w_hammer_obsidian_guardianHeart": {
-      "url": "variants/w_hammer_obsidian_guardianHeart.webp?v=b7bb1f87",
+      "url": "variants/w_hammer_obsidian_guardianHeart.webp?v=3e8f2ddb",
       "width": 48,
       "height": 48,
       "grip": [

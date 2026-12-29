@@ -317,6 +317,7 @@ export const BOSS_VIEW = {
  * fogExplored: 지나온 곳(안개 1)의 어둡기, zoomCells: 화면 짧은 변에 보이는 칸 수
  */
 export const ABYSS_VIEW = {
+  topPad: { wide: 3, tall: 6 }, // 6Y 지표 근처에서 화면 위에 남길 줄 수 (세로 화면은 위쪽 HUD에 캠프가 가리지 않게)
   biomes: {
     1: { bg: 0x1d1a22, floor: 0x2a2530, rock: { base: 0x9a8f7e, light: 0xc4b8a2, dark: 0x6b6254 }, hard: { base: 0x6f6878, light: 0x8f88a0, dark: 0x45404f } },
     2: { bg: 0x141a2a, floor: 0x1c2438, rock: { base: 0x5a6f9a, light: 0x87a0cc, dark: 0x3a4a6c }, hard: { base: 0x3f4d72, light: 0x5d6d96, dark: 0x262f4a } },
@@ -377,13 +378,25 @@ export const ABYSS_VIEW = {
     abyssalSmith: { body: 0x4a3a36, light: 0x7a6a60, dark: 0x241a18, eye: 0xff7a3d, ore: 0xffb347 },
   },
   bossTextureScale: 1.15, // 34~36도트 보스의 표시 배율 (radius 1 기준)
-  // 상자 3등급 (닫힘·열림 도트)
+  // 상자 (닫힘·열림 도트). 정식 그림을 못 읽었을 때 쓴다
   chests: {
-    normal: { wood: 0x8a5a32, light: 0xb07a46, band: 0x6b6b78, lock: 0xc7ccd8 },
-    golden: { wood: 0xc8902a, light: 0xffd23f, band: 0x9a6a1c, lock: 0xfff1c9 },
+    normal: { wood: 0x45342a, light: 0x5e4838, band: 0x41474d, lock: 0x767f80 },
+    golden: { wood: 0x785627, light: 0xc9a564, band: 0x4a3318, lock: 0xc52d38 },
     abyss: { wood: 0x3a1f66, light: 0x9d6bff, band: 0x1c0d38, lock: 0x5fe8ff },
   },
-  chestGlow: { normal: 0xffe08a, golden: 0xffd23f, abyss: 0xb57bff },
+  chestArt: { normal: 'chest_normal', golden: 'chest_gold', abyss: 'chest-abyss' },
+  /**
+   * 6Y 상자 둘레의 픽셀 십자 별. 빛 번짐은 쓰지 않는다
+   * at: 상자 발치에서의 자리(px)와 팔 길이(도트), beat: 별마다 다른 박자(ms), onMs: 켜져 있는 시간
+   */
+  chestSpark: {
+    dot: 1, onMs: 520,
+    normal: { colors: [0xb9c2c4], alpha: 0.5, stars: [{ at: [9, -24], arm: 1, beat: 3100 }] },
+    golden: { colors: [0xffe28a, 0xffffff], alpha: 1, stars: [{ at: [-14, -21], arm: 2, beat: 1500 }, { at: [14, -26], arm: 2, beat: 1970 }, { at: [16, -6], arm: 1, beat: 1230 }] },
+    abyss: { colors: [0xd9b8ff, 0xffffff], alpha: 1, stars: [{ at: [-14, -21], arm: 2, beat: 1500 }, { at: [14, -26], arm: 2, beat: 1970 }, { at: [16, -6], arm: 1, beat: 1230 }] },
+  },
+  /** 상자를 열 때 튀는 파편: 재질(EffectsView 파티클)과 수 */
+  chestBurst: { normal: { key: 'rock', count: 8 }, golden: { key: 'goldShard', count: 34 }, abyss: { key: 'powerCrystal', count: 26 } },
   merchant: { robe: 0x3f7a5a, robeLight: 0x5fa87a, hood: 0x2a4a3a, skin: 0xf2c79a, pack: 0x8a5a32, lamp: 0xffd23f },
   // 포탈: 들어가는 차원 포탈(보라), 아레나 후퇴(파랑), 처치 뒤 복귀(금)
   portals: { portal: 0xb57bff, retreat: 0x5fb8ff, exit: 0xffd23f, spinMs: 2400, pulseMs: 700, scale: 1.6, sheetTint: { retreat: 0x9fd4ff, exit: 0xffe08a } },
@@ -442,7 +455,7 @@ export const SPRITE_VIEW = {
   // 6D 심연 일반 몬스터와 오브젝트. 펫은 몬스터 높이 × petMul
   abyssMonster: { oreSlime: 26, sonicBat: 26, caveMole: 31, crystalSpider: 27, frostSpirit: 38, lavaImp: 38, fossilGolem: 44, abyssWraith: 42, mirrorCrystal: 44 },
   petMul: 0.74,
-  abyssObject: { 'chest-normal': 28, 'chest-golden': 32, 'chest-abyss': 32, merchant: 46, portal: 58 },
+  abyssObject: { chest_normal: 26, chest_gold: 29, 'chest-abyss': 32, merchant: 46, portal: 58 },
   // 6D 원정 잡몹과 포탑·동력 수정·집결 깃발
   mob: {
     mite: 24, beetle: 31, gravelCrab: 30, caveShroom: 31, icicleHare: 31, frostCrab: 34,
@@ -558,12 +571,23 @@ export const AMBIENT = {
  * light: 모닥불 빛 (반지름 칸, 겹 수와 겹마다 투명도, 일렁임, 구워 둘 그림 크기 px), bubble: 가까이 가면 뜨는 말풍선
  */
 export const VILLAGE_VIEW = {
-  size: { campfire: 1.7, tent: 2.7, tablet: 1.7, spring: 2.1, elder: 1.55, scholar: 1.55, keeper: 1.55, signpost: 1.7 },
+  size: { campfire: 1.7, tent: 2.7, tablet: 1.7, spring: 2.1, elder: 1.55, scholar: 1.55, keeper: 1.55, signpost: 1.7, guide: 1.55, torch: 1.25 },
   floorTint: 0xe8b98a,
   light: { color: 0xff9a3d, radius: 8.5, layers: 6, alpha: 0.05, flicker: 0.07, texture: 256 },
   tabletGlow: 0x5fe8ff, springGlow: 0x7fd8ff,
   bubble: { near: 2.6, fill: 0xfff3d6, line: 0x3a2a1c, w: 26, h: 16 },
   bannerMs: 3400,
+};
+
+/** 6Y 0m 캠프: 바닥 색, 돌길, 횃불 도트와 빛, 차원문 색과 이동 연출 */
+export const CAMP_VIEW = {
+  floorTint: 0xd8c0a0, pathTint: 0xc9bda8,
+  /** 지표 위쪽: 캠프를 감싸는 바위 지붕. 줄마다 어두워지고 그 위는 검다 */
+  roof: { halfW: 11, tints: [0x6f6a66, 0x4a4746, 0x292828, 0x131313], coverRows: 30 },
+  path: { stone: 0x7d8a8f, light: 0x9aa7a8, dark: 0x59656b, gap: 0x343c42 },
+  torch: { post: 0x5e4838, band: 0x41474d, flame: [0xff7a3d, 0xffb347, 0xfff0a6], frameMs: 150, light: 3.2 },
+  gate: { tint: 0x8fc4ff, height: 68, hitHalfW: 30, hitH: 76 }, // hit: 누르는 자리 (발치에서)
+  warp: { color: 0x4aa8ff, light: 0xbfe4ff, ms: 420, columnW: 26, columnH: 150, shards: 22 },
 };
 
 /** 6M 프롤로그 3컷의 배치. x는 왼쪽에서 %, y는 바닥에서 %, w는 크기(px). tile·art·sheet 가운데 하나로 그림을 고른다 */

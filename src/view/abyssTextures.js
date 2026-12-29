@@ -1,4 +1,4 @@
-import { TILE, COLORS, PIXEL, ABYSS_VIEW } from './theme.js';
+import { TILE, COLORS, PIXEL, ABYSS_VIEW, CAMP_VIEW } from './theme.js';
 import { PixelArt, bakeArt, shade } from './pixelArt.js';
 
 const P = PIXEL.scale;
@@ -158,6 +158,25 @@ function createAbyss5bArt(bake) {
       a.outline(O);
     });
   }
+  // 6Y 캠프 횃불 2컷 (10×20)
+  const TC = CAMP_VIEW.torch;
+  for (const f of [0, 1]) {
+    bake(`abyss-torch-${f}`, 10, 20, (a) => {
+      a.rect(4, 8, 2, 11, TC.post).rect(4, 8, 1, 11, shade(TC.post, 1.3)).rect(3, 18, 4, 1, TC.band).rect(3, 8, 4, 2, TC.band);
+      a.outline(O);
+      const [red, orange, core] = TC.flame;
+      if (f) a.rect(3, 3, 4, 5, red).rect(5, 1, 1, 2, red).rect(4, 4, 2, 4, orange).rect(4, 6, 2, 2, core);
+      else a.rect(3, 4, 4, 4, red).rect(4, 2, 2, 2, red).rect(4, 4, 2, 3, orange).rect(4, 6, 2, 2, core);
+    });
+  }
+  // 6Y 캠프 돌길 (16×16): 크기가 다른 납작한 돌
+  bake('abyss-camp-path', 16, 16, (a) => {
+    const c = CAMP_VIEW.path;
+    a.rect(0, 0, 16, 16, c.gap);
+    for (const [x, y, w, h] of [[1, 1, 6, 5], [8, 0, 7, 6], [0, 7, 5, 4], [6, 7, 5, 5], [12, 7, 4, 4], [1, 12, 7, 4], [9, 13, 6, 3]]) {
+      a.rect(x, y, w, h, c.stone).rect(x, y, w - 1, 1, c.light).rect(x, y, 1, h - 1, c.light).rect(x + 1, y + h - 1, w - 1, 1, c.dark);
+    }
+  });
   // 떠돌이 상인: 두건, 등짐, 손에 든 등불 (14×18)
   bake('abyss-merchant', 16, 18, (a) => {
     const m = ABYSS_VIEW.merchant;

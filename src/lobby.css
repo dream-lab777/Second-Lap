@@ -198,7 +198,7 @@
   .split, .abyss-hub[data-view="class"] { grid-template: minmax(0, 0.7fr) minmax(0, 1fr) / minmax(0, 1fr); }
   .split.sortie { grid-template-rows: minmax(0, 0.52fr) minmax(0, 1fr); } /* 6W 주력 병종 바 자리 */
   .split:has(> .full), .split:has(> .wide), .abyss-hub:is([data-view="board"], [data-view="equip"], [data-view="pets"]) { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
-  .abyss-hub[data-view="go"] { grid-template-rows: minmax(0, 1.05fr) minmax(0, 1fr); }
+  .abyss-hub[data-view="go"] { grid-template-rows: auto minmax(0, 1fr); }
   .abyss-hub[data-view="class"] { grid-template-rows: minmax(0, 2fr) minmax(0, 1fr); }
   #lobby .pane { gap: 6px; padding: 8px; }
   .pane > .scroll { gap: 6px; }
@@ -264,7 +264,7 @@
 #lobby .pane::after { content: ''; position: absolute; inset: 0; z-index: 2; border: 12px solid transparent; border-image: var(--frame-iron) 12; pointer-events: none; }
 #lobby .pane:is(.detail, .board-pane)::after { border-image-source: var(--frame-gold); }
 
-#lobby :is(.subtabs, .chips, .rows, .stage-grid, .segments, .rune-picks, .act-chips) button.on { border-color: var(--pick-line); background: var(--pick); color: #fff4d8; box-shadow: inset 0 2px 0 rgb(255 226 160 / 0.35), inset 0 -2px 0 rgb(0 0 0 / 0.35); }
+#lobby :is(.subtabs, .chips, .rows, .stage-grid, .segments, .rune-picks) button.on { border-color: var(--pick-line); background: var(--pick); color: #fff4d8; box-shadow: inset 0 2px 0 rgb(255 226 160 / 0.35), inset 0 -2px 0 rgb(0 0 0 / 0.35); }
 #lobby .class-card.on { border-color: var(--pick-line); background: var(--pick); }
 #lobby button:is(.primary, .aux) { border: 2px solid #1a1208; font-weight: 800; text-shadow: none; }
 #lobby button.primary { background: linear-gradient(#f2c45c, #d79a35); color: #2b1d08; box-shadow: inset 0 2px 0 #fff0b8, inset 0 -3px 0 #94611a, inset 2px 0 0 #ffdc8c, inset -2px 0 0 #b67c26; }
@@ -341,9 +341,6 @@
   .pet-mini i:not(.sprite-icon) { font-size: 12px; font-style: normal; }
   .pet-mini small { position: absolute; right: 3px; bottom: 1px; font-size: 10px; text-shadow: 1px 1px 0 #000; }
   /* 6V Act 여섯 개가 모두 보이게 3×2 */
-  .act-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-  #lobby .act-chips button { min-width: 0; min-height: 34px; padding: 2px 8px; border: 2px solid var(--iron); background: var(--l-card2); font-size: 13px; }
-  .act-chips small { margin-left: 4px; color: var(--l-muted); }
   #lobby .abyss-hero .pane-foot .big { min-height: 54px; font-size: 19px; }
 
   /* 오른쪽: 6소켓 보드 → 고른 젬·Q/E 수치 → 보관함 */
@@ -585,3 +582,10 @@
 .vol-bar i.on { background: #ffd57a; box-shadow: inset 0 -4px 0 #c8973f; }
 .vol b { min-width: 28px; color: #ffe9b0; font-size: 14px; text-align: right; }
 #lobby .vol-btn { border: 2px solid var(--iron); background: var(--l-card2); color: #ffe9b0; width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 0; font-size: 20px; line-height: 1; }
+
+/* 6Y 심연 거점: 열린 차원문 한 줄 */
+#lobby .warp-line { display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 10px; border: 2px solid var(--iron); background: var(--l-card2); }
+.warp-line :is(img, .pic, .sprite-icon) { width: 28px; height: 28px; flex: none; }
+.warp-line span:not(.pic) { color: var(--l-muted); }
+.warp-line b { margin-left: auto; color: #9fd0ff; white-space: nowrap; }
+.warp-line small { color: var(--l-muted); font-weight: 400; }

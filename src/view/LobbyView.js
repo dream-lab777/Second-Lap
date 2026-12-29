@@ -23,9 +23,9 @@ import { uiCss, spriteIcon, iconHtml, pictureHtml } from './assetLoader.js';
 import { AmbientFx } from './AmbientFx.js';
 import { ABYSS_CLASSES, CLASS_REQUIREMENT_NAMES } from '../data/abyssClasses.js';
 import { ABYSS_UPGRADES, REBIRTH_LEVEL_CAP } from '../data/abyssBalance.js';
-import { ABYSS_BOSSES } from '../data/abyssMonsters.js';
+import { ABYSS_MAP } from '../data/abyssBalance.js';
 import {
-  expRequired, actInfo, actStartDepth, rebirthCheck, rebirthGain, classRequirementStatus, classGateStatus, canChangeClass, upgradeCost, pendingPerks,
+  expRequired, warpDepths, rebirthCheck, rebirthGain, classRequirementStatus, classGateStatus, canChangeClass, upgradeCost, pendingPerks,
   choosePerk, buyUpgrade, mergeGem, bulkMergeGems, rerollAbyssItem, socketGem, unsocketGem, swapAbyssSockets, changeClass, rebirth,
   equipAbyssItem, unequipAbyssItem, dismantleAbyssItem, dismantleAbyssItems, toggleLockAbyssItem, equipAbyssPet, unequipAbyssPet,
 } from '../core/abyss/abyssProfile.js';
@@ -94,7 +94,6 @@ export class LobbyView {
     this.onQuality = onQuality;
     this.onAimMode = onAimMode;
     this.onFocus = onFocus;
-    this.abyssAct = null; // 고른 출격 Act
     this.abyssView = 'go'; // 심연 탭 안의 작은 탭
     // 6F PC 한 화면: 넓은 화면이면 대장간·심연을 3단으로 그린다. 폭이 바뀌면 다시 그린다
     this.wideQuery = window.matchMedia(`(min-width: ${UI_VIEW.wideMinPx}px)`);
@@ -530,21 +529,14 @@ export class LobbyView {
     const a = this.model.abyss;
     const cls = ABYSS_CLASSES[a.currentClass];
     const need = expRequired(a.level);
-    const act = this._chosenAct();
-    const acts = Array.from({ length: a.checkpointAct }, (_, i) => i + 1).map((n) => {
-      const info = actInfo(n);
-      return `<button type="button" data-action="abyss-act" data-act="${n}" class="${n === act ? 'on' : ''}"><b>Act ${n}</b><small>${info.name} · ${actStartDepth(n)}m~</small></button>`;
-    }).join('');
-    const chosen = actInfo(act);
     const tabs = ABYSS_TABS.map(([id, name]) => `<button type="button" data-action="abyss-view" data-view="${id}" class="${this.abyssView === id ? 'on' : ''}" aria-pressed="${this.abyssView === id}">${name}${id === 'go' && pendingPerks(a).length ? ` <em>${pendingPerks(a).length}</em>` : ''}</button>`).join('');
     const views = {
       go: () => pane({
         key: 'abyss-go', cls: 'list abyss-go', style: `--bg:${uiCss('banner_abyss')}`,
         title: `${spriteIcon('abyssClass', cls.id, 'big')}<b>Lv ${a.level} ${cls.name}</b><span>${a.classProgress.maxDepth}m · 환생 ${a.rebirthCount}회</span>${helpButton('sortie')}`,
         body: `<span class="bar exp" title="경험치 ${a.exp} / ${need}"><i style="width:${(a.exp / need) * 100}%"></i></span>
-          <div class="stage-grid acts">${acts}</div>
-          <p class="boss-line">${spriteIcon('abyssBoss', chosen.boss, 'big')}<span>${chosen.from}m → ${chosen.to}m 보스방<br /><b class="danger">${ABYSS_BOSSES[chosen.boss].name}</b></span></p>`,
-        foot: `<button type="button" class="primary big" data-action="abyss-sortie" data-act="${act}">Act ${act} ${chosen.name} 출격</button>`,
+          ${this._warpLine(a)}`,
+        foot: '<button type="button" class="primary big" data-action="abyss-sortie">심연 출격</button>',
       }) + pane({ key: 'abyss-grow', cls: 'detail abyss-stats', title: '회차 특성 · 스탯 · 윤회 트리', body: `${perksHtml(a)}<h3>기초 스탯 ${helpButton('stats')}</h3>${statsHtml(a)}<h3>윤회 트리 <small>◈${a.rebirthEssence}</small>${helpButton('tree')}</h3>${this._abyssUpgrades(a)}` }),
       board: () => '<section class="card pane full board-pane"><div class="sb-host"></div></section>',
       equip: () => `<div class="party">${this._heroGear()}</div>`,
@@ -555,9 +547,11 @@ export class LobbyView {
       <div class="split abyss-hub" data-view="${this.abyssView}">${views[this.abyssView]()}</div>`;
   }
 
-  _chosenAct() {
-    const a = this.model.abyss;
-    return Math.min(a.checkpointAct, this.abyssAct ?? a.checkpointAct);
+  /** 6Y 열린 차원문 한 줄. 이동은 출격한 뒤 0m 캠프의 차원문에서 한다 */
+  _warpLine(a) {
+    const open = warpDepths(a);
+    const text = open.length ? `${open.length > 1 ? `${open[0]}m ~ ` : ''}${open.at(-1)}m <small>${open.length}곳</small>` : `<small>${ABYSS_MAP.bossEvery}m 돌파 시 첫 차원문</small>`;
+    return `<p class="warp-line">${pictureHtml('hud_portal', '◎')}<span>차원문</span><b>${text}</b></p>`;
   }
 
   /** 6F PC 한 화면: 영웅·스탯·출격 | 장착 3칸·가방 | 6소켓 보드·젬. 전직·환생과 윤회 트리·펫은 창으로 연다 */
@@ -565,9 +559,6 @@ export class LobbyView {
     const a = this.model.abyss;
     const cls = ABYSS_CLASSES[a.currentClass];
     const need = expRequired(a.level);
-    const act = this._chosenAct();
-    const chosen = actInfo(act);
-    const acts = Array.from({ length: a.checkpointAct }, (_, i) => i + 1).map((n) => `<button type="button" data-action="abyss-act" data-act="${n}" class="${n === act ? 'on' : ''}" title="${actInfo(n).name}">Act ${n}<small>${actStartDepth(n)}m</small></button>`).join('');
     const buttons = Object.entries(ABYSS_MODALS).map(([id, name]) => `<button type="button" class="aux" data-action="abyss-modal" data-id="${id}">${name}</button>`).join('');
     return `<header class="abyss-head"><h2>심연 탐사</h2><p>최고 ${Math.max(a.classProgress.maxDepth, a.bestDepth)}m · 환생 ${a.rebirthCount}회 · 정수 <b class="gold">◆${formatDamage(a.essence)}</b> · 윤회의 정수 <b class="rebirth">◈${formatDamage(a.rebirthEssence)}</b></p>${buttons}</header>
       <div class="split abyss3">
@@ -575,8 +566,7 @@ export class LobbyView {
         key: 'abyss-hero', cls: 'list abyss-hero', style: `--bg:${uiCss('banner_abyss')}`,
         title: `<span class="hero-face">${spriteIcon('abyssClass', cls.id, 'huge')}</span><span class="hero-name"><b>${cls.name}</b><small>Lv.${a.level} · EXP ${a.exp}/${need}</small><span class="bar exp"><i style="width:${(a.exp / need) * 100}%"></i></span></span>`,
         body: `${pendingPerks(a).length ? perksHtml(a) : ''}${statsHtml(a)}${pendingPerks(a).length ? '' : perksHtml(a)}<h3>속성 배율</h3>${elementMulHtml(a)}<h3>동행 펫</h3>${petMiniHtml(a, { icons: petIcons() })}`,
-        foot: `<div class="act-chips" role="group" aria-label="출발 지점">${acts}</div>
-          <button type="button" class="primary big" data-action="abyss-sortie" data-act="${act}">심연 출격<small>Act ${act} ${chosen.name} · 보스 ${ABYSS_BOSSES[chosen.boss].name}</small></button>`,
+        foot: `${this._warpLine(a)}<button type="button" class="primary big" data-action="abyss-sortie">심연 출격</button>`,
       })}
       <section class="col">${this._heroGear()}</section>
       <section class="card pane board-pane"><div class="sb-host"></div></section></div>`;
@@ -846,11 +836,8 @@ export class LobbyView {
         return this._exportSave();
       case 'save-import':
         return this._importSave();
-      case 'abyss-act':
-        this.abyssAct = Number(d.act);
-        return this.render(this.model);
       case 'abyss-sortie':
-        return this.onAbyssSortie(Number(d.act));
+        return this.onAbyssSortie();
       case 'abyss-perk': {
         const r = this._abyssSend(choosePerk(Number(d.level), d.id));
         if (r.ok) this._notice(`회차 특성 [${r.perk.name}] ${r.perk.desc}`, 'great');

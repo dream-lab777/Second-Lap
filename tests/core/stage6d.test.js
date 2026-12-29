@@ -31,7 +31,7 @@ describe('6D 커밋한 에셋', () => {
       expect(findSprite(list, 'abyssMonster', id), id).toMatchObject({ frameWidth: 64, frameHeight: 64 });
       expect(SPRITE_VIEW.abyssMonster[id], id).toBeGreaterThan(0);
     }
-    for (const id of [...Object.keys(ABYSS_VIEW.chests).map((t) => `chest-${t}`), 'merchant', 'portal']) {
+    for (const id of [...Object.values(ABYSS_VIEW.chestArt), 'merchant', 'portal']) {
       expect(findSprite(list, 'abyssObject', id), id).not.toBeNull();
       expect(SPRITE_VIEW.abyssObject[id], id).toBeGreaterThan(0);
     }
@@ -68,7 +68,7 @@ describe('6D 그림이 없을 때', () => {
     expect(spriteIcon('abyssMonster', 'oreSlime')).toBe('');
     const scene = { textures: { exists: () => false } };
     for (const id of Object.keys(ABYSS_MONSTERS)) expect(sheetPose(scene, 'abyssMonster', id, 30)).toBeNull();
-    for (const id of ['chest-normal', 'merchant', 'portal']) expect(sheetPose(scene, 'abyssObject', id, 30)).toBeNull();
+    for (const id of ['chest_normal', 'merchant', 'portal']) expect(sheetPose(scene, 'abyssObject', id, 30)).toBeNull();
   });
 
   it('펫 도감은 코드 도트 이미지로 돌아간다', () => {

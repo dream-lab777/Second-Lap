@@ -69,7 +69,7 @@ export class LobbyScene extends Phaser.Scene {
       },
       onForge: (command) => this._forge(command),
       onAbyss: (command) => this._abyss(command),
-      onAbyssSortie: (act) => this._start('AbyssScene', { act }),
+      onAbyssSortie: () => this._start('AbyssScene'),
       onSfx: (name) => this.sfx.play(name),
       onToggleMute: () => this.audio.toggleMute(),
       onAudio: (patch) => this.audio.change(patch),

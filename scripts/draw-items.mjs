@@ -1,7 +1,7 @@
 // 6R 원본 시트가 없는 아이템 그림을 코드로 그린다 (48×48): 재료 5종 · 부적 4종 · 유물 20종 · 영웅 특성 15종 · 소모품 2종 · 화면 아이콘 · 무기 장식 변형 64장
 // 사용법: npm run items:build. 결과는 public/assets/에 저장하고 manifest.json에 더한다. 나중에 Gemini 시트가 오면 같은 이름으로 덮으면 된다
 // 도형마다 거리 함수로 볼록한 높이를 구해 왼쪽 위 빛으로 명암 5단을 나누고 어두운 외곽선을 두른다 (다른 아이템 그림과 같은 빛 방향)
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -333,6 +333,108 @@ const MOUNT = { pickaxe: [38, 26], hammer: [27, 37], sword: [20, 44], mage: [32,
 const REGION_GEM = { rockShard: C.steel, iceCrystal: C.cyan, ancientGear: C.gold, obsidian: C.ember };
 const GEM_AT = { pickaxe: [25, 39], hammer: [42, 22], sword: [40, 24], mage: [22, 42] };
 
+// ── 6Y 심연 상자: 원본 상자 그림(scripts/art/, 2프레임 128×64)의 색을 동굴 암석 톤으로 맞추고 1도트 어두운 외곽선을 두른다 ──
+const OUTLINE = '#14151b';
+const lum = ([r, g, b]) => (0.3 * r + 0.59 * g + 0.11 * b) / 255;
+/** 밝기에 따라 색 단계를 골라 섞는다 (어두움 → 밝음) */
+const rampAt = (ramp, v) => {
+  const t = Math.max(0, Math.min(0.999, v)) * (ramp.length - 1);
+  const [a, b] = [rgb(ramp[Math.floor(t)]), rgb(ramp[Math.floor(t) + 1])];
+  return a.map((c, i) => Math.round(c + (b[i] - c) * (Math.round((t % 1) * 3) / 3)));
+};
+const CHEST = {
+  chest_normal: {
+    from: 'object_chest_normal', gain: 1.5, anchor: [0.4718, 0.9949], bodyHeight: 49.559,
+    body: ['#17120f', '#2c211a', '#45342a', '#5e4838', '#7a604a'], // 낡은 나무
+    metal: ['#15171b', '#2a2e34', '#41474d', '#5a6266', '#767f80'], // 무광 철제
+  },
+  chest_gold: {
+    from: 'object_chest_golden', gain: 0.86, anchor: [0.4796, 0.9949], bodyHeight: 49.6327,
+    body: ['#1f160d', '#4a3318', '#785627', '#a37c3c', '#c9a564', '#e6d09a'], // 앤티크 골드
+    metal: ['#1f160d', '#4a3318', '#785627', '#a37c3c', '#c9a564', '#e6d09a'],
+    gem: true,
+  },
+};
+/** 걸쇠 보석 (프레임마다 한가운데 도트). 붉은 보석 양옆에 푸른 보석 */
+const CHEST_GEMS = [{ at: [44, 40], side: 8 }, { at: [45, 46], side: 8 }];
+
+function drawChest(src, { body, metal, gain, gem }) {
+  const [W, H] = [128, 64];
+  const at = (x, y) => (y * W + x) * 4;
+  const sameFrame = (x, y, nx) => nx >= 0 && nx < W && Math.floor(nx / 64) === Math.floor(x / 64);
+  const near = (buf, x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => sameFrame(x, y, x + dx) && y + dy >= 0 && y + dy < H && buf[at(x + dx, y + dy) + 3] > 0).length;
+  const cur = Buffer.from(src);
+  for (let i = 3; i < cur.length; i += 4) cur[i] = cur[i] > 127 ? 255 : 0;
+  // 가장자리에 붙은 밝은 점과 떨어진 반짝이를 걷어 낸다 (반짝임은 화면에서 따로 그린다)
+  for (let pass = 0; pass < 3; pass++) {
+    const ref = Buffer.from(cur);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = at(x, y);
+      if (!ref[i + 3]) continue;
+      const n = near(ref, x, y);
+      if (n < 2 || (n < 4 && lum(ref.subarray(i, i + 3)) > 0.8)) cur[i + 3] = 0;
+    }
+  }
+  const out = Buffer.alloc(cur.length);
+  const put = (x, y, c) => out.set([...c, 255], at(x, y));
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = at(x, y);
+    if (!cur[i + 3]) continue;
+    const c = [...cur.subarray(i, i + 3)];
+    const warm = (Math.max(...c) - Math.min(...c)) / Math.max(1, ...c) > 0.38 && c[0] > c[2];
+    put(x, y, rampAt(warm ? body : metal, lum(c) * gain));
+  }
+  if (gem) CHEST_GEMS.forEach(({ at: [gx, gy], side }, f) => {
+    const jewel = (cx, cy, r, ramp) => {
+      for (let dy = -r - 1; dy <= r + 1; dy++) for (let dx = -r - 1; dx <= r + 1; dx++) {
+        const d = Math.abs(dx) + Math.abs(dy);
+        if (d > r + 1 || !out[at(cx + dx, cy + dy) + 3]) continue;
+        put(cx + dx, cy + dy, rgb(d === r + 1 ? OUTLINE : ramp[dx + dy < -1 ? 4 : dx + dy < 1 ? 3 : dx + dy < 2 ? 2 : 1]));
+      }
+    };
+    jewel(gx + f * 64, gy, 3, C.red);
+    for (const k of [-1, 1]) jewel(gx + f * 64 + k * side, gy + (k > 0 ? -2 : 1), 1, C.blue);
+  });
+  // 1도트 어두운 외곽선
+  const solid = Buffer.from(out);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!solid[at(x, y) + 3] && near(solid, x, y)) put(x, y, rgb(OUTLINE));
+  return out;
+}
+
+// ── 6Y 작은 그림 다듬기: 시트에서 잘라 온 48×48 그림의 부스러기 점을 걷고 1도트 어두운 외곽선을 두른다 (여러 번 돌려도 같다) ──
+const REFINE = { groups: ['drops', 'runes', 'trinkets', 'armors', 'weapons'], icons: /^(hud_|icon_|skill_)/, speck: 2 };
+/** 어두운 배경에 묻히던 그림은 조금 밝힌다 */
+const LIFT = { rune_abyss: 1.45, sup_shatter: 1.25, charm_magma_heart: 1.25, charm_miner_stone: 1.15, icon_nav_forge: 1.35, icon_elem_abyss: 1.25, armor_abyss_robe: 1.2, mat_golem_core: 1.1 };
+
+function refine(px, lift = 1) {
+  const at = (x, y) => (y * N + x) * 4;
+  const line = rgb(LINE);
+  const isLine = (i) => px[i + 3] && line.every((c, k) => px[i + k] === c);
+  const around = (x, y, r = 1) => {
+    const out = [];
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if ((dx || dy) && x + dx >= 0 && x + dx < N && y + dy >= 0 && y + dy < N) out.push([x + dx, y + dy, !dx || !dy]);
+    return out;
+  };
+  const done = px.some((_, i) => i % 4 === 0 && isLine(i)); // 이미 다듬은 그림
+  if (done) return px;
+  for (let i = 3; i < px.length; i += 4) px[i] = px[i] > 100 ? 255 : 0;
+  const seen = new Set();
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    if (!px[at(x, y) + 3] || seen.has(at(x, y))) continue;
+    const part = [[x, y]];
+    seen.add(at(x, y));
+    for (const [a, b] of part) for (const [c, d] of around(a, b)) if (px[at(c, d) + 3] && !seen.has(at(c, d))) { seen.add(at(c, d)); part.push([c, d]); }
+    if (part.length <= REFINE.speck) for (const [a, b] of part) px[at(a, b) + 3] = 0;
+  }
+  if (lift !== 1) for (let i = 0; i < px.length; i++) if (i % 4 !== 3) px[i] = Math.min(255, Math.round(px[i] * lift + (lift - 1) * 12));
+  const src = Buffer.from(px);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    if (src[at(x, y) + 3] || !around(x, y).some(([a, b, side]) => side && src[at(a, b) + 3])) continue;
+    px.set([...line, 255], at(x, y));
+  }
+  return px;
+}
+
 async function main() {
   const sharp = (await import('sharp')).default;
   const file = path.join(OUT, 'manifest.json');
@@ -348,6 +450,17 @@ async function main() {
   };
   const toImage = (p) => sharp(p.raw(), { raw: { width: N, height: N, channels: 4 } });
   for (const [group, list] of Object.entries(ITEMS)) for (const [name, draw] of Object.entries(list)) await save(group, name, toImage(draw().edge()));
+  const drawn = new Set(Object.values(ITEMS).flatMap((l) => Object.keys(l)));
+  let refined = 0;
+  for (const group of [...REFINE.groups, 'icons']) for (const [name, info] of Object.entries(manifest[group])) {
+    if (drawn.has(name) || info.width !== N || (group === 'icons' && !REFINE.icons.test(name))) continue;
+    const file48 = path.join(OUT, group, `${name}.webp`);
+    const px = refine(await sharp(file48).ensureAlpha().raw().toBuffer(), LIFT[name]);
+    const { grip } = info;
+    await save(group, name, sharp(px, { raw: { width: N, height: N, channels: 4 } }));
+    if (grip) manifest[group][name].grip = grip;
+    refined += 1;
+  }
   for (const r of Object.values(WEAPON_RECIPES)) {
     const base = weaponSpriteKey(r.frame, forgeWeaponElement(r));
     const p = pic();
@@ -360,7 +473,20 @@ async function main() {
     await save('variants', r.id, sharp(path.join(OUT, 'weapons', `${base}.webp`)).composite([{ input: top }]));
     manifest.variants[r.id].grip = manifest.weapons[base].grip;
   }
+  for (const [name, look] of Object.entries(CHEST)) {
+    const src = await sharp(new URL(`./art/${look.from}.webp`, import.meta.url).pathname).ensureAlpha().raw().toBuffer();
+    const buf = await sharp(drawChest(src, look), { raw: { width: 128, height: 64, channels: 4 } }).webp({ lossless: true, effort: 6 }).toBuffer();
+    await writeFile(path.join(OUT, 'sprites', `${name}.webp`), buf);
+    total += buf.length;
+    await rm(path.join(OUT, 'sprites', `${look.from}.webp`), { force: true });
+    delete manifest.sprites[look.from]; // assets:build가 다시 만들었어도 게임은 새 그림만 읽는다
+    manifest.sprites[name] = {
+      url: `sprites/${name}.webp?v=${createHash('sha256').update(buf).digest('hex').slice(0, 8)}`,
+      role: 'abyssObject', id: name, frameWidth: 64, frameHeight: 64, frames: 2, anchor: look.anchor, bodyHeight: look.bodyHeight,
+    };
+  }
   await writeFile(file, `${JSON.stringify(manifest, null, 2)}\n`);
+  console.log(`다듬은 그림 ${refined}종`);
   console.log(`그린 그림 ${Object.values(ITEMS).reduce((n, l) => n + Object.keys(l).length, 0)}종 + 무기 변형 ${Object.keys(manifest.variants).length}종, ${(total / 1024).toFixed(0)} KB`);
 }
 

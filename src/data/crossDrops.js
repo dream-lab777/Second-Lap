@@ -35,8 +35,8 @@ export const ABYSS_TO_EXPEDITION = {
   places: {
     vein: { rune: 0.004, gear: 0.002, armor: 0, material: 0.01, bandBonus: 0 },
     monster: { rune: 0.002, gear: 0.0015, armor: 0, material: 0.004, bandBonus: 0 },
-    normal: { rune: 0.02, gear: 0.02, armor: 0.012, material: 0.05, bandBonus: 0 },
-    golden: { rune: 0.07, gear: 0.08, armor: 0.05, material: 0.15, bandBonus: 1 },
+    normal: { rune: 0, gear: 0, armor: 0, material: 0.12, bandBonus: 0 }, // 6Y 재료 전용
+    golden: { rune: 0.14, gear: 0.08, armor: 0.05, material: 0.15, bandBonus: 1 },
     abyss: { rune: 0.15, gear: 0.18, armor: 0.1, material: 0.3, bandBonus: 1 },
     actBoss: { rune: 0.18, gear: 0.22, armor: 0.16, material: 0.35, bandBonus: 1 },
     hiddenBoss: { rune: 0.26, gear: 0.3, armor: 0.22, material: 0.4, bandBonus: 1 },

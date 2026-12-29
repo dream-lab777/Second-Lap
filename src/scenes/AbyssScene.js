@@ -4,7 +4,7 @@ import { cleanAbyss, withArmor, settleRun, actInfo, actOfDepth } from '../core/a
 import {
   moveHero, aimHero, holdAttack, castSkill, dash, returnToHub, choosePerkInRun,
   interact, enterPortal, buyItem, closeShop, equipInRun, unequipInRun, dismantleInRun,
-  toggleLockInRun, equipPetInRun, unequipPetInRun, holdAutoCast, seePrologue, chooseBlessing,
+  toggleLockInRun, equipPetInRun, unequipPetInRun, holdAutoCast, seePrologue, chooseBlessing, warpTo,
 } from '../core/abyss/abyssCommands.js';
 import { moveVector, attackKeyHeld, HoldSet, HELD_KEYS, CAPTURED_KEYS } from '../core/abyss/keyInput.js';
 import { ABYSS_ACTION_KEYS } from '../data/abyssControls.js';
@@ -19,7 +19,7 @@ import { DropView } from '../view/DropView.js';
 import { RareBanner } from '../view/RareBanner.js';
 import { dropTier } from '../view/dropArt.js';
 import { LORE_IDS, PROLOGUE, PROLOGUE_ID } from '../data/abyssStory.js';
-import { TILE, ABYSS_VIEW, VILLAGE_VIEW, BOSS_VIEW, COLORS, toCell } from '../view/theme.js';
+import { TILE, ABYSS_VIEW, VILLAGE_VIEW, CAMP_VIEW, BOSS_VIEW, COLORS, toCell, toWorld } from '../view/theme.js';
 import { createTextures } from '../view/textures.js';
 import { createAbyssTextures } from '../view/abyssTextures.js';
 import { AbyssWorldView } from '../view/AbyssWorldView.js';
@@ -54,8 +54,8 @@ export class AbyssScene extends Phaser.Scene {
     preloadVillage(this);
   }
 
-  /** @param data 로비 심연 탭 출격 { act } */
-  create(data) {
+  /** 6Y: 언제나 0m 입구 캠프에서 시작한다 */
+  create() {
     createTextures(this);
     createAbyssTextures(this);
     smoothTiles(this, 'tile_abyss_');
@@ -70,13 +70,17 @@ export class AbyssScene extends Phaser.Scene {
     this.baseMaterials = cleanMaterials(this.save.get('materials'));
     this.aimMode = pcAimModeOf(this.save.get('settings')); // 6F PC 조준: 'facing' | 'mouse'
     // 새 판의 지형 시드 (Math.random 예외)
-    this.state = new AbyssState({ profile, seed: Math.floor(Math.random() * 2 ** 32), startAct: data?.act ?? 1, aimMode: this.aimMode });
+    this.state = new AbyssState({ profile, seed: Math.floor(Math.random() * 2 ** 32), aimMode: this.aimMode });
     this._setBackground();
 
     this.world = new AbyssWorldView(this, this.state);
     // 6D: 지형 타일이 있으면 암석 파편도 Act 색을 따른다 (rock1~3)
     this.tiled = !!tileKey(this, 'tile_abyss_rock');
-    this.effects = new EffectsView(this, Object.fromEntries(Object.entries(ABYSS_VIEW.tiles.debris).map(([biome, c]) => [`rock${biome}`, c])));
+    this.effects = new EffectsView(this, {
+      ...Object.fromEntries(Object.entries(ABYSS_VIEW.tiles.debris).map(([biome, c]) => [`rock${biome}`, c])),
+      goldShard: [ABYSS_VIEW.gold.base, ABYSS_VIEW.gold.light, ABYSS_VIEW.gold.dark, 0xffffff], // 6Y 금색 상자
+      warp: [CAMP_VIEW.warp.color, CAMP_VIEW.warp.light, 0xffffff],
+    });
     this.vfx = new VfxManager(this, { lumpView: this.world, effects: this.effects });
     this.audio = new AudioControl(this.save);
     this.sfx = this.audio.sfx;
@@ -125,6 +129,10 @@ export class AbyssScene extends Phaser.Scene {
         const r = this.state.applyCommand(enterPortal());
         if (!r.ok) this.hud.toast(r.reason);
       },
+      onWarp: (depth) => {
+        const r = this.state.applyCommand(warpTo(depth));
+        if (!r.ok) this.hud.toast(r.reason, 'danger');
+      },
       onBlessing: (id) => {
         const r = this.state.applyCommand(chooseBlessing(id));
         if (!r.ok) this.hud.toast(r.reason, 'danger');
@@ -163,7 +171,7 @@ export class AbyssScene extends Phaser.Scene {
     this.hud.setAudio(this.audio.settings);
     this.hud.setDamageNumbers(this.damageNumbers.enabled);
     this.hud.update(this.state);
-    this.hud.toast(`Act ${this.state.act} ${actInfo(this.state.act).name} · ${this.state.depth}m에서 출발`, 'big');
+    this.hud.toast('심연 입구 캠프 · 안전 구역', 'big');
 
     // 6M 프롤로그: 심연에 처음 내려간 날 한 번. 건너뛰어도 다시 나오지 않는다
     if (!profile.storyLogs.includes(PROLOGUE_ID)) {
@@ -203,7 +211,8 @@ export class AbyssScene extends Phaser.Scene {
     // 6B: 키보드도 HUD의 같은 문(fireAction)을 지나 버튼 접근성 click과 두 번 나가지 않는다
     const run = {
       q: () => this.hud.fireAction('q', 'key'),
-      e: () => this.hud.fireAction('e', 'key'),
+      // 6Y: 차원문·안내인 곁에서는 E도 상호작용이다 (캠프에서는 스킬 쓸 상대가 없다)
+      e: () => this.hud.fireAction(this._atWarpGate() ? 'interact' : 'e', 'key'),
       dash: () => this.hud.fireAction('dash', 'key'),
       interact: () => this.hud.fireAction('interact', 'key'),
     };
@@ -230,6 +239,7 @@ export class AbyssScene extends Phaser.Scene {
       if (onCanvas(p)) this.mouse = true;
     });
     this.input.on('pointerdown', (p) => {
+      if (this._tapWarpGate(p)) return;
       if (!onCanvas(p) || this.paused || !p.leftButtonDown()) return;
       this.mouse = true;
       this._aimAtCursor();
@@ -241,6 +251,27 @@ export class AbyssScene extends Phaser.Scene {
       // 6F 이동 방향 조준: 붓질 채굴이 끝나면 커서 조준을 버리고 바라보던 쪽으로 돌아온다
       if (this.aimMode === 'facing') this.state.applyCommand(aimHero(...this.state.facingDir));
     });
+  }
+
+  _atWarpGate() {
+    return ['warpgate', 'guide'].includes(this.state.nearbyInteractable()?.kind);
+  }
+
+  /** 6Y 보이는 차원문이나 안내인을 바로 눌렀으면(마우스·손가락) 창을 연다 */
+  _tapWarpGate(p) {
+    if (this.paused || !this.state.inCamp || p.event?.target !== this.game.canvas || (!p.wasTouch && !p.leftButtonDown())) return false;
+    const at = this.cameras.main.getWorldPoint(p.x, p.y);
+    const { hitHalfW, hitH } = CAMP_VIEW.gate;
+    const hit = this.state.objects.some((o) => ['warpgate', 'guide'].includes(o.kind)
+      && Math.abs(at.x - toWorld(o.x)) <= hitHalfW && at.y <= toWorld(o.y) + TILE / 2 && at.y >= toWorld(o.y) + TILE / 2 - hitH);
+    if (!hit) return false;
+    this._openWarp();
+    return true;
+  }
+
+  _openWarp() {
+    this._releaseAttack();
+    this.hud.openWarp();
   }
 
   /** 마우스·키보드·터치 [공격] 중 하나라도 누르고 있으면 공격 */
@@ -317,7 +348,7 @@ export class AbyssScene extends Phaser.Scene {
     const x0 = (left - 1) * TILE;
     const x1 = (right + 2) * TILE;
     const cx = viewW >= x1 - x0 ? (x0 + x1) / 2 : Math.min(x1 - viewW / 2, Math.max(x0 + viewW / 2, hx));
-    const cy = Math.max(viewH / 2 - TILE * 3, hy);
+    const cy = Math.max(viewH / 2 - TILE * ABYSS_VIEW.topPad[viewH > viewW ? 'tall' : 'wide'], hy);
     const cur = cam.midPoint;
     const nx = cur.x + (cx - cur.x) * lerp;
     const ny = cur.y + (cy - cur.y) * lerp;
@@ -341,6 +372,7 @@ export class AbyssScene extends Phaser.Scene {
   _interact() {
     const near = this.state.nearbyInteractable();
     const r = this.state.applyCommand(interact());
+    if (r.ok && r.warp) return void this._openWarp();
     if (r.ok && r.needConfirm) {
       this._releaseAttack();
       this.hud.askPortal(near?.depth ?? this.state.depth);
@@ -568,8 +600,8 @@ export class AbyssScene extends Phaser.Scene {
         // ── 5B ──
         case 'chestOpened':
           this.world.objectPop(e.id);
-          this.effects.shockwave(e.x, e.y, TILE * (e.tier === 'normal' ? 2 : 3.2), 360, ABYSS_VIEW.chestGlow[e.tier]);
-          this.effects.pop(e.tier === 'normal' ? 'relic' : 'powerCrystal', e.x, e.y, e.tier === 'normal' ? 12 : 24);
+          this.effects.pop(ABYSS_VIEW.chestBurst[e.tier].key, e.x, e.y, ABYSS_VIEW.chestBurst[e.tier].count);
+          if (e.tier !== 'normal') this.effects.shake(110, 0.003);
           this.sfx.play('chestOpen');
           this.hud.toast(`${e.name}를 열었습니다`, e.tier === 'normal' ? '' : 'gold');
           break;
@@ -647,6 +679,19 @@ export class AbyssScene extends Phaser.Scene {
           this.effects.shockwave(e.x, e.y, TILE * 1.2, 200, 0xffd23f);
           break;
         case 'shopClose':
+          break;
+        // ── 6Y 0m 캠프 차원문 ──
+        case 'warpGateNear':
+          this._openWarp();
+          break;
+        case 'warped':
+          this.sfx.play('warp');
+          this._setBackground();
+          this._follow(1);
+          this.world.warpFlash(e.x, e.y);
+          this.effects.pop('warp', e.x, e.y, CAMP_VIEW.warp.shards);
+          this.hud.toast(`${e.depth}m · ${e.name}`, 'big');
+          bank = true; // 마지막에 쓴 깊이를 바로 저장한다
           break;
         case 'portalEnter':
           this.world.clearWarnings();

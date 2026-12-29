@@ -68,6 +68,9 @@ export function cleanAbyss(saved) {
   out.level = int(saved.level, 1, ABYSS_LEVEL.maxLevel);
   out.exp = int(saved.exp);
   delete out.armor; // 6L 방어구는 대장간 기록에 있다. 계산할 때만 withArmor로 붙인다
+  out.checkpointAct = int(saved.checkpointAct, 1);
+  // 6Y 마지막으로 쓴 차원문 깊이: 있어도 없어도 된다. 열려 있지 않은 깊이면 버린다
+  if (!warpDepths(out).includes(saved.lastWarpDepth)) delete out.lastWarpDepth;
   delete out.statPoints;
   delete out.stats;
   out.bestLevel = Math.max(out.level, int(saved.bestLevel, 1, ABYSS_LEVEL.maxLevel));
@@ -77,7 +80,6 @@ export function cleanAbyss(saved) {
     if (lv <= out.level && ABYSS_PERKS[lv].some((p) => p.id === id)) out.perks[lv] = id;
   }
   for (const k of ['essence', 'rebirthEssence', 'cycleBossKills', 'rebirthCount', 'bestDepth', 'bestAct']) out[k] = int(saved[k]);
-  out.checkpointAct = int(saved.checkpointAct, 1);
   out.upgrades = Object.fromEntries(UPGRADE_KEYS.map((k) => [k, int(saved.upgrades?.[k], 0, ABYSS_UPGRADES[k].max)]));
   out.currentClass = ABYSS_CLASSES[saved.currentClass] ? saved.currentClass : START_CLASS;
   const unlocked = Array.isArray(saved.unlockedClasses) ? saved.unlockedClasses.filter((id) => ABYSS_CLASSES[id]) : [];
@@ -348,6 +350,14 @@ export function actInfo(act) {
 }
 
 /** Act 시작 깊이 (출격 체크포인트) */
+/** 6Y 0m 캠프 차원문에서 갈 수 있는 깊이 (보스를 잡아 열린 체크포인트, 얕은 곳부터) */
+export const warpDepths = (profile) => Array.from({ length: Math.max(0, int(profile.checkpointAct, 1) - 1) }, (_, i) => actStartDepth(i + 2));
+/** 차원문 창에서 먼저 강조할 깊이: 마지막에 쓴 곳, 없으면 가장 깊이 열린 곳. 열린 곳이 없으면 null */
+export const preferredWarp = (profile) => {
+  const open = warpDepths(profile);
+  return open.includes(profile.lastWarpDepth) ? profile.lastWarpDepth : open.at(-1) ?? null;
+};
+
 export const actStartDepth = (act) => (act - 1) * ABYSS_MAP.bossEvery;
 
 // ── 거점 명령 ──────────────────────────────────────────
@@ -488,6 +498,7 @@ export function applyAbyssHubCommand(profile, command) {
       next.bestDepth = 0;
       next.bestAct = 0;
       next.checkpointAct = 1;
+      delete next.lastWarpDepth;
       // 6H: 레벨과 회차 특성은 처음부터. 장비·젬·펫·윤회 트리·마일스톤 해금은 남는다
       next.level = 1;
       next.exp = 0;

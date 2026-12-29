@@ -374,6 +374,7 @@ describe('6H Lv.50 회차 특성', () => {
   it('불굴: 한 탐사에 한 번만 다시 일어선다', () => {
     const p = { ...defaultAbyss(), level: 50, bestLevel: 50, perks: { 50: 'secondLife' } };
     const s = new AbyssState({ profile: p, seed: 1 });
+    s.hero.y = 12; // 6Y 입구 캠프는 안전하다
     s.monsters = [];
     const fall = () => {
       s.hero.invulnMs = 0;

@@ -4,7 +4,7 @@ import { ABYSS_GEMS } from '../data/abyssSkills.js';
 import { ABYSS_KEY_LABELS as KEY } from '../data/abyssControls.js';
 import { ABYSS_MONSTERS, ABYSS_BOSS_RULES } from '../data/abyssMonsters.js';
 import { ABYSS_MAP } from '../data/abyssBalance.js';
-import { expRequired, actInfo, pendingPerks } from '../core/abyss/abyssProfile.js';
+import { expRequired, actInfo, actOfDepth, pendingPerks, preferredWarp, warpDepths } from '../core/abyss/abyssProfile.js';
 import { TILE_CODES as T, FOG } from '../core/abyss/AbyssMap.js';
 import { bindLootGrid, dropIcon, lootGrid, lootSlot, pictureIcon, skillIconName, slotColor, stackSlots } from './dropArt.js';
 import { petSlotCount } from '../core/abyss/abyssPets.js';
@@ -36,7 +36,7 @@ const ACTION_KEYS = ['q', 'e', 'dash', 'interact']; // 누르는 순간 발동�
 const STICK_RADIUS = 46; // 가상 조이스틱이 움직이는 반경(px)
 // [F] 안내 버튼 글자 (가까운 오브젝트 종류별)
 const INTERACT_LABEL = { chest: '상자 열기', merchant: '상인과 거래', portal: '포탈 진입', retreat: '후퇴 포탈', exit: '복귀 포탈',
-  tablet: '석판 읽기', signpost: '이정표 읽기', elder: '장로와 대화', scholar: '학자와 대화', keeper: '보급품 거래', spring: '샘물 마시기' };
+  tablet: '석판 읽기', signpost: '이정표 읽기', elder: '장로와 대화', scholar: '학자와 대화', keeper: '보급품 거래', spring: '샘물 마시기', warpgate: '차원문 열기', guide: '차원문 안내' };
 const CONSUMABLE_ART = { healPotion: 'item_heal_potion', minerLantern: 'item_miner_lantern' }; // 상인 소모품 그림
 const MAP_ART = { ...TALK_ART, village: 'obj_village_campfire' }; // 6M 지도 아이콘
 
@@ -196,6 +196,9 @@ export class AbyssHudView {
       case 'portal-yes':
         this.closeModal();
         return this.cb.onEnterPortal();
+      case 'warp-go':
+        this.closeModal();
+        return this.cb.onWarp(Number(el.dataset.depth));
       case 'dmg':
         return this.setDamageNumbers(this.cb.onToggleDamage());
       case 'settings': {
@@ -414,6 +417,27 @@ export class AbyssHudView {
     this.q('.ab-portal-body').textContent = `${depth}m의 차원 석실로 들어갑니다. 히든 보스가 기다립니다. 한 번만 들어갈 수 있고, 위쪽 포탈로 나옵니다.`;
   }
 
+  /** 6Y 고대 차원문 창: 열린 깊이를 한 번 눌러 바로 이동한다. 열린 곳이 없으면 짧은 안내만 */
+  openWarp() {
+    if (this.modal) return;
+    const p = this.state.profile;
+    const open = warpDepths(p);
+    if (!open.length) {
+      this.toast(`${ABYSS_MAP.bossEvery}m 돌파 시 첫 차원문이 열립니다`, 'gold');
+      return;
+    }
+    this.toggleModal('warp');
+    const last = preferredWarp(p);
+    this.q('.ab-warp-body').innerHTML = open.map((d) => {
+      const { name } = actInfo(actOfDepth(d));
+      const on = d === last;
+      return `<button type="button" data-ab="warp-go" data-depth="${d}" class="${on ? 'on' : ''}"><b>${d}m</b><span>${name}</span>${on ? `<em>${p.lastWarpDepth === d ? '최근' : '최고'}</em>` : ''}</button>`;
+    }).join('');
+    const hit = this.q('.ab-warp-body .on');
+    hit.scrollIntoView({ block: 'nearest' });
+    hit.focus({ preventScroll: true });
+  }
+
   _renderShop() {
     const state = this.state;
     const stock = state?.shopStock;
@@ -523,7 +547,7 @@ export class AbyssHudView {
     // 상자·상인·포탈 아이콘 (탐사한 칸에 있는 것만)
     const O = ABYSS_VIEW.minimapObjects;
     for (const o of state.activeObjects) {
-      if (['campfire', 'tent', 'spring', 'elder', 'scholar', 'keeper'].includes(o.kind)) continue; // 마을은 아이콘 하나로
+      if (['campfire', 'tent', 'spring', 'elder', 'scholar', 'keeper', 'guide', 'torch'].includes(o.kind)) continue; // 마을은 아이콘 하나로
       if (map.fogAt(o.x, o.y) === FOG.UNSEEN || (o.kind === 'exit' && !o.active)) continue;
       const cx = (o.x + 0.5) * px;
       const cy = (o.y + 0.5) * px;
@@ -818,6 +842,9 @@ const TEMPLATE = `
   <section class="ab-modal" data-modal="portal" role="alertdialog" aria-label="차원 포탈" hidden>
     <header class="box-head"><h2>차원 포탈에 들어갈까요?</h2>${closeButton('data-ab="close"')}</header><p class="ab-portal-body"></p>
     <div class="foot"><button type="button" data-ab="close">그만두기</button><button type="button" class="primary" data-ab="portal-yes">진입</button></div>
+  </section>
+  <section class="ab-modal ab-warp" data-modal="warp" role="dialog" aria-label="고대 차원문" hidden>
+    <header class="box-head"><h2>고대 차원문</h2>${closeButton('data-ab="close"')}</header><div class="ab-warp-body"></div>
   </section>
   <section class="ab-modal" data-modal="confirm" role="alertdialog" aria-label="귀환 확인" hidden>
     <header class="box-head"><h2>거점으로 귀환할까요?</h2>${closeButton('data-ab="close"')}</header><p>이번 탐사의 전리품을 모두 가져갑니다</p>

@@ -188,7 +188,7 @@ describe('보물 상자 3등급', () => {
     expect(ev.filter((e) => e.type === 'chestOpened')).toHaveLength(1);
     expect(s.loot.essence).toBeGreaterThan(0);
     expect(Object.values(s.loot.materials).reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
-    expect(s.loot.equipment.length + s.loot.gems.length).toBeGreaterThan(0);
+    expect(s.loot.equipment.length + s.loot.gems.length).toBe(0); // 6Y 일반 상자는 재료만
     // 두 번째는 없다
     expect(s.nearbyInteractable()).toBe(null);
     expect(s.applyCommand(interact()).ok).toBe(false);
@@ -196,19 +196,20 @@ describe('보물 상자 3등급', () => {
     expect(eventsOf(s, 'chestOpened')).toHaveLength(0);
   });
 
-  it('황금 상자는 고급~에픽 장비 확정, 심연 상자는 에픽~전설 장비 확정', () => {
+  it('금색 상자는 고급~에픽 장비 또는 T3 이상 젬 확정, 심연 상자는 에픽~전설 장비 확정', () => {
     for (let i = 0; i < 20; i++) {
       const s = new AbyssState({ profile: defaultAbyss(), seed: 100 + i });
       s.objects = [];
       const g = chestAt(s, 'golden');
       s._openChest(g);
+      const got = s.loot.equipment.length;
+      if (!got) expect(s.loot.gems[0].tier).toBeGreaterThanOrEqual(3);
       const a = chestAt(s, 'abyss', -1);
       s._openChest(a);
       const tiers = s.loot.equipment.map((uid) => s.profile.equipment.inventory.find((it) => it.uid === uid).tier);
-      expect(tiers).toHaveLength(2);
-      expect(tiers[0]).toBeGreaterThanOrEqual(2);
-      expect(tiers[0]).toBeLessThanOrEqual(3);
-      expect(tiers[1]).toBeGreaterThanOrEqual(3);
+      expect(tiers).toHaveLength(got + 1);
+      if (got) expect([2, 3]).toContain(tiers[0]);
+      expect(tiers.at(-1)).toBeGreaterThanOrEqual(3);
     }
   });
 
@@ -227,7 +228,7 @@ describe('보물 상자 3등급', () => {
     expect(o.opened).toBe(true);
   });
 
-  it('지도 생성: 상자가 청크에 놓이고, 깊을수록 황금·심연 비율이 오른다', () => {
+  it('지도 생성: 상자가 청크에 놓이고, 깊을수록 금색 비율이 조금 오른다', () => {
     const map = new AbyssMap(9, { chestRateMul: 2 });
     const chests = [];
     for (let i = 0; i < 12; i++) chests.push(...map.objectsIn(i).filter((o) => o.kind === 'chest'));
@@ -239,7 +240,7 @@ describe('보물 상자 3등급', () => {
       for (let i = 0; i < 2000; i++) if (rollChestTier(rng, y) !== 'normal') n++;
       return n;
     };
-    expect(rare(150)).toBeGreaterThan(rare(0) * 2);
+    expect(rare(250)).toBeGreaterThan(rare(0) * 1.2);
   });
 });
 

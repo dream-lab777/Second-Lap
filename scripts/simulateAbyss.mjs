@@ -85,7 +85,7 @@ function zoneDanger(s, x, y) {
 
 function fight(where, id, profile, seed, bot) {
   const act = where === 'hidden' ? 2 : ABYSS_BOSSES[id].act;
-  const s = new AbyssState({ profile, seed, startAct: act, aimMode: 'mouse' });
+  const s = new AbyssState({ profile, seed, aimMode: 'mouse' });
   if (where === 'hidden') {
     s._hiddenBossId = () => id;
     s._enterDimension({ id: 'bench', x: s.hero.x, y: s.hero.y, depth: 75 });
