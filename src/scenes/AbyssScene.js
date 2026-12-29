@@ -352,7 +352,8 @@ export class AbyssScene extends Phaser.Scene {
   // ── core 이벤트 → 연출 ───────────────────────────────
 
   _playEvents(events) {
-    let bank = false; // 6I 원정으로 보낼 것을 얻었으면 끝에서 한 번 저장
+    let bank = false;
+    const classes = []; // 6I 원정으로 보낼 것을 얻었으면 끝에서 한 번 저장
     const hero = this.state.hero;
     const body = this.state.classDef.body;
     for (const e of events) {
@@ -384,6 +385,9 @@ export class AbyssScene extends Phaser.Scene {
         case 'tileBroken':
           this.effects.pop(TILE_POP[e.code] ?? this._rockChips(e.y), e.x, e.y, TILE_POP[e.code] ? 18 : 9);
           this.sfx.play(TILE_POP[e.code] ? 'ding' : 'blockBreak');
+          break;
+        case 'veinBonus': // 6V 기본 채굴로 광맥을 부쉈다
+          this.damageNumbers.note({ x: e.x, y: e.y, text: `+${Math.round((e.mul - 1) * 100)}%` });
           break;
         case 'monsterHit':
           this.world.monsterHit(e.uid);
@@ -517,8 +521,9 @@ export class AbyssScene extends Phaser.Scene {
           if (e.kind === 'rune' || e.kind === 'gear' || e.banked) bank = true;
           break;
         case 'classUnlocked':
-          this.hud.toast(`전직 조건 달성: ${e.name} (거점 전직소)`, 'gold');
-          this.sfx.play('relic');
+          // 여러 직업이 함께 열리면 알림 하나로 묶고, 바로 저장해 같은 알림이 다음 탐사에서 또 나오지 않게 한다
+          classes.push(e.name);
+          bank = true;
           break;
         case 'actChanged':
           this.hud.toast(`Act ${e.act} · ${e.name}`, 'big');
@@ -737,6 +742,10 @@ export class AbyssScene extends Phaser.Scene {
         default:
           break;
       }
+    }
+    if (classes.length) {
+      this.hud.toast(`전직 조건 달성: ${classes.join(', ')}`, 'gold');
+      this.sfx.play('relic');
     }
     if (bank) this._provisionalSave();
   }

@@ -17,9 +17,10 @@ const ln = (v) => Math.log(Math.max(1e-6, v));
 const ratios = (stats, weights) => Object.entries(weights).reduce((sum, [k, w]) => sum + w * ln(stats[k]), 0);
 const harmScore = (harm, w) => Object.values(harm).reduce((sum, v) => sum + w * ln(v), 0);
 
-export function unitScore(s) {
+/** @param who 병종 id. 병종마다 블록·몬스터·생존의 무게가 다르다 (6V UNIT_SCORE.byUnit) */
+export function unitScore(s, who) {
   const W = UNIT_SCORE;
-  return ratios(s, W.ratio) + harmScore(s.harmMul, W.harm)
+  return ratios(s, { ...W.ratio, ...W.byUnit[who] }) + harmScore(s.harmMul, W.harm)
     + Object.entries(W.add).reduce((sum, [k, w]) => sum + w * s[k], 0)
     + (W.heal * s.healOnKill + W.shield * s.shield) / s.maxHp
     + W.blast * (s.blast?.ratio ?? 0) + W.slow * (s.slow ? 1 - s.slow.mul : 0)
@@ -40,7 +41,7 @@ export function gearScore(model, who, slot, item) {
   const equipped = { [who]: Object.fromEntries(worn.map(([s, it]) => [s, it.id])) };
   return unitScore(calcUnitStats({
     weapon: WEAPONS[who], masteryLevel: model.mastery.info(who).level, equipment: buildEquipment({ items: worn.map(([, it]) => it), equipped }),
-  }));
+  }), who);
 }
 
 const abyssScore = (profile, slot, item) => heroScore(heroStats({ ...profile, equipment: { ...profile.equipment, [slot]: item?.uid ?? null } }));

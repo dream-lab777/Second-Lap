@@ -4,7 +4,7 @@ import { TICK_MS } from '../../data/balance.js';
 import {
   ABYSS_MAP, ABYSS_HERO, ABYSS_COMBAT, ABYSS_SCALING, ABYSS_DROPS, ABYSS_TILES,
   ABYSS_INTERACT, ABYSS_CHESTS, ABYSS_MERCHANT, ABYSS_PORTAL, ABYSS_PATHING, ABYSS_EQUIP_DROPS, ABYSS_CONTROL,
-  ABYSS_GEM_TIERS, ABYSS_LEVEL, ABYSS_PERK_LEVELS,
+  ABYSS_GEM_TIERS, ABYSS_LEVEL, ABYSS_PERK_LEVELS, ABYSS_BASIC_MINING,
 } from '../../data/abyssBalance.js';
 import { ABYSS_CLASSES } from '../../data/abyssClasses.js';
 import { HARM_KINDS } from '../../data/armors.js';
@@ -624,9 +624,11 @@ export class AbyssState {
       for (const m of [...this.monsters]) {
         if (len(m.x - cx, m.y - cy) <= basic.blockRadius + 0.6 + m.radius) this._hitMonster(m, dmg, h.x, h.y, { element });
       }
+      let mined = false;
       for (let y = cy - basic.blockRadius; y <= cy + basic.blockRadius; y++) {
-        for (let x = cx - basic.blockRadius; x <= cx + basic.blockRadius; x++) this._hitTile(x, y, mine, null, element);
+        for (let x = cx - basic.blockRadius; x <= cx + basic.blockRadius; x++) mined = !!this._hitTile(x, y, mine, null, element, true) || mined;
       }
+      if (mined) this._miningRhythm();
       if (!target) {
         this._mineSplash(cx, cy, mine, element, basic.blockRadius + 1);
         this._elementTileProc(cx, cy, element);
@@ -644,7 +646,7 @@ export class AbyssState {
         this._hitMonster(m, dmg, h.x, h.y, { element });
       }
     } else {
-      this._hitTile(tile.x, tile.y, mine, null, element);
+      if (this._hitTile(tile.x, tile.y, mine, null, element, true)) this._miningRhythm();
       this._mineSplash(tile.x, tile.y, mine, element);
       this._elementTileProc(tile.x, tile.y, element);
     }
@@ -656,7 +658,13 @@ export class AbyssState {
     if (!ratio) return;
     const h = this.hero;
     const side = Math.abs(x - h.x) >= Math.abs(y - h.y) ? [0, reach] : [reach, 0];
-    for (const k of [1, -1]) this._hitTile(x + side[0] * k, y + side[1] * k, mine * ratio, null, element);
+    for (const k of [1, -1]) this._hitTile(x + side[0] * k, y + side[1] * k, mine * ratio, null, element, true);
+  }
+
+  /** 6V 기본 채굴로 블록을 때리면 Q·E 재사용 대기가 조금 줄어든다 (한 번 휘두를 때 한 번) */
+  _miningRhythm() {
+    const cd = this.hero.skillCd;
+    for (const slot of Object.keys(cd)) if (cd[slot] > 0) cd[slot] = Math.max(0, cd[slot] - ABYSS_BASIC_MINING.cooldownCutMs);
   }
 
   // ── 피해와 보상 ───────────────────────────────────────
@@ -677,8 +685,9 @@ export class AbyssState {
   /**
    * 타일에 채굴 피해. 부서지면 경험치와 광맥 드롭
    * @param src 6A 스킬(있으면): 파쇄 충격(한 방에 부수면 둘레 폭발), 차원 천공기 광맥 추가 드롭
+   * @param basic 6V 기본 채굴이면 true: 광맥의 정수·재료 보상이 늘어난다
    */
-  _hitTile(x, y, amount, src = null, element = null) {
+  _hitTile(x, y, amount, src = null, element = null, basic = false) {
     const full = src?.shatter && this.map.isBreakable(x, y) && this.map.hpAt(x, y) >= this.map.maxHpOf(this.map.get(x, y), y);
     // 6B 5속성: 물리는 피해 +8%, 일반·단단한 암석은 +12% 더 (상성 없음)
     const el = normalizeElement(element ?? src?.element ?? this.stats.basicElement);
@@ -694,7 +703,8 @@ export class AbyssState {
     this.profile.classProgress.blocks += 1;
     this._gainExp(def.exp * depthScale(ABYSS_SCALING.monsterExpPerMeter, y), x, y);
     if (def.vein) {
-      this._veinDrops(x, y, r.code);
+      this._veinDrops(x, y, r.code, basic ? ABYSS_BASIC_MINING.veinLootMul : 1);
+      if (basic) this.events.push({ type: 'veinBonus', x, y, mul: ABYSS_BASIC_MINING.veinLootMul });
       // 차원 천공기: 특수 광맥이 한 번 더 굴린다 (veinBonus 확률)
       if (src?.veinBonus && this.rng() < src.veinBonus) this._veinDrops(x, y, r.code);
     }
@@ -703,11 +713,11 @@ export class AbyssState {
     return r;
   }
 
-  _veinDrops(x, y, code) {
+  _veinDrops(x, y, code, lootMul = 1) {
     const D = ABYSS_DROPS.vein;
     const rng = this.rng;
     const rare = this.stats.rareDropMul ?? 1; // 5C 심연 망령 동행
-    const loot = this.stats.lootMul ?? 1; // 5C 광석 슬라임 자석 회수
+    const loot = (this.stats.lootMul ?? 1) * lootMul; // 5C 광석 슬라임 자석 회수, 6V 기본 채굴
     const gem = this.stats.veinDropMul ?? 1; // 6H [보물 사냥꾼]
     if (y >= ABYSS_DROPS.rareFromDepth && rng() < ABYSS_DROPS.rareVeinChance * rare) this._dropGem(pick(RARE_SUPPORT_IDS, rng), x, y);
     else if (rng() < D.supportGem * gem) this._dropGem(pick(COMMON_SUPPORT_IDS, rng), x, y);
@@ -1411,8 +1421,9 @@ export class AbyssState {
     const ty = Math.round(p.y);
     const returning = p.phase === 'return';
     if (!returning && this.map.isSolid(tx, ty)) {
-      this._hitTile(tx, ty, p.blockDamage, p.src);
-      if (p.gemId === 'basic') this._mineSplash(tx, ty, p.blockDamage, p.element);
+      const basic = p.gemId === 'basic';
+      if (this._hitTile(tx, ty, p.blockDamage, p.src, null, basic) && basic) this._miningRhythm();
+      if (basic) this._mineSplash(tx, ty, p.blockDamage, p.element);
       // 무기 투척은 벽 앞에서 돈다 (벽 속에 박히지 않게 한 걸음 물린다)
       if (p.spinMs > 0 && !p.spun) {
         const [nx, ny] = norm(p.vx, p.vy);

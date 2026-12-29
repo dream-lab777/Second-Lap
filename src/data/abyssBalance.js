@@ -213,6 +213,12 @@ export const ABYSS_DROPS = {
   sixA: { fromDepth: 40, veinChance: 0.008, weights: { active: 1, common: 1.5, rare: 0.6 } },
 };
 
+/**
+ * 6V 기본 채굴 전용 이득 (스킬 채굴은 그대로)
+ * veinLootMul: 광맥을 기본 채굴로 부쉈을 때 정수·재료가 나올 확률에 곱한다, cooldownCutMs: 기본 채굴로 블록을 때릴 때마다 Q·E 재사용 대기 단축 (한 번 휘두를 때 한 번)
+ */
+export const ABYSS_BASIC_MINING = { veinLootMul: 1.3, cooldownCutMs: 120 };
+
 /** 기본 공격과 몬스터 접촉 판정 */
 export const ABYSS_COMBAT = {
   mineReach: 1.25, // 바라보는 쪽 타일을 캘 수 있는 거리

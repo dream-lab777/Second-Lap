@@ -41,6 +41,12 @@ export function statChips(from, to = null, main = 4) {
 /** 하단 단추 */
 export const modalButton = (action, label, { cls = '', off = false, title = '', data = {}, sub = '' } = {}) => `<button type="button" class="${cls}" ${attrs({ action, ...data })} ${off ? 'disabled' : ''} ${title ? `title="${title}"` : ''}>${label}${sub ? `<small>${sub}</small>` : ''}</button>`;
 
+/** 긴 이름은 글자를 줄여 한 줄에 넣는다 (그래도 넘치면 CSS가 두 줄로 접는다) */
+const ribbonFit = (rank, name) => {
+  const n = rank.length * 0.8 + name.length;
+  return n > 17 ? ' xlong' : n > 13 ? ' long' : '';
+};
+
 /**
  * 팝업 내용
  * @param rank 리본 앞 등급·강화 글, name 이름, tier 등급 색
@@ -50,7 +56,7 @@ export const modalButton = (action, label, { cls = '', off = false, title = '', 
 export function itemModalHtml({
   rank = '', name, tier = '#c8973f', left = '', art, badge = '', right = '', main = null, chips = '', effects = [], more = '', cost = '', buttons = '',
 }) {
-  return `<div class="im-in" style="--tier:${tier}"><div class="im-ribbon">${rank ? `<em>${rank}</em>` : ''}<b>${name}</b></div>
+  return `<div class="im-in" style="--tier:${tier}"><div class="im-ribbon${ribbonFit(rank, name)}">${rank ? `<em>${rank}</em>` : ''}<b>${name}</b></div>
     <div class="im-body"><div class="im-show"><div class="im-side">${left}</div><div class="im-art">${art}${badge ? `<em class="plus">${badge}</em>` : ''}</div><div class="im-side">${right}</div></div>
     ${main ? `<p class="im-main"><span>${main[0]}</span><b>${main[1]}</b></p>` : ''}${chips}
     ${effects.filter(Boolean).map((t) => `<p class="im-fx">${t}</p>`).join('')}${more ? `<details class="im-more"><summary>자세히</summary><div>${more}</div></details>` : ''}</div>

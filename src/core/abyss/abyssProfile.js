@@ -591,6 +591,18 @@ export function classRequirementStatus(profile, classId) {
 }
 
 /**
+ * 6V 평생 기록 말고 전직을 막는 조건: 전직 레벨과 지금 직업의 단계. 전직소 조건 목록에 함께 보여 준다
+ * @returns [{ key: 'level' | 'path', need?, have?, done }]
+ */
+export function classGateStatus(profile, classId) {
+  const need = milestoneLevel('classChange');
+  return [
+    { key: 'level', need, have: Math.min(profile.level, need), done: milestoneOpen(profile, 'classChange') },
+    { key: 'path', done: ABYSS_CLASSES[classId].tier > ABYSS_CLASSES[profile.currentClass].tier },
+  ];
+}
+
+/**
  * 전직 규칙
  * - 초보는 조건을 채운 1차·숨은 직업으로 바꿀 수 있다
  * - 1차 직업끼리는 바꿀 수 없다 (환생의 [전직 초기화]로 다시 고른다)

@@ -186,7 +186,7 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 #save-box, .save-box { display: grid; gap: 8px; width: min(760px, 100%); padding: 14px 16px; border-radius: 12px; background: #1d3332; text-align: left; }
 .save-box h3 { margin: 0; font-size: 16px; }
 .save-box p { font-size: 13px; color: var(--muted); }
-.save-box textarea { width: 100%; resize: vertical; padding: 8px; border: 1.5px solid var(--line); border-radius: 8px; background: #0f1c1b; color: var(--text); font: 12px/1.4 ui-monospace, monospace; user-select: text; -webkit-user-select: text; }
+.save-box textarea { width: 100%; resize: none; padding: 8px; border: 1.5px solid var(--line); border-radius: 8px; background: #0f1c1b; color: var(--text); font: 12px/1.4 ui-monospace, monospace; user-select: text; -webkit-user-select: text; }
 .save-box .foot { justify-content: flex-start; }
 #save-status:empty { display: none; }
 
@@ -329,10 +329,6 @@ body.in-lobby #top, body.in-lobby #hud, body.in-lobby #loot-hud, body.in-lobby #
 .stage-grid b { font-size: 20px; color: var(--accent); }
 .stage-grid small { font-size: 11px; color: var(--l-muted); }
 .stage-detail { border-top: 3px solid var(--accent) !important; }
-.drops, .gear-sum { display: grid; gap: 3px; margin: 0; padding-left: 18px; font-size: 14px; }
-.gear-sum { padding: 0; list-style: none; }
-.gear-sum b { color: var(--weapon); }
-.gear-sum i { color: var(--l-muted); font-style: normal; }
 .subtabs { display: flex; gap: 6px; }
 .pick { display: flex; flex-wrap: wrap; gap: 6px; }
 .pick small { color: var(--l-muted); }
@@ -369,8 +365,6 @@ body.in-lobby #top, body.in-lobby #hud, body.in-lobby #loot-hud, body.in-lobby #
 #lobby .overlay h2 { color: var(--l-gold); }
 #lobby-confirm p { max-width: 520px; line-height: 1.6; }
 #lobby .save-box { background: var(--l-card); }
-.save-box .check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
-.save-box .check input { width: 20px; height: 20px; }
 .slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 #lobby-slots .slot { display: flex; flex-direction: column; align-items: stretch; text-align: left; gap: 6px; padding: 10px; border: 1.5px solid var(--line); border-radius: 10px; font-size: 13px; }
 .slot h4 { margin: 0; font-size: 14px; }
@@ -504,7 +498,7 @@ html[data-gfx="low"] .ab-boss em { animation: none; }
 .ab-boss.phase2 .ab-bar { box-shadow: 0 0 0 2px #ff5a2a; }
 .ab-bar.boss i { background: #b8324a; box-shadow: inset 0 3px #ff6a7a; }
 .ab-toasts { position: absolute; left: 50%; top: 96px; translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 4px; width: min(520px, 90vw); }
-.ab-toast { padding: 5px 12px; border: 2px solid var(--a-line); background: var(--a-card); text-align: center; animation: abToast 2.6s steps(8) forwards; }
+.ab-toast { padding: 5px 12px; border: 2px solid var(--a-line); background: var(--a-card); text-align: center; animation: abToast 3s steps(8) forwards; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .ab-toast.gold { border-color: var(--a-gold); color: #ffe08a; }
 .ab-toast.danger { border-color: #ff5a5a; color: #ff9a8a; font-size: 16px; }
 .ab-toast.big { font-size: 16px; color: #8fe3ff; }
@@ -520,9 +514,10 @@ html[data-gfx="low"] .ab-boss em { animation: none; }
 .ab-stick-zone, .ab-touch-buttons { display: none; }
 #abyss-hud.touch .ab-help { display: none; }
 #abyss-hud.touch .ab-stick-zone { position: absolute; left: 0; bottom: 0; display: block; width: 45vw; height: 45vh; pointer-events: auto; touch-action: none; }
-.ab-stick { position: absolute; left: 80px; top: calc(100% - 110px); width: 104px; height: 104px; translate: -50% -50%; border: 3px solid rgb(239 230 210 / 0.35); border-radius: 50%; background: rgb(20 17 26 / 0.35); }
-.ab-stick.on { border-color: rgb(239 230 210 / 0.7); }
-.ab-stick i { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px; border-radius: 50%; background: rgb(239 230 210 / 0.6); }
+/* 6V 도트 팔각 방향 패드. 모서리 둥글리기는 전역에서 끄므로 그림(SVG 도트)으로 팔각을 만든다 */
+.ab-stick { position: absolute; left: 80px; top: calc(100% - 110px); width: 112px; height: 112px; translate: -50% -50%; opacity: 0.72; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' shape-rendering='crispEdges'%3E%3Cpath d='M9 0h10v1h3v2h3v3h2v3h1v10h-1v3h-2v3h-3v2h-3v1H9v-1H6v-2H3v-3H1v-3H0V9h1V6h2V3h3V1h3z' fill='%230b0f18'/%3E%3Cpath d='M9 1h10v1h3v2h2v2h2v3h1v10h-1v3h-2v2h-2v2h-3v1H9v-1H6v-2H4v-2H2v-3H1V9h1V6h2V4h2V2h3z' fill='%236b7a99'/%3E%3Cpath d='M9 2h10v1h2v2h2v2h2v2h1v10h-1v2h-2v2h-2v2h-2v1H9v-1H7v-2H5v-2H3v-2H2V9h1V7h2V5h2V3h2z' fill='%23182032'/%3E%3Cpath d='M13 3h2v1h1v1h1v1h-6V5h1V4h1zM11 22h6v1h-1v1h-1v1h-2v-1h-1v-1h-1zM5 11h1v6H5v-1H4v-1H3v-2h1v-1h1zM22 11h1v1h1v1h1v2h-1v1h-1v1h-1z' fill='%23c8973f'/%3E%3C/svg%3E") center / 100% 100% no-repeat; image-rendering: pixelated; }
+.ab-stick.on { opacity: 0.95; }
+.ab-stick i { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11' shape-rendering='crispEdges'%3E%3Cpath d='M3 0h5v1h2v2h1v5h-1v2H8v1H3v-1H1V8H0V3h1V1h2z' fill='%230b0f18'/%3E%3Cpath d='M3 1h5v1h1v1h1v5H9v1H8v1H3V9H2V8H1V3h1V2h1z' fill='%23c9bfa6'/%3E%3Cpath d='M3 1h5v1H3zM2 2h1v1H2zM1 3h1v3H1z' fill='%23fff4d8'/%3E%3Cpath d='M3 9h5v1H3zM8 8h1v1H8zM9 6h1v2H9z' fill='%23857a63'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
 #abyss-hud.touch .ab-touch-buttons { position: absolute; right: 14px; bottom: calc(40px + env(safe-area-inset-bottom)); display: flex; gap: 10px; }
 #abyss-hud .ab-touch-buttons .big { width: 84px; height: 84px; border-radius: 50%; font-size: 16px; font-weight: 800; touch-action: none; }
 #abyss-hud .ab-touch-buttons .held { background: #4a3a1a; border-color: var(--a-gold); }
@@ -543,11 +538,6 @@ html[data-gfx="low"] .ab-boss em { animation: none; }
 .ab-map canvas { display: block; margin: 0 auto; image-rendering: pixelated; }
 
 /* 스킬 보드·스탯 (로비와 HUD 공용) */
-.stat-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.stat-list li { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; }
-.stat-list b { text-align: right; color: #e2b65a; }
-.stat-list em { color: #a39ab3; font-style: normal; font-size: 12px; }
-#lobby .stat-list button, #abyss-hud .stat-list button { padding: 3px 8px; font-size: 12px; }
 .abyss-hub { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .abyss-hub .abyss-board, .abyss-hub .abyss-classes { grid-column: 1 / -1; }
 .abyss-hub .bar.exp i { background: #ffd23f; }
@@ -802,7 +792,6 @@ span.pet-icon.unknown { display: grid; place-items: center; border: 2px dashed #
 #lobby .banner button { flex: none; padding: 12px 18px; font-size: 16px; }
 .sprite-icon { display: inline-block; flex: none; width: 36px; height: 36px; background-size: 200% 100%; background-position: 0 100%; background-repeat: no-repeat; vertical-align: middle; }
 .sprite-icon.big { width: 56px; height: 56px; }
-.gear-sum li { display: flex; align-items: center; gap: 6px; }
 #lobby .mob-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
 #lobby .boss-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .raid.locked .sprite-icon { filter: brightness(0.15); }
@@ -1056,7 +1045,9 @@ img.gem-pic.tiny { width: 18px; height: 18px; margin: 0 2px 0 0; vertical-align:
 }
 
 /* 모든 창의 ✕: 오른쪽 위 36×36, 손가락 40×40 */
-button.x-close, :is(#lobby, #hud, #abyss-hud, .overlay, .sb-picker) button.x-close { display: grid; flex: none; place-items: center; width: 36px; height: 36px; min-width: 36px; min-height: 36px; margin: 0; padding: 0; border: 2px solid #c8973f; background: #3a1c22; clip-path: none; box-shadow: inset 2px 2px 0 rgb(255 255 255 / 0.12), inset -2px -2px 0 rgb(0 0 0 / 0.4); color: #ffe9d0; font-size: 17px; font-weight: 700; line-height: 1; cursor: pointer; }
+button.x-close, :is(#lobby, #hud, #abyss-hud, .overlay, .sb-picker) button.x-close { display: grid; flex: none; place-items: center; width: 36px; height: 36px; min-width: 36px; min-height: 36px; margin: 0; padding: 0; border: 2px solid #c8973f; background: #3a1c22; clip-path: none; box-shadow: inset 2px 2px 0 rgb(255 255 255 / 0.12), inset -2px -2px 0 rgb(0 0 0 / 0.4); color: transparent; font-size: 0; line-height: 0; cursor: pointer; }
+button.x-close { place-content: center; }
+button.x-close::before { content: ''; width: 14px; height: 14px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h2v1h1v1h1V1h1V0h2v2H6v1H5v1h1v1h1v2H5V6H4V5H3v1H2v1H0V5h1V4h1V3H1V2H0z' fill='%23ffe9d0'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
 button.x-close:hover, :is(#lobby, #hud, #abyss-hud, .overlay, .sb-picker) button.x-close:hover { border-color: #ffd57a; background: #6a2530; }
 @media (pointer: coarse), (max-width: 720px) {
   button.x-close, :is(#lobby, #hud, #abyss-hud, .overlay, .sb-picker) button.x-close { width: 40px; height: 40px; min-width: 40px; min-height: 40px; }
@@ -1064,9 +1055,39 @@ button.x-close:hover, :is(#lobby, #hud, #abyss-hud, .overlay, .sb-picker) button
 .overlay-box { display: flex; flex-direction: column; align-items: center; gap: inherit; width: min(760px, 100%); }
 .overlay-box.confirm { width: min(520px, 100%); padding: 14px; border: 2px solid #c8973f; background: #141926; gap: 14px; }
 .box-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; }
-.box-head h2 { min-width: 0; margin: 0; text-align: left; word-break: keep-all; }
+.box-head h2 { min-width: 0; margin: 0; text-align: left; }
 .overlay:not(#lobby-confirm) .box-head { padding: 4px 6px; background: #10141f; border-bottom: 2px solid #c8973f; }
 .settings-pop header, #lobby-res-all header { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #ffd57a; font-size: 14px; }
 :is(#hud, #abyss-hud) .settings-pop button.x-close { width: 36px; min-width: 36px; }
 #lobby-modal .modal-box > header { padding: 5px 6px 5px 12px; border: 2px solid #c8973f; background: #141926; }
 #abyss-hud .ab-talk:not(.story) h2 { display: flex; align-items: center; gap: 6px; min-height: 34px; }
+
+/* ── MVP 6V: 웹 UI 느낌 정리 ───────────────────────── */
+/* 한글 단어가 중간에서 끊기지 않게 하고, 한 단어가 칸보다 길 때만 자른다 */
+body { word-break: keep-all; overflow-wrap: break-word; }
+
+/* 도트 ON/OFF 스위치 */
+.dot-switch { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 4px 10px; border: 2px solid var(--l-line, #3b465e); background: #1c2334; color: inherit; font-size: 14px; text-align: left; }
+.dot-switch i { position: relative; flex: none; width: 62px; height: 28px; border: 2px solid #05070c; background: #2a3040; box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.45), 0 0 0 1px #4a5670; font-style: normal; }
+.dot-switch i::before { content: 'OFF'; position: absolute; inset: 0 6px 0 auto; color: #8f9bb5; font-size: 12px; font-weight: 700; line-height: 25px; }
+.dot-switch i::after { content: ''; position: absolute; top: 1px; left: 1px; width: 22px; height: 22px; background: #8f9bb5; box-shadow: inset 2px 2px 0 #c9d2e6, inset -2px -2px 0 #5a6480; }
+.dot-switch[aria-checked="true"] i { background: #1f6b42; box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.35), 0 0 0 1px #7fe39a; }
+.dot-switch[aria-checked="true"] i::before { content: 'ON'; inset: 0 auto 0 7px; color: #d8ffe0; }
+.dot-switch[aria-checked="true"] i::after { left: 35px; background: #ffd57a; box-shadow: inset 2px 2px 0 #fff0c0, inset -2px -2px 0 #a9742a; }
+
+/* 접어 두는 칸 */
+.save-fold { display: grid; gap: 8px; }
+.save-fold[hidden] { display: none; }
+.fold-btn, #lobby-aim-box > summary { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 40px; padding: 4px 10px; font-size: 14px; font-weight: 700; text-align: left; cursor: pointer; list-style: none; }
+.fold-btn::after, #lobby-aim-box > summary::after { content: '▼'; color: #c8973f; font-size: 12px; }
+.fold-btn[aria-expanded="true"]::after, #lobby-aim-box[open] > summary::after { content: '▲'; }
+#lobby-aim-box > summary { padding: 0; }
+#lobby-aim-box > summary::-webkit-details-marker { display: none; }
+#lobby-aim-box > :not(summary) { margin-top: 8px; }
+
+/* 스탯 2열 격자 */
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.stat-grid li { display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 32px; padding: 2px 8px; border: 2px solid #2a3348; background: #0d111b; }
+.stat-grid .stat-pic { width: 20px; height: 20px; }
+.stat-grid b { color: #fff4d8; font-size: 16px; }
+.stat-grid small { margin-left: auto; color: #7fe39a; font-size: 12px; }

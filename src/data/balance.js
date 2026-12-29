@@ -49,7 +49,7 @@ export const FIELD_MARGIN = 4; // 덩어리 바깥 빈 땅 두께(칸)
 export const BLOCK_TYPES = {
   shell: { name: '외피', hp: 12, shards: 1, layer: 'outer' },
   rock: { name: '중층', hp: 70, shards: 3, layer: 'mid' },
-  core: { name: '코어', hp: 2100, shards: 60, layer: 'core', guarded: true },
+  core: { name: '코어', hp: 1500, shards: 43, layer: 'core', guarded: true },
   relic: { name: '유물', hp: 70, shards: 3, layer: 'mid', buried: true },
   nest: { name: '몬스터 둥지', hp: 70, shards: 3, layer: 'mid', buried: true },
   eliteNest: { name: '정예 둥지', hp: 70, shards: 3, layer: 'mid', buried: true },

@@ -34,7 +34,8 @@ import { BossPatternView } from '../view/BossPatternView.js';
 import { preloadSheets, preloadTiles, preloadDrops, smoothDrops, smoothShrink, smoothTiles, tileKey } from '../view/assetLoader.js';
 
 const MAX_FRAME_MS = 250; // 탭 전환 등으로 프레임이 크게 밀렸을 때 상한
-const HINT_MS = 15000;
+const HINT_MS = 6000;
+const HINT_STAGES = 2; // 조작 안내는 처음 두 스테이지에서만
 const SAVE_GAP_MS = 3000;
 const CLEAR_DELAY_MS = 1900;
 const DEFEAT_DELAY_MS = 900;
@@ -179,7 +180,11 @@ export class GameScene extends Phaser.Scene {
     this.time.addEvent({ delay: SAVE_GAP_MS, loop: true, callback: saveNow });
     window.addEventListener('pagehide', saveNow);
 
-    this.time.delayedCall(HINT_MS, () => this.hud.hideHint());
+    if (!this.state.raid && this.state.stage.number <= HINT_STAGES) {
+      this.hud.showHint();
+      this.time.delayedCall(HINT_MS, () => this.hud.hideHint());
+      this.input.once('pointerdown', () => this.hud.hideHint()); // 만지기 시작하면 바로 치운다
+    }
 
     this._fitCamera();
     this.scale.on('resize', this._fitCamera, this);

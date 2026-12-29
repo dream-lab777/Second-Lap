@@ -10,7 +10,7 @@
 .el-badge .px-icon { width: 14px; height: 14px; margin: -2px 1px 0 -2px; }
 
 /* 2px 계단 테두리: 모서리 2px을 잘라 내고 안쪽 모서리에 점 하나를 찍는다 */
-#lobby .pane, #lobby .banner, #lobby .save-box, #lobby-res button, #lobby-res-all {
+#lobby :is(.pane, .banner, .save-box), #lobby-res button, #lobby-res-all {
   --fr: var(--iron);
   --dot-corners: linear-gradient(var(--fr), var(--fr)) 0 0 / 2px 2px no-repeat, linear-gradient(var(--fr), var(--fr)) 100% 0 / 2px 2px no-repeat, linear-gradient(var(--fr), var(--fr)) 0 100% / 2px 2px no-repeat, linear-gradient(var(--fr), var(--fr)) 100% 100% / 2px 2px no-repeat;
   border: 2px solid var(--fr); border-radius: 0; clip-path: var(--dot-notch);
@@ -21,9 +21,13 @@
 
 /* ① 자원 바 */
 #lobby .lobby-bar { flex: none; flex-wrap: nowrap; gap: 6px; height: calc(46px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) calc(8px + env(safe-area-inset-right)) 0 calc(8px + env(safe-area-inset-left)); background: #10141f; border-bottom: 2px solid var(--iron); }
-#lobby #lobby-res { flex: 1 1 0; display: flex; flex-wrap: nowrap; gap: 4px; min-width: 0; padding: 0; overflow: hidden; }
+#lobby #lobby-res { flex: 1 1 0; display: flex; flex-wrap: nowrap; gap: 4px; min-width: 0; padding: 5px 0; overflow: hidden; }
 #lobby #lobby-res li { display: block; flex: 0 1 auto; min-width: 0; padding: 0; border: 0; background: none; box-shadow: none; clip-path: none; }
-#lobby #lobby-res button { display: flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 8px 0 4px; background: var(--dot-corners), var(--l-card); color: #ffe2a0; font-size: 13px; white-space: nowrap; box-shadow: none; }
+#lobby #lobby-res button { display: flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 8px 0 4px; background: var(--dot-corners), var(--l-card); color: #ffe2a0; font-size: 13px; white-space: nowrap; box-shadow: none; position: relative; clip-path: none; }
+/* 얇은 단추는 보이는 크기는 두고 누르는 자리만 위아래로 넓힌다 (40px 이상) */
+#lobby #lobby-res button::after { content: ''; position: absolute; inset: -6px -2px; }
+#lobby .bar-buttons button { position: relative; clip-path: none; }
+#lobby .bar-buttons button::after { content: ''; position: absolute; inset: -5px -3px; }
 #lobby-res b { font-variant-numeric: tabular-nums; color: inherit; }
 #lobby-res .px-icon { width: 24px; height: 24px; }
 #lobby-res .mat-icon { width: 20px; height: 20px; }
@@ -82,18 +86,55 @@
 .sprite-icon { image-rendering: pixelated; }
 .sprite-icon.huge { width: 112px; height: 112px; margin-inline: auto; }
 .boss-line.locked .sprite-icon { filter: brightness(0.15); }
-.gear-sum { gap: 2px; }
-.gear-sum .sprite-icon { width: 28px; height: 28px; }
-#lobby .gear-sum { font-size: 13px; }
-#lobby .drops { font-size: 13px; }
 
 
 
 #lobby .up { color: #7fe39a; }
 #lobby .down { color: #ff8a7a; }
 
+/* 6V 출격 카드 */
+#lobby .stage-detail > h2 { gap: 6px; padding-right: 34px; }
+#lobby .stage-detail > h2 > b { flex: none; }
+#lobby .stage-detail > h2 > .q-btn, #lobby .pane.detail > h2 > .q-btn[data-action="raid-help"] { position: absolute; z-index: 3; top: 9px; right: 11px; }
+#lobby .st-badge { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 6px; border: 1px solid var(--accent); background: #0d111b; color: var(--accent); font-size: 12px; font-weight: 700; white-space: nowrap; }
+#lobby .st-badge.gim { border-color: #5fa8c8; color: #9fe0ff; }
+#lobby .st-badge.boss { border-color: #ff6a5a; background: #3a1614; color: #ffb0a4; }
+.st-badge .mat-icon { width: 16px; height: 16px; }
+.icon-row { display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: center; gap: 6px; }
+.icon-row > small { color: #a9b3c9; font-size: 12px; }
+.icon-row > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; }
+#lobby .icon-row .bag-cell { max-width: 58px; }
+#lobby .icon-row .bag-cell > :is(.mat-icon, .sprite-icon) { width: 82%; height: 82%; }
+#lobby .stage-grid button { position: relative; overflow: hidden; }
+#lobby .boss-tag { position: absolute; top: 0; right: 0; padding: 0 3px; background: #a3271f; color: #ffe3dc; font-size: 9px; font-style: normal; font-weight: 700; line-height: 12px; }
+/* 병종 네 명: 얼굴 + 낀 장비 세 칸 */
+.squad { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+#lobby .squad button { display: grid; justify-items: center; gap: 3px; min-width: 0; padding: 4px 2px; border: 2px solid #2f3a50; border-bottom-color: var(--weapon); background: #10151f; }
+.squad .doll.mini { --doll: 36px; margin: 0; }
+.squad span { display: flex; gap: 2px; }
+.squad span i { display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--tier, #333d52); background: #0b0f18; }
+.squad span i :is(.gear-icon, .mat-icon) { width: 16px; height: 16px; }
+#lobby .art-chip { display: flex; align-items: center; gap: 5px; width: 100%; min-height: 36px; padding: 2px 10px; border: 2px solid #2d5a52; background: #0f1a1c; font-size: 13px; }
+.art-chip .pet-icon { width: 24px; height: 24px; margin-right: -6px; }
+.art-chip b { margin-left: 8px; }
+.art-chip > span { display: flex; align-items: center; gap: 3px; margin-left: auto; color: var(--l-gold); }
+.art-chip .mat-icon { width: 20px; height: 20px; }
+
 /* 도감 */
-.codex-split { grid-template-columns: minmax(0, 300px) minmax(0, 1fr); }
+.codex-pane .bag-cell { max-width: 76px; }
+.codex-bar { flex: none; display: flex; gap: 4px; }
+.codex-bar > div { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; min-width: 0; }
+#lobby .codex-bar button { display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 0; min-height: 38px; padding: 0 2px; clip-path: none; border: 2px solid var(--iron); background: #10151f; color: #c3ccdd; font-size: 12px; white-space: nowrap; }
+#lobby .codex-bar button.on { border-color: var(--pick-line); background: var(--pick); color: #fff4d8; }
+.codex-bar :is(.mat-icon, .px-icon, .gem-pic) { width: 22px; height: 22px; }
+#lobby .codex-bar .el-toggle { flex: none; width: 52px; }
+.codex-bar .el-toggle i { color: #c8973f; font-size: 9px; font-style: normal; }
+.codex-bar .el-toggle .px-icon { font-size: 0; }
+#lobby .codex-bar.els { flex-wrap: wrap; }
+#lobby .codex-bar.els button { flex: 1 1 30%; }
+.codex-count { flex: none; display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.codex-count .bar { flex: 1; height: 8px; }
+.codex-count .bar i { background: #ffc857; }
 #lobby .codex { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
 #lobby .codex li { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px; padding: 6px 8px; border: 2px solid #2a3348; background: #10141f; }
 #lobby .codex li :is(b, small) { display: block; }
@@ -109,8 +150,6 @@
 #lobby .abyss-tabs em { position: absolute; top: 0; right: 0; padding: 0 3px; font-size: 10px; line-height: 14px; }
 #lobby .abyss-go { background: var(--dot-corners), linear-gradient(rgb(17 21 33 / 0.86), rgb(17 21 33 / 0.96)), var(--bg) center / cover no-repeat, var(--l-card); }
 .boss-line .sprite-icon + span { flex: 1; min-width: 0; }
-.stat-list li { gap: 4px 6px; }
-#lobby .stat-list button { min-height: 28px; }
 .abyss-hub[data-view="class"] { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
 .abyss-hub:is([data-view="board"], [data-view="equip"], [data-view="pets"]) { grid-template-columns: minmax(0, 1fr); }
 #lobby :is(.pet-slot, .pet-card, .class-card, .upgrade-list li) { border-width: 2px; background: #10141f; }
@@ -146,7 +185,6 @@
   #lobby-body > section, .split { gap: 6px; }
   .split, .abyss-hub[data-view="class"] { grid-template: minmax(0, 0.7fr) minmax(0, 1fr) / minmax(0, 1fr); }
   .split:has(> .full), .split:has(> .wide), .abyss-hub:is([data-view="board"], [data-view="equip"], [data-view="pets"]) { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
-  .codex-split { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
   .abyss-hub[data-view="go"] { grid-template-rows: minmax(0, 1.05fr) minmax(0, 1fr); }
   .abyss-hub[data-view="class"] { grid-template-rows: minmax(0, 2fr) minmax(0, 1fr); }
   #lobby .pane { gap: 6px; padding: 8px; }
@@ -193,7 +231,9 @@
 }
 /* 손가락: 보관함은 옆으로 밀어 넘기고, 위(보드 쪽)로 끌면 젬을 집는다 */
 @media (pointer: coarse) {
-  #lobby .sb-bag { grid-auto-flow: column; grid-template: repeat(auto-fill, 60px) / none; grid-auto-columns: 60px; overflow: auto hidden; }
+  /* 6V 한 번에 꼭 다섯 칸이 보이고, 밀면 칸 경계에 멈춘다 */
+  #lobby .sb-bag { grid-auto-flow: column; grid-template: repeat(auto-fill, 60px) / none; grid-auto-columns: calc((100% - 24px) / 5); overflow: auto hidden; scroll-snap-type: x mandatory; scroll-padding-left: 6px; }
+  #lobby .sb-bag > * { min-width: 0; scroll-snap-align: start; }
   #lobby .sb-bag > p { grid-column: 1 / span 3; }
   #lobby .sb-tile { touch-action: pan-x; }
 }
@@ -274,10 +314,6 @@
   .hero-name .bar i { background: #ffd23f; }
   #lobby .abyss-hero .scroll { gap: 5px; }
   #lobby .abyss-hero h3 { margin-top: 2px; font-size: 13px; }
-  #lobby .abyss-hero .stat-list { gap: 2px; }
-  #lobby .abyss-hero .stat-list li { grid-template-columns: minmax(0, 1fr) auto 70px; font-size: 13px; }
-  .abyss-hero .stat-list em { color: #efe6d2; text-align: right; white-space: nowrap; }
-  #lobby .abyss-hero .stat-list button { min-height: 24px; padding: 1px 7px; }
   .el-mul { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; margin: 0; padding: 0; list-style: none; }
   #lobby .el-mul li { display: grid; justify-items: center; padding: 2px 0; border: 2px solid #2a3348; background: #0c1018; font-size: 12px; line-height: 1.2; }
   .el-mul li.on { border-color: var(--el) !important; background: color-mix(in srgb, var(--el) 16%, #0c1018) !important; }
@@ -288,8 +324,9 @@
   #lobby .pet-mini :is(.empty, .locked) { border-style: dashed; color: var(--l-muted); }
   .pet-mini i:not(.sprite-icon) { font-size: 12px; font-style: normal; }
   .pet-mini small { position: absolute; right: 3px; bottom: 1px; font-size: 10px; text-shadow: 1px 1px 0 #000; }
-  .act-chips { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
-  #lobby .act-chips button { flex: 1 0 auto; min-height: 30px; padding: 2px 8px; border: 2px solid var(--iron); background: var(--l-card2); font-size: 13px; }
+  /* 6V Act 여섯 개가 모두 보이게 3×2 */
+  .act-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  #lobby .act-chips button { min-width: 0; min-height: 34px; padding: 2px 8px; border: 2px solid var(--iron); background: var(--l-card2); font-size: 13px; }
   .act-chips small { margin-left: 4px; color: var(--l-muted); }
   #lobby .abyss-hero .pane-foot .big { min-height: 54px; font-size: 19px; }
 
@@ -438,9 +475,12 @@
 .rune-now > div > small { font-size: 12px; }
 .rune-now > div > small:last-of-type { display: block; }
 #lobby .rune-now button { flex: none; min-height: 40px; padding: 4px 18px; }
-.rune-merges > small { flex: none; }
-.rune-merges { flex: none; display: flex; align-items: center; gap: 6px; overflow-x: auto; }
-#lobby .rune-merges button { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 34px; padding: 3px 10px; font-size: 13px; }
+/* 6V [일괄 합성]이 맨 앞, 하나씩 합성은 2열로 접힌다. 두 줄 반까지만 보이고 그 아래는 안에서 민다 */
+.rune-merges { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; max-height: 122px; overflow: hidden auto; }
+#lobby .rune-merges button { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 36px; padding: 3px 6px; font-size: 13px; }
+#lobby .rune-merges > [data-action="bulk-merge"] { grid-column: 1 / -1; min-height: 40px; }
+.rune-merges span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rune-merges b { flex: none; }
 .rune-merges .gem-pic { width: 24px; height: 24px; }
 .rune-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 6px; }
 .rune-tiles > p { grid-column: 1 / -1; }

@@ -2,6 +2,7 @@
 import { emphasize, perkIconName, pictureIcon } from './dropArt.js';
 import { ABYSS_GEMS } from '../data/abyssSkills.js';
 import { elementIcon } from './elementBadge.js';
+import { statIcon } from './statArt.js';
 import { iconHtml, spriteIcon } from './assetLoader.js';
 import { abyssEquipElement } from '../core/elementEffects.js';
 import { ELEMENTS, ELEMENT_IDS } from '../data/elements.js';
@@ -28,15 +29,15 @@ export const gemKindClass = (id) => {
 /** 특성 카드 테두리 색: 늦게 여는 특성일수록 귀한 색 */
 const PERK_COLORS = ['#5fd16b', '#6fb8ff', '#8f8bff', '#c58bff', '#ffd23f'];
 
-/** 6스탯 줄 (6H: 찍는 포인트 없이 레벨·장비·윤회 트리로 자란다) */
+/** 6스탯 2열 격자: 아이콘 + 숫자, 장비로 오른 만큼은 초록 (6V). 이름은 title·alt에 있다 */
 export function statsHtml(profile) {
   const s = heroStats(profile);
   const value = {
-    atk: s.atk.toFixed(1), mining: s.mining.toFixed(1), moveSpeed: `${s.moveSpeed.toFixed(2)}칸/초`,
+    atk: s.atk.toFixed(1), mining: s.mining.toFixed(1), moveSpeed: s.moveSpeed.toFixed(2),
     atkSpeed: `${(s.attackIntervalMs / 1000).toFixed(2)}초`, hp: s.maxHp, captureRate: `+${s.captureStat}%`,
   };
-  const rows = ABYSS_STAT_IDS.map((id) => `<li><span>${ABYSS_STATS[id].name}</span><small>${s.gearPoints[id] ? `장비 +${s.gearPoints[id]}` : ''}</small><em data-live="stat-${id}">${value[id]}</em></li>`).join('');
-  return `<ul class="stat-list">${rows}</ul>`;
+  const rows = ABYSS_STAT_IDS.map((id) => `<li title="${ABYSS_STATS[id].name}${s.gearPoints[id] ? ` (장비 포인트 +${s.gearPoints[id]})` : ''}">${statIcon(ABYSS_STATS[id].name)}<b data-live="stat-${id}">${value[id]}</b>${s.gearPoints[id] ? `<small class="up">+${s.gearPoints[id]}</small>` : ''}</li>`).join('');
+  return `<ul class="stat-grid">${rows}</ul>`;
 }
 
 /** 6H 회차 특성: 고를 것이 있으면 세 장의 카드, 그 아래 이미 고른 것과 다음 레벨·해금 안내 */

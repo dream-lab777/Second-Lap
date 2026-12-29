@@ -10,7 +10,7 @@ export const STAGES = {
     rockRatio: 0.64, // 외피 두께 = 반지름 × (1 - rockRatio). 외곽에서 이보다 깊으면 중층
     // 6O 흩어진 1×1 코어. count: 개수, depth: 가장 깊은 자리 깊이의 이 비율 이상인 중층에만 놓는다 (얕으면 보스가 너무 일찍 나온다)
     // spacing: 코어끼리 직선 거리(칸) [25칸 맵, 31칸, 35칸], minSpacing: 자리가 모자랄 때 줄이는 하한, sectors: 덩어리를 네 방향으로 나눠 코어가 있어야 하는 최소 방향 수
-    cores: { count: 5, depth: 0.55, spacing: { 25: 5, 31: 6, 35: 7 }, minSpacing: 4, sectors: 4 },
+    cores: { count: 7, depth: 0.55, spacing: { 25: 4, 31: 5, 35: 6 }, minSpacing: 3, sectors: 4 },
     buried: { relic: 3, nest: 3, eliteNest: 2 }, // 중층에 묻는 특수 블록 수
     pack: { nest: [3, 3], eliteNest: [1, 1] }, // 둥지 하나에서 나오는 몬스터 수
     buriedSpacing: 3, // 특수 블록끼리 떨어지는 최소 칸 수

@@ -47,14 +47,20 @@
 .im-in { display: contents; }
 .im p { margin: 0; }
 /* 위로 튀어나온 리본 */
-.im-ribbon { position: relative; flex: none; align-self: center; display: flex; align-items: center; gap: 7px; max-width: calc(100% + 8px); min-height: 34px; margin-top: -19px; padding: 3px 16px; border: 2px solid #05070c; background: linear-gradient(color-mix(in srgb, var(--tier, #c8973f) 62%, #141926), color-mix(in srgb, var(--tier, #c8973f) 34%, #141926)); box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.25), inset 0 -2px 0 rgb(0 0 0 / 0.35); color: #fff8e6; font-size: 16px; text-shadow: 1px 1px 0 #05070c; }
+.im-ribbon { position: relative; flex: none; align-self: center; display: flex; align-items: center; gap: 7px; max-width: 100%; min-height: 34px; margin-top: -19px; padding: 3px 16px; border: 2px solid #05070c; background: linear-gradient(color-mix(in srgb, var(--tier, #c8973f) 62%, #141926), color-mix(in srgb, var(--tier, #c8973f) 34%, #141926)); box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.25), inset 0 -2px 0 rgb(0 0 0 / 0.35); color: #fff8e6; font-size: 16px; text-shadow: 1px 1px 0 #05070c; }
 .im-ribbon::before, .im-ribbon::after { content: ''; position: absolute; top: 5px; width: 10px; height: 100%; background: color-mix(in srgb, var(--tier, #c8973f) 26%, #0b0f18); border: 2px solid #05070c; z-index: -1; }
 .im-ribbon::before { left: -9px; }
 .im-ribbon::after { right: -9px; }
 .im-ribbon em { flex: none; color: #ffe9ad; font-size: 13px; font-style: normal; }
-.im-ribbon b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.im-ribbon b { min-width: 0; line-height: 1.25; text-align: center; }
+.im-ribbon.long { gap: 5px; padding-inline: 10px; font-size: 14px; }
+.im-ribbon.xlong { gap: 5px; padding-inline: 8px; font-size: 12.5px; }
+.im-ribbon:is(.long, .xlong) em { font-size: 12px; }
 .im-body { display: grid; gap: 7px; min-height: 0; padding: 10px 0 6px; overflow: hidden auto; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: #4a5670 transparent; }
 .im-show { display: grid; grid-template-columns: 1fr 112px 1fr; align-items: center; gap: 8px; min-height: 116px; }
+/* 자세히 줄의 화살표 자리 */
+.im-more summary { position: relative; }
+.im-more summary::after { right: 10px; }
 .im-side { display: grid; gap: 5px; justify-items: center; font-size: 12px; }
 .im-art { position: relative; display: grid; place-items: center; width: 112px; height: 112px; border: 3px solid var(--tier); background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--tier) 34%, #0b0f18), #0b0f18 72%); box-shadow: 0 0 0 2px #05070c; }
 .im-art > :is(.gear-icon, .gem-pic, .mat-icon, .pet-icon, .sprite-icon) { width: 96px; height: 96px; margin: 0; object-fit: contain; }
@@ -85,7 +91,10 @@
 .im-help { font-size: 14px; line-height: 1.5; word-break: keep-all; }
 .im-help::before { content: '▪ '; color: #c8973f; }
 .im-more { font-size: 12px; color: #b4bfd4; }
-.im-more summary { cursor: pointer; text-align: center; color: #8fa0c0; }
+.im-more summary { display: grid; place-items: center; min-height: 34px; border: 1px solid #2a3348; background: #10151f; color: #b9c8e8; font-size: 13px; cursor: pointer; list-style: none; }
+.im-more summary::-webkit-details-marker { display: none; }
+.im-more summary::after { content: '▼'; position: absolute; color: #c8973f; font-size: 10px; }
+.im-more[open] summary::after { content: '▲'; }
 .im-more > div { display: grid; gap: 5px; padding: 5px 2px; line-height: 1.45; word-break: keep-all; }
 .im-made { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 8px; max-height: 46vh; padding: 4px; }
 .im-made span:not(.gem-slot) { display: grid; justify-items: center; gap: 2px; }
@@ -104,10 +113,23 @@
 :is(#lobby, body) .im-btns button.danger-btn { border-color: #8a4a42; background: #3a1d18; color: #ffd6c6; }
 :is(#lobby, body) .im-btns button:disabled { opacity: 0.45; cursor: default; }
 /* 아래 가운데 ✕ (손가락 40×40 이상) */
-:is(#lobby, body) .im > button.x-close { position: absolute; bottom: -22px; left: 50%; width: 42px; height: 42px; min-width: 42px; min-height: 42px; margin-left: -21px; box-shadow: 0 0 0 2px #05070c, inset 2px 2px 0 rgb(255 255 255 / 0.12); }
+:is(#lobby, body) .im > button.x-close { position: absolute; bottom: -22px; left: 0; right: 0; width: 42px; height: 42px; min-width: 42px; min-height: 42px; margin-inline: auto; box-shadow: 0 0 0 2px #05070c, inset 2px 2px 0 rgb(255 255 255 / 0.12); }
 
 /* [?] */
-:is(#lobby, body) button.q-btn { display: inline-grid; flex: none; place-items: center; width: 26px; height: 26px; min-width: 26px; min-height: 26px; margin-left: 6px; padding: 0; clip-path: none; border: 2px solid #5b6a8a; background: #1c2334; color: #b9c8e8; font-size: 13px; font-weight: 700; line-height: 1; cursor: pointer; }
+:is(#lobby, body) button.q-btn { display: inline-grid; flex: none; place-items: center; position: relative; width: 32px; height: 32px; min-width: 32px; min-height: 32px; margin-left: 6px; padding: 0; clip-path: none; border: 2px solid #5b6a8a; background: #1c2334; color: #b9c8e8; font-size: 15px; font-weight: 700; line-height: 1; cursor: pointer; }
+:is(#lobby, body) button.q-btn::after { content: ''; position: absolute; inset: -6px; }
+
+/* 6V 확률·수치 표, 아직 못 얻은 것의 그림자 */
+.odds-list { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; margin: 0; padding: 0; list-style: none; text-align: left; font-variant-numeric: tabular-nums; }
+.odds-list li { display: flex; justify-content: space-between; gap: 6px; padding: 2px 0; border-bottom: 1px solid #2a3348; }
+.odds-list li:only-child { grid-column: 1 / -1; }
+.odds-list i { font-style: normal; }
+.odds-list b { color: #ffe2a0; }
+:is(#lobby, body) button.bag-cell.unknown { border-color: #2a3348; background: #0b0f18; box-shadow: inset 0 0 0 2px #05070c; }
+.bag-cell.unknown > :first-child, .im-shadow > * { filter: brightness(0) drop-shadow(0 0 1px #6f7d98); opacity: 0.75; }
+.bag-cell.unknown::after { content: '?'; position: absolute; inset: 0; display: grid; place-items: center; color: #9fb0d0; font-size: 20px; font-weight: 700; text-shadow: 2px 2px 0 #05070c; }
+.im-shadow { display: contents; }
+.im-art > .im-shadow > * { width: 96px; height: 96px; margin: 0; object-fit: contain; }
 
 /* 상점: 그림 칸 + 값 */
 .shop-purse { display: flex; align-items: center; justify-content: center; gap: 6px; }

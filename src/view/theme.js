@@ -49,7 +49,11 @@ export const DAMAGE_TEXT = {
   normal: { size: 11, color: '#ffffff' },
   strong: { size: 15, color: '#ffd75e' },
   heavy: { size: 18, color: '#ff9a3d' },
+  bonus: { size: 12, color: '#7dffb0' }, // 6V 기본 채굴 광맥 보너스 "+30%"
 };
+
+/** 6V 피격 하이라이트: ms 동안 alpha만큼 밝게, gapMs 안에는 다시 켜지 않는다. ally는 우리 편이 맞았을 때 덧입히는 색 */
+export const HIT_FLASH = { ms: 70, gapMs: 160, alpha: 0.6, ally: 0xff8a80 };
 
 /** 로비를 PC 3단(대장간·심연 한 화면)으로 그리는 최소 폭. lobby.css의 미디어 쿼리와 같은 값 (6F) */
 export const UI_VIEW = { wideMinPx: 1024 };

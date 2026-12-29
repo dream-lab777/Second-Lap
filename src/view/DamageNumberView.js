@@ -43,9 +43,16 @@ export class DamageNumberView {
       ?? this.items.reduce((old, i) => (i.bornMs < old.bornMs ? i : old));
     const jitter = ((this.clockMs * 7 + e.x * 13) % 10) / 10 - 0.5; // 겹치지 않게 살짝 옆으로
     Object.assign(item, {
-      key: e.key, amount: e.amount, bornMs: this.clockMs, lastMs: this.clockMs, style,
+      key: e.key, note: null, amount: e.amount, bornMs: this.clockMs, lastMs: this.clockMs, style,
       x: toWorld(e.x) + jitter * TILE * 0.5, y: toWorld(e.y) - TILE * 0.3,
     });
+    this._draw(item);
+  }
+
+  /** 6V 숫자 대신 짧은 글자 하나 ("+30%"). 피해 숫자를 꺼도 뜬다 */
+  note({ x, y, text, style = DAMAGE_TEXT.bonus }) {
+    const item = this.items.find((i) => i.key === null) ?? this.items.reduce((old, i) => (i.bornMs < old.bornMs ? i : old));
+    Object.assign(item, { key: `note${x},${y}`, amount: 0, note: text, bornMs: this.clockMs, lastMs: -Infinity, style, x: toWorld(x), y: toWorld(y) - TILE * 0.5 });
     this._draw(item);
   }
 
@@ -68,7 +75,7 @@ export class DamageNumberView {
   _draw(item) {
     // 화면에서 같은 크기로 보이도록 카메라 배율로 나눈다 (큰 맵은 많이 축소된다)
     const size = Math.round(item.style.size / this.scene.cameras.main.zoom);
-    item.text.setText(formatDamage(item.amount)).setFontSize(size).setColor(item.style.color)
+    item.text.setText(item.note ?? formatDamage(item.amount)).setFontSize(size).setColor(item.style.color)
       .setPosition(item.x, item.y).setAlpha(1).setVisible(true);
   }
 

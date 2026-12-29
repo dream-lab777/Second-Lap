@@ -1,4 +1,4 @@
-import { TILE, COLORS, RARITY_VIEW, MOTION, ABYSS_HERO_VIEW, SPRITE_VIEW, SWING, toWorld } from './theme.js';
+import { TILE, HIT_FLASH, RARITY_VIEW, MOTION, ABYSS_HERO_VIEW, SPRITE_VIEW, SWING, toWorld } from './theme.js';
 import { sheetPose } from './assetLoader.js';
 import { quality } from './quality.js';
 import { HeldGear } from './HeldGear.js';
@@ -7,7 +7,6 @@ import { beatOf, swingPose } from './heldPose.js';
 const SWING_MS = { pickaxe: 190, sword: 200, mage: 260, hammer: 330 };
 const LUNGE_PX = { pickaxe: 7, sword: 9, mage: -4, hammer: 10 }; // 음수는 발사 반동
 const SCALE = { pickaxe: 1.2, sword: 1.35, mage: 1.25, hammer: 1.5 };
-const FLASH_MS = 90;
 
 /**
  * 소인들을 그린다: 통통 튀는 걸음, 블록으로 달려들었다 튕겨 나오는 타격 모션.
@@ -85,8 +84,8 @@ export class UnitView {
   hit(unitId) {
     const item = this.items.get(unitId);
     if (!item) return;
-    item.flashLeft = FLASH_MS;
-    item.body.setTintFill(COLORS.danger);
+    item.flashLeft = HIT_FLASH.ms;
+    item.body.setTint(HIT_FLASH.ally);
   }
 
   remove(unitId) {

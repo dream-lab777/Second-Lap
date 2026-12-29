@@ -37,7 +37,7 @@
     <div id="top">
       <div id="boss-bars" aria-live="polite"></div>
       <div id="rare-slot" role="status"></div>
-      <p id="hint">누르면 집결 · 끌면 이동 · 오므리면 확대</p>
+      <p id="hint" class="gone"></p>
       <div id="toasts" role="status"></div>
     </div>
     <ul id="loot-hud" aria-label="방금 얻은 전리품"></ul>
@@ -65,12 +65,14 @@
       <p>모든 판에 걸쳐 쌓이고 사라지지 않습니다</p>
       <div id="mastery-list"></div>
       <section id="save-box" class="save-box" aria-labelledby="save-title">
-        <h3 id="save-title">세이브 옮기기</h3>
-        <p>숙련도, 스테이지, 재료, 대장간 장비를 문자열로 내보내 다른 기기에 붙여 넣을 수 있습니다</p>
-        <textarea id="save-text" rows="3" spellcheck="false" aria-label="세이브 문자열"></textarea>
-        <div class="foot">
-          <button id="save-export" type="button">세이브 내보내기 (복사)</button>
-          <button id="save-import" type="button">세이브 불러오기</button>
+        <button type="button" class="fold-btn" id="save-title" aria-expanded="false" aria-controls="save-fold">문자열 백업 / 복원</button>
+        <div id="save-fold" class="save-fold" hidden>
+          <p>모든 진행 상황을 글자로 옮깁니다</p>
+          <textarea id="save-text" rows="3" spellcheck="false" aria-label="세이브 문자열"></textarea>
+          <div class="foot">
+            <button id="save-export" type="button">내보내기 (복사)</button>
+            <button id="save-import" type="button">불러오기</button>
+          </div>
         </div>
         <p id="save-status" role="status"></p>
       </section>
@@ -146,13 +148,10 @@
         <header class="box-head"><h2 id="lobby-settings-title">설정</h2><button type="button" class="x-close" data-action="settings-close" aria-label="닫기" title="닫기 (Esc)">✕</button></header>
         <section class="save-box">
           <h3>화면</h3>
-          <label class="check"><input id="lobby-dmg" type="checkbox" /> 전투 중 피해 숫자 표시</label>
+          <button id="lobby-dmg" type="button" class="dot-switch" role="switch" aria-checked="false"><span>전투 중 피해 숫자</span><i aria-hidden="true"></i></button>
           <h4 id="gfx-title">그래픽 품질</h4>
           <div id="lobby-gfx" class="segments" role="group" aria-labelledby="gfx-title"></div>
           <p id="lobby-gfx-desc"></p>
-          <h4 id="aim-title">심연 PC 조준</h4>
-          <div id="lobby-aim" class="segments" role="group" aria-labelledby="aim-title"></div>
-          <p id="lobby-aim-desc"></p>
         </section>
         <section class="save-box" id="slots-box">
           <h3>저장 슬롯</h3>
@@ -165,15 +164,22 @@
           </div>
         </section>
         <section class="save-box">
-          <h3>세이브 옮기기 (문자열)</h3>
-          <p>숙련도, 스테이지, 재료, 대장간 장비(소켓·강화·도감 포함)를 문자열로 내보내 다른 기기에 붙여 넣을 수 있습니다</p>
-          <textarea id="lobby-save-text" rows="4" spellcheck="false" aria-label="세이브 문자열"></textarea>
-          <div class="foot">
-            <button type="button" data-action="save-export">세이브 내보내기 (복사)</button>
-            <button type="button" data-action="save-import">세이브 불러오기</button>
+          <button type="button" class="fold-btn" data-action="save-fold" aria-expanded="false" aria-controls="lobby-save-fold">문자열 백업 / 복원</button>
+          <div id="lobby-save-fold" class="save-fold" hidden>
+            <p>모든 진행 상황을 글자로 옮깁니다</p>
+            <textarea id="lobby-save-text" rows="4" spellcheck="false" aria-label="세이브 문자열"></textarea>
+            <div class="foot">
+              <button type="button" data-action="save-export">내보내기 (복사)</button>
+              <button type="button" data-action="save-import">불러오기</button>
+            </div>
           </div>
           <p id="lobby-save-status" role="status"></p>
         </section>
+        <details id="lobby-aim-box" class="save-box">
+          <summary id="aim-title">심연 PC 조준</summary>
+          <div id="lobby-aim" class="segments" role="group" aria-labelledby="aim-title"></div>
+          <p id="lobby-aim-desc"></p>
+        </details>
         <div class="foot"><button type="button" class="primary" data-action="settings-close">닫기</button></div>
         </div>
       </section>

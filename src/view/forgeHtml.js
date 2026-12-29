@@ -43,7 +43,6 @@ const MODS = {
   shieldPctAdd: { name: '시작 보호막', num: (v) => v * 100 },
   bonusShardChanceAdd: { name: '추가 파편', num: (v) => v * 100 },
   dropBonusAdd: { name: '드롭 확률', num: (v) => v * 100 },
-  vfxTier: { name: '이펙트 Tier', num: (v) => v, sign: '', unit: '' },
 };
 const modValue = (m, v, digits = m.digits ?? 0) => `${m.sign ?? '+'}${+m.num(v).toFixed(digits)}${m.unit ?? '%'}`;
 /** 효과를 [이름, 글] 줄로 */

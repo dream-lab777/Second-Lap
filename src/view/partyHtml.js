@@ -169,7 +169,7 @@ export function bagPane(model, who, slot, items) {
   const cells = [...items].sort((a, b) => (b === worn) - (a === worn) || better.has(b) - better.has(a)).map((it) => cellOf(model, who, slot, it, { action: 'party-pick', key: keyOf(who, slot, it) }, { worn: it === worn, up: better.has(it) }));
   return `<section class="card pane list bag-pane">${bagTabs(model, who, slot)}<div class="tool-bar">
       <button type="button" class="bulk-btn" data-action="${abyss ? 'bulk-abyss' : 'bulk-open'}" ${weak ? '' : 'disabled'} title="지금 장비보다 약한 것만 분해합니다">약한 장비 분해${weak ? ` <b>${weak}</b>` : ''}</button>
-      ${mergeButton(abyss ? 'gems' : 'runes', merges)}<button type="button" data-action="party-view" data-view="codex">도감</button>${helpButton('party')}</div>
+      ${mergeButton(abyss ? 'gems' : 'runes', merges)}${helpButton('party')}</div>
     <div class="scroll bag-scroll" data-scroll="party-${who}-${slot}">${itemGrid(cells, abyss ? '심연 상자·상인·보스에게서 얻습니다' : slot === 'armor' ? '준보스·보스·토벌전에서 가끔 나옵니다' : '유물 블록·정예·보스에게서 나옵니다')}</div></section>`;
 }
 
@@ -245,20 +245,11 @@ export function runePopup(model, item, index) {
     const known = rw && forge.runewords[rw.id] && rw !== findForgeRuneword(item.sockets);
     return `<button type="button" class="rune-tile" data-action="rune-put" data-item="${item.id}" data-index="${index}" data-rune="${r.uid}" style="--gem:${tierColorOf(r.tier)}" ${now && !extract ? 'disabled title="교체에는 룬 추출석 1개가 필요합니다"' : ''}>${gemSlot(r.id, { tier: r.tier, level: r.level })}<span><b>${RUNES[r.id].name}</b><small>${formatRuneEffect(r)}</small>${known ? `<small class="gold">★ ${rw.name}</small>` : ''}</span></button>`;
   }).join('');
-  const merge = ready.map((s) => `<button type="button" class="aux" data-action="rune-merge" data-rune="${s.id}:${s.tier}" style="--gem:${tierColorOf(s.tier)}">${gemPic(s.id)}${RUNES[s.id].name} T${s.tier} ×${GROWTH.mergeCount} ▶ T${s.tier + 1}</button>`).join('');
+  const merge = ready.map((s) => `<button type="button" class="aux" data-action="rune-merge" data-rune="${s.id}:${s.tier}" style="--gem:${tierColorOf(s.tier)}">${gemPic(s.id)}<span>${RUNES[s.id].name}</span><b>T${s.tier} ▶ T${s.tier + 1}</b></button>`).join('');
   return `<section class="card pane detail rune-pop"><div class="rune-pop-head"><span class="act-pic">${itemPicture(recipeOf(item))}</span><b>${itemName(item)}</b>${socketButtons(item, index)}</div>
     ${now ? `<div class="rune-now" style="--gem:${tierColorOf(now.tier)}">${gemSlot(now.id, { tier: now.tier, level: now.level })}<div>${runeTitle(now)}<small>${formatRuneEffect(now)}</small>${useExpBar(now, RUNE_GROWTH.expBase)}</div>
       <button type="button" class="primary" data-action="extract" data-item="${item.id}" data-index="${index}" ${extract ? '' : 'disabled title="룬 추출석이 없습니다"'}>추출</button></div>
       <p class="muted small">추출·교체: 룬 추출석 1개 (보유 ${materials.runeExtractor ?? 0})</p>` : ''}
-    ${merge ? `<div class="rune-merges"><small>3합성</small>${merge}</div>` : ''}
+    ${merge ? `<div class="rune-merges">${mergeButton('runes', planBulkMerge(forge.runes).merges)}${merge}</div>` : ''}
     <div class="scroll" data-scroll="rune-pop"><div class="rune-tiles">${tiles || '<p class="muted">가방에 룬이 없습니다</p>'}</div></div></section>`;
-}
-
-/** 원정 출격 화면의 장착 요약 한 줄 */
-export function gearSummary(model) {
-  const looks = forgeLoadout(model.forge, model.abyss);
-  return UNITS.map((id) => {
-    const text = UNIT_SLOTS.map((s) => [s, wornItem(model, id, s)]).map(([s, it]) => (it ? itemName(it) : `<i>${slotName(s)} 없음</i>`)).join(' · ');
-    return `<li style="--weapon:${weaponColor(id)}">${dollHtml(id, looks[id], { cls: 'mini', portrait: true })}<span><b>${WEAPONS[id].name}</b> ${text}</span></li>`;
-  }).join('');
 }

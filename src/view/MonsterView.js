@@ -1,8 +1,8 @@
+import { HitFlash } from './hitFlash.js';
 import { toWorld, MOB_FX, MONSTER_VIEW, MOTION, SPRITE_VIEW } from './theme.js';
 import { sheetPose } from './assetLoader.js';
 
 const STRIKE_MS = 220;
-const FLASH_MS = 90;
 const SLOW_TINT = 0x8fc7ff;
 
 /**
@@ -12,7 +12,7 @@ const SLOW_TINT = 0x8fc7ff;
 export class MonsterView {
   constructor(scene) {
     this.scene = scene;
-    this.items = new Map(); // monster id → { image, aura, look, facing, lx, ly, strikeLeft, flashLeft }
+    this.items = new Map(); // monster id → { image, aura, look, facing, lx, ly, strikeLeft, flash }
   }
 
   add(monster) {
@@ -29,7 +29,7 @@ export class MonsterView {
     const aura = look.aura ? this.scene.add.image(0, 0, 'aura').setTint(auraColor).setDepth(3.4).setScale(look.scale * 1.8 * size) : null;
     this.items.set(monster.id, {
       image, pose, grow, aura, look, size, baseScale: look.scale, actLeft: 0, motion: monster.isBoss ? MOTION.boss : MOTION.monster,
-      facing: 1, lx: 1, ly: 0, strikeLeft: 0, flashLeft: 0,
+      facing: 1, lx: 1, ly: 0, strikeLeft: 0, flash: new HitFlash(this.scene),
     });
   }
 
@@ -41,14 +41,14 @@ export class MonsterView {
   }
 
   hit(id) {
-    const item = this.items.get(id);
-    if (item) item.flashLeft = FLASH_MS;
+    this.items.get(id)?.flash.hit();
   }
 
   remove(id) {
     const item = this.items.get(id);
     item?.image.destroy();
     item?.aura?.destroy();
+    item?.flash.destroy();
     this.items.delete(id);
   }
 
@@ -66,7 +66,6 @@ export class MonsterView {
         item.ly = (m.prey.y - m.y) / len;
       }
       item.strikeLeft = Math.max(0, item.strikeLeft - deltaMs / STRIKE_MS);
-      item.flashLeft = Math.max(0, item.flashLeft - deltaMs);
       item.actLeft = Math.max(0, item.actLeft - deltaMs);
 
       const lunge = Math.sin(item.strikeLeft * Math.PI) * item.look.lungePx;
@@ -84,8 +83,8 @@ export class MonsterView {
         item.image.setPosition(groundX, y).setFlipX(item.facing < 0).setScale(item.baseScale * k * (1 + land), item.baseScale * k * (1 - land));
       }
       item.aura?.setPosition(groundX, groundY).setAlpha(0.45 + Math.sin(time / 260) * 0.25);
-      if (item.flashLeft > 0) item.image.setTintFill(0xffffff);
-      else if (m.slowLeft > 0) item.image.setTint(SLOW_TINT);
+      item.flash.update(item.image, deltaMs);
+      if (m.slowLeft > 0) item.image.setTint(SLOW_TINT);
       else item.image.clearTint();
     }
   }

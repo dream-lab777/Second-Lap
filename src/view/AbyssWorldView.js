@@ -1,4 +1,5 @@
-import { TILE, MOTION, COLORS, ABYSS_VIEW, BOSS_VIEW, RARITY_VIEW, SPRITE_VIEW, SWING, VILLAGE_VIEW, toWorld } from './theme.js';
+import { HitFlash } from './hitFlash.js';
+import { TILE, MOTION, COLORS, HIT_FLASH, ABYSS_VIEW, BOSS_VIEW, RARITY_VIEW, SPRITE_VIEW, SWING, VILLAGE_VIEW, toWorld } from './theme.js';
 import { sheetPose, tileKey } from './assetLoader.js';
 import { quality } from './quality.js';
 import { TALK_ART } from './DialogueBox.js';
@@ -13,7 +14,6 @@ import { actInfo, actOfDepth } from '../core/abyss/abyssProfile.js';
 
 /** 6M 마을·석판 오브젝트 → 그림 이름 */
 const VILLAGE_ART = { ...TALK_ART, campfire: 'obj_village_campfire', tent: 'obj_village_tent' };
-const FLASH_MS = 110;
 const SWING_MS = 210;
 const LUNGE_PX = 5;
 const RECOIL_PX = 6;
@@ -246,8 +246,8 @@ export class AbyssWorldView {
   petHit(uid) {
     const item = this.pets.get(uid);
     if (!item) return;
-    item.flashLeft = FLASH_MS;
-    item.sprite.setTintFill(0xff5a5a);
+    item.flashLeft = HIT_FLASH.ms;
+    item.sprite.setTint(HIT_FLASH.ally);
   }
 
   /** 펄스 고리 하나를 퍼뜨린다 */
@@ -287,8 +287,8 @@ export class AbyssWorldView {
 
   heroHit(e) {
     const h = this.hero;
-    h.flashLeft = FLASH_MS;
-    h.body.setTintFill(COLORS.danger);
+    h.flashLeft = HIT_FLASH.ms;
+    h.body.setTint(HIT_FLASH.ally);
     const len = Math.hypot(this.state.hero.x - e.fromX, this.state.hero.y - e.fromY) || 1;
     h.recoilLeft = 1;
     h.recoilX = (this.state.hero.x - e.fromX) / len;
@@ -296,10 +296,7 @@ export class AbyssWorldView {
   }
 
   monsterHit(uid) {
-    const item = this.monsters.get(uid);
-    if (!item) return;
-    item.flashLeft = FLASH_MS;
-    item.sprite.setTintFill(0xffffff);
+    this.monsters.get(uid)?.flash.hit();
   }
 
   monsterAttack(uid) {
@@ -751,15 +748,17 @@ export class AbyssWorldView {
         // 6C 보스, 6D 일반 몬스터 8종: 2프레임 그림 (없으면 코드 도트)
         const pose = m.boss ? sheetPose(this.scene, 'abyssBoss', m.id, SPRITE_VIEW.abyssBoss * m.radius) : sheetPose(this.scene, 'abyssMonster', m.id, SPRITE_VIEW.abyssMonster[m.id]);
         const sprite = this.scene.add.image(0, 0, pose ? pose.sheet.key : m.boss ? `abyss-boss-${m.id}` : `abyss-${m.id}`).setDepth(m.boss ? 4.2 : 4);
-        item = { sprite, pose, boss: !!m.boss, actLeft: 0, flashLeft: 0, lungeLeft: 0, phase: m.uid * 1.3 };
+        item = { sprite, pose, boss: !!m.boss, actLeft: 0, flash: new HitFlash(this.scene), lungeLeft: 0, phase: m.uid * 1.3 };
         this.monsters.set(m.uid, item);
       }
       const x = toWorld(m.prevX + (m.x - m.prevX) * alpha);
       const y = toWorld(m.prevY + (m.y - m.prevY) * alpha);
       const visible = this._onScreen(m.x, m.y, 3) && this.map.fogAt(Math.round(m.x), Math.round(m.y)) === FOG.VISIBLE;
       item.sprite.setVisible(visible);
-      if (!visible) continue;
-      if (item.flashLeft > 0 && (item.flashLeft -= deltaMs) <= 0) item.sprite.clearTint();
+      if (!visible) {
+        item.flash.hide();
+        continue;
+      }
       item.lungeLeft = Math.max(0, item.lungeLeft - deltaMs / 200);
       item.actLeft = Math.max(0, item.actLeft - deltaMs);
       const motion = m.boss ? MOTION.boss : MOTION.monster;
@@ -780,6 +779,7 @@ export class AbyssWorldView {
         const breath = moving ? 0 : Math.sin(time / SPRITE_VIEW.breatheMs + item.phase) * SPRITE_VIEW.breathe;
         item.pose.apply(item.sprite, sx, sy, m.facing < 0 ? -1 : 1, item.actLeft > 0, 1 + land, 1 - land + breath);
       } else item.sprite.setPosition(sx, sy).setFlipX(m.facing < 0).setScale(scale * (1 + land), scale * (1 - land));
+      item.flash.update(item.sprite, deltaMs);
       if (m.phase2) {
         // 6G 2페이즈: 발밑에서 붉은 기운이 맥동한다
         const pulse = 0.5 + Math.sin(time / 160) * 0.5;
@@ -796,6 +796,7 @@ export class AbyssWorldView {
     for (const [uid, item] of this.monsters) {
       if (seen.has(uid)) continue;
       item.sprite.destroy();
+      item.flash.destroy();
       this.monsters.delete(uid);
     }
   }

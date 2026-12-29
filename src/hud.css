@@ -98,7 +98,10 @@
 #core-gauge i { width: 8px; height: 8px; background: #ff9a3d; box-shadow: inset 0 0 0 1px #7a3208; }
 #core-gauge i.seen { background: #ffe9a0; box-shadow: inset 0 0 0 1px #c44a1a, 0 0 5px #ff9a3d; }
 #core-gauge i.gone { background: #1a2030; box-shadow: inset 0 0 0 1px #465069; }
-#topbar #stage-label { display: flex; align-items: center; gap: 4px; min-width: 40px; height: 32px; padding: 0 9px; border: 2px solid var(--accent, #c8973f); background: #1c2334; clip-path: none; }
+#topbar #stage-label { display: flex; align-items: center; gap: 4px; min-width: 40px; height: 32px; padding: 0 9px; border: 2px solid var(--accent, #c8973f); background: #1c2334; clip-path: none; position: relative; }
+/* 6V 보이는 크기 32px, 누르는 자리 40px */
+#stage-label::after { content: ''; position: absolute; inset: -5px -3px; }
+#topbar #side-menu > .ico-btn::after { inset: -6px; }
 #stage-label b { color: var(--accent, #ffd75e); font-size: 15px; }
 #stage-label .mat-icon { width: 20px; height: 20px; }
 #stage-gimmick:empty { display: none; }
@@ -266,7 +269,7 @@ body:is(.in-lobby, .in-abyss) :is(#topbar, #relic-open, .hud-pop) { display: non
   .ab-top { flex-direction: row; gap: 7px; }
   .ab-loot { top: calc(58px + env(safe-area-inset-top)); width: 124px; }
   .ab-line { flex-wrap: wrap; }
-  #abyss-hud button.ab-depth { flex: 1; justify-content: center; min-height: 26px; }
+  #abyss-hud button.ab-depth { flex: 1; justify-content: center; }
   .ab-mid { top: calc(128px + env(safe-area-inset-top)); }
   .ab-boss { bottom: auto; }
   .ab-mid:has(.ab-boss:not([hidden])) ~ .ab-loot { top: calc(188px + env(safe-area-inset-top)); }
@@ -279,7 +282,7 @@ body:is(.in-lobby, .in-abyss) :is(#topbar, #relic-open, .hud-pop) { display: non
 }
 
 /* ── 6M 대화창·프롤로그·마을 이름 배너 ── */
-#abyss-hud button.ab-depth { min-height: 0; padding: 2px 6px; border: 1px solid #4a5670; background: #0d111b; clip-path: none; color: #8fe3ff; font-size: 14px; line-height: 18px; white-space: nowrap; }
+#abyss-hud button.ab-depth { position: relative; min-height: 32px; padding: 2px 6px; border: 1px solid #4a5670; background: #0d111b; clip-path: none; color: #8fe3ff; font-size: 14px; line-height: 18px; white-space: nowrap; }
 #abyss-hud .ab-depth small { color: #ffcf8a; font-size: 12px; }
 #abyss-hud .ab-depth small:empty { display: none; }
 .ab-bless { margin: 0; color: #9fe8ff; font-size: 11px; line-height: 14px; }
@@ -364,3 +367,5 @@ body:is(.in-lobby, .in-abyss) :is(#topbar, #relic-open, .hud-pop) { display: non
 html[data-gfx="low"] :is(.rare-banner, .loot-slot, .perk-card, #relic-cards button, .ab-boss.phase2, #core-gauge i) { box-shadow: none !important; }
 html[data-gfx="low"] :is(.card-art, .ab-boss.phase2) { filter: none !important; animation: none !important; }
 @media (prefers-reduced-motion: reduce) { #rare-flash.on, #core-gauge i.spark, #abyss-hud .ab-skills button.flash, .ab-boss.phase2 { animation: none; } .ab-bar.hp u { transition: none; } }
+
+#abyss-hud button.ab-depth::after { content: ''; position: absolute; inset: -4px 0; }

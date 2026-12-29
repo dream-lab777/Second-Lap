@@ -29,7 +29,8 @@ import { closeButton, wireOverlayDismiss, wirePopoverDismiss } from './overlayDi
 import { gemPic, tierColorOf } from './runeArt.js';
 import { PointerOwner, ActionGate, acceptsClick } from '../core/inputGate.js';
 
-const TOAST_MS = 2600;
+const TOAST_MS = 3000;
+const MAX_TOASTS = 2; // 전투를 가리지 않게 두 개까지
 const ACTION_KEYS = ['q', 'e', 'dash', 'interact']; // 누르는 순간 발동하는 행동 버튼
 const STICK_RADIUS = 46; // 가상 조이스틱이 움직이는 반경(px)
 // [F] 안내 버튼 글자 (가까운 오브젝트 종류별)
@@ -623,11 +624,12 @@ export class AbyssHudView {
 
   toast(text, kind = '') {
     const box = this.q('.ab-toasts');
+    [...box.children].find((el) => el.textContent === text)?.remove(); // 같은 말은 쌓지 않고 다시 띄운다
     const note = document.createElement('p');
     note.className = `ab-toast ${kind}`;
     note.textContent = text;
     box.prepend(note);
-    while (box.children.length > 4) box.lastChild.remove();
+    while (box.children.length > MAX_TOASTS) box.lastChild.remove();
     setTimeout(() => note.remove(), TOAST_MS);
   }
 

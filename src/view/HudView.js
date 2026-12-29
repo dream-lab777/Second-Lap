@@ -1,4 +1,5 @@
 import { WEAPONS } from '../data/weapons.js';
+import { foldSave } from './saveFold.js';
 import { wireOverlayDismiss, wirePopoverDismiss, closeButton } from './overlayDismiss.js';
 import { ItemModal, gridCell, itemGrid, itemModalHtml } from './itemModal.js';
 import { RELICS, RELIC_STARS } from '../data/relics.js';
@@ -52,7 +53,7 @@ export class HudView {
     $('stage-label').onclick = () => this._openStage();
     $('toasts').replaceChildren();
     $('boss-bars').replaceChildren();
-    $('hint').classList.remove('gone');
+    $('hint').classList.add('gone');
 
     for (const el of document.querySelectorAll('[data-hud-icon]')) el.innerHTML = iconHtml(el.dataset.hudIcon, el.dataset.word ??= el.textContent);
     this.summonButtons = [[$('summon-one'), 1], [$('summon-many'), SUMMON.batch]];
@@ -117,6 +118,7 @@ export class HudView {
     $('mastery-close').onclick = () => this._closeMastery();
     $('mastery-x').onclick = () => this._closeMastery();
     $('mastery-reset').onclick = () => this._askReset();
+    $('save-title').onclick = () => foldSave('save-fold', $('save-fold').hidden);
     $('save-export').onclick = () => this._exportSave();
     $('save-import').onclick = () => this._importSave();
 
@@ -451,6 +453,7 @@ export class HudView {
     this._renderMastery();
     $('save-status').textContent = '';
     $('save-text').value = '';
+    foldSave('save-fold', false);
     $('mastery-modal').hidden = false;
     wireOverlayDismiss($('mastery-modal'), () => this._closeMastery());
     $('mastery-close').focus({ preventScroll: true });
@@ -487,7 +490,7 @@ export class HudView {
     $('save-text').select();
     try {
       await navigator.clipboard.writeText(text);
-      $('save-status').textContent = '복사했습니다. 다른 기기의 같은 칸에 붙여 넣고 [세이브 불러오기]를 누르세요';
+      $('save-status').textContent = '복사했습니다. 다른 기기의 같은 칸에 붙여 넣고 [불러오기]를 누르세요';
     } catch {
       $('save-status').textContent = '자동 복사가 막혀 있습니다. 위 칸의 글자를 직접 복사하세요';
     }
@@ -546,6 +549,12 @@ export class HudView {
     $('toasts').append(toast);
     while ($('toasts').children.length > MAX_TOASTS) $('toasts').firstChild.remove();
     setTimeout(() => toast.remove(), TOAST_MS);
+  }
+
+  /** 6V 처음 두 스테이지에서만 잠깐 보이는 조작 안내. 기기에 맞는 말만 쓴다 */
+  showHint() {
+    $('hint').textContent = window.matchMedia('(pointer: coarse)').matches ? '탭 집결 · 드래그 이동 · 두 손가락 확대' : '클릭 집결 · 드래그 이동 · 휠 확대';
+    $('hint').classList.remove('gone');
   }
 
   hideHint() {
