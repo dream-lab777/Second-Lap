@@ -45,5 +45,12 @@ node scripts/simulate.mjs 10   # 난이도·숙련도 시뮬레이션 (조건마
 - 작업 시작 전에 `docs/handoff.md`(연락장) 최신 항목을 읽는다. Gemini가 알아야 할 변경과 질문도 여기에 남긴다.
 - Gemini CLI에 바로 물어볼 때는 `/ask-gemini <질문>`.
 
+### 시각 감사 연동 규칙
+1. Gemini는 구글 드라이브의 텍스트 문서(Google Docs)는 바로 읽지만, 드라이브에 올린 PNG/JPG는 열어 보지 못한다.
+2. UI 감사나 시각 점검용 스크린샷을 요청받으면:
+   - 합본 이미지는 `tmp/ui-audit/audit_*.png`에 만들고, 마지막 답변에 **생성된 파일의 전체 경로**를 적는다. 사용자가 Gemini 채팅창에 끌어다 올린다. 드라이브에 PNG를 올리지 않고 커밋하지도 않는다. 클라우드 세션의 경로는 사용자 PC에 없으므로, 그때는 파일을 대화로도 보낸다.
+   - **DOM 자동 측정 리포트**를 `docs/handoff.md`의 `[Gemini 확인 요청]`에 적고 구글 문서와 동기화한다. 항목: 뷰포트별 `scrollWidth > clientWidth` 넘침, 콘솔 오류 수, 글 2줄 초과 블록, 브라우저 기본 폼 요소(`<input type="checkbox">`, `<select>` 등), 36px 미만 버튼.
+3. 매 단계가 끝나면 기획 판단이 필요한 항목과 Gemini에게 넘길 질문을 `docs/handoff.md` 맨 위 `[Gemini 확인 요청]`에 짧게 남긴다. 답을 받은 항목은 지운다.
+
 ## 배포
 `main`에 push하면 테스트와 빌드를 거쳐 https://dream-lab777.github.io/Second-Lap/ 에 공개된다. 시험해 볼 수 있는 버전일 때만 올린다.
