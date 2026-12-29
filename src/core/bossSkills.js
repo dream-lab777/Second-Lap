@@ -2,7 +2,7 @@
 // - quake: 자기 둘레 예고 원 → 지진 강타 (넉백 + 짧은 경직) / shell: 최대 체력 비율의 암석 껍질
 // - sweep: 먹잇감 쪽 부채꼴 예고 → 레이저 / reinforce: 진드기 증원
 // 토벌전에서 동력 수정이 서 있거나 그로기인 동안은 쉬고, 평상시에 order 순서로 번갈아 쓴다
-import { walkDistances, tracePathToStart } from './pathfinding.js';
+import { pathToRally } from './rally.js';
 
 const angleGap = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
@@ -144,56 +144,25 @@ export function absorbShell(state, m, amount, attacker) {
 }
 
 /**
- * 집결 핑으로 대피: 예고 범위 안의 소인은 핑이 범위 밖에 있으면 예고가 끝날 때까지 핑 쪽으로 걷는다.
- * 핑이 없거나 범위 안이면 그대로 싸운다. 대피 중이면 true
+ * 집결 핑으로 대피: 핑을 받은 소인이 예고 범위 안이고 핑이 범위 밖이면 예고가 끝날 때까지 핑 쪽으로 걷고 그 자리에서 기다린다.
+ * 핑을 받지 않았거나 핑이 범위 안이면 그대로 싸운다. 대피 중이면 true
  */
 export function evadeCast(state, unit, dtSec) {
-  if (!state.rally) return false;
+  if (!unit.rallyTarget) return false;
   const cast = unit.evading && unit.evading.boss.cast === unit.evading ? unit.evading
     : state.monsters.find((m) => m.alive && m.cast && inCast(m.cast, unit))?.cast;
-  if (!cast || inCast(cast, state.rally)) {
+  if (!cast || inCast(cast, unit.rallyTarget)) {
     unit.evading = null;
     return false;
   }
-  if (unit.evading !== cast) {
-    unit.evading = cast;
-    unit.path = pathToRally(state, unit, cast);
+  unit.evading = cast;
+  if (unit.target) {
+    state._release(unit);
+    unit.path = [];
   }
-  if (unit.target) state._release(unit); // 길은 아래에서 다시 넣는다
   unit.foe = null;
   unit.attacking = false;
-  if (!unit.path.length) unit.path = pathToRally(state, unit, cast);
+  if (!unit.path.length) unit.path = pathToRally(state.grid, unit);
   unit.walk(unit.moveSpeed * dtSec, state.grid);
   return true;
-}
-
-/** 핑 칸(막혀 있으면 가장 가까운 열린 칸)까지의 길. 걸음 지도는 예고마다 한 번만 만든다 */
-function pathToRally(state, unit, cast) {
-  const { grid, rally } = state;
-  const key = `${rally.x},${rally.y},${grid.version}`;
-  if (cast.fieldKey !== key) {
-    cast.fieldKey = key;
-    const goal = nearestOpen(grid, rally);
-    cast.field = goal && walkDistances(grid, goal.x, goal.y);
-  }
-  const from = grid.index(unit.cell.x, unit.cell.y);
-  if (!cast.field || cast.field.dist[from] === -1) return [];
-  return tracePathToStart(grid, cast.field.prev, from);
-}
-
-function nearestOpen(grid, { x, y }) {
-  const cx = Math.round(x);
-  const cy = Math.round(y);
-  let best = null;
-  let bestD = Infinity;
-  for (let ty = cy - 3; ty <= cy + 3; ty++) {
-    for (let tx = cx - 3; tx <= cx + 3; tx++) {
-      const d = Math.hypot(tx - x, ty - y);
-      if (d < bestD && grid.isOpen(tx, ty)) {
-        best = { x: tx, y: ty };
-        bestD = d;
-      }
-    }
-  }
-  return best;
 }

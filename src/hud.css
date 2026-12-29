@@ -105,6 +105,10 @@
 #stage-label b { color: var(--accent, #ffd75e); font-size: 15px; }
 #stage-label .mat-icon { width: 20px; height: 20px; }
 #stage-gimmick:empty { display: none; }
+#topbar .stage-cell { display: flex; align-items: center; gap: 5px; }
+#focus-badge { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--weapon, #ffd23f); background: #10151f; }
+#focus-badge[hidden] { display: none; }
+#focus-badge .mat-icon { width: 18px; height: 18px; }
 #core-gauge i.spark { animation: core-spark 0.6s steps(6); }
 @keyframes core-spark { 0% { background: #fff; box-shadow: 0 0 14px 4px #ffe08a; scale: 1.5; } 40% { background: #ffd23f; box-shadow: 0 0 10px 2px #ff9a3d; } 100% { background: #1a2030; scale: 1; } }
 
@@ -122,7 +126,9 @@
 #hud #merge-all:not(:disabled) { --fr: #b06bff; background: var(--dot-corners), linear-gradient(#41305f, #281e3e) !important; border-color: var(--fr) !important; }
 #hud #merge-all:disabled { background: #151a28 !important; border-color: #333d52 !important; }
 #hud #merge-all b { color: #e8edf8 !important; }
-#hud #rally-clear.on { --fr: #7fe3b0; background: var(--dot-corners), linear-gradient(#1f4a3c, #15302a); }
+/* 6W [집결]: 켜진 상태가 없다. 누른 순간만 한 번 반짝인다 */
+#hud #rally-call.pulse { animation: rally-pulse 0.32s steps(4); }
+@keyframes rally-pulse { 0% { translate: 0 3px; filter: brightness(1.7); } 50% { translate: 0 2px; filter: brightness(1.35); } 100% { translate: 0; filter: none; } }
 #hud #summon-hero:not(:disabled) { --fr: #ffd23f; background: var(--dot-corners), linear-gradient(#5e4b22, #2a2a24); }
 
 #topbar #side-menu { position: relative; justify-self: end; display: flex; gap: 6px; }
@@ -191,6 +197,9 @@ body:is(.in-lobby, .in-abyss) :is(#topbar, #relic-open, .hud-pop) { display: non
   #topbar .stats small { display: none; }
   #topbar .stats b { font-size: 14px; }
   #topbar .stats .px-icon { width: 20px; height: 20px; }
+  #core-gauge span { gap: 2px; }
+  #core-gauge i { width: 6px; height: 6px; }
+  #topbar .stage-cell { gap: 4px; }
   #hud .actions { width: auto; gap: 6px; }
   #hud .actions button.slot { width: 56px; height: 58px; }
   #hud .actions .slot .px-icon { width: 30px; height: 30px; }
@@ -346,6 +355,9 @@ body:is(.in-lobby, .in-abyss) :is(#topbar, #relic-open, .hud-pop) { display: non
 }
 @media (prefers-reduced-motion: reduce) { .ab-talk p, .talk-scene i { animation: none !important; } }
 
+@media (max-width: 430px) {
+  .stage-cell:has(#focus-badge:not([hidden])) #stage-gimmick { display: none; } /* 두 그림이 함께 들어갈 자리가 없다. 기믹은 배지를 누르면 보인다 */
+}
 /* 폭 380px 이하의 작은 휴대폰 */
 @media (max-width: 380px) {
   #topbar { padding-inline: 6px; }
@@ -353,6 +365,9 @@ body:is(.in-lobby, .in-abyss) :is(#topbar, #relic-open, .hud-pop) { display: non
   #topbar #side-menu { gap: 4px; }
   #topbar #stage-label { padding: 0 6px; }
   #stage-label .mat-icon { width: 17px; height: 17px; }
+  #topbar { gap: 5px; }
+  #topbar .stats .px-icon { width: 16px; height: 16px; }
+  #topbar .stats b { font-size: 13px; }
   #hud .actions { gap: 5px; }
   #hud .actions button.slot { width: 51px; }
   #hud #mastery-open { max-width: 100%; }

@@ -426,6 +426,9 @@ export const GRAPHICS = {
   low: { name: '낮음', particles: 0.2, damagePool: 18, sprites: 0.5, ambient: 0, glow: false, beamLayers: 1 },
 };
 
+/** 6W 일회성 집결 핑 연출. holdMs까지 또렷하고 fadeMs에 완전히 사라진다. 파동은 ringDelaysMs마다 하나씩 퍼진다 */
+export const RALLY_VIEW = { fadeMs: 2200, holdMs: 500, dropPx: 46, dropMs: 320, ringMs: 1100, ringDelaysMs: [0, 420, 840], ringScale: [0.15, 1.2] };
+
 /**
  * 정식 2프레임 그림 (MVP 6C, view/assetLoader.js). 숫자는 몸 높이(월드 px, 1칸 = 32).
  * footRatio 칸 중심에서 발까지의 비율, actUntil 휘두르기가 이만큼 남을 때까지 행동 프레임,

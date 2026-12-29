@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { GameState } from '../../src/core/GameState.js';
-import { summon, rallyAt, clearRally, buyRelic, chooseRelic } from '../../src/core/commands.js';
+import { summon, rallyAt, buyRelic, chooseRelic } from '../../src/core/commands.js';
 import { WEAPONS } from '../../src/data/weapons.js';
 import { BLOCK_TYPES, PASSIVE_SHARDS_PER_SEC, TICK_MS } from '../../src/data/balance.js';
 import { STAGES } from '../../src/data/stages.js';
@@ -76,17 +76,6 @@ describe('집결 핑', () => {
       state.tick();
       expect(state.units[0].target).toMatchObject({ x, y });
     }
-  });
-
-  it('핑을 다시 누르거나 해제 명령을 내리면 사라진다', () => {
-    const state = new GameState({ grid: gridFrom(FIVE) });
-    state.applyCommand(rallyAt(3, 3));
-    state.applyCommand(rallyAt(3.5, 3.5));
-    expect(state.rally).toBeNull();
-    state.applyCommand(rallyAt(3, 3));
-    expect(state.applyCommand(clearRally())).toBe(true);
-    expect(state.rally).toBeNull();
-    expect(state.applyCommand(clearRally())).toBe(false);
   });
 
   it('여럿이면 한 블록에 전부 몰리지 않고 나뉜다', () => {

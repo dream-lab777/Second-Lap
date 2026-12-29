@@ -1,12 +1,13 @@
 import Phaser from 'phaser';
 import { GameState } from '../core/GameState.js';
-import { summon, rallyAt, clearRally, buyRelic, chooseRelic, resetMastery, mergeUnits, summonAbyssHero } from '../core/commands.js';
+import { summon, rallyAt, rallyCall, buyRelic, chooseRelic, resetMastery, mergeUnits, summonAbyssHero } from '../core/commands.js';
 import { cleanAbyss, addGem, withArmor } from '../core/abyss/abyssProfile.js';
 import { artifactBonus } from '../core/abyss/abyssPets.js';
 import { buildAbyssHero } from '../core/abyssHero.js';
 import { cleanProgress, cleanRaids, afterRun, afterRaid, chooseStage, addLoot } from '../core/metaProgress.js';
 import { cleanForge, buildEquipment, applyRuneUse, addForgeLoot, heroArmor } from '../core/forgeLogic.js';
 import { unlockedRaids } from '../core/stageProgress.js';
+import { expeditionFocusOf } from '../core/focus.js';
 import { showsDamageNumbers, gameSpeedOf, nextGameSpeed } from '../core/saveStorage.js';
 import { getSave } from './sharedSave.js';
 import { TILE, COLORS, RARITY_VIEW, THEME_VIEW, EXP_TILE_VIEW, CAMERA_VIEW, RAID_VIEW, BOSS_VIEW, MOB_FX, ABYSS_HERO_VIEW, toCell } from '../view/theme.js';
@@ -87,6 +88,7 @@ export class GameScene extends Phaser.Scene {
       abyssHero: buildAbyssHero(withArmor(abyss, heroArmor(forge))),
       summonCharges: abyss.expeditionSummonCharges,
       raids: cleanRaids(this.save.get('raids')), // 6I 토벌전을 깬 보스는 준보스로 숨는다
+      focus: expeditionFocusOf(this.save.get('settings')), // 6W 주력 병종
     });
     const look = THEME_VIEW[this.state.stage.theme.id];
     this.cameras.main.setBackgroundColor(look.ground);
@@ -119,7 +121,11 @@ export class GameScene extends Phaser.Scene {
       onChooseRelic: (id) => this.state.applyCommand(chooseRelic(id)),
       onNextStage: () => this._startStage(this.state.stage.number + 1),
       onRetry: () => (this.state.isRaid ? this.scene.restart({ raid: this.state.stage.raid.id }) : this._startStage(this.state.stage.number)),
-      onClearRally: () => this.state.applyCommand(clearRally()),
+      // 6W [집결]: 보스 → 드러난 코어 → 지금 보는 화면 가운데로 한 번 부른다
+      onRally: () => {
+        const { centerX, centerY } = this.cameras.main.worldView;
+        if (this.state.applyCommand(rallyCall(toCell(centerX), toCell(centerY)))) this.hud.hideHint();
+      },
       onMerge: (weaponId) => this.state.applyCommand(mergeUnits(weaponId)),
       onSummonHero: () => this._summonHero(),
       onToggleDamage: () => {
@@ -158,21 +164,18 @@ export class GameScene extends Phaser.Scene {
         return result;
       },
     });
-    this.hud.setStage(this.state.stage);
+    this.hud.setStage(this.state.stage, this.state.focus);
     this.hud.setMuted(this.sfx.muted);
     this.hud.setDamageNumbers(this.damageNumbers.enabled);
     this.hud.setSpeed(this.speed);
 
-    // 짧게 누르면 집결, 끌면 맵 이동, 두 손가락·휠은 확대 (view/CameraControl.js)
+    // 짧게 누르면 그 자리로 한 번 집결, 끌면 맵 이동, 두 손가락·휠은 확대 (view/CameraControl.js)
     this.camera = new CameraControl(this, {
       bounds: blockBounds(this.state.grid),
       pad: VIEW_PAD,
       onTap: (pointer) => {
         const { x, y } = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
         if (this.state.applyCommand(rallyAt(toCell(x), toCell(y)))) this.hud.hideHint();
-      },
-      onRightTap: () => {
-        if (this.state.applyCommand(clearRally())) this.hud.hideHint();
       },
     });
 
@@ -206,7 +209,7 @@ export class GameScene extends Phaser.Scene {
     this.vfx.update(delta);
     this.drops.update(delta);
     this.damageNumbers.update(delta);
-    const { units, monsters, projectiles, tickAlpha, isOver, rally, result } = this.state;
+    const { units, monsters, projectiles, tickAlpha, isOver, result } = this.state;
     this.unitView.update(units, tickAlpha, time, delta, result === 'clear');
     this.monsterView.update(monsters, tickAlpha, time, delta);
     this.bossPatterns.update(isOver ? [] : monsters, tickAlpha, time, delta);
@@ -214,7 +217,8 @@ export class GameScene extends Phaser.Scene {
     this.projectileView.update(isOver ? [] : projectiles, tickAlpha, delta);
     this.mobFx.update(this.state, tickAlpha, time);
     this.healthBars.update(units, result === 'clear' ? [] : monsters, tickAlpha, (id) => this.unitView.barLift(id));
-    this.rallyView.update(isOver ? null : rally, time);
+    if (isOver) this.rallyView.clear();
+    this.rallyView.update(time, delta);
     if (this.state.isRaid) this.raidView.update(this.state, tickAlpha, time);
     this.hud.update(this.state);
   }
@@ -256,6 +260,9 @@ export class GameScene extends Phaser.Scene {
     let exposureChanged = false;
     for (const e of events) {
       switch (e.type) {
+        case 'rallyPing':
+          this.rallyView.ping(e.x, e.y);
+          break;
         case 'unitSpawned':
           this.unitView.add(e.unit);
           this._welcome(e.unit);

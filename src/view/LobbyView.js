@@ -33,6 +33,7 @@ import { weakAbyssGear, weakGear } from '../core/gearScore.js';
 import { ABYSS_EQUIP_TIERS } from '../data/abyssEquipment.js';
 import { dismantleValue } from '../core/abyss/abyssEquipment.js';
 import { statsHtml, perksHtml, equipmentHtml, petsHtml, miniStatsHtml, elementMulHtml, petMiniHtml, abyssItemModal } from './abyssBoardHtml.js';
+import { focusBar } from './focusHtml.js';
 import { ItemModal, gridCell, helpButton, itemGrid, itemModalHtml, mergeResultHtml } from './itemModal.js';
 import { HELP, helpHtml } from './helpText.js';
 import { pct, modsText, itemName } from './forgeHtml.js';
@@ -84,12 +85,13 @@ const segments = (action, entries, current) => `<div class="subtabs" role="group
  */
 export class LobbyView {
   constructor({
-    onSortie, onRaid, onForge, onSfx, onToggleMute, onExportSave, onImportSave, onSlot, onToggleDamage, onAbyss, onAbyssSortie, onQuality, onAimMode,
+    onSortie, onRaid, onForge, onSfx, onToggleMute, onExportSave, onImportSave, onSlot, onToggleDamage, onAbyss, onAbyssSortie, onQuality, onAimMode, onFocus,
   }) {
     this.onAbyss = onAbyss; // 심연 거점 명령 → { ok, reason? }
     this.onAbyssSortie = onAbyssSortie;
     this.onQuality = onQuality;
     this.onAimMode = onAimMode;
+    this.onFocus = onFocus;
     this.abyssAct = null; // 고른 출격 Act
     this.abyssView = 'go'; // 심연 탭 안의 작은 탭
     // 6F PC 한 화면: 넓은 화면이면 대장간·심연을 3단으로 그린다. 폭이 바뀌면 다시 그린다
@@ -298,7 +300,7 @@ export class LobbyView {
     return pane({ key: 'stages', cls: 'list', body: `<div class="stage-grid">${stages}</div>` })
       + pane({
         key: 'stage-detail', cls: 'detail stage-detail', style: `--accent:${accent}`, title: card.title, body: `${card.body}${this._sortieGear()}`,
-        foot: `<button type="button" class="primary big" data-action="sortie" data-stage="${chosen}">스테이지 ${chosen} 출격</button>`,
+        foot: `${focusBar(this.model.focus)}<button type="button" class="primary big" data-action="sortie" data-stage="${chosen}">스테이지 ${chosen} 출격</button>`,
       });
   }
 
@@ -320,7 +322,7 @@ export class LobbyView {
       + pane({
         key: `raid-${r.id}`, cls: 'detail', title: `<b>${r.name}</b><button type="button" class="q-btn" data-action="raid-help" data-raid="${r.id}" aria-label="토벌전 정보" title="토벌전 정보">?</button>`,
         body: `${raidCard(r, unlocked)}${this._sortieGear()}`,
-        foot: `<button type="button" class="primary big" data-action="raid" data-raid="${r.id}" ${unlocked ? '' : 'disabled'}>${unlocked ? '토벌 출격' : `잠김 · ${r.unlockStage}스테이지 클리어 필요`}</button>`,
+        foot: `${focusBar(this.model.focus)}<button type="button" class="primary big" data-action="raid" data-raid="${r.id}" ${unlocked ? '' : 'disabled'}>${unlocked ? '토벌 출격' : `잠김 · ${r.unlockStage}스테이지 클리어 필요`}</button>`,
       });
   }
 
@@ -665,6 +667,9 @@ export class LobbyView {
       case 'file-load':
         $('lobby-file').click();
         return undefined;
+      case 'focus':
+        this.onFocus(d.id);
+        break;
       case 'sortie-view':
         this.sortieView = d.view;
         return this.render(this.model);

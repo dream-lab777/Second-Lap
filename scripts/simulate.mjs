@@ -3,12 +3,13 @@
 //   구역: all(전부) | ab(3합체 A/B) | raid(보스 토벌전) | base(스테이지·숙련도·장비·합체 통계)
 //         | c5(5C 고난도: 아티팩트·심연 영웅) | mastery(숙련도 성장 속도만) | el(6B 5속성 무기 세트 비교)
 //         | target(6J 권장 목표: 스테이지별 장비·룬·회피, 준보스 포함, 보스 패턴 피해 통계)
+//         | focus(6W 주력 병종 4종 vs 균형: 스테이지 5·10·20과 골렘 토벌전, 세 번째 자리는 `5,miner`처럼 스테이지·병종)
 //         | abyss(6J 심연 보스 벤치마크: 스펙별 처치 시간·패턴 노출·생존, 룬워드 T1/T3)
 // 코어 비교(6O): 환경 변수 CORES=개수 CORE_HP=체력 CORE_DEPTH=깊이 비율로 원정 코어 수치를 바꿔 돌린다
 // 결과는 PROJECT_CONTEXT.md의 "난이도 시뮬레이션"에 옮겨 적는다
 import { GameState } from '../src/core/GameState.js';
 import { MasteryTracker } from '../src/core/MasteryTracker.js';
-import { summon, buyRelic, chooseRelic, mergeUnits, rallyAt, clearRally, summonAbyssHero } from '../src/core/commands.js';
+import { summon, buyRelic, chooseRelic, mergeUnits, rallyAt, summonAbyssHero } from '../src/core/commands.js';
 import { artifactBonus, PET_IDS } from '../src/core/abyss/abyssPets.js';
 import { buildAbyssHero } from '../src/core/abyssHero.js';
 import { defaultAbyss, cleanAbyss } from '../src/core/abyss/abyssProfile.js';
@@ -21,6 +22,7 @@ import { BLOCK_TYPES } from '../src/data/balance.js';
 import { MASTERY } from '../src/data/mastery.js';
 import { cleanForge, buildEquipment } from '../src/core/forgeLogic.js';
 import { weaponRecipeId } from '../src/data/forge.js';
+import { EXPEDITION_FOCUS } from '../src/data/focus.js';
 import { ELEMENTS } from '../src/data/elements.js';
 
 if (process.env.CORES) STAGES.lump.cores.count = Number(process.env.CORES);
@@ -36,11 +38,20 @@ const picked = (id) => !ONLY || ONLY.includes(String(id));
 const runs = (part) => PART === 'all' || PART === part;
 const LIMIT_MS = 15 * 60 * 1000; // 15분 안에 못 끝내면 패배로 센다
 
-/** 깨어난 레이저 포탑이 있으면 그쪽으로 집결, 다 부수면 해제 (MVP 4.5A) */
+/** 6W 핑은 한 번 부르면 끝나므로, 위협이 남아 있으면 사람처럼 REPING_MS마다 다시 찍는다 */
+const REPING_MS = 4500;
+const pings = new WeakMap(); // 판 → { x, y, at }
+function pingAt(s, { x, y }) {
+  const last = pings.get(s);
+  if (last && last.x === x && last.y === y && s.elapsedMs - last.at < REPING_MS) return;
+  pings.set(s, { x, y, at: s.elapsedMs });
+  s.applyCommand(rallyAt(x, y));
+}
+
+/** 깨어난 레이저 포탑이 있으면 그쪽으로 집결 (MVP 4.5A) */
 function rallyOnTurret(s) {
   const t = s.turrets.find((x) => x.active && x.alive);
-  if (t && (s.rally?.x !== t.x || s.rally?.y !== t.y)) s.applyCommand(rallyAt(t.x, t.y));
-  else if (!t && s.rally) s.applyCommand(clearRally());
+  if (t) pingAt(s, t);
 }
 const buyOrSummon = (s) => (s.units.length >= 20 && s.canBuyRelic() ? s.applyCommand(buyRelic()) : s.applyCommand(summon()));
 
@@ -48,7 +59,7 @@ const buyOrSummon = (s) => (s.units.length >= 20 && s.canBuyRelic() ? s.applyCom
 function rallyOnThreat(s) {
   const crystal = (s.crystals ?? [])[0];
   if (crystal) {
-    if (s.rally?.x !== crystal.x || s.rally?.y !== crystal.y) s.applyCommand(rallyAt(crystal.x, crystal.y));
+    pingAt(s, crystal);
     return;
   }
   rallyOnTurret(s);
@@ -101,13 +112,12 @@ const STRATEGIES = {
 
 /**
  * 6J 예고 회피: 예고가 뜨고 DODGE_REACT_MS 뒤, 범위 안에 소인이 있으면 범위 밖 가장 가까운 열린 칸에 집결 핑을 찍는다.
- * 예고가 끝나면 핑을 푼다 (다음 판단에서 원래 집결로 돌아간다)
+ * 예고가 끝나면 소인들이 알아서 풀린다 (6W)
  */
 const DODGE_REACT_MS = 300;
 function dodgeCasts(s, memo) {
   const boss = s.monsters.find((m) => m.alive && m.cast);
   if (!boss) {
-    if (memo.cast) s.applyCommand(clearRally());
     memo.cast = null;
     return;
   }
@@ -343,6 +353,33 @@ for (const stageNumber of [1, 5, 10, 20].filter(picked)) {
   console.log(`스테이지 ${stageNumber} | 판당 합체 ${(merges / RUNS).toFixed(1)}회 | 포탑 ${(turrets / RUNS).toFixed(1)}기 중 파괴 ${(turretKills / RUNS).toFixed(1)} | 끝날 때 등급 분포 ${tiers.join('/')}`);
 }
 
+}
+
+// 6W 주력 병종 비교: 권장 플레이(3합체·핑·회피), 스테이지에 맞는 숙련도와 드롭 장비
+if (PART === 'focus') {
+  console.log('\n## 6W 주력 병종 (3합체 + 일회성 핑 + 예고 회피)');
+  console.log('대상 | 병종 | 승률 | 평균 클리어 시간 | 나온 일반 소인 중 주력 (시작 곡괭이 포함)');
+  const CASES = { 5: [5, 0, 'g0', null], 10: [10, 3, 'g5', null], 20: [20, 5, 'g8t1', null], golem: [RAIDS.golem.stage, 3, 'g5', 'golem'] };
+  const wanted = (keys) => { const own = ONLY?.filter((x) => keys.includes(x)); return own?.length ? own : keys; };
+  for (const key of wanted(Object.keys(CASES))) {
+    const [stageNumber, level, gear, raid] = CASES[key];
+    for (const id of wanted(Object.keys(EXPEDITION_FOCUS))) {
+      let wins = 0;
+      let time = 0;
+      const born = {};
+      for (let seed = 1; seed <= RUNS; seed++) {
+        const s = play(stageNumber, seed * 7919 + stageNumber, SKILLED, masteryAt(level), DROP_GEAR[gear][1], raid,
+          (e) => { if (e.type === 'unitSpawned' && e.unit.rarity === 1) born[e.unit.weapon.id] = (born[e.unit.weapon.id] ?? 0) + 1; }, { focus: id });
+        if (s.result === 'clear') {
+          wins++;
+          time += s.elapsedMs;
+        }
+      }
+      const { weapon, name } = EXPEDITION_FOCUS[id];
+      const all = Object.values(born).reduce((n, v) => n + v, 0);
+      console.log(`${key} | ${name} | ${pct(wins, RUNS)} | ${wins ? sec(time / wins) : '-'} | ${weapon ? `${Math.round((born[weapon] / all) * 100)}%` : '-'}`);
+    }
+  }
 }
 
 // 5) 보스 토벌전 승률

@@ -159,7 +159,7 @@ describe('4.5C 보스 토벌전 페이즈', () => {
     expect(crystal.hp).toBeLessThan(crystal.maxHp);
   });
 
-  it('집결 핑을 동력 수정에 올리면 멀리 있는 마법사도 수정을 노리고, 수정이 부서지면 핑이 내려간다', () => {
+  it('집결 핑을 동력 수정에 올리면 멀리 있는 마법사도 수정을 노리고, 수정이 부서지면 집결이 끝난다', () => {
     const state = new GameState({ raid: 'golem', seed: 3 });
     const boss = state.bosses[0];
     setHp(boss, 0.76);
@@ -171,7 +171,7 @@ describe('4.5C 보스 토벌전 페이즈', () => {
     expect(caster.foe).toBeNull();
     expect(caster.target).toBe(crystal);
     state._damageBlock(crystal.x, crystal.y, 1e9, caster);
-    expect(state.rally).toBeNull();
+    expect(caster.rallyTarget).toBeNull();
   });
 
   it('일반 스테이지 보스에는 페이즈·수정이 없다', () => {

@@ -12,7 +12,7 @@ export const UNIT_CAP = 150; // 동시에 존재할 수 있는 소인 수 (성�
 
 export const PASSIVE_SHARDS_PER_SEC = 0.5; // 기본 보급: 블록을 부수지 않아도 들어오는 파편
 
-// 랜덤 소환. 무기별 비율은 weapons.js의 summonWeight
+// 랜덤 소환. 무기별 비율은 weapons.js의 summonWeight, 주력 병종을 고르면 focus.js
 // minCost: 할인 유물을 아무리 모아도 1명 비용은 이 아래로 내려가지 않는다
 export const SUMMON = { cost: 26, batch: 5, minCost: 14 };
 
@@ -71,7 +71,8 @@ export const TARGETING = {
   turretBonus: 6, // 깨어난 레이저 포탑은 걸음 수 이만큼 가깝게 친다 (근처 소인이 포탑부터 부수게)
 };
 
-export const RALLY_CLEAR_RADIUS = 1.2; // 핑에서 이 거리 안을 다시 누르면 해제
+/** 6W 일회성 집결 핑. holdSec: 핑을 따르는 시간, arriveRadius: 이 거리(칸) 안에 들면 도착으로 본다 */
+export const RALLY = { holdSec: 3.5, arriveRadius: 1.75 };
 
 export const COMBAT = {
   meleeReach: 0.95, // 근접 공격이 닿는 거리 (소인, 몬스터 공통)

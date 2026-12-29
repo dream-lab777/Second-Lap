@@ -10,7 +10,7 @@ import { DROP_FX, MATERIAL_VIEW, RARITY_VIEW, cssColor } from './theme.js';
 import { dropUrl, iconUrl } from './assetLoader.js';
 import { gemSpriteName, abyssGearSprite, CHARM_SPRITE } from './runeArt.js';
 
-const WEAPON_SPRITE = { pickaxe: 'drop_weapon_pickaxe', hammer: 'drop_weapon_hammer', sword: 'drop_weapon_sword', mage: 'drop_weapon_staff' };
+export const WEAPON_SPRITE = { pickaxe: 'drop_weapon_pickaxe', hammer: 'drop_weapon_hammer', sword: 'drop_weapon_sword', mage: 'drop_weapon_staff' };
 const MATERIAL_SPRITE = {
   rockShard: 'drop_rock_ore', iceCrystal: 'drop_ice_crystal', ancientGear: 'drop_gear_part', obsidian: 'drop_lava_core',
   miteJaw: 'mat_mite_jaw', beetleShell: 'mat_beetle_shell', golemCore: 'mat_golem_core', guardianHeart: 'mat_guardian_heart',

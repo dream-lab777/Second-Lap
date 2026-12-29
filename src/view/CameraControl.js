@@ -11,15 +11,13 @@ export class CameraControl {
    * @param opts.bounds 덩어리가 놓인 칸 범위 { minX, minY, maxX, maxY }
    * @param opts.pad 둘레로 더 보여 줄 칸
    * @param opts.onTap (pointer) => void, 왼쪽 탭
-   * @param opts.onRightTap () => void, 오른쪽 클릭
    */
-  constructor(scene, { bounds, pad, onTap, onRightTap }) {
+  constructor(scene, { bounds, pad, onTap }) {
     this.scene = scene;
     this.cam = scene.cameras.main;
     this.bounds = bounds;
     this.pad = pad;
     this.onTap = onTap;
-    this.onRightTap = onRightTap;
     this.downs = new Map(); // pointer.id → 누른 화면 위치
     this.gesture = null; // { moved, pinched }
     this.pan = null; // { x, y, scrollX, scrollY }
@@ -62,10 +60,7 @@ export class CameraControl {
   }
 
   _down(pointer) {
-    if (pointer.rightButtonDown()) {
-      this.onRightTap();
-      return;
-    }
+    if (pointer.rightButtonDown()) return;
     this.downs.set(pointer.id, { x: pointer.x, y: pointer.y });
     if (this.downs.size === 1) {
       this.gesture = { moved: false, pinched: false };

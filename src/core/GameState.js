@@ -16,6 +16,9 @@ import { rollExpeditionGem } from './crossDrops.js';
 import {
   subBossIds, subBossDef, stepTraits, canShoot, shoot, stepEnemyShot, stepUnitAilments, chillUnit, absorbBarrier, deathBurst,
 } from './monsterTraits.js';
+import { DEFAULT_FOCUS } from '../data/focus.js';
+import { focusInfo, rollRelics, summonOdds } from './focus.js';
+import { endRally, orderRally, stepRally } from './rally.js';
 import { stepBossSkill, cancelCast, absorbShell, evadeCast } from './bossSkills.js';
 import {
   strongTargetMul, rockMineMul, pierceShield, countHit, burnOf, chillOf, iceShieldOf, FIRE_BURST, ICE_SHIELD, LIGHTNING_ARC,
@@ -24,7 +27,7 @@ import { DEFAULT_ELEMENT } from '../data/elements.js';
 import { WEAPONS } from '../data/weapons.js';
 import { MONSTERS, NEST_POOLS } from '../data/monsters.js';
 import { MASTERY } from '../data/mastery.js';
-import { RELICS, RELIC_CHOICES, RELIC_SHOP } from '../data/relics.js';
+import { RELICS, RELIC_SHOP } from '../data/relics.js';
 import { DROPS } from '../data/materials.js';
 import { TURRETS } from '../data/turrets.js';
 import { RUNES } from '../data/runes.js';
@@ -32,11 +35,10 @@ import { RUNE_GROWTH } from '../data/growth.js';
 import { BOSS_BAND_BONUS, RAID_BANDS, BOSS_BYPRODUCTS } from '../data/gearDrops.js';
 import { CORE_HINT, EXPEDITION_BOSS, RAID_PHASES, STAGES, DEFAULT_STAGE } from '../data/stages.js';
 import {
-  TICK_MS, START_SHARDS, START_UNITS, UNIT_CAP, BLOCK_TYPES, RALLY_CLEAR_RADIUS, COMBAT, RARITIES, MERGE,
+  TICK_MS, START_SHARDS, START_UNITS, UNIT_CAP, BLOCK_TYPES, RALLY, COMBAT, RARITIES, MERGE,
 } from '../data/balance.js';
 
 const WEAPON_LIST = Object.values(WEAPONS);
-const SUMMON_WEIGHTS = WEAPON_LIST.map((w) => w.summonWeight);
 const READY = 1e-9; // 부동소수 오차를 감안한 '공격 준비 끝' 기준
 const DIR4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const DIR8 = [...DIR4, [1, 1], [1, -1], [-1, 1], [-1, -1]];
@@ -70,11 +72,12 @@ export class GameState {
    * raid: 보스 토벌전 id (data/stages.js의 RAIDS). 주면 스테이지 대신 토벌전 경기장으로 시작한다
    * artifacts: 5C 심연 아티팩트 (core/abyss/abyssPets.js artifactBonus(captured)의 결과). 없으면 없음
    * abyssHero: 5C 원정에 부를 심연 영웅 요약 (core/abyssHero.js buildAbyssHero). summonCharges: 보유 소환권 수
+   * focus: 6W 주력 병종 (data/focus.js의 id). 소환 비율과 유물 후보에 쓴다
    * raids: 6I 토벌전 클리어 기록 (세이브 'raids'). 깬 보스가 준보스로 일반 스테이지에 숨는다
    */
   constructor({
     stage, stageNumber = 1, grid, seed = 1, startUnits = START_UNITS, startShards,
-    equipment = EMPTY_EQUIPMENT, mastery = {}, raid = null, artifacts = null, abyssHero = null, summonCharges = 0, raids = null,
+    equipment = EMPTY_EQUIPMENT, mastery = {}, raid = null, artifacts = null, abyssHero = null, summonCharges = 0, raids = null, focus = DEFAULT_FOCUS,
   }) {
     this.rng = createRng(seed);
     this.stage = (raid && raidInfo(raid)) || stageInfo(stageNumber);
@@ -103,7 +106,10 @@ export class GameState {
     this.summonCharges = Number.isInteger(summonCharges) && summonCharges > 0 ? summonCharges : 0;
     this.abyssHeroUsed = false;
     this.abyssHero = null; // 소환된 영웅 소인
-    this.rally = null; // { x, y }
+    this.focus = focusInfo(focus); // 6W 주력 병종
+    const odds = summonOdds(this.focus.id);
+    this._summonWeights = WEAPON_LIST.map((w) => odds[w.id]);
+    this.lastPing = null; // 6W 마지막 집결 핑 { x, y, leftSec }. 소인을 끌지 않고 심연 영웅이 내려올 자리로만 쓴다
     this.relicOffer = null; // 고르기를 기다리는 유물 [{ id, star }]. 있는 동안 시간이 멈춘다
     this.offerIsFree = false;
     this.result = null; // null(진행 중) | 'clear' | 'defeat'
@@ -220,8 +226,8 @@ export class GameState {
     switch (cmd.type) {
       case CommandType.SUMMON: return this._summon(cmd.count);
       case CommandType.BUY_RELIC: return this._buyRelic();
-      case CommandType.RALLY: return this._setRally(cmd);
-      case CommandType.CLEAR_RALLY: return this._clearRally();
+      case CommandType.RALLY: return this.issueOneShotRally(cmd.x, cmd.y);
+      case CommandType.RALLY_CALL: return this._rallyCall(cmd);
       case CommandType.MERGE: return this._merge(cmd.weaponId ?? null);
       case CommandType.SUMMON_ABYSS_HERO: return this._summonAbyssHero();
       default: return false;
@@ -259,6 +265,7 @@ export class GameState {
     this.monsters.forEach((m) => this._stepMonster(m, dtSec));
     this.enemyShots.forEach((s) => stepEnemyShot(this, s, dtSec));
     this.turrets.forEach((t) => this._stepTurret(t, dtSec));
+    if (this.lastPing && (this.lastPing.leftSec -= dtSec) <= 0) this.lastPing = null;
     this._stepGimmick(dtSec);
     this._stepCoreHint(dtSec);
     this.units = this.units.filter((u) => u.alive);
@@ -289,6 +296,8 @@ export class GameState {
     if (!unit.alive || this.isOver) return;
     stepUnitAilments(this, unit, dtSec);
     if (!unit.alive) return;
+    // 보스 예고를 피해 있는 동안은 예고가 끝날 때까지 핑을 붙든다
+    if (unit.rallyTarget && (unit.rallyTimer -= dtSec) <= READY && !unit.evading) endRally(unit);
     if (unit.stunLeft > 0) {
       unit.stunLeft = Math.max(0, unit.stunLeft - dtSec);
       unit.attacking = false;
@@ -300,11 +309,13 @@ export class GameState {
     unit.repathLeft -= dtSec;
     unit.counterLeft = Math.max(0, unit.counterLeft - dtSec);
 
-    // 6G 보스 예고 범위 안이고 집결 핑이 바깥에 있으면 하던 일을 놓고 핑 쪽으로 대피한다
+    // 6G 보스 예고 범위 안이고 받은 집결 핑이 바깥에 있으면 하던 일을 놓고 핑 쪽으로 대피한다
     if (evadeCast(this, unit, dtSec)) return;
+    // 6W 집결 핑을 받았으면 도착할 때까지 먼저 간다
+    if (unit.rallyTarget && stepRally(this, unit, dtSec)) return;
 
-    // 토벌전 동력 수정: 집결 핑이 수정에 있거나 공격이 닿는 곳에 수정이 있으면 보스보다 먼저 친다
-    if (this.crystals.length && this._focusCrystal(unit, dtSec)) return;
+    // 토벌전 동력 수정: 공격이 닿는 곳에 수정이 있으면 보스보다 먼저 친다
+    if (this.crystals.length && this._focusCrystal(unit)) return;
 
     const foe = this._pickFoe(unit);
     if (foe) {
@@ -321,38 +332,26 @@ export class GameState {
     this._dig(unit, dtSec);
   }
 
-  /**
-   * 동력 수정 우선 공격. 공격이 닿는 수정이 있으면 그 자리에서 치고,
-   * 집결 핑이 수정 위에 있으면 몬스터를 두고 핑 쪽(수정)을 판다. 처리했으면 true
-   */
-  _focusCrystal(unit, dtSec) {
+  /** 동력 수정 우선 공격. 공격이 닿는 수정이 있으면 그 자리에서 치고 true (집결 핑으로 부른 소인은 여기서 이어진다) */
+  _focusCrystal(unit) {
     const reach = (unit.stats.range || COMBAT.meleeReach) + COMBAT.structureReach;
     const near = this.crystals.find((c) => c.hp > 0 && unit.distanceTo(c) <= reach);
-    if (near) {
-      if (unit.foe) unit.foe = null;
-      if (unit.target !== near) {
-        this._release(unit);
-        unit.target = near;
-        this._crowd.set(near.index, (this._crowd.get(near.index) ?? 0) + 1);
-      }
-      unit.path = [];
-      unit.attacking = true;
-      if (unit.cooldown <= READY) this._attack(unit, near);
-      return true;
+    if (!near) return false;
+    if (unit.foe) unit.foe = null;
+    if (unit.target !== near) {
+      this._release(unit);
+      unit.target = near;
+      this._crowd.set(near.index, (this._crowd.get(near.index) ?? 0) + 1);
     }
-    if (!this._rallyCrystal()) return false;
-    if (unit.foe) {
-      unit.foe = null;
-      unit.clearTarget();
-    }
-    this._dig(unit, dtSec);
+    unit.path = [];
+    unit.attacking = true;
+    if (unit.cooldown <= READY) this._attack(unit, near);
     return true;
   }
 
-  /** 집결 핑이 올려진 동력 수정 (없으면 null) */
-  _rallyCrystal() {
-    if (!this.rally) return null;
-    return this.crystals.find((c) => Math.hypot(c.x - this.rally.x, c.y - this.rally.y) <= RALLY_CLEAR_RADIUS) ?? null;
+  /** 지금 자리에서 몬스터 m에게 공격이 닿는지 */
+  canReach(unit, m) {
+    return unit.distanceTo(m) <= reachTo(unit.stats.range || COMBAT.meleeReach, m);
   }
 
   /** 검/방패는 걸어서 가장 가까운 몬스터를, 나머지는 공격이 닿는 몬스터만 고른다 */
@@ -400,7 +399,7 @@ export class GameState {
     // 노리던 블록이 다른 소인에게 부서졌으면 새로 고른다
     if (unit.target && unit.target.hp <= 0) this._release(unit);
     // 포탑 사냥꾼(검/방패)은 깨어난 포탑이 생기면 하던 일을 놓고 그쪽으로 간다
-    if (unit.target && unit.weapon.huntsTurrets && !this._isPriority(unit.target) && this._priorityBlocks().size) {
+    if (unit.target && unit.weapon.huntsTurrets && !unit.rallyTarget && !this._isPriority(unit.target) && this._priorityBlocks().size) {
       this._release(unit);
     }
     if (!unit.target && !this._retarget(unit)) return;
@@ -414,8 +413,8 @@ export class GameState {
   _retarget(unit) {
     const crowdOf = (i) => this._crowd.get(i) ?? 0;
     const turrets = this._priorityBlocks();
-    const choice = (unit.weapon.huntsTurrets && turrets.size && chooseTarget(this.grid, unit.cell, null, crowdOf, (i) => turrets.has(i)))
-      || chooseTarget(this.grid, unit.cell, this.rally, crowdOf, null, turrets);
+    const choice = (unit.weapon.huntsTurrets && !unit.rallyTarget && turrets.size && chooseTarget(this.grid, unit.cell, null, crowdOf, (i) => turrets.has(i)))
+      || chooseTarget(this.grid, unit.cell, unit.rallyTarget, crowdOf, null, turrets);
     if (!choice) return false;
     unit.assign(choice);
     this._crowd.set(choice.block.index, (this._crowd.get(choice.block.index) ?? 0) + 1);
@@ -828,8 +827,10 @@ export class GameState {
   _crystalDestroyed(block) {
     this.crystals = this.crystals.filter((c) => c !== block);
     this._events.push({ type: 'crystalDestroyed', block, left: this.crystals.length });
-    // 그 수정에 올린 집결 핑은 내린다 (다시 보스를 치도록)
-    if (this.rally && Math.hypot(this.rally.x - block.x, this.rally.y - block.y) <= RALLY_CLEAR_RADIUS) this._clearRally();
+    // 그 수정으로 부른 소인은 집결을 끝낸다 (다시 보스를 치도록)
+    for (const u of this.units) {
+      if (u.rallyTarget && Math.hypot(u.rallyTarget.x - block.x, u.rallyTarget.y - block.y) <= RALLY.arriveRadius) endRally(u);
+    }
     if (this.crystals.length) return;
     const { groggySec } = RAID_PHASES;
     const { groggyShards } = this.stage.raid.phase;
@@ -1361,14 +1362,25 @@ export class GameState {
     return true;
   }
 
-  /** 서로 다른 유물 3개를 고르고 각각 등급을 굴린다. 가진 유물도 다시 나온다 */
+  /** 서로 다른 유물 3개를 고르고 각각 등급을 굴린다. 가진 유물도 다시 나온다. 주력 병종이 있으면 전용 유물이 더 자주 나온다 (6W) */
   _offerRelics(isFree) {
     const stars = relicStarChances(this.stage.number, this.relics.length);
-    this.relicOffer = shuffle(Object.keys(RELICS), this.rng).slice(0, RELIC_CHOICES)
+    this.relicOffer = rollRelics(this.focus.id, this.rng, (id) => this._relicMaxed(id))
       .map((id) => ({ id, star: pickWeighted(stars, this.rng) + 1 }));
     this.offerIsFree = isFree;
     this._accumulatorMs = 0;
     this._events.push({ type: 'relicOffered', isFree });
+  }
+
+  /** 상한(STAT_LIMITS)에 걸려 한 장 더 얻어도 스탯이 그대로인 병종 전용 유물인지 */
+  _relicMaxed(id) {
+    const { weapon } = RELICS[id];
+    if (!weapon) return false;
+    const stats = (relics) => calcUnitStats({
+      weapon: WEAPONS[weapon], rarity: 1, masteryLevel: this.mastery.level(weapon), relics, equipment: this.equipment,
+      fieldMods: this.fieldMods, artifacts: this.artifacts,
+    });
+    return JSON.stringify(stats(this.relics)) === JSON.stringify(stats([...this.relics, { id, star: 1 }]));
   }
 
   _chooseRelic(relicId) {
@@ -1418,7 +1430,7 @@ export class GameState {
 
   /**
    * 소환권 1개를 쓰고(영구 차감은 씬이 세이브에 반영) 심연 영웅을 부른다.
-   * 집결 핑이 있으면 핑에서 가장 가까운 빈칸, 없으면 덩어리 바깥 원 위에서 내려온다. 소인 상한과 무관
+   * 방금 찍은 집결 핑이 있으면 핑에서 가장 가까운 빈칸, 없으면 덩어리 바깥 원 위에서 내려온다. 소인 상한과 무관
    */
   _summonAbyssHero() {
     if (!this.canSummonAbyssHero()) return false;
@@ -1440,11 +1452,11 @@ export class GameState {
     return true;
   }
 
-  /** 소환 자리: 집결 핑 근처 빈칸(가까운 순) → 없으면 바깥 원 위 */
+  /** 소환 자리: 방금 찍은 집결 핑 근처 빈칸(가까운 순) → 없으면 바깥 원 위 */
   _heroSpot() {
     const mid = (this.grid.size - 1) / 2;
-    if (this.rally) {
-      const { x: rx, y: ry } = this.rally;
+    if (this.lastPing) {
+      const { x: rx, y: ry } = this.lastPing;
       let best = null;
       let bestD = Infinity;
       for (let y = 0; y < this.grid.size; y++) {
@@ -1494,7 +1506,7 @@ export class GameState {
   }
 
   _rollWeapon() {
-    return WEAPON_LIST[pickWeighted(SUMMON_WEIGHTS, this.rng)];
+    return WEAPON_LIST[pickWeighted(this._summonWeights, this.rng)];
   }
 
   _rollRarity() {
@@ -1575,24 +1587,31 @@ export class GameState {
     return true;
   }
 
-  _setRally({ x, y }) {
+  /**
+   * 6W 일회성 집결: 지금 살아 있는 소인만 (x, y)로 한 번 부른다. 다시 부르면 새 자리로 덮어쓴다.
+   * 풀리는 조건은 core/rally.js. 소인마다 따로 갖는 값이라 나중에 나온 소인은 끌려가지 않는다
+   */
+  issueOneShotRally(x, y) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
-    if (this.rally && Math.hypot(this.rally.x - x, this.rally.y - y) <= RALLY_CLEAR_RADIUS) return this._clearRally();
-    this.rally = { x, y };
-    this._redirectAll();
+    const clamp = (v) => Math.min(this.grid.size - 1, Math.max(0, v));
+    const target = { x: clamp(x), y: clamp(y) };
+    this.lastPing = { ...target, leftSec: RALLY.holdSec };
+    const called = this.units.filter((u) => u.alive);
+    for (const unit of called) {
+      this._release(unit);
+      orderRally(unit, target);
+    }
+    this._events.push({ type: 'rallyPing', ...target, count: called.length });
     return true;
   }
 
-  _clearRally() {
-    if (!this.rally) return false;
-    this.rally = null;
-    this._redirectAll();
-    return true;
-  }
-
-  /** 모두 목표를 놓고 다음 틱에 새 기준으로 다시 고르게 한다 */
-  _redirectAll() {
-    for (const unit of this.units) this._release(unit);
+  /** 6W [집결] 버튼: (x, y)에서 가장 가까운 보스 → 드러난 코어 → (x, y) */
+  _rallyCall({ x, y }) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+    const nearest = (list) => list.reduce((best, p) => (!best || Math.hypot(p.x - x, p.y - y) < Math.hypot(best.x - x, best.y - y) ? p : best), null);
+    const cores = () => [...this.grid.exposed].map((i) => this.grid.blocks[i]).filter((b) => b?.type === 'core');
+    const spot = nearest(this.bosses) ?? nearest(cores()) ?? { x, y };
+    return this.issueOneShotRally(spot.x, spot.y);
   }
 }
 

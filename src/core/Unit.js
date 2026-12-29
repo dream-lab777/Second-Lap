@@ -17,6 +17,8 @@ export class Unit extends Mover {
     this.shield = 0; // [회전 베기] 보호막. 체력보다 먼저 깎인다
     this.stunLeft = 0; // 6G 골렘 지진에 맞아 굳은 남은 시간
     this.evading = null; // 6G 집결 핑으로 대피 중인 보스 예고
+    this.rallyTarget = null; // 6W 일회성 집결 핑 { x, y } (core/rally.js)
+    this.rallyTimer = 0; // 핑을 따르는 남은 시간(초)
     // 6I 몬스터 특성에 당한 상태 (core/monsterTraits.js): 독 { left, dps, tickSec, tickLeft }, 서리 둔화
     this.poison = null;
     this.chillLeft = 0;

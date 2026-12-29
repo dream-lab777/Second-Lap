@@ -8,6 +8,8 @@ import { lootName } from './LootView.js';
 import { bindLootGrid, emphasize, lootGrid, lootSlot, pictureIcon, relicIconName, stackSlots } from './dropArt.js';
 import { formatDamage } from './numberFormat.js';
 import { iconHtml, spriteIcon } from './assetLoader.js';
+import { focusIcon, focusSummary } from './focusHtml.js';
+import { summonOdds } from '../core/focus.js';
 import { RARITIES, SUMMON } from '../data/balance.js';
 import { MONSTERS } from '../data/monsters.js';
 import { EXPEDITION_BOSS, RAID_PHASES } from '../data/stages.js';
@@ -33,7 +35,7 @@ export const relicText = ({ id, star }) => RELICS[id].desc(relicMods(id, star));
 export class HudView {
   constructor({
     onSummon, onBuyRelic, onChooseRelic, onNextStage, onRetry, onLobby, onResetMastery, onToggleMute, onExportSave, onImportSave,
-    onMerge, onToggleDamage, onCycleSpeed, onSummonHero, onClearRally,
+    onMerge, onToggleDamage, onCycleSpeed, onSummonHero, onRally,
   }) {
     this.onChooseRelic = onChooseRelic;
     this.onResetMastery = onResetMastery;
@@ -59,13 +61,13 @@ export class HudView {
     this.summonButtons = [[$('summon-one'), 1], [$('summon-many'), SUMMON.batch]];
     for (const [button, count] of this.summonButtons) button.onclick = () => onSummon(count);
     $('summon-many').querySelector('b').textContent = `×${SUMMON.batch}`;
-    $('summon-one').title = oddsText();
     $('summon-many').title = `소인 ${SUMMON.batch}명 소환`;
     $('buy-relic').onclick = onBuyRelic;
     $('buy-relic').title = '유물 뽑기: 세 장 중 하나를 고릅니다';
-    // 6K 집결 칸: 찍어 둔 집결 핑을 거둔다. 핑이 없으면 찍는 방법을 알려 준다
-    $('rally-clear').onclick = () => {
-      if (!onClearRally()) this._toast('#ffb347', '집결', '맵을 누르면 그 자리로 소인들이 모입니다');
+    // 6W 집결 칸: 누를 때마다 한 번 부른다. 켜진 상태는 없고 눌린 순간만 반짝인다
+    $('rally-call').onclick = () => {
+      onRally();
+      pulse($('rally-call'));
     };
     $('settings-pop').hidden = true;
     const showSettings = (on) => {
@@ -139,8 +141,9 @@ export class HudView {
   }
 
   /** 스테이지 배지: 번호와 기믹 그림만. 설명은 배지를 누르면 뜬다 (6O). 테마 색을 바탕에 입힌다 */
-  setStage(stage) {
+  setStage(stage, focus) {
     this.stage = stage;
+    this._showFocus(focus);
     const { number, theme, raid } = stage;
     const { accent, ground, gimmickArt } = THEME_VIEW[theme.id];
     $('stage-name').textContent = raid ? '토벌' : `S${number}`;
@@ -148,6 +151,17 @@ export class HudView {
     $('stage-label').style.setProperty('--accent', cssColor(accent));
     $('stage-label').setAttribute('aria-label', `${raid ? raid.name : `스테이지 ${number}`} 정보`);
     document.body.style.setProperty('--ground', cssColor(ground));
+  }
+
+  /** 6W 주력 병종 배지. 균형이면 숨긴다 */
+  _showFocus({ id, name, weapon }) {
+    const badge = $('focus-badge');
+    badge.hidden = !weapon;
+    badge.innerHTML = weapon ? focusIcon(id) : '';
+    badge.style.setProperty('--weapon', weapon ? weaponColor(weapon) : '');
+    badge.title = weapon ? focusSummary(id) : '';
+    badge.setAttribute('aria-label', weapon ? `${name} 집중` : '');
+    $('summon-one').title = oddsText(id);
   }
 
   /** 배지를 누르면 뜨는 짧은 스테이지·기믹 안내 */
@@ -205,7 +219,6 @@ export class HudView {
     setText($('shards'), state.shards >= 10000 ? formatDamage(state.shards) : state.shards);
     setText($('units'), state.units.length);
     this._showCore(state);
-    $('rally-clear').classList.toggle('on', !!state.rally);
     setText($('income'), `+${+state.globals.passivePerSec.toFixed(2)}/초`);
     for (const [button, count] of this.summonButtons) {
       setText(button.querySelector('.cost'), state.summonCost * count);
@@ -553,7 +566,7 @@ export class HudView {
 
   /** 6V 처음 두 스테이지에서만 잠깐 보이는 조작 안내. 기기에 맞는 말만 쓴다 */
   showHint() {
-    $('hint').textContent = window.matchMedia('(pointer: coarse)').matches ? '탭 집결 · 드래그 이동 · 두 손가락 확대' : '클릭 집결 · 드래그 이동 · 휠 확대';
+    $('hint').textContent = window.matchMedia('(pointer: coarse)').matches ? '탭 집결 · 끌어서 이동 · 두 손가락 확대' : '클릭 집결 · 끌어서 이동 · 휠 확대';
     $('hint').classList.remove('gone');
   }
 
@@ -632,10 +645,18 @@ function relicModalHtml(list) {
   });
 }
 
+/** 눌림 표시를 한 번만 재생한다 */
+function pulse(button) {
+  button.classList.remove('pulse');
+  void button.offsetWidth; // 연달아 눌러도 처음부터 다시
+  button.classList.add('pulse');
+  button.onanimationend = () => button.classList.remove('pulse');
+}
+
 /** 소환 버튼에 마우스를 올렸을 때의 기본 확률 안내 */
-function oddsText() {
-  const total = Object.values(WEAPONS).reduce((sum, w) => sum + w.summonWeight, 0);
-  const weapons = Object.values(WEAPONS).map((w) => `${w.name} ${Math.round((w.summonWeight / total) * 100)}%`);
+function oddsText(focusId) {
+  const odds = summonOdds(focusId);
+  const weapons = Object.values(WEAPONS).map((w) => `${w.name} ${odds[w.id]}%`);
   const rarities = RARITIES.map((r) => `${r.name} ${+(r.chance * 100).toFixed(1)}%`);
   // 같은 병종·같은 등급 3명을 합치면 한 단계 위가 된다 (에픽·전설은 특수 능력)
   return `${weapons.join(', ')}\n기본 희귀도: ${rarities.join(', ')}`;
