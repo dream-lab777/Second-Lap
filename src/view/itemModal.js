@@ -74,7 +74,7 @@ export const mergeResultHtml = (what, { used, merges, made }, slot) => `<div cla
  * 팝업 창 하나. 배경·바깥 클릭·ESC·아래 가운데 ✕를 갖는다. 단추(data-action)는 host의 위임 클릭이 그대로 받는다
  */
 export class ItemModal {
-  /** @param host 붙일 곳, before: 이 요소 앞에 끼운다 (확인 창이 위에 오게), onClose 닫힌 뒤 */
+  /** @param host 붙일 곳, before: 이 요소 앞에 끼운다 (확인 창이 위에 오게. 함수면 열 때마다 묻는다), onClose 닫힌 뒤 */
   constructor(host, { before = null, onClose = null, onClick = null } = {}) {
     this.host = host;
     this.before = before;
@@ -93,7 +93,7 @@ export class ItemModal {
     if (fresh) {
       this.el = document.createElement('div');
       this.el.className = 'im-back';
-      this.host.insertBefore(this.el, this.before);
+      this.host.insertBefore(this.el, typeof this.before === 'function' ? this.before() : this.before);
       this.el.addEventListener('click', (e) => {
         if (e.target.closest('[data-im-close]')) {
           e.stopPropagation();

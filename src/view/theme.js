@@ -261,7 +261,7 @@ export const cssColor = (hex) => `#${hex.toString(16).padStart(6, '0')}`;
  * maxVoices: 동시에 날 수 있는 소리 수, gapMs: 같은 소리 사이 최소 간격 (소인 150명이 동시에 쳐도 찢어지지 않게)
  */
 export const SOUND = {
-  volume: 0.5,
+  volume: 0.625, // 6X 설정의 효과음 음량(기본 80%)을 곱한다
   limits: {
     maxVoices: 14,
     defaultGapMs: 60,

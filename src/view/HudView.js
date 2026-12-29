@@ -1,4 +1,5 @@
 import { WEAPONS } from '../data/weapons.js';
+import { audioPatch, audioTogglesHtml } from './settingsHtml.js';
 import { foldSave } from './saveFold.js';
 import { wireOverlayDismiss, wirePopoverDismiss, closeButton } from './overlayDismiss.js';
 import { ItemModal, gridCell, itemGrid, itemModalHtml } from './itemModal.js';
@@ -34,7 +35,7 @@ export const relicText = ({ id, star }) => RELICS[id].desc(relicMods(id, star));
 /** 화면 위아래 UI와 모달 (HTML). 상태를 읽어 표시하고, 버튼은 콜백만 호출한다 */
 export class HudView {
   constructor({
-    onSummon, onBuyRelic, onChooseRelic, onNextStage, onRetry, onLobby, onResetMastery, onToggleMute, onExportSave, onImportSave,
+    onSummon, onBuyRelic, onChooseRelic, onNextStage, onRetry, onLobby, onResetMastery, onAudio, onExportSave, onImportSave,
     onMerge, onToggleDamage, onCycleSpeed, onSummonHero, onRally,
   }) {
     this.onChooseRelic = onChooseRelic;
@@ -95,7 +96,10 @@ export class HudView {
       this.lobbyTimer = setTimeout(() => button.classList.remove('armed'), RESET_CONFIRM_MS);
       return undefined;
     };
-    $('mute').onclick = () => this.setMuted(onToggleMute());
+    $('hud-audio').onclick = (e) => {
+      const patch = audioPatch(e.target, this.audio);
+      if (patch) this.setAudio(onAudio(patch));
+    };
     $('dmg-toggle').onclick = () => this.setDamageNumbers(onToggleDamage());
     $('speed').onclick = () => this.setSpeed(onCycleSpeed());
 
@@ -208,9 +212,9 @@ export class HudView {
     $('dmg-toggle').textContent = `피해 숫자 ${on ? '켬' : '끔'}`;
   }
 
-  setMuted(muted) {
-    $('mute').textContent = `효과음 ${muted ? '끔' : '켬'}`;
-    $('mute').setAttribute('aria-pressed', String(!muted));
+  setAudio(audio) {
+    this.audio = audio;
+    $('hud-audio').innerHTML = audioTogglesHtml(audio);
   }
 
   update(state) {

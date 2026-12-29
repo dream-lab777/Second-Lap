@@ -107,6 +107,7 @@ export class GameState {
     this.abyssHeroUsed = false;
     this.abyssHero = null; // 소환된 영웅 소인
     this.focus = focusInfo(focus); // 6W 주력 병종
+    if (this.focus.mods) this.fieldMods.push({ appliesTo: this.focus.weapon, mods: this.focus.mods });
     const odds = summonOdds(this.focus.id);
     this._summonWeights = WEAPON_LIST.map((w) => odds[w.id]);
     this.lastPing = null; // 6W 마지막 집결 핑 { x, y, leftSec }. 소인을 끌지 않고 심연 영웅이 내려올 자리로만 쓴다

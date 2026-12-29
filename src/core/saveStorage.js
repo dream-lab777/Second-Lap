@@ -49,6 +49,7 @@ const RUNE_STACK_LIMIT = 300;
  * - settings.gameSpeed: 전투 배속 (GAME_SPEEDS 중 하나, 없거나 이상하면 1)
  * - settings.graphicsQuality: 그래픽 품질 'high' | 'medium' | 'low' (없거나 이상하면 'high', MVP 6C)
  * - settings.pcAimMode: 심연 PC 조준 'facing' | 'mouse' (없거나 이상하면 'facing', MVP 6F)
+ * - settings.bgmOn·bgmVolume·sfxOn·sfxVolume: 배경음·효과음 켬과 음량 0~1 (없거나 이상하면 켬·기본 음량, MVP 6X). muted는 전체 음소거다
  */
 export const SAVE_VERSION = 7;
 
@@ -117,6 +118,22 @@ export const graphicsQualityOf = (settings) => (GRAPHICS_QUALITIES.includes(sett
 
 /** 저장된 심연 PC 조준 방식 (없거나 모르는 값이면 'facing') */
 export const pcAimModeOf = (settings) => (PC_AIM_MODES.includes(settings?.pcAimMode) ? settings.pcAimMode : PC_AIM_MODES[0]);
+
+/** 소리 설정 기본값 (6X) */
+export const AUDIO_DEFAULTS = { muted: false, bgmOn: true, bgmVolume: 0.5, sfxOn: true, sfxVolume: 0.8 };
+
+/** 저장된 소리 설정 { muted, bgmOn, bgmVolume, sfxOn, sfxVolume }. 없거나 이상한 값은 항목마다 기본값으로 */
+export function audioSettingsOf(settings) {
+  const s = isRecord(settings) ? settings : {};
+  const volume = (v, base) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : base);
+  return {
+    muted: !!s.muted,
+    bgmOn: s.bgmOn !== false,
+    bgmVolume: volume(s.bgmVolume, AUDIO_DEFAULTS.bgmVolume),
+    sfxOn: s.sfxOn !== false,
+    sfxVolume: volume(s.sfxVolume, AUDIO_DEFAULTS.sfxVolume),
+  };
+}
 
 /** 피해 숫자 표시 여부 (설정이 없으면 켬) */
 export const showsDamageNumbers = (settings) => settings?.showDamageNumbers !== false;

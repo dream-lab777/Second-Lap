@@ -1,44 +1,44 @@
 import { SoundThrottle } from './SoundThrottle.js';
 import { SOUND } from './theme.js';
+import { audioDevice } from '../audio/audioDevice.js';
 
 /**
  * 외부 음원 없이 Web Audio API로 효과음을 합성한다.
- * 브라우저는 사용자가 한 번 누르거나 키를 쳐야 소리를 허락하므로 그때 AudioContext를 만든다.
+ * AudioContext는 배경음과 같이 쓰며, 첫 누름에 audio/audioDevice.js가 켠다.
  * 모든 소리는 압축기(compressor)를 거쳐 여러 개가 겹쳐도 갑자기 커지지 않는다
  */
 export class SoundManager {
-  constructor({ muted = false } = {}) {
-    this.muted = muted;
+  /** @param audio core/saveStorage.js audioSettingsOf()의 결과 */
+  constructor(audio) {
     this.ctx = null;
     this.throttle = new SoundThrottle(SOUND.limits);
-    this._unlock = () => this._start();
-    for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, this._unlock, { passive: true });
+    this.apply(audio);
+    audioDevice.whenReady((ctx) => !this.dead && this._start(ctx));
   }
 
-  setMuted(muted) {
-    this.muted = muted;
-    if (this.master) this.master.gain.setTargetAtTime(muted ? 0 : SOUND.volume, this.ctx.currentTime, 0.02);
+  apply({ muted, sfxOn, sfxVolume }) {
+    this.muted = muted || !sfxOn || sfxVolume <= 0;
+    this.volume = this.muted ? 0 : SOUND.volume * sfxVolume;
+    this.master?.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.02);
   }
 
+  /** 울리던 꼬리는 마저 들리게 잠시 뒤에 연결을 뗀다 */
   destroy() {
-    for (const type of ['pointerdown', 'keydown']) window.removeEventListener(type, this._unlock);
+    this.dead = true;
+    if (this.master) setTimeout(() => this.out.disconnect(), 2500);
   }
 
-  _start() {
-    if (this.ctx) {
-      if (this.ctx.state === 'suspended') this.ctx.resume();
-      return;
-    }
-    const Ctx = window.AudioContext ?? window.webkitAudioContext;
-    if (!Ctx) return;
-    this.ctx = shared.ctx ??= new Ctx();
-    this.master = this.ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : SOUND.volume;
+  _start(ctx) {
+    this.ctx = ctx;
+    this.master = ctx.createGain();
+    this.master.gain.value = this.volume;
     const comp = this.ctx.createDynamicsCompressor();
     comp.threshold.value = -18;
     comp.ratio.value = 6;
-    this.master.connect(comp).connect(this.ctx.destination);
-    this.noise = shared.noise ??= makeNoise(this.ctx);
+    this.master.connect(comp).connect(ctx.destination);
+    this.out = comp;
+    noise ??= makeNoise(ctx);
+    this.noise = noise;
   }
 
   /** 소리 하나. name은 아래 RECIPES의 키 */
@@ -89,7 +89,7 @@ export class SoundManager {
   }
 }
 
-const shared = { ctx: null, noise: null }; // 장면을 다시 시작해도 오디오 장치는 하나만
+let noise = null; // 잡음은 장면이 바뀌어도 한 번만 만든다
 
 function envelope(param, t, end, peak, attack) {
   param.setValueAtTime(0.0001, t);

@@ -26,7 +26,8 @@ import { AbyssWorldView } from '../view/AbyssWorldView.js';
 import { AbyssHudView } from '../view/AbyssHudView.js';
 import { EffectsView } from '../view/EffectsView.js';
 import { VfxManager } from '../view/VfxManager.js';
-import { SoundManager } from '../view/SoundManager.js';
+import { AudioControl } from '../audio/audioControl.js';
+import { abyssTrack } from '../audio/bgmPlayer.js';
 import { DamageNumberView } from '../view/DamageNumberView.js';
 import { showsDamageNumbers, pcAimModeOf } from '../core/saveStorage.js';
 import { preloadSheets, preloadTiles, preloadDrops, preloadVillage, smoothDrops, smoothTiles, tileKey } from '../view/assetLoader.js';
@@ -77,7 +78,8 @@ export class AbyssScene extends Phaser.Scene {
     this.tiled = !!tileKey(this, 'tile_abyss_rock');
     this.effects = new EffectsView(this, Object.fromEntries(Object.entries(ABYSS_VIEW.tiles.debris).map(([biome, c]) => [`rock${biome}`, c])));
     this.vfx = new VfxManager(this, { lumpView: this.world, effects: this.effects });
-    this.sfx = new SoundManager({ muted: !!this.save.get('settings', {}).muted });
+    this.audio = new AudioControl(this.save);
+    this.sfx = this.audio.sfx;
     this.damageNumbers = new DamageNumberView(this);
     this.damageNumbers.setEnabled(showsDamageNumbers(this.save.get('settings')));
     this.drops = new DropView(this, { vfx: this.vfx, sfx: this.sfx, target: () => this.state.hero }); // 6K 실물 드롭
@@ -110,12 +112,7 @@ export class AbyssScene extends Phaser.Scene {
         }
         this.state.applyCommand(holdAutoCast(on)); // 6A: 창이 열려 있으면 자동 영창도 쉰다
       },
-      onToggleMute: () => {
-        const muted = !this.sfx.muted;
-        this.sfx.setMuted(muted);
-        this.save.set('settings', { ...this.save.get('settings', {}), muted });
-        return muted;
-      },
+      onAudio: (patch) => this.audio.change(patch),
       onToggleDamage: () => {
         const on = !this.damageNumbers.enabled;
         this.damageNumbers.setEnabled(on);
@@ -163,7 +160,7 @@ export class AbyssScene extends Phaser.Scene {
       },
     });
     this.rare = new RareBanner(document.querySelector('#abyss-hud .ab-rare'));
-    this.hud.setMuted(this.sfx.muted);
+    this.hud.setAudio(this.audio.settings);
     this.hud.setDamageNumbers(this.damageNumbers.enabled);
     this.hud.update(this.state);
     this.hud.toast(`Act ${this.state.act} ${actInfo(this.state.act).name} · ${this.state.depth}m에서 출발`, 'big');
@@ -287,6 +284,7 @@ export class AbyssScene extends Phaser.Scene {
       this.state.update(Math.min(delta, MAX_FRAME_MS));
     }
     this._playEvents(this.state.drainEvents());
+    this.audio.play(abyssTrack(this.state));
     this.world.update(time, delta);
     this.vfx.update(delta);
     this.drops.update(delta);

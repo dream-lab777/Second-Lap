@@ -12,7 +12,7 @@ import { stageInfo, unlockedRaids } from '../core/stageProgress.js';
 import { RAIDS } from '../data/stages.js';
 import { SAVE_SLOTS, PC_AIM_MODES } from '../data/balance.js';
 import { GEAR_SLOTS } from '../data/armors.js';
-import { recipeOf, findItem, equippedAt, canAfford, enhanceChance, enhanceCost, dismantleRefund, dismantleRunes, canEquip } from '../core/forgeLogic.js';
+import { HERO, recipeOf, findItem, equippedAt, canAfford, enhanceChance, enhanceCost, dismantleRefund, dismantleRunes, canEquip } from '../core/forgeLogic.js';
 import {
   socketRune, replaceRune, extractRune, mergeRune, bulkMergeRunes, dismantleItems, dismantleItem, equipItem, unequipItem,
 } from '../core/commands.js';
@@ -32,8 +32,9 @@ import {
 import { weakAbyssGear, weakGear } from '../core/gearScore.js';
 import { ABYSS_EQUIP_TIERS } from '../data/abyssEquipment.js';
 import { dismantleValue } from '../core/abyss/abyssEquipment.js';
-import { statsHtml, perksHtml, equipmentHtml, petsHtml, miniStatsHtml, elementMulHtml, petMiniHtml, abyssItemModal } from './abyssBoardHtml.js';
+import { statsHtml, perksHtml, petsHtml, miniStatsHtml, elementMulHtml, petMiniHtml, petModal, abyssItemModal } from './abyssBoardHtml.js';
 import { focusBar } from './focusHtml.js';
+import { resourceInfo } from '../core/resourceInfo.js';
 import { ItemModal, gridCell, helpButton, itemGrid, itemModalHtml, mergeResultHtml } from './itemModal.js';
 import { HELP, helpHtml } from './helpText.js';
 import { pct, modsText, itemName } from './forgeHtml.js';
@@ -48,6 +49,7 @@ import { ForgeRitualView } from './ForgeRitualView.js';
 import { dropInfoHtml, mobInfoHtml, raidCard, raidHelpHtml, squadHtml, stageCard, stageHelpHtml } from './sortieHtml.js';
 import { gearCodexHtml, gearEntryHtml, monsterCodexHtml, monsterEntryHtml } from './codexHtml.js';
 import { foldSave } from './saveFold.js';
+import { audioPatch, audioSettingsHtml } from './settingsHtml.js';
 
 const $ = (id) => document.getElementById(id);
 const NOTICE_MS = 3200;
@@ -85,7 +87,7 @@ const segments = (action, entries, current) => `<div class="subtabs" role="group
  */
 export class LobbyView {
   constructor({
-    onSortie, onRaid, onForge, onSfx, onToggleMute, onExportSave, onImportSave, onSlot, onToggleDamage, onAbyss, onAbyssSortie, onQuality, onAimMode, onFocus,
+    onSortie, onRaid, onForge, onSfx, onToggleMute, onAudio, onExportSave, onImportSave, onSlot, onToggleDamage, onAbyss, onAbyssSortie, onQuality, onAimMode, onFocus,
   }) {
     this.onAbyss = onAbyss; // 심연 거점 명령 → { ok, reason? }
     this.onAbyssSortie = onAbyssSortie;
@@ -106,6 +108,7 @@ export class LobbyView {
     this.sortieView = 'stage';
     this.selectedRaid = null;
     this.party = { who: UNITS[0], slot: 'weapon' }; // 부대·장비 탭: 캐릭터, 칸 (가방은 이 칸의 장비만 보인다)
+    this.hero = { who: HERO, slot: 'weapon' }; // 6X 심연 탭의 장비 화면에서 고른 칸
     this.partyView = 'doll'; // 'doll' 캐릭터·장비 | 'runes' 룬 합성 | 'codex' 도감
     // 6P 누른 것의 팝업: { kind: 'gear', key } 부대 장비 | { kind: 'abyss', uid } 심연 장비 | { kind: 'rune', key } 룬 묶음 | { kind: 'still' } 도움말·결과·아티팩트
     this.item = null;
@@ -135,20 +138,33 @@ export class LobbyView {
     this.model = null;
 
     this.root = $('lobby');
-    this.itemModal = new ItemModal(this.root, { before: $('lobby-modal'), onClose: () => { this.item = null; } });
+    this.itemModal = new ItemModal(this.root, {
+      // 심연 창(윤회 트리·펫, 전직·환생) 안에서 연 팝업은 그 창 위에, 나머지는 룬 소켓 창 아래에 놓는다
+      before: () => (this.abyssModal ? $('lobby-modal').nextSibling : $('lobby-modal')),
+      onClose: () => { this.item = null; },
+    });
     this.root.onclick = (e) => this._click(e);
     this.root.style.setProperty('--lobby-bg', uiCss('bg_lobby'));
     for (const b of $('lobby-tabs').children) {
       const icon = iconHtml(b.dataset.icon);
       if (icon) b.querySelector('i').outerHTML = icon;
     }
-    for (const id of ['lobby-mute', 'title-mute']) $(id).onclick = () => this.setMuted(onToggleMute());
+    for (const id of ['lobby-mute', 'title-mute']) $(id).onclick = () => this.setAudio(onToggleMute());
+    $('lobby-audio').onclick = (e) => {
+      const patch = audioPatch(e.target, this.audio);
+      if (patch) this.setAudio(onAudio(patch));
+    };
     $('lobby-dmg').onclick = () => setSwitch($('lobby-dmg'), this.onToggleDamage());
     $('lobby-file').onchange = (e) => {
       e.stopPropagation();
       this._readFile(e.target.files?.[0]);
       e.target.value = '';
     };
+  }
+
+  /** 지금 화면의 장비 주인과 고른 칸: 심연 탭이면 심연 영웅, 아니면 고른 원정 병종 */
+  get wearer() {
+    return this.tab === 'abyss' ? this.hero : this.party;
   }
 
   get wide() {
@@ -178,7 +194,13 @@ export class LobbyView {
     $('lobby-res-all').hidden = true;
   }
 
-  setMuted(muted) {
+  /** 소리 설정이 바뀔 때마다: 상단 스피커(전체 음소거)와 설정 창을 함께 맞춘다. 배경음·효과음이 둘 다 꺼져도 음소거로 보인다 */
+  setAudio(audio) {
+    this.audio = audio;
+    const muted = audio.muted || (!audio.bgmOn && !audio.sfxOn);
+    const focused = document.activeElement?.closest?.('#lobby-audio [data-audio]');
+    $('lobby-audio').innerHTML = audioSettingsHtml(audio);
+    if (focused) $('lobby-audio').querySelector(`${focused.dataset.volume === undefined ? '.dot-switch' : focused.textContent === '+' ? '.vol-btn:last-child' : '.vol-btn'}[data-audio="${focused.dataset.audio}"]`)?.focus();
     document.querySelector('#lobby .bar-buttons [data-action=settings]').innerHTML = iconHtml('hud_settings', '⚙');
     for (const id of ['lobby-mute', 'title-mute']) {
       $(id).innerHTML = muted ? iconHtml('ui_sound_off', '🔇') : iconHtml('ui_sound_on', '🔊');
@@ -242,18 +264,41 @@ export class LobbyView {
     const all = Object.values(MATERIALS).sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
     const total = all.reduce((n, m) => n + (materials[m.id] ?? 0), 0);
     const depth = Math.max(abyss.classProgress.maxDepth, abyss.bestDepth);
-    const chip = (cls, icon, name, value, action = 'res-info') => `<li><button type="button" class="res ${cls}" data-action="${action}" data-text="${name} ${value}" title="${name}" aria-label="${name} ${value}">${icon}<b>${value}</b></button></li>`;
+    const chip = (id, icon, name, value, action = 'res-use') => `<li><button type="button" class="res ${id}" data-action="${action}" data-id="${id}" title="${name}" aria-label="${name} ${value}">${icon}<b>${value}</b></button></li>`;
+    const cell = (cls, id, icon, name, n) => `<li class="${cls}${n ? '' : ' none'}"><button type="button" data-action="res-use" data-id="${id}" aria-label="${name} ${n}">${icon}<span>${name}</span><b>${formatDamage(n)}</b></button></li>`;
     $('lobby-res').innerHTML = [
       chip('stage', iconHtml('icon_nav_expedition', '⚔'), '최고 스테이지', progress.best),
       chip('depth', iconHtml('icon_nav_abyss', '◈'), '심연 최고 깊이', `${depth}m`),
       chip('essence', dropIcon({ kind: 'essence' }), '심연의 정수', formatDamage(abyss.essence)),
-      chip('rebirth', pictureIcon('mat_rebirth_essence', '#c79bff'), '윤회의 정수', formatDamage(abyss.rebirthEssence)),
-      chip('mats', materialIcon('rockShard'), '재료 전체 보기', formatDamage(total), 'res-open'),
+      chip('rebirthEssence', pictureIcon('mat_rebirth_essence', '#c79bff'), '윤회의 정수', formatDamage(abyss.rebirthEssence)),
+      chip('materials', materialIcon('rockShard'), '재료 전체 보기', formatDamage(total), 'res-open'),
       chip('runes', dropIcon({ kind: 'rune' }), '룬 전체 보기', formatDamage(forge.runes.length), 'res-open'),
       chip('ticket', dropIcon({ kind: 'ticket' }), '심연 영웅 소환권', abyss.expeditionSummonCharges),
     ].join('');
-    $('lobby-res-all').querySelector('ul').innerHTML = `<li${abyss.rebirthEssence ? '' : ' class="none"'}>${pictureIcon('mat_rebirth_essence', '#c79bff')}<span>윤회의 정수</span><b>${formatDamage(abyss.rebirthEssence)}</b></li>` + all.map((m) => `<li class="${m.kind}${materials[m.id] ? '' : ' none'}">${materialIcon(m.id)}<span>${m.name}</span><b>${formatDamage(materials[m.id] ?? 0)}</b></li>`).join('')
-      + Object.values(RUNES).map((r) => [r, forge.runes.filter((x) => x.id === r.id).length]).map(([r, n]) => `<li class="rune${n ? '' : ' none'}">${materialIcon(r.id)}<span>${r.name}</span><b>${n}</b></li>`).join('');
+    $('lobby-res-all').querySelector('ul').innerHTML = [
+      cell('essence', 'essence', dropIcon({ kind: 'essence' }), '심연의 정수', abyss.essence),
+      cell('rebirth', 'rebirthEssence', pictureIcon('mat_rebirth_essence', '#c79bff'), '윤회의 정수', abyss.rebirthEssence),
+      cell('ticket', 'ticket', dropIcon({ kind: 'ticket' }), '영웅 소환권', abyss.expeditionSummonCharges),
+      ...all.map((m) => cell(m.kind, m.id, materialIcon(m.id), m.name, materials[m.id] ?? 0)),
+      ...Object.values(RUNES).map((r) => cell('rune', r.id, materialIcon(r.id), r.name, forge.runes.filter((x) => x.id === r.id).length)),
+    ].join('');
+  }
+
+  /** 6X 자원 하나의 보유량 · 사용처 태그 · 주요 획득처 팝업. 주머니(재료·룬)에서는 종류별 목록으로 이어진다 */
+  _resourceHtml(id) {
+    const info = resourceInfo(id);
+    if (!info) return '';
+    const { materials, progress, abyss, forge } = this.model;
+    const amount = {
+      stage: progress.best, depth: `${Math.max(abyss.classProgress.maxDepth, abyss.bestDepth)}m`, essence: abyss.essence, rebirthEssence: abyss.rebirthEssence, ticket: abyss.expeditionSummonCharges,
+    }[id] ?? (RUNES[id] ? forge.runes.filter((r) => r.id === id).length : materials[id] ?? 0);
+    const icon = {
+      stage: () => iconHtml('icon_nav_expedition', '⚔'), depth: () => iconHtml('icon_nav_abyss', '◈'), essence: () => dropIcon({ kind: 'essence' }),
+      rebirthEssence: () => pictureIcon('mat_rebirth_essence', '#c79bff'), ticket: () => dropIcon({ kind: 'ticket' }),
+    }[id]?.() ?? materialIcon(id);
+    return `<div class="im-ribbon"><b>${info.name}</b></div><div class="im-body res-use"><p class="ru-have">${icon}<span>보유</span><b>${typeof amount === 'number' ? amount.toLocaleString() : amount}</b></p>
+      <div class="ru-row"><small>사용처</small><p>${info.uses.map((t) => `<em>${t}</em>`).join('')}</p></div>
+      <div class="ru-row"><small>획득처</small><ul>${info.from.map((t) => `<li>${t}</li>`).join('')}</ul></div></div>`;
   }
 
   // ── 1) 원정 출격 ─────────────────────────────────────
@@ -335,7 +380,13 @@ export class LobbyView {
     if (this.partyView === 'codex') return `${tabs}${this._codex()}`;
     const { model } = this;
     const { who, slot } = this.party;
-    return `${tabs}${stripHtml(model, who)}<div class="party">${dollPane(model, who, slot)}${bagPane(model, who, slot, slotItems(model, who, slot))}</div>`;
+    return `${tabs}<div class="party with-strip">${stripHtml(model, who)}${dollPane(model, who, slot)}${bagPane(model, who, slot, slotItems(model, who, slot))}</div>`;
+  }
+
+  /** 6X 심연 영웅의 페이퍼돌·장착 칸·스탯과 가방. 부대·장비 탭과 같은 조각을 쓴다 */
+  _heroGear() {
+    const { who, slot } = this.hero;
+    return `${dollPane(this.model, who, slot)}${bagPane(this.model, who, slot, slotItems(this.model, who, slot))}`;
   }
 
   // ── 6P 누른 것의 팝업 ─────────────────────────────────
@@ -359,16 +410,17 @@ export class LobbyView {
       const stack = this._runeStacks().find((s) => s.key === key);
       return stack && runeModal(stack, model.forge.runes);
     }
+    if (kind === 'pet') return petModal(model.abyss, key, { icons: petIcons() });
     if (kind === 'abyss') {
       const it = model.abyss.equipment.inventory.find((x) => x.uid === key);
       return it && abyssItemModal(model.abyss, it);
     }
-    const { who, slot } = this.party;
+    const { who, slot } = this.wearer;
     const it = slotItems(model, who, slot).find((x) => keyOf(who, slot, x) === key);
     return it && gearModal(model, who, slot, it);
   }
 
-  /** 상태와 상관없는 팝업 (도움말, 합성 결과, 아티팩트) */
+  /** 상태와 상관없는 팝업 (도움말, 합성 결과, 아티팩트, 자원 안내) */
   _openStill(html) {
     this.item = { kind: 'still' };
     this.itemModal.show(html);
@@ -388,7 +440,7 @@ export class LobbyView {
 
   /** 칸을 누르면 그 칸으로 가방을 거르고, 낀 장비가 있으면 팝업도 연다 */
   _pickWorn(slot) {
-    const { who } = this.party;
+    const { who } = this.wearer;
     const worn = wornItem(this.model, who, slot);
     this.item = worn && { kind: 'gear', key: keyOf(who, slot, worn) };
   }
@@ -398,9 +450,9 @@ export class LobbyView {
     const item = findItem(this.model.forge, itemId);
     if (!item) return;
     const { slot } = recipeOf(item);
-    const { who } = this.party;
-    if (!canEquip(item, who, slot)) this.party.who = equippedAt(this.model.forge, itemId)?.classId ?? recipeOf(item).frame ?? who;
-    this.party.slot = slot;
+    const { wearer } = this;
+    if (!canEquip(item, wearer.who, slot)) wearer.who = equippedAt(this.model.forge, itemId)?.classId ?? recipeOf(item).frame ?? wearer.who;
+    wearer.slot = slot;
     this.item = { kind: 'gear', key: itemId };
   }
 
@@ -495,14 +547,11 @@ export class LobbyView {
         foot: `<button type="button" class="primary big" data-action="abyss-sortie" data-act="${act}">Act ${act} ${chosen.name} 출격</button>`,
       }) + pane({ key: 'abyss-grow', cls: 'detail abyss-stats', title: '회차 특성 · 스탯 · 윤회 트리', body: `${perksHtml(a)}<h3>기초 스탯 ${helpButton('stats')}</h3>${statsHtml(a)}<h3>윤회 트리 <small>◈${a.rebirthEssence}</small>${helpButton('tree')}</h3>${this._abyssUpgrades(a)}` }),
       board: () => '<section class="card pane full board-pane"><div class="sb-host"></div></section>',
-      equip: () => {
-        const gear = equipmentHtml(a);
-        return `<section class="card pane full abyss-equip">${gear.slots}<div class="tool-bar"><b class="tool-now">가방 <small>${gear.count}</small></b>${gear.weak}${helpButton('equip')}</div><div class="scroll bag-scroll" data-scroll="abyss-bag">${gear.bag}</div></section>`;
-      },
+      equip: () => `<div class="party">${this._heroGear()}</div>`,
       pets: () => pane({ key: 'abyss-pets', cls: 'full abyss-pets', body: petsHtml(a, { icons: petIcons() }) }),
       class: () => `${this._abyssClasses(a)}${this._abyssRebirth(a)}`,
     };
-    return `${miniStatsHtml(a)}<div class="subtabs abyss-tabs" role="group">${tabs}</div>
+    return `${this.abyssView === 'equip' ? '' : miniStatsHtml(a)}<div class="subtabs abyss-tabs" role="group">${tabs}</div>
       <div class="split abyss-hub" data-view="${this.abyssView}">${views[this.abyssView]()}</div>`;
   }
 
@@ -519,7 +568,6 @@ export class LobbyView {
     const act = this._chosenAct();
     const chosen = actInfo(act);
     const acts = Array.from({ length: a.checkpointAct }, (_, i) => i + 1).map((n) => `<button type="button" data-action="abyss-act" data-act="${n}" class="${n === act ? 'on' : ''}" title="${actInfo(n).name}">Act ${n}<small>${actStartDepth(n)}m</small></button>`).join('');
-    const gear = equipmentHtml(a, { selected: this.item?.kind === 'abyss' ? this.item.key : null });
     const buttons = Object.entries(ABYSS_MODALS).map(([id, name]) => `<button type="button" class="aux" data-action="abyss-modal" data-id="${id}">${name}</button>`).join('');
     return `<header class="abyss-head"><h2>심연 탐사</h2><p>최고 ${Math.max(a.classProgress.maxDepth, a.bestDepth)}m · 환생 ${a.rebirthCount}회 · 정수 <b class="gold">◆${formatDamage(a.essence)}</b> · 윤회의 정수 <b class="rebirth">◈${formatDamage(a.rebirthEssence)}</b></p>${buttons}</header>
       <div class="split abyss3">
@@ -530,8 +578,7 @@ export class LobbyView {
         foot: `<div class="act-chips" role="group" aria-label="출발 지점">${acts}</div>
           <button type="button" class="primary big" data-action="abyss-sortie" data-act="${act}">심연 출격<small>Act ${act} ${chosen.name} · 보스 ${ABYSS_BOSSES[chosen.boss].name}</small></button>`,
       })}
-      <section class="col">${pane({ key: 'abyss-worn', cls: 'detail worn3', title: `<b>장착</b>${helpButton('equip')}`, body: gear.slots })}
-        ${pane({ key: 'abyss-bag', cls: 'list bag3', title: `<b>가방</b><span>${gear.count}</span>${gear.weak}`, body: gear.bag })}</section>
+      <section class="col">${this._heroGear()}</section>
       <section class="card pane board-pane"><div class="sb-host"></div></section></div>`;
   }
 
@@ -688,20 +735,20 @@ export class LobbyView {
         return this.render(this.model);
       }
       case 'party-slot':
-        this.party.slot = d.id;
+        this.wearer.slot = d.id;
         this._pickWorn(d.id);
         return this.render(this.model);
       case 'party-tab':
-        this.party.slot = d.id;
+        this.wearer.slot = d.id;
         return this.render(this.model);
       case 'party-pick':
         return this._openItem({ kind: 'gear', key: Number(d.key) });
       case 'party-on':
         this.itemModal.close();
-        return this._send(equipItem(this.party.who, item));
+        return this._send(equipItem(this.wearer.who, item));
       case 'party-off':
         this.itemModal.close();
-        return this._send(unequipItem(this.party.who, d.slot));
+        return this._send(unequipItem(this.wearer.who, d.slot));
       case 'party-board':
         this.itemModal.close();
         this.tab = 'abyss';
@@ -721,6 +768,8 @@ export class LobbyView {
       case 'res-close':
         $('lobby-res-all').hidden = true;
         return undefined;
+      case 'res-use':
+        return this._openStill(this._resourceHtml(d.id));
       case 'res-info':
         return this._notice(d.text, '');
       case 'gfx':
@@ -826,6 +875,8 @@ export class LobbyView {
         if (r.ok) this._notice(r.locked ? '장비를 잠갔습니다 (분해·자동 분해 제외)' : '잠금을 풀었습니다');
         return r;
       }
+      case 'abyss-pet':
+        return this._openItem({ kind: 'pet', key: d.id });
       case 'abyss-pet-equip':
         return this._abyssSend(equipAbyssPet(Number(d.slot), d.id), '동행 펫을 정했습니다');
       case 'abyss-pet-unequip':

@@ -8,9 +8,10 @@ import { expRequired, actInfo, pendingPerks } from '../core/abyss/abyssProfile.j
 import { TILE_CODES as T, FOG } from '../core/abyss/AbyssMap.js';
 import { bindLootGrid, dropIcon, lootGrid, lootSlot, pictureIcon, skillIconName, slotColor, stackSlots } from './dropArt.js';
 import { petSlotCount } from '../core/abyss/abyssPets.js';
-import { statsHtml, perksHtml, gemKindClass, equipmentHtml, equipmentStatsText, petsHtml, abyssItemFace, abyssItemModal } from './abyssBoardHtml.js';
+import { statsHtml, perksHtml, gemKindClass, equipmentHtml, equipmentStatsText, petsHtml, petModal, abyssItemFace, abyssItemModal } from './abyssBoardHtml.js';
 import { ItemModal, gridCell, helpButton, itemModalHtml, modalButton } from './itemModal.js';
 import { helpHtml } from './helpText.js';
+import { audioPatch, audioTogglesHtml } from './settingsHtml.js';
 import { formatGemEffect } from '../core/abyss/abyssSkillEngine.js';
 import { SkillBoardUI } from './SkillBoardUI.js';
 import { socketInRun, unsocketInRun, swapSocketsInRun, mergeGemInRun, bulkMergeGemsInRun } from '../core/abyss/abyssCommands.js';
@@ -123,9 +124,9 @@ export class AbyssHudView {
     return this.modal !== null;
   }
 
-  setMuted(muted) {
-    this.q('[data-ab="mute"]').textContent = `효과음 ${muted ? '끔' : '켬'}`;
-    this.q('[data-ab="mute"]').setAttribute('aria-pressed', String(!muted));
+  setAudio(audio) {
+    this.audio = audio;
+    this.q('.audio-toggles').innerHTML = audioTogglesHtml(audio);
   }
 
   setDamageNumbers(on) {
@@ -136,6 +137,8 @@ export class AbyssHudView {
   // ── 입력 ─────────────────────────────────────────────
 
   _click(e) {
+    const patch = audioPatch(e.target, this.audio);
+    if (patch) return void this.setAudio(this.cb.onAudio(patch));
     const el = e.target.closest('[data-ab], [data-action]');
     if (!el || el.disabled) return;
     if (e.detail > 0 && this.pressAt <= this.modalAt && el.closest('.ab-modal')) return; // 창이 열리기 전에 시작한 누름
@@ -153,6 +156,9 @@ export class AbyssHudView {
     switch (el.dataset.action) {
       case 'run-item':
         this.item = { uid: Number(el.dataset.uid) };
+        return void this._renderItem();
+      case 'run-pet':
+        this.item = { pet: el.dataset.id };
         return void this._renderItem();
       case 'shop-item':
         this.item = { index: Number(el.dataset.index) };
@@ -190,8 +196,6 @@ export class AbyssHudView {
       case 'portal-yes':
         this.closeModal();
         return this.cb.onEnterPortal();
-      case 'mute':
-        return this.setMuted(this.cb.onToggleMute());
       case 'dmg':
         return this.setDamageNumbers(this.cb.onToggleDamage());
       case 'settings': {
@@ -457,6 +461,10 @@ export class AbyssHudView {
       }));
       return;
     }
+    if (item.pet) {
+      this.itemModal.show(petModal(state.profile, item.pet, { action: 'run', icons: petIcons() }));
+      return;
+    }
     const it = state.profile.equipment.inventory.find((x) => x.uid === item.uid);
     if (it) this.itemModal.show(abyssItemModal(state.profile, it, { action: 'run' }));
     else this.itemModal.close();
@@ -472,7 +480,7 @@ export class AbyssHudView {
       <section><h3>스킬 보드</h3><div class="sb-host"></div></section>
       <section class="abyss-pets"><h3>펫 & 아티팩트</h3>${petsHtml(p, { action: 'run', icons: petIcons() })}</section>`;
     this.skillBoard.mount(this.q('.ab-panel-body .sb-host'), p, state.stats);
-    if (this.item?.uid !== undefined) this._renderItem();
+    if (this.item?.uid !== undefined || this.item?.pet) this._renderItem();
   }
 
   /** 전체 지도: 탐사한 칸만 색으로, 영웅·광맥·보스방 표시 */
@@ -774,7 +782,7 @@ const TEMPLATE = `
     <button type="button" class="ico-btn" data-ab="panel" title="회차 특성·장비·스킬 보드 (Tab)" aria-label="정비"><span data-hud-icon="hud_bag">정비</span><kbd>Tab</kbd><b class="perk-badge" hidden></b></button>
     <button type="button" class="ico-btn" data-ab="return" title="귀환: 전리품을 모두 들고 거점으로" aria-label="귀환"><span data-hud-icon="hud_portal">귀환</span></button>
     <button type="button" class="ico-btn" data-ab="settings" title="소리·표시 설정" aria-label="소리·표시 설정" aria-expanded="false"><span data-hud-icon="hud_settings">설정</span></button>
-    <div class="settings-pop" role="dialog" aria-label="소리·표시 설정" hidden><header><b>설정</b>${closeButton('data-ab="settings-close"')}</header><button type="button" data-ab="mute"></button><button type="button" data-ab="dmg"></button></div>
+    <div class="settings-pop" role="dialog" aria-label="소리·표시 설정" hidden><header><b>설정</b>${closeButton('data-ab="settings-close"')}</header><div class="audio-toggles"></div><button type="button" data-ab="dmg"></button></div>
   </nav>
   <div class="ab-mid">
     <div class="ab-boss" hidden><span class="face"></span><div><span class="ab-boss-name"><b></b><em hidden>2페이즈</em></span><div class="ab-bar boss"><i></i><s style="left:${ABYSS_BOSS_RULES.phase2At * 100}%"></s></div></div></div>

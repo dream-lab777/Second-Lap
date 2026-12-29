@@ -29,7 +29,7 @@
         <button id="to-lobby" type="button" class="ico-btn" title="로비로 돌아가기" aria-label="로비로 돌아가기"><span data-hud-icon="hud_exit">로비</span></button>
         <div id="settings-pop" class="settings-pop" role="dialog" aria-label="소리·표시 설정" hidden>
           <header><b>설정</b><button type="button" class="x-close" id="settings-x" aria-label="닫기" title="닫기 (Esc)">✕</button></header>
-          <button id="mute" type="button" aria-pressed="true"></button>
+          <div id="hud-audio" class="audio-toggles"></div>
           <button id="dmg-toggle" type="button" aria-pressed="true"></button>
         </div>
       </nav>
@@ -105,10 +105,10 @@
         <ul id="lobby-res" aria-label="핵심 자원"></ul>
         <div class="bar-buttons">
           <button type="button" data-action="settings" title="설정" aria-label="설정">⚙</button>
-          <button id="lobby-mute" type="button" aria-pressed="false" title="효과음 끄기/켜기">🔊</button>
+          <button id="lobby-mute" type="button" aria-pressed="false" title="전체 소리 끄기/켜기">🔊</button>
         </div>
       </header>
-      <div id="lobby-res-all" role="dialog" aria-label="재료와 룬 전체" hidden><header><b>재료 · 룬</b><button type="button" class="x-close" data-action="res-close" aria-label="닫기" title="닫기 (Esc)">✕</button></header><ul></ul></div>
+      <div id="lobby-res-all" role="dialog" aria-label="재료와 룬 전체" hidden><header><b>재료 · 룬</b><small>누르면 쓰는 곳과 얻는 곳</small><button type="button" class="x-close" data-action="res-close" aria-label="닫기" title="닫기 (Esc)">✕</button></header><ul></ul></div>
       <div id="lobby-body">
         <section data-panel="sortie" role="tabpanel"></section>
         <section data-panel="party" role="tabpanel" hidden></section>
@@ -142,13 +142,17 @@
           <div>
             <button id="title-slots" type="button">저장 슬롯</button>
             <button id="title-settings" type="button">설정</button>
-            <button id="title-mute" type="button" aria-pressed="false" title="효과음 끄기/켜기">🔊</button>
+            <button id="title-mute" type="button" aria-pressed="false" title="전체 소리 끄기/켜기">🔊</button>
           </div>
         </nav>
       </section>
       <section id="lobby-settings" class="overlay" role="dialog" aria-modal="true" aria-labelledby="lobby-settings-title" hidden>
         <div class="overlay-box">
         <header class="box-head"><h2 id="lobby-settings-title">설정</h2><button type="button" class="x-close" data-action="settings-close" aria-label="닫기" title="닫기 (Esc)">✕</button></header>
+        <section class="save-box">
+          <h3>소리</h3>
+          <div id="lobby-audio"></div>
+        </section>
         <section class="save-box">
           <h3>화면</h3>
           <button id="lobby-dmg" type="button" class="dot-switch" role="switch" aria-checked="false"><span>전투 중 피해 숫자</span><i aria-hidden="true"></i></button>

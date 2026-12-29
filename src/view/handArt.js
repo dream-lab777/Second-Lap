@@ -6,31 +6,33 @@ import { armOf, handsOf } from './heldPose.js';
 export const HAND_SIZE = 13;
 
 /**
- * 세로 손잡이를 쥔 주먹. o 외곽선, s 그늘, m 살빛, l 밝은 곳. 손가락 하나가 두 줄이고, 왼쪽 위는 엄지다
- * 가로 손잡이는 이 그림을 눕혀 쓴다 (손가락은 늘 손잡이와 직각)
+ * 세로 손잡이를 감싸 쥔 주먹. o 어두운 외곽선, s 그늘, m 손등, l 밝은 곳. 손가락 하나가 두 줄이고, 왼쪽 위는 엄지다
+ * 6X: 손바닥처럼 밝던 면을 손등 톤으로 낮추고 밝은 도트는 마디에만 남겼다. 가로 손잡이는 이 그림을 눕혀 쓴다 (손가락은 늘 손잡이와 직각)
  */
 const FISTS = {
   3: [
-    '.ooooo..',
-    'olllmmo.',
-    'olmmmsoo',
-    'ossollmo',
-    'ommossso',
-    'osmollmo',
-    '.osossso',
-    '..ooooo.',
+    '..oooo..',
+    '.olmmmo.',
+    'olmmmmso',
+    'omssolmo',
+    'ommmosso',
+    'osmmolmo',
+    'ossmosso',
+    '.oosommo',
+    '...oooo.',
   ],
   4: [
     '..ooooo..',
-    '.olllmmo.',
-    'ollmmmsoo',
-    'omssollmo',
-    'ommmossso',
-    'ommmollmo',
-    'osmmossso',
-    '.osmollmo',
-    '..ososso.',
-    '...ooooo.',
+    '.olmmmmo.',
+    'olmmmmmso',
+    'omsssolmo',
+    'ommmmosso',
+    'ommmmolmo',
+    'osmmmosso',
+    'osmmmolmo',
+    'osssmosso',
+    '.ooosommo',
+    '....oooo.',
   ],
 };
 
@@ -63,8 +65,11 @@ export function partOf({ shoulder, elbow, hand, wide }, x, y) {
   return { body: !arm || along < LAP, upper: arm && along >= -LAP && along <= joint + LAP, fore: arm && along >= joint - LAP };
 }
 
-/** 행동 프레임에서 지울 도트인지: 손 자리부터 바깥쪽 (팔목은 남긴다) */
-export const isOldHand = (dx, dy) => dx >= -1 && Math.abs(dy) <= 7;
+/**
+ * 그림에 그려져 있던 빈손(펼친 손바닥)의 도트인지. 주먹이 대신하므로 지운다 (팔목은 남긴다)
+ * @param dx·dy 손 자리에서의 도트 거리, frame 0 늘어뜨린 팔(손끝이 아래), 1 앞으로 뻗은 팔(손끝이 앞)
+ */
+export const isOldHand = (dx, dy, frame) => (frame === 1 ? dx >= -1 && Math.abs(dy) <= 7 : dx >= -2 && dy >= -1 && Math.hypot(dx, dy) <= 10);
 
 /** 떼어 낸 뒤 가장 큰 덩어리에서 떨어져 나온 부스러기 도트를 지운다 (8방향으로 이어진 것이 한 덩어리) */
 export function dropCrumbs(data, width, height) {
@@ -101,7 +106,9 @@ function handColors(pixels, width, [hx, hy], reach) {
   const light = ([r, g, b]) => r * 0.3 + g * 0.59 + b * 0.11;
   list.sort((a, b) => light(a) - light(b));
   const at = (t) => `rgb(${list[Math.floor(t * (list.length - 1))].join(',')})`;
-  return { o: at(0.03), s: at(0.36), m: at(0.66), l: at(0.92) };
+  // 6X 손등 톤: 밝은 손바닥 빛깔은 쓰지 않고, 외곽선은 가장 어두운 색을 한 번 더 눌러 또렷하게 한다
+  const line = list[Math.floor(0.03 * (list.length - 1))].map((v) => Math.round(v * 0.55));
+  return { o: `rgb(${line.join(',')})`, s: at(0.3), m: at(0.56), l: at(0.78) };
 }
 
 function newCanvas(width, height) {
@@ -133,7 +140,7 @@ function bake(source, { frameWidth: fw, frameHeight: fh, name }) {
     for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
       const i = (y * fw + x) * 4;
       const part = partOf(joint, x, y);
-      const gone = frame === 1 && isOldHand(x - act[0], y - act[1]); // 펴진 손은 주먹이 대신한다
+      const gone = isOldHand(x - joint.hand[0], y - joint.hand[1], frame); // 펴진 손은 주먹이 대신한다
       for (const key of ['upper', 'fore']) if (part[key] && !gone) for (let k = 0; k < 4; k++) layers[key].data[i + k] = image.data[i + k];
       if (!part.body || gone) image.data[i + 3] = 0;
     }

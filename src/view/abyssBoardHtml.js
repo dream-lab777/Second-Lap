@@ -208,46 +208,55 @@ export function petMiniHtml(profile, { icons = {} } = {}) {
 
 const pct = (v) => `${Math.round(v * 100)}%`;
 
+const petFace = (id, icons) => spriteIcon('abyssMonster', id, 'pet') || `<img class="pet-icon" src="${icons[id] ?? ''}" alt="" draggable="false" />`;
+const PET_TIER = '#5fffd0';
+
 /**
- * 동행 칸 3개, 포획 도감 8종(미포획은 [ ? ]), 동행 유틸과 원정 아티팩트 효과
+ * 동행 칸 3개와 포획 도감 8종(미포획은 ?)의 그림 격자 (6X). 설명과 동행·해제는 칸을 누르면 petModal에서
  * @param action 'abyss'(로비) 또는 'run'(탐사 중): data-action 접두어
  * @param icons view/petArt.js petIcons()
  */
 export function petsHtml(profile, { action = 'abyss', icons = {} } = {}) {
   const { captured, activeSlots } = profile.pets;
   const open = petSlotCount(profile);
-  const R = ABYSS_PET_RULES;
-  const icon = (id) => spriteIcon('abyssMonster', id, 'pet') || `<img class="pet-icon" src="${icons[id] ?? ''}" alt="" draggable="false" />`;
   const slots = activeSlots.map((id, i) => {
-    if (i >= open) return `<li class="pet-slot locked"><span class="slot-name">${i + 1}번 칸</span><small class="muted">잠김 · ${lockText(profile)}</small></li>`;
-    if (!id) return `<li class="pet-slot empty"><span class="slot-name">${i + 1}번 칸</span><small class="muted">비어 있음</small></li>`;
-    const c = captured[id];
-    return `<li class="pet-slot on">${icon(id)}<div><b>${ABYSS_MONSTERS[id].name}</b> <small>Lv.${c.level} · 공격·채굴 ×${petPower(c.level).toFixed(2)}</small>
-      <small class="muted">${ABYSS_PETS[id].utilDesc}</small></div>
-      <button type="button" data-action="${action}-pet-unequip" data-slot="${i}">해제</button></li>`;
+    if (i >= open || !id) return `<li class="${i >= open ? 'locked' : 'empty'}"><i>${i >= open ? '잠김' : '+'}</i><small>${i >= open ? (open ? '윤회 트리에서 해금' : lockText(profile)) : '빈 동행 칸'}</small></li>`;
+    return `<li class="on"><button type="button" data-action="${action}-pet" data-id="${id}">${petFace(id, icons)}<span><b>${ABYSS_MONSTERS[id].name}</b><small>×${petPower(captured[id].level).toFixed(2)}</small></span></button></li>`;
   }).join('');
-  const free = activeSlots.findIndex((id, i) => i < open && !id);
-  const cards = PET_IDS.map((id) => {
+  const cells = PET_IDS.map((id) => {
     const c = captured[id];
-    if (!c) {
-      return `<li class="pet-card unknown"><span class="pet-icon unknown">?</span><div><b>[ ? ]</b>
-        <small class="muted">미포획 · 기본 확률 ${pct(ABYSS_MONSTERS[id].baseCaptureRate)}</small></div></li>`;
-    }
-    const next = R.levels[c.level];
-    const art = ABYSS_ARTIFACTS[id];
+    const data = { action: `${action}-pet`, id };
+    if (!c) return gridCell({ data, picture: '<i class="slot-plus">?</i>', label: '미포획 펫', cls: 'empty' });
     const going = activeSlots.indexOf(id);
-    const btn = going >= 0 && going < open
-      ? `<button type="button" data-action="${action}-pet-unequip" data-slot="${going}">동행 중 · 해제</button>`
-      : `<button type="button" class="primary" data-action="${action}-pet-equip" data-id="${id}" data-slot="${free}" ${free < 0 ? 'disabled title="빈 동행 칸이 없습니다"' : ''}>동행</button>`;
-    return `<li class="pet-card${going >= 0 && going < open ? ' on' : ''}">${icon(id)}<div>
-      <b>${ABYSS_MONSTERS[id].name}</b> <small>Lv.${c.level} · 포획 ${c.count}${next ? ` (다음 Lv ${next})` : ' · 최대 (추가 포획 시 정수)'}</small>
-      <small><span class="tag">동행</span> ${ABYSS_PETS[id].utilDesc}</small>
-      <small><span class="tag gold">원정</span> <b>${art.name}</b> ${art.desc}${c.level > 1 ? ` <i>(효과 ×${artifactScale(c.level).toFixed(1)})</i>` : ''}</small>
-      </div>${btn}</li>`;
-  }).join('');
-  const got = Object.keys(captured).length;
-  return `<p class="pet-top"><b class="gold">원정 [심연 영웅 소환]권 ${profile.expeditionSummonCharges ?? 0}개</b>
-      <span class="muted small">· 동행 ${open}/${R.maxSlots} · 도감 ${got}/${PET_IDS.length}</span>${helpButton('pets')}</p>
-    <ul class="pet-slots">${slots}</ul>
-    <ul class="pet-codex">${cards}</ul>`;
+    return gridCell({ data, picture: petFace(id, icons), label: `${ABYSS_MONSTERS[id].name} Lv.${c.level}`, lv: `Lv${c.level}`, tier: going >= 0 && going < open ? PET_TIER : '', tag: going >= 0 && going < open ? '동행' : '' });
+  });
+  return `<p class="pet-top"><b class="gold">소환권 ${profile.expeditionSummonCharges ?? 0}</b>
+      <span class="muted small">동행 ${open}/${ABYSS_PET_RULES.maxSlots} · 도감 ${Object.keys(captured).length}/${PET_IDS.length}</span>${helpButton('pets')}</p>
+    <ul class="pet-slots">${slots}</ul>${itemGrid(cells)}`;
+}
+
+/** 펫 하나의 팝업: 레벨과 포획 수, 동행 효과, 원정 아티팩트 효과 */
+export function petModal(profile, id, { action = 'abyss', icons = {} } = {}) {
+  const { captured, activeSlots } = profile.pets;
+  const c = captured[id];
+  if (!c) {
+    return itemModalHtml({
+      rank: '미포획', name: '???', art: '<i class="slot-plus">?</i>',
+      effects: ['심연에서 쓰러뜨리면 가끔 포획합니다', `기본 확률 ${pct(ABYSS_MONSTERS[id].baseCaptureRate)}`],
+    });
+  }
+  const open = petSlotCount(profile);
+  const next = ABYSS_PET_RULES.levels[c.level];
+  const art = ABYSS_ARTIFACTS[id];
+  const going = activeSlots.findIndex((x, i) => x === id && i < open);
+  const free = activeSlots.findIndex((x, i) => i < open && !x);
+  return itemModalHtml({
+    rank: `Lv.${c.level}`, name: ABYSS_MONSTERS[id].name, tier: PET_TIER, art: petFace(id, icons),
+    left: `<span class="im-tag">포획 ${c.count}</span>`, right: `<span class="im-tag">${next ? `다음 ${next}` : '최대'}</span>`,
+    main: ['공격 · 채굴', `×${petPower(c.level).toFixed(2)}`],
+    effects: [`<b>동행</b> ${ABYSS_PETS[id].utilDesc}`, `<b>원정 ${art.name}</b> ${art.desc}${c.level > 1 ? ` (효과 ×${artifactScale(c.level).toFixed(1)})` : ''}`],
+    buttons: going >= 0
+      ? modalButton(`${action}-pet-unequip`, '동행 해제', { data: { slot: going } })
+      : modalButton(`${action}-pet-equip`, free < 0 ? '빈 동행 칸 없음' : '동행', { cls: 'primary', data: { id, slot: free }, off: free < 0 }),
+  });
 }

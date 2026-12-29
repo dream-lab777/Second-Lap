@@ -7,7 +7,7 @@ import { createRng } from '../core/rng.js';
 import { cleanAbyss, withArmor, applyAbyssHubCommand, AbyssHubCommandType } from '../core/abyss/abyssProfile.js';
 import { LobbyView } from '../view/LobbyView.js';
 import { expeditionFocusOf } from '../core/focus.js';
-import { SoundManager } from '../view/SoundManager.js';
+import { AudioControl } from '../audio/audioControl.js';
 import { setQuality } from '../view/quality.js';
 import { TitleView } from '../view/TitleView.js';
 import { startLazy, prefetchScenes } from './lazyScenes.js';
@@ -35,7 +35,9 @@ export class LobbyScene extends Phaser.Scene {
     this.rng = createRng(Math.floor(Math.random() * 2 ** 32));
     this.cameras.main.setBackgroundColor(0x14121a);
     setQuality(graphicsQualityOf(this.save.get('settings')));
-    this.sfx = new SoundManager({ muted: !!this.save.get('settings', {}).muted });
+    this.audio = new AudioControl(this.save);
+    this.audio.play('lobby');
+    this.sfx = this.audio.sfx;
     this.view = new LobbyView({
       onSortie: (stage) => this._sortie(stage),
       onRaid: (raid) => this._start('GameScene', { raid }),
@@ -69,12 +71,8 @@ export class LobbyScene extends Phaser.Scene {
       onAbyss: (command) => this._abyss(command),
       onAbyssSortie: (act) => this._start('AbyssScene', { act }),
       onSfx: (name) => this.sfx.play(name),
-      onToggleMute: () => {
-        const muted = !this.sfx.muted;
-        this.sfx.setMuted(muted);
-        this.save.set('settings', { ...this.save.get('settings', {}), muted });
-        return muted;
-      },
+      onToggleMute: () => this.audio.toggleMute(),
+      onAudio: (patch) => this.audio.change(patch),
       onExportSave: () => this.save.exportText(),
       onImportSave: (text) => {
         const result = this.save.importText(text);
@@ -84,7 +82,7 @@ export class LobbyScene extends Phaser.Scene {
     });
     if (data?.tab) this.view.tab = data.tab;
     this.view.open(this._model());
-    this.view.setMuted(this.sfx.muted);
+    this.view.setAudio(this.audio.settings);
     this.title = new TitleView({
       onStart: () => {
         this.sfx.play('relic');
@@ -104,8 +102,7 @@ export class LobbyScene extends Phaser.Scene {
 
   /** 세이브를 바꿔 넣은 뒤: 화면과 음소거 상태를 새 세이브에 맞춘다 */
   _afterLoad() {
-    this.sfx.setMuted(!!this.save.get('settings', {}).muted);
-    this.view.setMuted(this.sfx.muted);
+    this.view.setAudio(this.audio.refresh());
     this._applyQuality();
     this.view.render(this._model());
     this.title.render(this._summary());

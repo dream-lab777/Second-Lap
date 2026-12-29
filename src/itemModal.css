@@ -144,3 +144,15 @@
 .worn-row li { display: grid; justify-items: center; gap: 3px; }
 .worn-row small { color: #a9b3c9; font-size: 12px; }
 #abyss-hud .abyss-equip .bag-scroll { max-height: 220px; }
+
+/* 6X 자원 안내: 보유량 · 사용처 태그 · 획득처 */
+.res-use { display: grid; gap: 10px; }
+.ru-have { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; color: #9aa6bd; font-size: 14px; }
+.ru-have :is(.mat-icon, .px-icon) { width: 40px; height: 40px; }
+.ru-have b { color: #ffd57a; font-size: 22px; font-variant-numeric: tabular-nums; }
+.ru-row { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: start; gap: 8px; }
+.ru-row small { padding-top: 4px; color: #9aa6bd; font-size: 13px; }
+.ru-row > p { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; }
+.ru-row em { padding: 3px 7px; border: 2px solid #3f6f5c; background: #14251f; color: #a8e6c4; font-size: 13px; font-style: normal; white-space: nowrap; }
+.ru-row ul { display: grid; gap: 3px; margin: 0; padding: 2px 0 0; list-style: none; }
+.ru-row li { color: #e6ebf5; font-size: 13px; line-height: 1.45; word-break: keep-all; }

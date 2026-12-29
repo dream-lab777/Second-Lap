@@ -17,6 +17,7 @@
 .ico-btn::after { content: ''; position: absolute; inset: -3px; }
 .settings-pop { position: absolute; top: 44px; right: 0; z-index: 3; display: grid; gap: 5px; padding: 6px; border: 2px solid #c8973f; background: #141926; pointer-events: auto; }
 .settings-pop[hidden] { display: none; }
+.audio-toggles { display: grid; gap: 5px; }
 :is(#topbar, #abyss-hud) .settings-pop button { width: 112px; min-height: 36px; padding: 4px 8px; border: 2px solid #4a5670; background: #1c2334; font-size: 12px; color: #8f9bb5; white-space: nowrap; }
 :is(#topbar, #abyss-hud) .settings-pop button[aria-pressed="true"] { border-color: #c8973f; color: #ffe08a; }
 

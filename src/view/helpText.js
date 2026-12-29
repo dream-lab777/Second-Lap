@@ -26,7 +26,7 @@ export const HELP = {
   tree: ['윤회 트리', ['환생으로만 얻는 윤회의 정수(◈)로 찍는 영구 성장입니다. 환생해도 남습니다.']],
   class: ['전직소', ['조건은 평생 기록으로 셉니다. 1차 직업은 하나만 고를 수 있고, 환생의 [전직 초기화]로 다시 고릅니다.']],
   rebirth: ['환생', ['레벨·회차 특성·깊이·체크포인트는 처음으로 돌아갑니다.', `장비·젬·펫·윤회 트리·심연의 정수와 열린 소켓(Lv.${milestoneLevel('rebirth')}까지의 해금)은 남습니다.`]],
-  equip: ['심연 장비', [`가방은 ${ABYSS_EQUIP_RULES.bagMax}칸. 넘치면 잠그지 않은 가장 낮은 장비가 정수로 분해됩니다.`, '고급 이상 장비의 특수 접사는 거점에서 정수로 다시 굴릴 수 있습니다.']],
+  equip: ['심연 장비', ['초록 ▲는 지금 낀 것보다 좋은 장비입니다. 방어구는 원정과 같은 대장간 가방에서 고릅니다.', `가방은 ${ABYSS_EQUIP_RULES.bagMax}칸. 넘치면 잠그지 않은 가장 낮은 장비가 정수로 분해됩니다.`, '고급 이상 장비의 특수 접사는 거점에서 정수로 다시 굴릴 수 있습니다.']],
   pets: ['동행 펫', [`심연 몬스터를 쓰러뜨리면 가끔 포획합니다. 누적 ${PET.levels.join('/')}마리마다 Lv이 오릅니다.`,
     `Lv마다 동행 공격·채굴 +${pct(PET.powerPerLevel)}, 원정 아티팩트 +${pct(PET.artifactPerLevel)}. 아티팩트는 동행하지 않아도 모두 적용됩니다.`,
     `소환권: ${TICKET.crystalFromDepth}m 아래 수정 광맥 ${pct(TICKET.crystalVeinChance, 2)} · Act ${TICKET.bossFromAct}+ 보스 ${pct(TICKET.actBossChance)} · 히든 보스 ${pct(TICKET.hiddenBossChance)} (최대 ${TICKET.max}장)`]],

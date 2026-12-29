@@ -23,7 +23,8 @@ import { EffectsView } from '../view/EffectsView.js';
 import { VfxManager } from '../view/VfxManager.js';
 import { RallyView } from '../view/RallyView.js';
 import { HudView } from '../view/HudView.js';
-import { SoundManager } from '../view/SoundManager.js';
+import { AudioControl } from '../audio/audioControl.js';
+import { battleTrack } from '../audio/bgmPlayer.js';
 import { DamageNumberView } from '../view/DamageNumberView.js';
 import { LootView } from '../view/LootView.js';
 import { DropView } from '../view/DropView.js';
@@ -105,7 +106,8 @@ export class GameScene extends Phaser.Scene {
     this.effects = new EffectsView(this, tileKey(this, `tile_exp_${themeId}_inner`) ? EXP_TILE_VIEW.debris[themeId] : {});
     this.vfx = new VfxManager(this, { lumpView: this.lumpView, effects: this.effects });
     this.rallyView = new RallyView(this);
-    this.sfx = new SoundManager({ muted: !!this.save.get('settings', {}).muted });
+    this.audio = new AudioControl(this.save);
+    this.sfx = this.audio.sfx;
     this.damageNumbers = new DamageNumberView(this);
     this.damageNumbers.setEnabled(showsDamageNumbers(this.save.get('settings')));
     this.speed = gameSpeedOf(this.save.get('settings')); // 배속: core 시간만 빨라진다 (연출 시간은 그대로)
@@ -144,12 +146,7 @@ export class GameScene extends Phaser.Scene {
         this.state.applyCommand(resetMastery());
         this._saveMastery();
       },
-      onToggleMute: () => {
-        const muted = !this.sfx.muted;
-        this.sfx.setMuted(muted);
-        this.save.set('settings', { ...this.save.get('settings', {}), muted });
-        return muted;
-      },
+      onAudio: (patch) => this.audio.change(patch),
       onExportSave: () => {
         this._saveMastery();
         return this.save.exportText();
@@ -165,7 +162,7 @@ export class GameScene extends Phaser.Scene {
       },
     });
     this.hud.setStage(this.state.stage, this.state.focus);
-    this.hud.setMuted(this.sfx.muted);
+    this.hud.setAudio(this.audio.settings);
     this.hud.setDamageNumbers(this.damageNumbers.enabled);
     this.hud.setSpeed(this.speed);
 
@@ -204,6 +201,7 @@ export class GameScene extends Phaser.Scene {
   update(time, delta) {
     if (!this.hud.isMasteryOpen) this.state.update(Math.min(delta, MAX_FRAME_MS) * this.speed);
     this._playEvents(this.state.drainEvents());
+    this.audio.play(battleTrack(this.state));
     this.lumpView.shimmer = this.state.coreShimmer && !this.state.isOver;
     this.lumpView.update(time, delta);
     this.vfx.update(delta);

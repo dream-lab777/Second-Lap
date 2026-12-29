@@ -38,7 +38,10 @@
 #lobby-res-all ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; min-height: 0; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 #lobby-res-all .mat-icon.art { width: 26px; height: 26px; }
 #lobby-res-all[hidden] { display: none; }
-#lobby-res-all li { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+#lobby-res-all header small { margin-right: auto; color: #9aa6bd; font-size: 12px; }
+#lobby #lobby-res-all li { padding: 0; }
+#lobby #lobby-res-all li button { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 38px; padding: 2px 8px 2px 4px; border: 2px solid #2a3348; background: #10151f; color: inherit; font-size: 13px; text-align: left; }
+#lobby #lobby-res-all li button:hover { border-color: #c8973f; }
 #lobby-res-all li b { margin-left: auto; color: var(--l-gold); }
 #lobby-res-all li.none { opacity: 0.45; }
 
@@ -161,7 +164,7 @@
 .boss-line .sprite-icon + span { flex: 1; min-width: 0; }
 .abyss-hub[data-view="class"] { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
 .abyss-hub:is([data-view="board"], [data-view="equip"], [data-view="pets"]) { grid-template-columns: minmax(0, 1fr); }
-#lobby :is(.pet-slot, .pet-card, .class-card, .upgrade-list li) { border-width: 2px; background: #10141f; }
+#lobby :is(.class-card, .upgrade-list li) { border-width: 2px; background: #10141f; }
 .sprite-icon.pet { width: 40px; height: 40px; }
 .pet-icon { image-rendering: pixelated; }
 .artifact-chips .sprite-icon { width: 24px; height: 24px; }
@@ -215,7 +218,7 @@
 }
 @media (max-width: 480px) {
   #lobby #lobby-res button { gap: 2px; padding: 0 5px 0 2px; font-size: 12px; }
-  #lobby #lobby-res li:has(.ticket, .rebirth) { display: none; } /* 둘 다 심연 탭과 전체 보기에 있다 */
+  #lobby #lobby-res li:has(.ticket, .rebirthEssence) { display: none; } /* 둘 다 심연 탭과 전체 보기에 있다 */
   #lobby #lobby-res li { flex: 1 1 auto; }
   #lobby #lobby-res button { justify-content: center; width: 100%; }
   #lobby-res .px-icon { width: 20px; height: 20px; }
@@ -304,7 +307,10 @@
   #lobby .split.abyss3 { grid-template-columns: minmax(0, 26fr) minmax(0, 34fr) minmax(0, 40fr); }
   .col { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
   .col > .pane { flex: 1; }
-  #lobby .col > .worn3 { flex: none; }
+  #lobby .col > .doll-pane { flex: 0 0 46%; }
+  .col .doll.big { --doll: 150px; }
+  .col .doll-slots { --cell: 62px; gap: 6px; }
+  #lobby .col > .pane { gap: 5px; padding: 9px 12px; }
 
   /* 심연 머리줄 */
   .abyss-head { display: flex; flex: none; align-items: center; gap: 8px; min-height: 36px; padding: 0 2px; }
@@ -399,9 +405,9 @@
 }
 
 /* ── 6L [부대 · 장비]: 캐릭터 줄 · 페이퍼돌 · 장비 격자 · 액션 카드 · 룬 팝업 ── */
-/* 캐릭터 5명 전환 줄 */
-.party-strip { flex: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
-#lobby .party-strip button { display: flex; align-items: center; gap: 6px; min-width: 0; height: 52px; padding: 0 8px 0 4px; overflow: hidden; border: 2px solid #2f3a50; border-bottom: 3px solid color-mix(in srgb, var(--weapon) 55%, #2f3a50); background: #10151f; text-align: left; }
+/* 원정 병종 넷의 전환 칸 (6X: 네모 네 칸, 페이퍼돌 위) */
+.party-strip { flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+#lobby .party-strip button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; height: 104px; padding: 2px; overflow: hidden; border: 2px solid #2f3a50; border-bottom: 3px solid color-mix(in srgb, var(--weapon) 55%, #2f3a50); background: #10151f; text-align: center; }
 #lobby .party-strip button.on { border-color: var(--weapon); background: linear-gradient(color-mix(in srgb, var(--weapon) 26%, #10151f), #10151f); }
 .party-strip button > span:last-child { display: grid; min-width: 0; line-height: 1.2; }
 .party-strip b { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
@@ -423,6 +429,10 @@
 
 /* 6P: 위 페이퍼돌(고정) · 얇은 도구 줄 · 아래 장비 격자(여기만 스크롤). 자세한 비교와 단추는 팝업에 있다 */
 .party { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 0.8fr) minmax(0, 1fr); gap: 8px; }
+.party.with-strip { grid-template-rows: auto minmax(0, 1fr); }
+.party.with-strip > .bag-pane { grid-area: 1 / 2 / 3 / 3; }
+.party-strip .doll.mini { --doll: 58px; }
+.abyss-hub > .party { grid-column: 1 / -1; min-width: 0; }
 #lobby .doll-pane { gap: 6px; }
 .doll-stage { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 0; padding-top: 14px; overflow: hidden; background: radial-gradient(ellipse at 50% 78%, color-mix(in srgb, var(--weapon) 24%, transparent), transparent 58%), repeating-linear-gradient(0deg, #0c1018 0 6px, #0f141e 6px 12px); }
 #lobby .doll-name { position: absolute; z-index: 2; top: 4px; left: 50%; display: flex; align-items: center; gap: 6px; translate: -50% 0; font-size: 14px; white-space: nowrap; text-shadow: 1px 1px 0 #000; }
@@ -506,16 +516,18 @@
 
 @media (max-width: 1023px) {
   .party { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); gap: 6px; }
+  .party.with-strip { grid-template-rows: auto auto minmax(0, 1fr); }
+  .party.with-strip > .bag-pane { grid-area: auto; }
   .party .doll-stage { flex: none; height: clamp(150px, 25dvh, 260px); }
   .doll.big { --doll: clamp(112px, 17dvh, 180px); }
   .doll-slots { --cell: clamp(48px, 8.4dvh, 78px); gap: 6px; }
   #lobby .doll-pane, #lobby .bag-pane, #lobby .rune-pane { gap: 4px; padding: 8px 10px; }
 }
 @media (max-width: 899px) {
-  #lobby .party-strip button { flex-direction: column; justify-content: center; gap: 0; height: 56px; padding: 1px 2px 2px; text-align: center; }
+  #lobby .party-strip button { height: 86px; gap: 1px; }
   .doll.mini { --doll: 36px; margin: 0; }
-  .party-strip b { font-size: 11px; }
-  .party-strip small { display: none; }
+  .party-strip .doll.mini { --doll: 46px; }
+  .party-strip b { font-size: 12px; }
   .doll-slot > small { font-size: 11px; }
   #lobby .tool-bar button:not(.q-btn) { padding: 0 7px; font-size: 12px; }
 }
@@ -529,8 +541,9 @@
   .split.sortie { grid-template-rows: minmax(0, 0.32fr) minmax(0, 1fr); }
   #lobby-body > [data-panel="party"] { gap: 4px; }
   #lobby [data-panel="party"] > .subtabs button { min-height: 32px; }
-  #lobby .party-strip button { height: 50px; }
-  .party-strip .doll.mini { --doll: 32px; }
+  #lobby .party-strip button { height: 58px; }
+  .party-strip .doll.mini { --doll: 36px; }
+  .party-strip small { display: none; }
   .party { gap: 4px; }
   .party .doll-stage { height: 142px; }
   #lobby .bag-tabs button { height: 29px; }
@@ -544,9 +557,12 @@
 /* 눕힌 휴대폰: 두 칸으로, 캐릭터 줄은 얇게 */
 @media (max-height: 480px) and (orientation: landscape) {
   .party { grid-template: minmax(0, 1fr) / minmax(0, 0.8fr) minmax(0, 1fr); }
+  .party.with-strip { grid-template-rows: auto minmax(0, 1fr); }
+  .party.with-strip > .bag-pane { grid-area: 1 / 2 / 3 / 3; }
   .party .doll-stage { flex: 1; height: auto; }
-  #lobby .party-strip button { flex-direction: row; justify-content: flex-start; height: 36px; }
-  .doll.mini { --doll: 30px; }
+  #lobby .party-strip button { height: 36px; }
+  .party-strip button > span { display: none !important; }
+  .doll.mini, .party-strip .doll.mini { --doll: 30px; }
   .doll.big { --doll: 92px; }
   .doll-slot > small { display: none; }
   .doll-slots { --cell: 42px; }
@@ -558,3 +574,14 @@
 #lobby .codex.journal li small { line-height: 1.5; word-break: keep-all; }
 .journal .thumb .px-icon { width: 34px; height: 34px; }
 @media (max-width: 720px) { #lobby .codex.journal { grid-template-columns: 1fr; } }
+
+/* 6X 소리 설정: 켜기 스위치 아래에 음량 10칸 */
+.audio-row { display: grid; gap: 6px; }
+.audio-row + .audio-row { margin-top: 10px; }
+.vol { display: flex; align-items: center; gap: 8px; }
+.vol.off .vol-bar, .vol.off b { opacity: 0.45; }
+.vol-bar { display: flex; flex: 1; gap: 3px; height: 20px; padding: 3px; border: 2px solid #05070c; background: #10141f; box-shadow: 0 0 0 1px #4a5670; }
+.vol-bar i { flex: 1; background: #252d3f; }
+.vol-bar i.on { background: #ffd57a; box-shadow: inset 0 -4px 0 #c8973f; }
+.vol b { min-width: 28px; color: #ffe9b0; font-size: 14px; text-align: right; }
+#lobby .vol-btn { border: 2px solid var(--iron); background: var(--l-card2); color: #ffe9b0; width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 0; font-size: 20px; line-height: 1; }

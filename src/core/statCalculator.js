@@ -63,9 +63,9 @@ function collectMods(relics, equipment, weaponId, artifacts = []) {
   return [...fromRelics, ...fromEquipment, ...fromArtifacts];
 }
 
-/** 스테이지 기믹 같은 판 전체 보정. appliesTo: 'melee'면 사거리 0인 무기만 */
+/** 스테이지 기믹·주력 병종 같은 판 전체 보정. appliesTo: 'melee'면 사거리 0인 무기만, 병종 id면 그 병종만 (6X) */
 function fieldModsFor(fieldMods, weapon) {
-  return fieldMods.filter(({ appliesTo }) => !appliesTo || (appliesTo === 'melee' && weapon.range === 0)).map((f) => f.mods);
+  return fieldMods.filter(({ appliesTo }) => !appliesTo || appliesTo === weapon.id || (appliesTo === 'melee' && weapon.range === 0)).map((f) => f.mods);
 }
 
 /** 영구 숙련도: 레벨마다의 기본 보상과 도달한 마일스톤 */
