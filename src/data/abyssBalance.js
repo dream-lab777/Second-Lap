@@ -248,7 +248,7 @@ export const ABYSS_INTERACT = { reach: 1.3, touch: 0.7 };
 /**
  * 보물 상자. 청크마다 perChunk번 굴리고 하나마다 chance(× (1 + 상자·상인 특성))로 놓는다. 상자끼리 minGap칸 이상 떨어진다
  * 6Y: 일반 상자는 재료만(양 ×amountMul), 금색 상자는 장비나 높은 등급 젬을 반드시 준다. 심연 상자는 차원 석실 보상 전용(무게 없음)
- * 종류 무게 = base + 깊이 × perMeter (금색 0m 18% → 250m 26%)
+ * 종류 무게 = base + 깊이 × perMeter (금색 0m 25% → 250m 35%)
  * highGem: 장비가 아닐 때 나오는 젬 { bonus 등급 단계, minTier 최저 등급 }
  * equip: [최저, 최고] 장비 희귀도, equipChance: 장비가 나올 확률, 장비가 아니면 gemChance로 젬
  * rareRune: 희귀 보조 룬 확률, essence: [최소, 최대] (깊이 비례 ×(1 + 깊이 × essencePerMeter))
@@ -258,7 +258,7 @@ export const ABYSS_CHESTS = {
   perChunk: 3, chance: 0.212, minGap: 8, essencePerMeter: 0.01,
   tiers: {
     normal: { name: '일반 상자', weight: { base: 1, perMeter: 0 }, equipChance: 0, gemChance: 0, rareRune: 0, amountMul: 1.3, essence: [3, 6], material: [1, 2] },
-    golden: { name: '금색 상자', weight: { base: 0.22, perMeter: 0.0005 }, equip: [2, 3], equipChance: 0.75, gemChance: 1, highGem: { bonus: 1, minTier: 3 }, rareRune: 0.1, essence: [8, 14], material: [2, 3] },
+    golden: { name: '금색 상자', weight: { base: 0.3333, perMeter: 0.00082 }, equip: [2, 3], equipChance: 0.75, gemChance: 1, highGem: { bonus: 1, minTier: 3 }, rareRune: 0.1, essence: [8, 14], material: [2, 3] },
     abyss: {
       name: '심연 상자', equip: [3, 4], equipChance: 1, gemChance: 0, rareRune: 0.25, essence: [20, 35], material: [2, 4],
       special: { chance: 0.5, ids: ['runeExtractor', 'golemCore', 'guardianHeart'] },

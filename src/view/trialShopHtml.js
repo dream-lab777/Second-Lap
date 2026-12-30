@@ -32,8 +32,8 @@ function card({ item, left, soldOut, affordable }, saved) {
 
 export function trialShopHtml({ dps, today }) {
   return `<div class="trial-shop"><div class="im-ribbon"><b>시련 교환소</b></div>
-    <p class="trial-purse">${shardIcon()}<span>시련의 조각</span><b>${dps.trialShards.toLocaleString()}</b></p>
-    <ul class="trial-list">${shopList(dps, today).map((s) => card(s, dps)).join('')}</ul></div>`;
+    <div class="trial-scroll"><p class="trial-purse">${shardIcon()}<span>시련의 조각</span><b>${dps.trialShards.toLocaleString()}</b></p>
+    <ul class="trial-list">${shopList(dps, today).map((s) => card(s, dps)).join('')}</ul></div></div>`;
 }
 
 /** 신화 6종 중 고르기 */

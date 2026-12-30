@@ -153,16 +153,15 @@ describe('6Y 보물 상자', () => {
     expect(cut).toBeLessThan(0.5);
   });
 
-  it('금색은 20%쯤이고 깊을수록 조금 오른다', () => {
+  it('금색은 0m 25%, 250m 35%쯤이다', () => {
     const rate = (y) => {
       const rng = createRng(3);
       let n = 0;
       for (let i = 0; i < 8000; i++) if (rollChestTier(rng, y) === 'golden') n++;
       return n / 8000;
     };
-    expect(rate(0)).toBeCloseTo(0.18, 1);
-    expect(rate(250)).toBeGreaterThan(rate(0) + 0.03);
-    expect(rate(250)).toBeLessThan(0.3);
+    expect(Math.abs(rate(0) - 0.25)).toBeLessThan(0.03);
+    expect(Math.abs(rate(250) - 0.35)).toBeLessThan(0.03);
   });
 
   const open = (tier, seed, depth) => {

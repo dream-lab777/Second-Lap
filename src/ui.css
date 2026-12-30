@@ -3,3 +3,4 @@
 @import './lobby.css' layer(base);
 @import './hud.css' layer(base);
 @import './itemModal.css' layer(base);
+@import './scroll.css' layer(base);

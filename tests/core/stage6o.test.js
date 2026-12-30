@@ -39,7 +39,7 @@ const THREE = [
 describe('흩어진 1×1 코어 배치', () => {
   const { cores } = STAGES.lump;
 
-  // 25·31·35 맵과 실루엣 6종이 모두 들어간다
+  // 32·40·46·52 맵과 실루엣 6종이 모두 들어간다
   it.each([1, 2, 3, 4, 5, 6, 10, 15, 20, 30, 50, 60])('스테이지 %i: 개수·간격·네 방향 분산을 지키고 유물·둥지·포탑과 맞닿지 않는다', (n) => {
     for (let seed = 1; seed <= 5; seed++) {
       const grid = generateStage(mapLayout(n), createRng(seed * 131 + n), stageInfo(n).blockHpMul);

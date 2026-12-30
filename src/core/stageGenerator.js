@@ -1,5 +1,5 @@
 import { BlockGrid } from './BlockGrid.js';
-import { FIELD_MARGIN } from '../data/balance.js';
+import { BLOCK_TYPES, FIELD_MARGIN } from '../data/balance.js';
 import { SILHOUETTES } from '../data/stages.js';
 
 const DIR4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -20,6 +20,7 @@ export function generateStage(stage, rng, hpMul = 1) {
     const grid = tryGenerate(stage, rng);
     if (!grid) continue;
     applyHpMul(grid, hpMul);
+    if (stage.hpMul && stage.hpMul !== 1) soften(grid, stage.hpMul);
     grid.refreshOpen();
     if (!coresReachable(grid)) continue;
     return grid;
@@ -28,7 +29,7 @@ export function generateStage(stage, rng, hpMul = 1) {
 }
 
 function tryGenerate(stage, rng) {
-  const size = stage.gridSize + FIELD_MARGIN * 2;
+  const size = stage.gridSize + (stage.margin ?? FIELD_MARGIN) * 2; // 짝수 크기면 중심(mid)이 칸 사이(x.5)라 모양이 그대로 대칭이다
   const shape = SILHOUETTES[stage.silhouette ?? 'round'] ?? SILHOUETTES.round;
   const mid = (size - 1) / 2;
   const R = stage.radius;
@@ -278,6 +279,11 @@ function buryBlocks(grid, stage, rng) {
     }
   }
   return false;
+}
+
+/** 넓은 맵의 외피·중층 블록을 무르게 한다. 코어와 포탑은 그대로 */
+function soften(grid, mul) {
+  for (const b of grid.blocks) if (b && b.type !== 'core' && !BLOCK_TYPES[b.type].turret) b.hp = b.maxHp = Math.max(1, Math.round(b.maxHp * mul));
 }
 
 function applyHpMul(grid, hpMul) {

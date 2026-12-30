@@ -26,6 +26,7 @@ import { gemPic, gemSlot, tierColorOf } from './runeArt.js';
 import { abyssCell, abyssItemModal, harmRows, heroRows, heroRowsWith } from './abyssBoardHtml.js';
 import { gridCell, gridEmpty, helpButton, itemGrid, itemModalHtml, modalButton, statChips } from './itemModal.js';
 import { statIcon } from './statArt.js';
+import { statAttrs } from './statTooltip.js';
 import { materialIcon } from './LootView.js';
 import { forgeLoadout } from './weaponSpriteMapper.js';
 import { dollHtml } from './paperDoll.js';
@@ -141,7 +142,7 @@ export function dollPane(model, who, slot) {
   return `<section class="card pane detail doll-pane" style="--weapon:${hero ? '#c79bff' : weaponColor(who)}">
     <div class="doll-stage"><p class="doll-name"><b>${wearerName(who, model)}</b><small>Lv.${lv}</small>${elementIcon(stats.element)}</p>
       <div class="doll-slots">${cell(weapon)}${cell(armor)}</div>${dollHtml(hero ? model.abyss.currentClass : who, look, { hero, cls: 'big' })}<div class="doll-slots">${cell(charm)}${cell(enchant)}</div></div>
-    <ul class="doll-stats">${rows.slice(0, 4).map(([name, v, d, unit], i) => `<li title="${name}">${statIcon(name)}<b data-live="${who}-${i}">${num(v, d)}${unit}</b></li>`).join('')}</ul></section>`;
+    <ul class="doll-stats">${rows.slice(0, 4).map(([name, v, d, unit], i) => `<li title="${name}" ${statAttrs(name)}>${statIcon(name)}<b data-live="${who}-${i}">${num(v, d)}${unit}</b></li>`).join('')}</ul></section>`;
 }
 
 function masteryCell(model, who) {

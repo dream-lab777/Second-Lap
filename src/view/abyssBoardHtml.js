@@ -3,6 +3,7 @@ import { emphasize, perkIconName, pictureIcon } from './dropArt.js';
 import { ABYSS_GEMS } from '../data/abyssSkills.js';
 import { elementIcon } from './elementBadge.js';
 import { statIcon } from './statArt.js';
+import { statAttrs } from './statTooltip.js';
 import { iconHtml, spriteIcon } from './assetLoader.js';
 import { abyssEquipElement } from '../core/elementEffects.js';
 import { ELEMENTS, ELEMENT_IDS } from '../data/elements.js';
@@ -37,7 +38,7 @@ export function statsHtml(profile) {
     atk: s.atk.toFixed(1), mining: s.mining.toFixed(1), moveSpeed: s.moveSpeed.toFixed(2),
     atkSpeed: `${(s.attackIntervalMs / 1000).toFixed(2)}초`, hp: s.maxHp, captureRate: `+${s.captureStat}%`,
   };
-  const rows = ABYSS_STAT_IDS.map((id) => `<li title="${ABYSS_STATS[id].name}${s.gearPoints[id] ? ` (장비 포인트 +${s.gearPoints[id]})` : ''}">${statIcon(ABYSS_STATS[id].name)}<b data-live="stat-${id}">${value[id]}</b>${s.gearPoints[id] ? `<small class="up">+${s.gearPoints[id]}</small>` : ''}</li>`).join('');
+  const rows = ABYSS_STAT_IDS.map((id) => `<li title="${ABYSS_STATS[id].name}${s.gearPoints[id] ? ` (장비 포인트 +${s.gearPoints[id]})` : ''}" ${statAttrs(ABYSS_STATS[id].name)}>${statIcon(ABYSS_STATS[id].name)}<b data-live="stat-${id}">${value[id]}</b>${s.gearPoints[id] ? `<small class="up">+${s.gearPoints[id]}</small>` : ''}</li>`).join('');
   return `<ul class="stat-grid">${rows}</ul>`;
 }
 
@@ -181,7 +182,7 @@ export function equipmentHtml(profile, { action = 'abyss', selected = null } = {
 /** 휴대폰 심연 탭 맨 위에 늘 보이는 핵심 스탯 한 줄 */
 export function miniStatsHtml(profile) {
   const s = heroStats(profile);
-  const cell = (key, name, v) => `<li><small>${name}</small><b data-live="mini-${key}">${v}</b></li>`;
+  const cell = (key, name, v) => `<li ${statAttrs({ atk: '공격력', mining: '채굴력', hp: '최대 체력' }[key])}><small>${name}</small><b data-live="mini-${key}">${v}</b></li>`;
   return `<ul class="mini-stats" aria-label="핵심 스탯">${cell('atk', '공격', s.atk.toFixed(1))}${cell('mining', '채굴', s.mining.toFixed(1))}${cell('hp', '체력', s.maxHp)}${pendingPerks(profile).length ? `<li class="pts"><small>특성 선택</small><b>${pendingPerks(profile).length}</b></li>` : ''}</ul>`;
 }
 

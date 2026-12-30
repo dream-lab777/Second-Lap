@@ -76,7 +76,7 @@ export class GameState {
    * abyssHero: 5C 원정에 부를 심연 영웅 요약 (core/abyssHero.js buildAbyssHero). summonCharges: 보유 소환권 수
    * focus: 6W 주력 병종 (data/focus.js의 id). 소환 비율과 유물 후보에 쓴다
    * raids: 6I 토벌전 클리어 기록 (세이브 'raids'). 깬 보스가 준보스로 일반 스테이지에 숨는다
-   * openingRelics: 6Z-2 시작하기 전에 고르는 무료 유물 { picks, skip }. 다 고를 때까지 시간이 흐르지 않는다. bonusMods: 칭호처럼 모든 소인에 더하는 mods
+   * openingRelics: 6Z-2 시작하기 전에 고르는 무료 유물 { picks, skip, seed 후보를 고정하는 시드 }. 다 고를 때까지 시간이 흐르지 않는다. bonusMods: 칭호처럼 모든 소인에 더하는 mods
    * challenge: 6Z 딜 측정기 (core/dpsChallenge.js DpsMeter). 거암에 준 피해를 넘기고, 시간이 다 되면 판이 끝난다
    */
   constructor({
@@ -184,6 +184,7 @@ export class GameState {
     this._checkCoreRevealed();
     this.opening = openingRelics && { total: openingRelics.picks, now: 1 }; // 시작 유물을 몇 개째 고르는지. 다 고르면 null
     this._relicSkip = openingRelics?.skip ?? [];
+    this._openingRng = openingRelics?.seed === undefined ? this.rng : createRng(openingRelics.seed); // 딜 측정: 후보가 주마다 고정
     if (this.opening) this._offerRelics(true);
   }
 
@@ -729,10 +730,11 @@ export class GameState {
     this.blocksDestroyed++;
     this._gainShards(type.shards);
     if (this.rng() < attacker.stats.bonusShardChance) this.shards += 1;
-    this._trainBy(attacker, 'blocks');
-    this._useRunes(attacker, 'block');
+    const gain = this.stage.map?.gainMul ?? 1; // 7A 넓은 맵은 블록 하나의 성장·재료를 줄인다
+    this._trainBy(attacker, 'blocks', gain);
+    this._useRunes(attacker, 'block', gain);
     const bonus = 1 + (attacker.stats.dropBonus ?? 0); // 6H 행운 유물 룬
-    if (layer === 'mid') this._rollDrops(DROPS.midBlock, block, { bonus });
+    if (layer === 'mid') this._rollDrops(DROPS.midBlock, block, { bonus: bonus * gain });
     if (block.type === 'relic') {
       this._rollDrops(DROPS.relicBlock, block, { bonus });
       this._rollGear('relicBlock', block, { bonus });
@@ -1156,7 +1158,8 @@ export class GameState {
     const block = this.grid.blocks[opened];
     const [dx, dy] = DIR4.find(([ox, oy]) => this.grid.isOpen(block.x + ox, block.y + oy)) ?? [0, 0];
     const { hpMul, damageMul, alertShards } = EXPEDITION_BOSS;
-    const defs = this.stage.bosses.map((id) => ({ ...MONSTERS[id], hp: MONSTERS[id].hp * hpMul, damage: MONSTERS[id].damage * damageMul }));
+    const size = this.stage.map?.boss ?? { hpMul: 1, damageMul: 1 }; // 7A 넓은 맵은 보스가 나올 때쯤 소인이 더 많다
+    const defs = this.stage.bosses.map((id) => ({ ...MONSTERS[id], hp: MONSTERS[id].hp * hpMul * size.hpMul, damage: MONSTERS[id].damage * damageMul * size.damageMul }));
     this._gainShards(alertShards);
     this._events.push({ type: 'bossSpawned', monsters: this._spawnMonsters(defs, block.x + dx, block.y + dy), shards: alertShards });
   }
@@ -1434,10 +1437,10 @@ export class GameState {
   }
 
   /** 6H 룬 사용 경험치: 그 병종이 든 무기의 룬이 나눠 갖지 않고 모두 같은 양을 얻는다 */
-  _useRunes(attacker, kind) {
+  _useRunes(attacker, kind, mul = 1) {
     if (attacker.isAbyssHero) return;
     const { id } = attacker.weapon;
-    this.runeUse[id] = (this.runeUse[id] ?? 0) + RUNE_GROWTH.gain[kind];
+    this.runeUse[id] = (this.runeUse[id] ?? 0) + RUNE_GROWTH.gain[kind] * mul;
   }
 
   _train(weaponId, kind, amount = 1) {
@@ -1466,9 +1469,10 @@ export class GameState {
 
   /** 서로 다른 유물 3개를 고르고 각각 등급을 굴린다. 가진 유물도 다시 나온다. 주력 병종이 있으면 전용 유물이 더 자주 나온다 (6W) */
   _offerRelics(isFree) {
+    const rng = this.opening ? this._openingRng : this.rng;
     const stars = relicStarChances(this.stage.number, this.relics.length);
-    this.relicOffer = rollRelics(this.focus.id, this.rng, (id) => this._relicMaxed(id), this._relicSkip)
-      .map((id) => ({ id, star: pickWeighted(stars, this.rng) + 1 }));
+    this.relicOffer = rollRelics(this.focus.id, rng, (id) => this._relicMaxed(id), this._relicSkip)
+      .map((id) => ({ id, star: pickWeighted(stars, rng) + 1 }));
     this.offerIsFree = isFree;
     this._accumulatorMs = 0;
     this._events.push({ type: 'relicOffered', isFree });

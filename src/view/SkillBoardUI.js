@@ -259,13 +259,14 @@ export class SkillBoardUI {
       .sort((a, b) => (b.gem.uid === this.selected) - (a.gem.uid === this.selected) || b.fit - a.fit || first(b) - first(a) || ORDER[a.kind] - ORDER[b.kind] || b.gem.tier - a.gem.tier || b.gem.level - a.gem.level || a.gem.id.localeCompare(b.gem.id))
       .map(({ gem: g, count, fit, kind }) => `<button type="button" class="sb-pick-tile ${kind}${fit ? '' : ' inert'}${g.uid === this.selected ? ' on' : ''}" data-sb-pick="${g.uid}">
         ${gemSlot(g.id, { tier: g.tier, level: g.level })}<span><b>${ABYSS_GEMS[g.id].name}${elOf(ABYSS_GEMS[g.id])}${count > 1 ? `<em>×${count}</em>` : ''}</b><small>${gemEffectParts(g.id, g.level, g.tier).main}</small>${fit ? '' : `<small class="sb-nofit">${kind === 'active' ? '두 번째 액티브는 반대쪽 3칸에' : '이 자리 스킬에는 효과 없음'}</small>`}</span></button>`).join('');
-    const top = this.pop.querySelector('.sb-pick-list')?.scrollTop ?? 0;
+    const top = this.pop.querySelector('.sb-pick-body')?.scrollTop ?? 0;
     this.pop.innerHTML = `<div class="sb-picker-box" role="dialog" aria-modal="true" aria-label="소켓 ${i + 1}번 젬 선택">
       <header><b>소켓 ${i + 1}번 — 젬 선택</b>${closeButton('data-sb-pick-close')}</header>
+      <div class="sb-pick-body">
       ${now ? this._pickNow(now) : ''}
       <div class="sb-pick-tabs" role="group" aria-label="젬 거르기">${tabs}</div>
-      <div class="sb-pick-list">${tiles || `<p class="muted small">${list.length ? '여기에 맞는 젬이 없습니다' : '끼울 수 있는 젬이 없습니다'}</p>`}</div></div>`;
-    this.pop.querySelector('.sb-pick-list').scrollTop = top;
+      <div class="sb-pick-list">${tiles || `<p class="muted small">${list.length ? '여기에 맞는 젬이 없습니다' : '끼울 수 있는 젬이 없습니다'}</p>`}</div></div></div>`;
+    this.pop.querySelector('.sb-pick-body').scrollTop = top;
   }
 
   /** 팝업 위쪽: 지금 꽂힌 젬과 [빼기]·[레벨업]·[3합성]. 젬 레벨은 써야만 오르므로 [레벨업]은 남은 경험치와 다음 레벨 효과를 펼친다 */

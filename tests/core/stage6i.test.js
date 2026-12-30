@@ -63,10 +63,10 @@ describe('6I 원정 전용 몬스터', () => {
     for (const id of NEW) expect(seen).toContain(id);
   });
 
-  it('맵이 클수록 많이 나온다: 25칸 14~16, 31칸 20~24, 35칸 28~35 (실루엣 전부 배치 성공)', () => {
+  it('맵이 클수록 많이 나온다: 32칸 17, 40칸 24, 46칸 35~38, 52칸 44~56 (실루엣 전부 배치 성공)', () => {
     for (let n = 1; n <= 30; n++) {
       const size = stageInfo(n).map.gridSize;
-      const [min, max] = { 25: [14, 16], 31: [20, 24], 35: [28, 35] }[size];
+      const [min, max] = { 32: [15, 17], 40: [22, 24], 46: [33, 38], 52: [42, 56] }[size];
       for (let seed = 1; seed <= 4; seed++) for (const raids of [null, both]) {
         const count = hatchAll(n, seed * 97 + n, raids).monsters.length;
         expect(count, `${n}스테이지`).toBeGreaterThanOrEqual(min);

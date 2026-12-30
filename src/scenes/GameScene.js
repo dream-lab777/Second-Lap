@@ -7,7 +7,7 @@ import { buildAbyssHero } from '../core/abyssHero.js';
 import { cleanProgress, cleanRaids, afterRun, afterRaid, chooseStage, addLoot } from '../core/metaProgress.js';
 import { cleanForge, buildEquipment, applyRuneUse, addForgeLoot, heroArmor } from '../core/forgeLogic.js';
 import { unlockedRaids } from '../core/stageProgress.js';
-import { cleanDpsChallenge, expeditionSetup } from '../core/dpsChallenge.js';
+import { cleanDpsChallenge, expeditionSetup, localDate } from '../core/dpsChallenge.js';
 import { titleMods } from '../core/trialShopLogic.js';
 import { preloadBoulder } from '../view/BoulderView.js';
 import { clearEntry, expeditionEntry, isDpsEntry, lobbyEntry } from '../core/sceneEntry.js';
@@ -99,7 +99,7 @@ export class GameScene extends Phaser.Scene {
       raids: cleanRaids(this.save.get('raids')), // 6I 토벌전을 깬 보스는 준보스로 숨는다
       focus: expeditionFocusOf(this.save.get('settings')), // 6W 주력 병종
       bonusMods: titleMods(cleanDpsChallenge(this.save.get('dpsChallenge'))), // 6Z-2 칭호의 모든 피해
-      ...(dps ? { ...expeditionSetup(), summonCharges: 0 } : {}),
+      ...(dps ? { ...expeditionSetup(localDate(new Date())), summonCharges: 0 } : {}),
     });
     const look = THEME_VIEW[this.state.stage.theme.id];
     this.cameras.main.setBackgroundColor(look.ground);
@@ -182,6 +182,7 @@ export class GameScene extends Phaser.Scene {
     // 짧게 누르면 그 자리로 한 번 집결, 끌면 맵 이동, 두 손가락·휠은 확대 (view/CameraControl.js)
     this.camera = new CameraControl(this, {
       bounds: blockBounds(this.state.grid),
+      field: { minX: 0, minY: 0, maxX: this.state.grid.size - 1, maxY: this.state.grid.size - 1 },
       pad: VIEW_PAD,
       onTap: (pointer) => {
         const { x, y } = this.cameras.main.getWorldPoint(pointer.x, pointer.y);

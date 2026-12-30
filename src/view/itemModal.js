@@ -3,6 +3,7 @@
 import { iconHtml } from './assetLoader.js';
 import { closeButton, wireOverlayDismiss } from './overlayDismiss.js';
 import { statIcon } from './statArt.js';
+import { statAttrs } from './statTooltip.js';
 import { MYTHIC_CSS } from './theme.js';
 
 const attrs = (data) => Object.entries(data).map(([k, v]) => `data-${k}="${v}"`).join(' ');
@@ -34,7 +35,7 @@ export function statChips(from, to = null, main = 4) {
     const same = Math.abs(a - b) < 0.5 * 10 ** -d;
     if (same && i >= main) return '';
     const good = (b > a) !== !!low;
-    return `<li class="${same ? '' : good ? 'up' : 'down'}" title="${name}">${statIcon(name)}<b>${num(b, d)}${unit}</b>${same ? '' : `<small>${good ? '▲' : '▼'}${num(Math.abs(b - a), d)}</small>`}</li>`;
+    return `<li class="${same ? '' : good ? 'up' : 'down'}" title="${name}" ${statAttrs(name, same ? null : { value: num(b, d) + unit, from: num(a, d) + unit, good })}>${statIcon(name)}<b>${num(b, d)}${unit}</b>${same ? '' : `<small>${good ? '▲' : '▼'}${num(Math.abs(b - a), d)}</small>`}</li>`;
   }).join('');
   return `<ul class="im-chips">${chips}</ul>`;
 }
@@ -102,7 +103,7 @@ export class ItemModal {
         } else this.onClick?.(e);
       });
     }
-    const SCROLL = '.im-body, .trial-list';
+    const SCROLL = '.im-body, .trial-scroll';
     const top = this.el.querySelector(SCROLL)?.scrollTop ?? 0;
     const more = this.el.querySelector('.im-more')?.open;
     this.el.innerHTML = `<div class="im ${cls}" role="dialog" aria-modal="true">${html}${closeButton('data-im-close')}</div>`;

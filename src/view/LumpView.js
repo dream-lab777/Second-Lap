@@ -34,6 +34,8 @@ export class LumpView {
     this.compasses = []; // 코어 탐지 신호 화살표 { image, leftMs, angle }
     this.glows = new Map(); // 드러난 코어 블록 index → 빛
     this.shimmers = new Map(); // 아직 숨은 코어 index → 희미한 반짝임 (남은 코어가 적을 때만)
+    this.lit = new Set(); // 노출된 모습으로 이미 칠한 블록 index (바뀐 칸만 다시 칠한다)
+    this.seen = null; // 마지막으로 화면 밖을 솎아 냈을 때의 카메라 범위
     this.shimmer = false; // 장면이 매 프레임 넣어 준다 (state.coreShimmer)
 
     const mid = toWorld((grid.size - 1) / 2);
@@ -43,9 +45,10 @@ export class LumpView {
     // 바닥 타일이 깔려 있으면 비쳐 보이게 어둡게만 덮는다
     if (this._tile('floor')) floor.fillStyle(EXP_TILE_VIEW.pit.color, EXP_TILE_VIEW.pit.alpha);
     else floor.fillStyle(COLORS.pit);
-    for (const b of blocks) {
-      if (this._tile('floor')) floor.fillRect(b.x * TILE, b.y * TILE, TILE, TILE); // 반투명이라 겹치면 줄이 생긴다
-      else floor.fillRect(b.x * TILE - 1, b.y * TILE - 1, TILE + 2, TILE + 2);
+    // 넓은 맵에서도 가볍게: 칸마다 그리지 않고 가로로 이어진 칸을 한 사각형으로 합친다
+    for (const { x, y, n } of rowRuns(blocks)) {
+      if (this._tile('floor')) floor.fillRect(x * TILE, y * TILE, n * TILE, TILE); // 반투명이라 겹치면 줄이 생긴다
+      else floor.fillRect(x * TILE - 1, y * TILE - 1, n * TILE + 2, TILE + 2);
     }
 
     for (const block of blocks) {
@@ -61,6 +64,7 @@ export class LumpView {
       this._dress(item, disguised ? 'rock' : block.type);
       this.items.set(block.index, item);
       if (isBuried) this.buried.push(item);
+      this._tint(item);
     }
     this.refreshExposure();
   }
@@ -219,14 +223,19 @@ export class LumpView {
     this.turrets = this.turrets.filter((b) => b !== item);
     this.posed = this.posed.filter((b) => b !== item);
     this.items.delete(block.index);
+    this.lit.delete(block.index);
     this.shaking.delete(item);
   }
 
   /** 블록이 부서져 노출 상태가 바뀌었을 때 호출 */
   refreshExposure() {
-    for (const item of this.items.values()) {
+    for (const index of this.grid.exposed) {
+      if (this.lit.has(index)) continue;
+      this.lit.add(index);
+      const item = this.items.get(index);
+      if (!item) continue;
       // 노출된 코어 칸은 위장을 벗는다
-      if (item.disguised && item.block.type === 'core' && this.grid.exposed.has(item.block.index)) {
+      if (item.disguised && item.block.type === 'core') {
         item.disguised = false;
         this._dress(item, 'core');
       }
@@ -282,7 +291,21 @@ export class LumpView {
     }
   }
 
+  /** 화면 밖 블록은 그리지 않는다. 카메라가 반 칸 넘게 움직였거나 배율이 바뀌었을 때만 다시 고른다 */
+  _cull() {
+    const { width, height, zoom, scrollX, scrollY } = this.scene.cameras.main;
+    const cx = scrollX + width / 2;
+    const cy = scrollY + height / 2;
+    const s = this.seen;
+    if (s && s.zoom === zoom && s.width === width && s.height === height && Math.abs(s.cx - cx) < TILE / 2 && Math.abs(s.cy - cy) < TILE / 2) return;
+    this.seen = { zoom, width, height, cx, cy };
+    const hw = width / 2 / zoom + TILE * 1.5; // 흔들림과 반 칸 움직임을 덮을 여유
+    const hh = height / 2 / zoom + TILE * 1.5;
+    for (const { image, x, y } of this.items.values()) image.visible = Math.abs(x - cx) < hw && Math.abs(y - cy) < hh;
+  }
+
   update(time, deltaMs) {
+    this._cull();
     for (const item of this.shaking) {
       item.shakeLeft = Math.max(0, item.shakeLeft - deltaMs);
       const k = item.shakeLeft / SHAKE_MS;
@@ -363,4 +386,15 @@ export class LumpView {
       });
     }
   }
+}
+
+/** 칸들을 가로로 이어진 줄로 묶는다 [{ x, y, n }] */
+function rowRuns(blocks) {
+  const runs = [];
+  for (const { x, y } of [...blocks].sort((a, b) => a.y - b.y || a.x - b.x)) {
+    const last = runs.at(-1);
+    if (last && last.y === y && last.x + last.n === x) last.n += 1;
+    else runs.push({ x, y, n: 1 });
+  }
+  return runs;
 }

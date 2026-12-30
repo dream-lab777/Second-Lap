@@ -238,6 +238,10 @@ export class LobbyView {
     }
     for (const panel of this.root.querySelectorAll('[data-panel]')) panel.hidden = panel.dataset.panel !== this.tab;
     const panel = this.root.querySelector(`[data-panel="${this.tab}"]`);
+    // 휴대폰은 본문 전체가 한 번에 밀린다: 화면마다 보던 높이를 따로 기억한다
+    const body = $('lobby-body');
+    if (this.pageKey) this.scrolls[this.pageKey] = [body.scrollTop, 0];
+    this.pageKey = `page-${this.tab}-${{ sortie: this.sortieView, party: this.partyView, abyss: this.abyssView }[this.tab]}`;
     for (const el of this.root.querySelectorAll('[data-scroll]')) if (el.offsetParent) this.scrolls[el.dataset.scroll] = [el.scrollTop, el.scrollLeft];
     // 6F: 지금 보이는 수치를 기억해 두었다가, 다시 그린 뒤 바뀐 칸만 짧게 반짝인다
     const before = new Map([...panel.querySelectorAll('[data-live]')].map((el) => [el.dataset.live, el.textContent]));
@@ -253,6 +257,7 @@ export class LobbyView {
     this._renderModal();
     this._renderItem();
     for (const el of this.root.querySelectorAll('[data-scroll]')) this._restoreScroll(el);
+    [body.scrollTop] = this.scrolls[this.pageKey] ?? [0];
     if (event) this._announce(event);
   }
 
@@ -759,6 +764,7 @@ export class LobbyView {
     switch (d.action) {
       case 'stage':
         this.selectedStage = Number(d.stage);
+        $('lobby-body').scrollTop = 0; // 휴대폰: 고른 스테이지의 상세가 위에 있다
         return this.render(this.model);
       case 'sortie':
         return this.onSortie(Number(d.stage));
@@ -783,6 +789,7 @@ export class LobbyView {
         return this.render(this.model);
       case 'raid-pick':
         this.selectedRaid = d.raid;
+        $('lobby-body').scrollTop = 0;
         return this.render(this.model);
       case 'codex-view':
         this.codexView = d.view;
@@ -1180,10 +1187,10 @@ export class LobbyView {
     $('lobby-settings').hidden = false;
     wireOverlayDismiss($('lobby-settings'), () => { $('lobby-settings').hidden = true; });
     if (slots) {
-      $('lobby-settings').scrollTop = $('slots-box').offsetTop - 60;
+      { const box = $('lobby-settings').querySelector('.set-scroll'); box.scrollTop = $('slots-box').offsetTop - box.offsetTop; }
       $('lobby-slots').querySelector('button').focus({ preventScroll: true });
     } else {
-      $('lobby-settings').scrollTop = 0;
+      $('lobby-settings').querySelector('.set-scroll').scrollTop = 0;
       $('lobby-dmg').focus({ preventScroll: true });
     }
   }

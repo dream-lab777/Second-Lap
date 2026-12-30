@@ -548,3 +548,16 @@ body.dps-mode #abyss-hud :is([data-ab="map"], [data-ab="panel"], .ab-loot, .ab-d
 #lobby .myth-card > .primary { min-height: 44px; padding: 0 6px; }
 .notice.mythic { border-color: #ff2e4c; background: linear-gradient(#5c0d1a, #2a0710); color: #ffe7a6; }
 @media (prefers-reduced-motion: reduce) { .bag-cell.mythic, .im-in.mythic .im-art, .loot-slot.mythic, .mat-icon.art.legendary::after, .mythic::before, .mythic::after, .im-in.mythic .im-art::before, .im-in.mythic .im-art::after { animation: none; } }
+
+/* ── 7A 스탯 말풍선 ── */
+[data-stat] { position: relative; cursor: help; -webkit-tap-highlight-color: transparent; }
+[data-stat]::after { content: ''; position: absolute; inset: -5px -2px; } /* 작은 칩도 손가락으로 누르기 쉽게 */
+[data-stat] b { text-decoration: underline dotted rgb(180 191 212 / 0.55); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+#stat-tip { position: fixed; z-index: 90; width: max-content; max-width: min(260px, calc(100vw - 16px)); padding: 8px 11px; border: 2px solid #c8973f; background: #10141f; box-shadow: 0 4px 0 rgb(0 0 0 / 0.45); color: #cfd6e4; font-family: var(--font-game); font-size: var(--fs-body); line-height: 1.45; word-break: keep-all; pointer-events: none; }
+#stat-tip[hidden] { display: none; }
+#stat-tip b { color: #ffd57a; }
+#stat-tip p { margin: 2px 0 0; }
+#stat-tip .up { color: #7fe39a; }
+#stat-tip .down { color: #ff9a8a; }
+#stat-tip::after { content: ''; position: absolute; left: var(--arrow); bottom: -8px; width: 10px; height: 10px; margin-left: -5px; border: solid #c8973f; border-width: 0 2px 2px 0; background: #10141f; transform: rotate(45deg); }
+#stat-tip.below::after { top: -8px; bottom: auto; border-width: 2px 0 0 2px; }

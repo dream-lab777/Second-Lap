@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { PIXEL } from '../../src/view/theme.js';
 
 const read = (name) => readFileSync(new URL(`../../src/${name}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-const layouts = ['style.css', 'lobby.css', 'hud.css', 'itemModal.css'];
+const layouts = ['style.css', 'lobby.css', 'hud.css', 'itemModal.css', 'scroll.css'];
 
 describe('디자인 시스템 (skin.css)', () => {
   it('DOM과 캔버스가 같은 글꼴 하나만 쓴다', () => {

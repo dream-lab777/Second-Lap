@@ -827,7 +827,7 @@ const TEMPLATE = `
   <p class="ab-help">WASD·방향키 이동 · ${KEY.attack} 공격·채굴 (마우스 누르기도 됨) · ${KEY.q} ${KEY.e} 스킬 · ${KEY.dash} 대시 · F 상호작용 · M 지도 · Tab 스탯</p>
   <div class="ab-backdrop" hidden></div>
   <section class="ab-modal" data-modal="panel" role="dialog" aria-label="스탯과 스킬" hidden>
-    <header class="box-head"><h2>스탯 / 스킬</h2>${closeButton('data-ab="close"')}</header><div class="ab-panel-body"></div>
+    <header class="box-head"><h2>스탯 / 스킬</h2>${closeButton('data-ab="close"')}</header><div class="ab-scroll"><div class="ab-panel-body"></div></div>
     <div class="foot"><button type="button" data-ab="close">닫기</button></div>
   </section>
   <section class="ab-modal ab-map" data-modal="map" role="dialog" aria-label="전체 지도" hidden>
@@ -836,7 +836,7 @@ const TEMPLATE = `
     <div class="foot"><button type="button" data-ab="close">닫기</button></div>
   </section>
   <section class="ab-modal ab-shop" data-modal="shop" role="dialog" aria-label="떠돌이 상인" hidden>
-    <header class="box-head"><h2>떠돌이 상인</h2>${closeButton('data-ab="close"')}</header><p class="muted small ab-shop-say"></p><div class="ab-shop-body"></div>
+    <header class="box-head"><h2>떠돌이 상인</h2>${closeButton('data-ab="close"')}</header><div class="ab-scroll"><p class="muted small ab-shop-say"></p><div class="ab-shop-body"></div></div>
     <div class="foot"><button type="button" data-ab="close">거래 끝내기</button></div>
   </section>
   <section class="ab-modal ab-talk" data-modal="talk" role="dialog" aria-label="대화" hidden></section>
@@ -845,13 +845,13 @@ const TEMPLATE = `
     <div class="foot"><button type="button" data-ab="close">그만두기</button><button type="button" class="primary" data-ab="portal-yes">진입</button></div>
   </section>
   <section class="ab-modal ab-warp" data-modal="warp" role="dialog" aria-label="고대 차원문" hidden>
-    <header class="box-head"><h2>고대 차원문</h2>${closeButton('data-ab="close"')}</header><div class="ab-warp-body"></div>
+    <header class="box-head"><h2>고대 차원문</h2>${closeButton('data-ab="close"')}</header><div class="ab-scroll"><div class="ab-warp-body"></div></div>
   </section>
   <section class="ab-modal" data-modal="confirm" role="alertdialog" aria-label="귀환 확인" hidden>
     <header class="box-head"><h2>거점으로 귀환할까요?</h2>${closeButton('data-ab="close"')}</header><p>이번 탐사의 전리품을 모두 가져갑니다</p>
     <div class="foot"><button type="button" data-ab="close">계속 탐사</button><button type="button" class="primary" data-ab="return-yes">귀환</button></div>
   </section>
   <section class="ab-modal" data-modal="result" role="dialog" aria-label="탐사 결과" hidden>
-    <h2></h2><div class="ab-result-body"></div>
+    <h2></h2><div class="ab-scroll"><div class="ab-result-body"></div></div>
     <div class="foot"><button type="button" class="primary" data-ab="to-hub">거점으로</button></div>
   </section>`;

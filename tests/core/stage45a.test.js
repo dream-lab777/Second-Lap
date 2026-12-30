@@ -59,17 +59,17 @@ describe('맵 실루엣 6종과 대형 맵', () => {
     expect(mapLayout(7).silhouette).toBe(SILHOUETTE_CYCLE[0]);
   });
 
-  it('격자 크기: 보통 25, 5·15·25 스테이지 31, 10·20·30 스테이지 35', () => {
-    expect([1, 4, 5, 9, 10, 15, 20, 25, 30].map((n) => mapLayout(n).gridSize)).toEqual([25, 25, 31, 25, 35, 31, 35, 31, 35]);
+  it('격자 크기: 1·2 스테이지 32, 보통 40, 5·15·25 스테이지 46, 10·20·30 스테이지 52', () => {
+    expect([1, 2, 3, 4, 5, 9, 10, 15, 20, 25, 30].map((n) => mapLayout(n).gridSize)).toEqual([32, 32, 40, 40, 46, 40, 52, 46, 52, 46, 52]);
   });
 
-  // 실루엣 6종 × (보통·대형·초대형): 스테이지 1~6, 그리고 같은 실루엣의 31/35 맵
+  // 실루엣 6종 × (보통·대형·초대형): 스테이지 1~6, 그리고 같은 실루엣의 46/52 맵
   const cases = [1, 2, 3, 4, 5, 6, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60];
   it.each(cases)('스테이지 %i: 흩어진 코어가 중층 안에 숨고, 모든 블록을 파 들어가 코어에 닿으며, 열린 칸은 모두 걸어갈 수 있다', (n) => {
     for (let seed = 1; seed <= 4; seed++) {
       const layout = mapLayout(n);
       const grid = generateStage(layout, createRng(seed * 977 + n), stageInfo(n).blockHpMul);
-      expect(grid.size).toBe(layout.gridSize + 8);
+      expect(grid.size).toBe(layout.gridSize + layout.margin * 2);
       expect(grid.silhouette).toBe(layout.silhouette);
       const cores = coresOf(grid);
       expect(cores).toHaveLength(layout.cores.count);
@@ -108,7 +108,7 @@ describe('맵 실루엣 6종과 대형 맵', () => {
     expect(spots.size).toBeGreaterThan(4);
   });
 
-  it('포탑은 서로 turretSpacing칸 이상 떨어져 묻힌다 (35 맵 4~5개)', () => {
+  it('포탑은 서로 turretSpacing칸 이상 떨어져 묻힌다 (52 맵 5~6개)', () => {
     for (let seed = 1; seed <= 10; seed++) {
       const layout = mapLayout(10);
       const turrets = generateStage(layout, createRng(seed)).blocks.filter((b) => b?.type === 'turret');
@@ -123,7 +123,7 @@ describe('맵 실루엣 6종과 대형 맵', () => {
 
   it('스테이지 번호만 주면 그 번호의 맵으로 시작한다', () => {
     const state = new GameState({ stageNumber: 10, seed: 3 });
-    expect(state.grid.size).toBe(35 + 8);
+    expect(state.grid.size).toBe(52 + 12);
     expect(state.turrets.length).toBeGreaterThanOrEqual(4);
     expect(state.turrets.every((t) => !t.active)).toBe(true);
   });

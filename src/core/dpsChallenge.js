@@ -2,6 +2,7 @@
 import { DPS_EXPEDITION, DPS_GRADES, DPS_MODES, DPS_MODE_IDS, DPS_REWARDS, DPS_RULES, DPS_SHARDS, NICKNAME } from '../data/dpsChallenge.js';
 import { TITLES, TRIAL_SHOP } from '../data/trialShop.js';
 import { BlockGrid } from './BlockGrid.js';
+import { seedOf } from './rng.js';
 
 /** 받아들일 수 있는 피해량인지: 유한한 0 이상, 상한 이하 */
 export const isValidDamage = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= DPS_RULES.maxTotal;
@@ -68,10 +69,13 @@ export function boulderGrid({ arena, size } = DPS_EXPEDITION) {
   return grid;
 }
 
-/** 원정 부문을 시작할 때 GameState에 넘길 것 (장비·숙련도 같은 내 세팅은 장면이 더한다) */
-export function expeditionSetup() {
+/**
+ * 원정 부문을 시작할 때 GameState에 넘길 것 (장비·숙련도 같은 내 세팅은 장면이 더한다)
+ * @param date 'YYYY-MM-DD'. 시작 유물 후보는 그 주(ISO)에 고정된다: 같은 주에는 몇 번을 해도 같은 후보가 나온다. 없으면 판마다 다르다 (시험용)
+ */
+export function expeditionSetup(date = undefined) {
   const { stageNumber, startShards, startUnits, relicPicks, relicSkip } = DPS_EXPEDITION;
-  return { challenge: new DpsMeter('expedition'), grid: boulderGrid(), stageNumber, startShards, startUnits, openingRelics: { picks: relicPicks, skip: relicSkip } };
+  return { challenge: new DpsMeter('expedition'), grid: boulderGrid(), stageNumber, startShards, startUnits, openingRelics: { picks: relicPicks, skip: relicSkip, seed: date && seedOf(`dps-relics-${isoWeek(date)}`) } };
 }
 
 // ── 영구 기록 (세이브 'dpsChallenge', 선택 항목이라 없으면 기본값) ──

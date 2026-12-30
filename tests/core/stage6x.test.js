@@ -99,7 +99,7 @@ describe('6X 곡괭이 집중', () => {
       let sum = 0;
       for (let seed = 1; seed <= 6; seed++) {
         const state = new GameState({ stageNumber: 5, seed, focus, startUnits: [{ weapon: 'pickaxe', count: 6 }], startShards: 0 });
-        wait(state, 15);
+        wait(state, 30); // 7A: 넓은 맵은 걸어가는 시간이 길다
         sum += state.blocksDestroyed;
       }
       return sum;

@@ -1,0 +1,62 @@
+/* ── 스크롤은 화면마다 하나 ──────────────────────────
+   휴대폰·태블릿(1024px 미만): 위 자원 바와 아래 탭만 고정하고 로비 본문(#lobby-body) 전체가 한 번에 밀린다.
+   팝업: 머리줄(제목·✕)과 아래 단추 한 줄만 고정, 내용은 한 상자로 스크롤.
+   PC: 단(column)마다 하나까지. 그 안에 또 스크롤을 넣지 않는다.
+   젬 보관함을 옆으로 미는 것(터치 끌기용)만 예외로 남긴다 */
+
+@media (max-width: 1023px) {
+  #lobby #lobby-body { overflow: hidden auto; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: var(--iron) transparent; }
+  #lobby-body > section { height: auto; min-height: 100%; }
+  #lobby-body > section > .subtabs, #lobby-body .banner { flex: none; }
+  #lobby-body :is(.split, .split.sortie, .split.dps, .abyss-hub, .party, .party.with-strip) { flex: 1 0 auto; grid-template-rows: none; grid-auto-rows: auto; align-content: start; }
+  #lobby-body .pane { overflow: visible; }
+  #lobby-body .pane > :is(.scroll, .bag-scroll) { flex: none; min-height: 0; overflow: visible; }
+  #lobby-body .dps-ranks { overflow: visible; }
+  /* 6소켓 보드 */
+  #lobby #lobby-body .board-pane .sb { height: auto; grid-template-rows: auto; grid-auto-rows: auto; }
+  #lobby #lobby-body .sb-store { grid-template-rows: auto; }
+  #lobby #lobby-body :is(.sb-side, .sb-bag) { overflow-y: visible; }
+  #lobby-body .board-pane .sb-host { flex: none; }
+}
+/* 한 줄로 쌓이는 폭: 고른 것(상세)이 먼저, 목록이 아래. 출격 단추는 상세를 보는 동안 화면 아래에 붙는다 */
+@media (max-width: 1023px) and (orientation: portrait) {
+  #lobby-body :is(.split, .split.sortie, .split.dps, .abyss-hub, .abyss-hub[data-view], .party, .party.with-strip) { grid-template-columns: minmax(0, 1fr); }
+  #lobby-body .split.sortie:not(.dps) > .detail { order: -1; }
+  #lobby-body .pane.detail > .pane-foot:has(.primary.big), #lobby-body .dps-prep > .pane-foot { position: sticky; z-index: 3; bottom: 0; margin: 0 -11px -11px; padding: 8px 11px 11px; background: #151c28; }
+}
+@media (max-width: 1023px) and (pointer: coarse) {
+  #lobby #lobby-body .sb-bag { overflow: auto hidden; grid-template-rows: repeat(5, 60px); } /* 옆으로 미는 보관함: 다섯 줄이 모두 보인다 */
+}
+
+/* ── 팝업: 고정 머리줄 + 스크롤 하나 ── */
+#lobby-settings { overflow: hidden; }
+#lobby-settings > .overlay-box { display: flex; flex-direction: column; max-height: 100%; min-height: 0; }
+.set-scroll { display: grid; flex: 1; gap: 10px; align-content: start; min-height: 0; padding: 2px; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: #4a5670 transparent; }
+
+.modal-rune > .pane { overflow: hidden auto !important; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: #4a5670 transparent; }
+.modal-rune > .pane > .scroll { flex: none; overflow: visible; }
+.rune-merges { max-height: none; overflow: visible; }
+
+.sb-pick-body { display: flex; flex: 1; flex-direction: column; gap: 8px; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: #4a5670 transparent; }
+.sb-pick-list { flex: none; overflow: visible; }
+
+/* 리본이 창 밖으로 튀어나오므로 리본 아래만 민다 */
+.trial-scroll { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: #4a5670 transparent; }
+.im-in > .im-body .im-made, .im-made { max-height: none; }
+.trial-list { flex: none; overflow: visible; }
+
+/* 심연 창: 제목 줄과 [닫기] 줄은 고정, 가운데만 밀린다 */
+.ab-modal:not([hidden]):has(> .ab-scroll) { display: flex; flex-direction: column; overflow: hidden; }
+.ab-modal > :is(.box-head, .foot) { flex: none; }
+.ab-scroll { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: #4a5670 transparent; }
+.ab-warp-body { max-height: none; overflow: visible; }
+#abyss-hud .abyss-equip .bag-scroll { max-height: none; overflow: visible; }
+#abyss-hud .sb-bag { max-height: none; overflow-y: visible; }
+
+@media (max-width: 1023px) {
+  #lobby #lobby-modal .modal-box { height: 100%; }
+  .sb-picker-box { height: 100%; }
+  #lobby-modal-body.split { display: block; flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; }
+  #lobby-modal-body.split > .pane { overflow: visible; margin-bottom: 8px; }
+  #lobby-modal-body.split > .pane > .scroll { overflow: visible; }
+}

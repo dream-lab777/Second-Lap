@@ -121,7 +121,7 @@ export function wirePopoverDismiss(panelEl, closeFn, { ignore = [] } = {}) {
 }
 
 /** 이 누름에 뒤따르는 이벤트를 뗄 때까지 모두 삼킨다 */
-function swallowGesture(e) {
+export function swallowGesture(e) {
   e.stopImmediatePropagation();
   const done = new AbortController();
   const eat = (ev) => {

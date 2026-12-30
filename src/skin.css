@@ -92,3 +92,9 @@ button.bag-cell.empty { background: #0e131e; }
 :is(button.bag-cell, .loot-slot, .im-in .im-art):is(.mythic, .im-in.mythic *) { border-color: #ff2e4c; animation: myth-pulse 2.4s ease-in-out infinite; }
 button.bag-cell.mythic { background: linear-gradient(#2a0a12, #16101a); overflow: visible; }
 @media (prefers-reduced-motion: reduce) { :is(button.bag-cell, .loot-slot, .im-in .im-art) { animation: none; } }
+
+/* ── 7A ── */
+#stat-tip { border-radius: var(--radius-chip); }
+@media (max-width: 1023px) and (orientation: portrait) {
+  #lobby-body .pane > .pane-foot { border-radius: 0 0 var(--radius-panel) var(--radius-panel); }
+}

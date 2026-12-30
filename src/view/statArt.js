@@ -20,11 +20,11 @@ const DRAW = {
 const cache = new Map();
 
 /** 화면 이름 → 아이콘. 저항 셋은 속성 아이콘을 빌린다 */
-const ICON_OF = {
+export const ICON_OF = {
   체력: 'hp', '최대 체력': 'hp', '공격 속도': 'speed', '포획 확률': 'capture', '블록 피해': 'block', 채굴력: 'block', '몬스터 피해': 'monster', 공격력: 'monster', '피해 감소': 'guard', '공격 간격': 'speed', '이동 속도': 'move',
   '보스 피해': 'boss', '스킬 피해': 'skill', 시야: 'vision', 경험치: 'exp', 정수: 'essence',
 };
-const RESIST = { '화염 저항': 'fire', '빙결 저항': 'ice', '폭발 저항': 'physical' };
+export const RESIST = { '화염 저항': 'fire', '빙결 저항': 'ice', '폭발 저항': 'physical' };
 
 /** 스탯 이름의 도트 아이콘 (이름은 title·alt로 남긴다) */
 export function statIcon(name) {

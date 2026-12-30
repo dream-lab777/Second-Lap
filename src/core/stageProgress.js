@@ -52,13 +52,17 @@ export function stageScaling(number) {
  */
 export function mapLayout(number) {
   const base = STAGES[DEFAULT_STAGE];
-  const size = MAP_SIZES.find(({ every, offset }) => number % every === offset) ?? MAP_SIZES[MAP_SIZES.length - 1];
+  const size = MAP_SIZES.find(({ upTo, every, offset }) => (upTo ? number <= upTo : number % every === offset)) ?? MAP_SIZES[MAP_SIZES.length - 1];
   const silhouette = SILHOUETTES[SILHOUETTE_CYCLE[(number - 1) % SILHOUETTE_CYCLE.length]];
   return {
     ...base,
     sizeName: size.name,
     gridSize: size.gridSize,
     radius: size.gridSize * base.radiusRatio,
+    margin: size.margin,
+    hpMul: size.hpMul,
+    gainMul: size.gainMul,
+    boss: size.boss ?? null,
     buried: size.buried,
     pack: size.pack,
     turrets: size.turrets,

@@ -57,6 +57,8 @@ export const HIT_FLASH = { ms: 70, gapMs: 160, alpha: 0.6, ally: 0xff8a80 };
 
 /** 로비를 PC 3단(대장간·심연 한 화면)으로 그리는 최소 폭. lobby.css의 미디어 쿼리와 같은 값 (6F) */
 export const UI_VIEW = { wideMinPx: 1024 };
+/** 7A 스탯 말풍선: 칩과의 틈, 화면 가장자리 여백, 저절로 사라지는 시간 */
+export const STAT_TIP = { gapPx: 8, edgePx: 8, lifeMs: 3000 };
 
 /** 6Z-1 재료·재화 등급색 (data/materials.js MATERIAL_GRADES). 장비 희귀도 색과 같은 계열이고 희귀(파랑)만 재료에 있다 */
 export const GRADE_VIEW = { common: 0x9aa4b8, uncommon: 0x5fd16b, rare: 0x4aa8ff, epic: 0xb06bff, legendary: 0xffd23f };
@@ -298,10 +300,11 @@ export const CORE_VIEW = { glowScale: 0.55, shimmerAlpha: 0.32, shimmerMs: 1700 
 
 /**
  * 전투 맵 카메라 조작 (view/CameraControl.js).
- * dragPx 이만큼 움직이면 탭이 아니라 끌기, minZoomMul·maxZoomMul 화면 맞춤 배율 대비 축소·확대 한계,
+ * dragPx 이만큼 움직이면 탭이 아니라 끌기, openTilePx 처음 보여 줄 한 칸의 최소 화면 크기 (넓은 맵에서 소인이 개미만 해지지 않게),
+ * minZoomMul 맵 전체(빈 땅까지) 맞춤 배율 대비 축소 한계, maxZoomMul 덩어리 맞춤 배율 대비 확대 한계,
  * wheelStep 휠 한 칸의 확대 정도, bottomReservePx 맵을 맞출 때 아래쪽 합체 줄 자리로 비워 둘 높이
  */
-export const CAMERA_VIEW = { dragPx: 10, minZoomMul: 0.8, maxZoomMul: 3.5, wheelStep: 0.0015, bottomReservePx: 60, topGapPx: 6 };
+export const CAMERA_VIEW = { dragPx: 10, openTilePx: 17, minZoomMul: 0.95, maxZoomMul: 5, wheelStep: 0.0015, bottomReservePx: 60, topGapPx: 6 };
 
 /**
  * 보스 토벌전 동력 수정과 그로기 (view/RaidView.js, MVP 4.5C).

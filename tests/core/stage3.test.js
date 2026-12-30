@@ -223,8 +223,8 @@ describe('보스', () => {
     const state = new GameState({ grid: gridFrom(ROWS), stageNumber: 5, startUnits: [], startShards: 999 });
     openRing(state);
     const [golem] = state.bosses;
-    expect(golem.maxHp).toBeCloseTo(MONSTERS.golem.hp * EXPEDITION_BOSS.hpMul * stageInfo(5).monsterHpMul);
-    expect(golem.damage).toBeCloseTo(MONSTERS.golem.damage * EXPEDITION_BOSS.damageMul * stageInfo(5).monsterDamageMul);
+    expect(golem.maxHp).toBeCloseTo(MONSTERS.golem.hp * EXPEDITION_BOSS.hpMul * stageInfo(5).map.boss.hpMul * stageInfo(5).monsterHpMul);
+    expect(golem.damage).toBeCloseTo(MONSTERS.golem.damage * EXPEDITION_BOSS.damageMul * stageInfo(5).map.boss.damageMul * stageInfo(5).monsterDamageMul);
   });
 
   it('보스를 잡지 않아도 코어를 모두 부수면 클리어', () => {

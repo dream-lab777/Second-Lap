@@ -9,20 +9,23 @@ export class CameraControl {
   /**
    * @param scene Phaser 장면
    * @param opts.bounds 덩어리가 놓인 칸 범위 { minX, minY, maxX, maxY }
+   * @param opts.field 끌어서 볼 수 있는 칸 범위 (빈 땅까지. 없으면 bounds + pad)
    * @param opts.pad 둘레로 더 보여 줄 칸
    * @param opts.onTap (pointer) => void, 왼쪽 탭
    */
-  constructor(scene, { bounds, pad, onTap }) {
+  constructor(scene, { bounds, field = null, pad, onTap }) {
     this.scene = scene;
     this.cam = scene.cameras.main;
     this.bounds = bounds;
+    this.field = field ?? { minX: bounds.minX - pad, minY: bounds.minY - pad, maxX: bounds.maxX + pad, maxY: bounds.maxY + pad };
     this.pad = pad;
     this.onTap = onTap;
     this.downs = new Map(); // pointer.id → 누른 화면 위치
     this.gesture = null; // { moved, pinched }
     this.pan = null; // { x, y, scrollX, scrollY }
     this.pinch = null; // { dist, zoom }
-    this.fitZoom = 1;
+    this.fitZoom = 1; // 덩어리가 꽉 차는 배율
+    this.wholeZoom = 1; // 빈 땅까지 맵 전체가 보이는 배율 (가장 멀리)
 
     scene.input.addPointer(1); // 두 손가락 오므리기
     const input = scene.input;
@@ -41,7 +44,8 @@ export class CameraControl {
   }
 
   /**
-   * 덩어리 전체가 보이도록 맞춘다. 위쪽 단계 이름표와 아래쪽 합체 줄 자리는 비우고 남은 곳 가운데에 놓는다
+   * 덩어리 전체가 보이도록 맞춘다. 넓은 맵은 소인이 알아볼 만한 크기(openTilePx)부터 시작하고, 오므리면 전체가 보인다.
+   * 위쪽 단계 이름표와 아래쪽 합체 줄 자리는 비우고 남은 곳 가운데에 놓는다
    * @param insetTop 화면 위에서 가려지는 높이(px)
    */
   fit(insetTop = 0) {
@@ -53,7 +57,9 @@ export class CameraControl {
     const bottom = Math.min(CAMERA_VIEW.bottomReservePx, height * 0.15);
     const free = Math.max(1, height - top - bottom);
     this.fitZoom = Math.min(width / w, free / h);
-    this.cam.setZoom(this.fitZoom);
+    const f = this.field;
+    this.wholeZoom = Math.min(this.fitZoom, width / ((f.maxX - f.minX + 1) * TILE), free / ((f.maxY - f.minY + 1) * TILE));
+    this.cam.setZoom(Math.max(this.fitZoom, CAMERA_VIEW.openTilePx / TILE));
     const cx = ((b.minX + b.maxX + 1) / 2) * TILE;
     const cy = ((b.minY + b.maxY + 1) / 2) * TILE;
     this._placeAt(cx, cy, width / 2, top + free / 2);
@@ -120,7 +126,7 @@ export class CameraControl {
 
   /** 화면 (sx, sy) 아래의 월드 지점을 그대로 두고 배율을 바꾼다 */
   _zoomAt(sx, sy, zoom) {
-    const z = Math.min(this.fitZoom * CAMERA_VIEW.maxZoomMul, Math.max(this.fitZoom * CAMERA_VIEW.minZoomMul, zoom));
+    const z = Math.min(this.fitZoom * CAMERA_VIEW.maxZoomMul, Math.max(this.wholeZoom * CAMERA_VIEW.minZoomMul, zoom));
     const { wx, wy } = this._worldAt(sx, sy);
     this.cam.setZoom(z);
     this._placeAt(wx, wy, sx, sy);
@@ -143,12 +149,12 @@ export class CameraControl {
     this._clamp();
   }
 
-  /** 화면 가운데가 덩어리(+둘레) 밖으로 나가지 않게 한다 */
+  /** 화면 가운데가 맵(빈 땅까지) 밖으로 나가지 않게 한다 */
   _clamp() {
     const { width, height } = this.cam;
-    const b = this.bounds;
-    const lo = (v) => (v - this.pad) * TILE;
-    const hi = (v) => (v + 1 + this.pad) * TILE;
+    const b = this.field;
+    const lo = (v) => v * TILE;
+    const hi = (v) => (v + 1) * TILE;
     const cx = Math.min(hi(b.maxX), Math.max(lo(b.minX), this.cam.scrollX + width / 2));
     const cy = Math.min(hi(b.maxY), Math.max(lo(b.minY), this.cam.scrollY + height / 2));
     this.cam.scrollX = cx - width / 2;

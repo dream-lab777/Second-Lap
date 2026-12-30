@@ -3,33 +3,37 @@ export const STAGES = {
   lump: {
     id: 'lump',
     name: '미확인 덩어리',
-    gridSize: 25,
-    radius: 11.3, // 평균 반지름 (격자 25 기준. 큰 맵은 radiusRatio로 늘린다)
+    gridSize: 40,
+    radius: 18.1, // 평균 반지름 (격자 40 기준. 다른 크기는 radiusRatio로 바꾼다)
     radiusRatio: 0.452, // 반지름 = 격자 크기 × 이 값
     wobble: 0.9, // 외곽이 울퉁불퉁한 정도 (비정형)
     rockRatio: 0.64, // 외피 두께 = 반지름 × (1 - rockRatio). 외곽에서 이보다 깊으면 중층
     // 6O 흩어진 1×1 코어. count: 개수, depth: 가장 깊은 자리 깊이의 이 비율 이상인 중층에만 놓는다 (얕으면 보스가 너무 일찍 나온다)
-    // spacing: 코어끼리 직선 거리(칸) [25칸 맵, 31칸, 35칸], minSpacing: 자리가 모자랄 때 줄이는 하한, sectors: 덩어리를 네 방향으로 나눠 코어가 있어야 하는 최소 방향 수
-    cores: { count: 7, depth: 0.55, spacing: { 25: 4, 31: 5, 35: 6 }, minSpacing: 3, sectors: 4 },
+    // spacing: 코어끼리 직선 거리(칸), 맵 크기별, minSpacing: 자리가 모자랄 때 줄이는 하한, sectors: 덩어리를 네 방향으로 나눠 코어가 있어야 하는 최소 방향 수
+    cores: { count: 7, depth: 0.55, spacing: { 32: 6, 40: 8, 46: 9, 52: 10 }, minSpacing: 4, sectors: 4 },
     buried: { relic: 3, nest: 3, eliteNest: 2 }, // 중층에 묻는 특수 블록 수
     pack: { nest: [3, 3], eliteNest: [1, 1] }, // 둥지 하나에서 나오는 몬스터 수
-    buriedSpacing: 3, // 특수 블록끼리 떨어지는 최소 칸 수
+    buriedSpacing: 4, // 특수 블록끼리 떨어지는 최소 칸 수
     turrets: [0, 0], // 레이저 포탑 수 [최소, 최대]. 스테이지별 수는 MAP_SIZES
-    turretSpacing: 5, // 포탑끼리 떨어지는 최소 칸 수
+    turretSpacing: 8, // 포탑끼리 떨어지는 최소 칸 수
     silhouette: 'round',
   },
 };
 
 /**
- * 스테이지 번호별 맵 크기 (MVP 4.5A). 위에서부터 처음 맞는 규칙을 쓴다.
- * every 스테이지마다 offset번째 (5, 15, 25... 대형 / 10, 20, 30... 초대형)
+ * 스테이지 번호별 맵 크기 (MVP 4.5A, 7A에서 약 2.5배 넓이로 확대). 위에서부터 처음 맞는 규칙을 쓴다.
+ * upTo: 이 번호까지의 도입 스테이지. every 스테이지마다 offset번째 (5, 15, 25... 대형 / 10, 20, 30... 초대형)
+ * margin: 덩어리 바깥 빈 땅 두께(칸). 소인이 나타나는 자리
+ * hpMul: 외피·중층·묻힌 블록(코어·포탑 제외) 체력 배율. 넓어진 만큼 무르게 해 판 시간을 지킨다
+ * gainMul: 블록 하나로 얻는 숙련도·룬 경험치·지역 재료 확률 배율. 블록 수가 늘어도 판당 성장이 그대로이게 한다
+ * boss: 보스가 나올 때쯤 소인이 더 많이 모여 있어 보스 체력·피해에 더 곱하는 배율
  * buried·turrets는 그 크기에서 묻는 특수 블록과 포탑 수, pack은 둥지 하나에서 나오는 몬스터 수 [최소, 최대]
- * 6I 전체 마릿수: 25칸 14~16, 31칸 22~24, 35칸 32~34 (준보스가 숨으면 정예 둥지 하나를 대신한다)
  */
 export const MAP_SIZES = [
-  { every: 10, offset: 0, name: '초대형', gridSize: 35, buried: { relic: 5, nest: 6, eliteNest: 2 }, pack: { nest: [5, 5], eliteNest: [1, 2] }, turrets: [4, 5] },
-  { every: 10, offset: 5, name: '대형', gridSize: 31, buried: { relic: 4, nest: 5, eliteNest: 2 }, pack: { nest: [4, 4], eliteNest: [1, 2] }, turrets: [2, 3] },
-  { every: 1, offset: 0, name: '보통', gridSize: 25, buried: { relic: 3, nest: 4, eliteNest: 2 }, pack: { nest: [3, 3], eliteNest: [1, 2] }, turrets: [1, 2] },
+  { upTo: 2, name: '도입', gridSize: 32, margin: 4, hpMul: 0.8, gainMul: 0.6, buried: { relic: 4, nest: 5, eliteNest: 2 }, pack: { nest: [3, 3], eliteNest: [1, 1] }, turrets: [1, 2] },
+  { every: 10, offset: 0, name: '초대형', gridSize: 52, margin: 6, hpMul: 0.7, gainMul: 0.45, boss: { hpMul: 1.6, damageMul: 2.2 }, buried: { relic: 6, nest: 8, eliteNest: 4 }, pack: { nest: [5, 6], eliteNest: [1, 2] }, turrets: [5, 6] },
+  { every: 10, offset: 5, name: '대형', gridSize: 46, margin: 5, hpMul: 0.7, gainMul: 0.45, boss: { hpMul: 1.3, damageMul: 1.6 }, buried: { relic: 6, nest: 8, eliteNest: 3 }, pack: { nest: [4, 4], eliteNest: [1, 2] }, turrets: [3, 4] },
+  { every: 1, offset: 0, name: '보통', gridSize: 40, margin: 5, hpMul: 0.6, gainMul: 0.4, buried: { relic: 5, nest: 7, eliteNest: 3 }, pack: { nest: [3, 3], eliteNest: [1, 1] }, turrets: [2, 3] },
 ];
 
 /**
@@ -71,7 +75,7 @@ export const CORE_HINT = { radius: 4, everySec: 2.5, lastCount: 2, lastRadius: 6
 export const RAIDS = {
   golem: {
     id: 'golem', name: '골렘 토벌전', boss: 'golem', unlockStage: 5, stage: 5, theme: 'rock',
-    arena: 19, ring: { inner: 7.2, outer: 8.9, gaps: 4, gapWidth: 0.42 }, turrets: 2, turretDistance: 3.5, startShards: 200, bossHpMul: 3.2,
+    arena: 25, ring: { inner: 9.7, outer: 11.6, gaps: 4, gapWidth: 0.42 }, turrets: 2, turretDistance: 4.5, startShards: 200, bossHpMul: 3.2,
     phase: { phaseShards: 130, groggyShards: 90, crystalHp: 90 },
     drops: [
       { id: 'golemCore', chance: 1 }, { id: 'golemCore', chance: 0.5 },
@@ -80,7 +84,7 @@ export const RAIDS = {
   },
   guardian: {
     id: 'guardian', name: '수호자 토벌전', boss: 'guardian', unlockStage: 10, stage: 10, theme: 'rock',
-    arena: 19, ring: { inner: 7.2, outer: 8.9, gaps: 4, gapWidth: 0.42 }, turrets: 2, turretDistance: 3.5, startShards: 350, bossHpMul: 4.2,
+    arena: 25, ring: { inner: 9.7, outer: 11.6, gaps: 4, gapWidth: 0.42 }, turrets: 2, turretDistance: 4.5, startShards: 350, bossHpMul: 4.2,
     phase: { phaseShards: 220, groggyShards: 150, crystalHp: 130 },
     drops: [
       { id: 'guardianHeart', chance: 1 }, { id: 'guardianHeart', chance: 0.5 },

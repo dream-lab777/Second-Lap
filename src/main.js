@@ -3,6 +3,7 @@ import { LobbyScene } from './scenes/LobbyScene.js';
 import { COLORS } from './view/theme.js';
 import { loadPixelFont } from './view/fonts.js';
 import { loadAssets } from './view/assetLoader.js';
+import { installStatTooltip } from './view/statTooltip.js';
 
 function start() {
   const game = new Phaser.Game({
@@ -16,6 +17,7 @@ function start() {
     scene: [LobbyScene], // 타이틀·로비. 전투와 심연은 출격할 때 읽는다 (scenes/lazyScenes.js)
   });
 
+  installStatTooltip();
   if (import.meta.env.DEV) window.__game = game; // 개발 중 콘솔 확인용
 
   // 창 크기뿐 아니라 하단 UI 높이가 바뀌거나 휴대폰을 돌렸을 때도 캔버스를 영역에 맞춘다
