@@ -446,12 +446,12 @@ export const ABYSS_HERO_VIEW = {
 /**
  * 그래픽 품질 (MVP 6C, settings.graphicsQuality).
  * particles 파티클 수 배율, damagePool 피해 숫자 글자 수, sprites 타격 이미지 풀 배율, ambient 배경 불씨·반짝임 배율, glow 오라 맥동·번쩍이는 빛,
- * beamLayers 희귀 드롭 빛기둥 겹 수 (6K)
+ * beamLayers 희귀 드롭 빛기둥 겹 수 (6K), debris 화면에 한꺼번에 사는 파편·먼지·번쩍임 최대 수 (7B)
  */
 export const GRAPHICS = {
-  high: { name: '높음', particles: 1, damagePool: DAMAGE_TEXT.pool, sprites: 1, ambient: 1, glow: true, beamLayers: 3 },
-  medium: { name: '보통', particles: 0.55, damagePool: 35, sprites: 0.75, ambient: 0.5, glow: true, beamLayers: 2 },
-  low: { name: '낮음', particles: 0.2, damagePool: 18, sprites: 0.5, ambient: 0, glow: false, beamLayers: 1 },
+  high: { name: '높음', debris: 220, particles: 1, damagePool: DAMAGE_TEXT.pool, sprites: 1, ambient: 1, glow: true, beamLayers: 3 },
+  medium: { name: '보통', debris: 130, particles: 0.55, damagePool: 35, sprites: 0.75, ambient: 0.5, glow: true, beamLayers: 2 },
+  low: { name: '낮음', debris: 60, particles: 0.2, damagePool: 18, sprites: 0.5, ambient: 0, glow: false, beamLayers: 1 },
 };
 
 /** 6W 일회성 집결 핑 연출. holdMs까지 또렷하고 fadeMs에 완전히 사라진다. 파동은 ringDelaysMs마다 하나씩 퍼진다 */
@@ -638,12 +638,53 @@ export const PROLOGUE_VIEW = {
   },
 };
 
+/** 7B 고른 것 알림 칩 (view/pickToast.js). gapPx 상단 줄과의 틈 */
+export const PICK_TOAST = { ttlMs: 1900, max: 2, gapPx: 6 };
+
+/**
+ * 7B 블록 타격·파괴 파편 (view/debrisPool.js). 크기 px, 속도 px/초, lift 위로 솟는 속도, spin 회전 라디안/초 폭.
+ * break 보통 블록, core 코어·정예 둥지. accents 테마·광맥마다 섞이는 빛나는 조각 색 (지형 색 자체는 EXP_TILE_VIEW.debris)
+ */
+export const DEBRIS_VIEW = {
+  gravity: 620, bounce: 0.42, groundDrag: 0.55, flashMs: 60, zoomBoost: { at: 0.9, max: 1.7 },
+  chunk: {
+    big: { size: [10, 14], speed: [35, 80], lift: [130, 180], spin: 10, lifeMs: [620, 780] },
+    mid: { size: [6, 9], speed: [50, 115], lift: [120, 200], spin: 16, lifeMs: [520, 700] },
+    small: { size: [3, 5], speed: [70, 160], lift: [90, 190], spin: 24, lifeMs: [360, 560] },
+  },
+  accentChance: { big: 0, mid: 0.2, small: 0.5 },
+  crumb: { count: [3, 5], arc: 1.9, size: [2.5, 5], speed: [45, 130], lift: [60, 130], lifeMs: [220, 380] },
+  puff: { count: [3, 4], size: [14, 22], speed: [40, 80], lifeMs: [280, 460] },
+  break: { big: [2, 3], mid: [3, 4], small: [4, 5] },
+  core: { big: [4, 6], mid: [7, 8], small: [7, 10] },
+  coreShake: { ms: 160, power: 0.006 },
+  accents: {
+    rock: [0xd8d2c4], ice: [0xffffff, 0xd8f6ff], machine: [0xff9a3c, 0xffd06a], volcano: [0xff3b1f, 0xff8a3d],
+    relic: [0xffe27a, 0xc58bff], powerCrystal: [0xe8ffff, 0xc58bff], core: [0xffe27a, 0xff8a3d], boulder: [0xffc04a, 0xfff2b8],
+    rock1: [0xd8d2c4], rock2: [0xbfe6ff, 0xffffff], rock3: [0xff3b1f, 0xff8a3d],
+  },
+  boulder: [0x9a8f8a, 0x5f5862, 0xb9ada0],
+};
+
 /** 6Z 딜 측정: 등급 색, 거암 그림(128px → 칸 수)과 맞을 때 흔들림, 승급·종료 연출 */
 export const DPS_VIEW = {
   grades: { D: '#9aa6bd', C: '#7fe08a', B: '#6fb4ff', A: '#c58bff', S: '#ffc857', SS: '#ff8a4a', SSS: '#ff5a7a' },
-  boulder: { cells: 4, shakePx: 2, shakeMs: 90, shadow: 0.35 },
-  gradeShake: { ms: 260, power: 0.006 }, endShake: { ms: 700, power: 0.014 },
+  boulder: {
+    cells: 5, shakePx: 2, bigShakePx: 4, shakeMs: 90, shadow: 0.34,
+    bigHit: { ratio: 0.6, gapMs: 420, warmupMs: 1200, flashMs: 60 }, // 지금까지 최고 한 방의 ratio배가 넘으면 크게 번쩍이고 움찔한다
+    energy: { from: 2, alpha: 0.13, ms: 900, colors: [0xffc04a, 0xffc04a, 0xffc04a, 0xffa03a, 0xff8a3a, 0xff6a3a, 0xff4a4a] }, // 등급별 금 속 빛
+  },
+  gradeBurst: { counts: { big: [6, 8], mid: [8, 10], small: [6, 10] }, power: 2, spread: [30, 78], scale: 1.6, puffs: [10, 12] },
+  viewCells: { expedition: 13, abyss: 14 }, minZoom: 0.6, // 처음에 거암 둘레로 보여 줄 칸 수
+  followHero: 0.3, // 심연: 카메라가 거암 가운데에서 영웅 쪽으로 치우치는 정도
+  gradeShake: { ms: 420, power: 0.011 },
+  // 측정 끝: 달아오르며 연달아 터지다가(gapsMs 간격, 점점 빨라진다) 마지막에 통째로 산산조각 난다
+  finale: {
+    gapsMs: [0, 190, 170, 150, 130, 110, 95, 80, 70, 60, 50], pop: { counts: { big: [1, 2], mid: [3, 4], small: [4, 6] }, power: 1.7, spread: [0, 14], scale: 1.4 }, popShake: { ms: 90, power: 0.006 },
+    burst: { counts: { big: [16, 18], mid: [34, 38], small: [60, 66] }, power: 3, spread: [0, 80], scale: 2.6, lifeMul: 1.5 }, puffs: [18, 20], shake: { ms: 900, power: 0.02 },
+    waves: [{ size: 8, ms: 420, color: 0xffffff }, { size: 13, ms: 700, color: 0xff6a3a }, { size: 19, ms: 1000, color: 0xffc04a }], waveGapMs: 90, flashCells: 12,
+  },
   effectGapMs: { strike: 70, mythicEffect: 160, cleave: 260, projectileLanded: 140, elementBurst: 260, elementArc: 120, shattered: 260, chained: 120 }, // 온 부대가 한곳을 때리므로 타격 연출을 솎아 거암의 금이 보이게 한다
   cameraUp: 1.7, // 심연: 시계가 거암을 가리지 않게 화면을 위로 올리는 칸 수
-  glow: 0xff9a3c, resultDelayMs: 1100, clockRoomPx: 104, // 원정: 시계 아래로 비워 두는 높이
+  resultDelayMs: 1300, clockRoomPx: 104, // 원정: 시계 아래로 비워 두는 높이
 };

@@ -270,6 +270,16 @@ export function createTextures(scene) {
   });
 
   bake('chip', 4, 4, (a) => a.poly([[0, 4], [2, 0], [4, 3]], WHITE));
+  // 7B 파편 조각 세 모양: 왼쪽 위가 밝고 오른쪽 아래가 어두운 돌조각, 먼지, 부서지는 순간의 번쩍임
+  const CHUNKS = [[[1, 2], [5, 0], [7, 4], [4, 8], [0, 6]], [[0, 3], [3, 0], [8, 2], [6, 7], [2, 7]], [[2, 0], [7, 1], [8, 5], [3, 8], [0, 4]]];
+  CHUNKS.forEach((pts, i) => bake(`chunk-${i}`, 8, 8, (a) => {
+    a.poly(pts, 0x6c6c74);
+    a.poly(pts.map(([x, y]) => [x * 0.8, y * 0.76]), 0xd6d6dc);
+    a.line(2, 2, 4, 1, WHITE);
+  }));
+  bake('puff', 12, 12, (a) => a.disc(6, 6, 5.6, WHITE, 0.45).disc(5, 7, 3.8, WHITE, 0.8));
+  bake('flash-round', 32, 32, (a) => a.disc(16, 16, 15.5, WHITE, 0.25).disc(16, 16, 12, WHITE, 0.45).disc(16, 16, 8, WHITE));
+  bake('block-flash', T, T, (a) => a.rect(0, 0, T, T, WHITE, 0.55).rect(2, 2, T - 4, T - 4, WHITE));
   bake('ring', 64, 64, (a) => a.ring(32, 32, 30, 3.5, WHITE));
   bake('glow', 128, 128, (a) => {
     for (let r = 64; r > 0; r -= 4) a.disc(64, 64, r, WHITE, Math.min(1, 0.035 * ((64 - r) / 4 + 1)));

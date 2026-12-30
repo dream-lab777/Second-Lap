@@ -6,6 +6,7 @@ import { ItemModal, gridCell, itemGrid, itemModalHtml } from './itemModal.js';
 import { RELICS, RELIC_STARS } from '../data/relics.js';
 import { MASTERY, MASTERY_PER_LEVEL } from '../data/mastery.js';
 import { lootName } from './LootView.js';
+import { PickToast } from './pickToast.js';
 import { bindLootGrid, emphasize, lootGrid, lootSlot, pictureIcon, relicIconName, stackSlots } from './dropArt.js';
 import { formatDamage } from './numberFormat.js';
 import { iconHtml, spriteIcon } from './assetLoader.js';
@@ -50,6 +51,7 @@ export class HudView {
     this.closePops();
     this.run = null;
     this.relicTab = 'relics';
+    this.picks = new PickToast(() => $('relic-open')) /* 가방 단추 바로 아래 */;
     this.lootKey = '';
     setText($('relic-open').querySelector('b'), 0);
     $('relic-open').onclick = () => this._openRelics();
@@ -411,6 +413,9 @@ export class HudView {
       const button = $('relic-open');
       setText(button.querySelector('b'), n);
       button.classList.remove('pulse');
+      for (const { id, star } of state.relics.slice(this.shownRelics)) {
+        this.picks.show({ id: `relic-${id}`, icon: pictureIcon(relicIconName(id), starColor(star)), text: RELICS[id].name, count: 1, color: starColor(star) });
+      }
       if (n > this.shownRelics) {
         void button.offsetWidth;
         button.classList.add('pulse');
@@ -544,7 +549,7 @@ export class HudView {
   // ── 알림과 결과 ──────────────────────────────────────
 
   toastMastery({ weaponId, level, text }) {
-    this._toast(weaponColor(weaponId), `${WEAPONS[weaponId].name} 숙련 Lv.${level}`, text ?? '피해와 공격 속도 증가');
+    this.picks.show({ id: `mastery-${weaponId}-${level}`, text: `${WEAPONS[weaponId].name} 숙련 Lv.${level} · ${text ?? '피해·공격 속도 증가'}`, color: weaponColor(weaponId) });
   }
 
   toastUnit({ rarity, weapon }) {
@@ -555,6 +560,10 @@ export class HudView {
   toastBoss(monsters) {
     const help = this.stage.raid ? '' : ` · 비상 파편 +${EXPEDITION_BOSS.alertShards}`;
     this._toast('#ff5d5d', '보스 출현!', `${monsters.map((m) => m.def.name).join(', ')}${help}`);
+  }
+
+  destroy() {
+    this.picks.destroy();
   }
 
   /** 잠깐 떴다 사라지는 알림 */

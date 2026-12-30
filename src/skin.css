@@ -80,7 +80,7 @@ button.bag-cell.empty { background: #0e131e; }
 :is(#lobby .pane:is(.detail, .board-pane), .im, .hud-pop, .settings-pop, .overlay-box.confirm, .sb-picker-box, #abyss-hud .ab-modal, .dps-result .overlay-box, .dps-panel, #lobby-res-all) { box-shadow: inset 0 0 0 1px rgb(200 151 63 / 0.55), var(--panel-shadow); }
 
 /* ── 칩 ── */
-:is(.im-chips li, .im-cost span, .cost span, .im-tag, .ru-row em, .st-badge, .doll-stats li, .stat-grid li, .upgrade-list li, .el-mul li, .warp-line, .vol-bar, .sb-badge, .dot-switch, .toast, #hint, #loot-hud li, .ab-loot li, .ab-toast, .rare-banner, .loot-tip, .mini-stats li, .dps-stats li, .dps-daily, .dps-ranks li, .dps-badge, .dps-grade, .dps-name, .im-main, .im-more summary, textarea, #artifact-badge, .art-chip, .el-badge, #lobby-res button, .tag, .im-ribbon) { border-radius: var(--radius-chip); }
+:is(.im-chips li, .im-cost span, .cost span, .im-tag, .ru-row em, .st-badge, .doll-stats li, .stat-grid li, .upgrade-list li, .el-mul li, .warp-line, .vol-bar, .sb-badge, .dot-switch, .toast, #hint, .pick-toasts li, #loot-hud li, .ab-loot li, .ab-toast, .rare-banner, .loot-tip, .mini-stats li, .dps-stats li, .dps-daily, .dps-ranks li, .dps-badge, .dps-grade, .dps-name, .im-main, .im-more summary, textarea, #artifact-badge, .art-chip, .el-badge, #lobby-res button, .tag, .im-ribbon) { border-radius: var(--radius-chip); }
 :is(.bar, .hp, .ab-bar, .dps-bar) { border-radius: 5px; overflow: hidden; }
 
 /* ── 6Z-1 신화: 진홍 이중 테두리와 느린 붉은 맥박 ── */

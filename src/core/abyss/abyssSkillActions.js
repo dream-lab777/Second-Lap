@@ -408,7 +408,9 @@ export function castLightning(state, skill, mul, angle) {
       points.push({ x: cur.x, y: cur.y });
       if (cur.monster) {
         hitSet.add(cur.monster);
-        state._hitMonster(cur.monster, dmg * (c ? 0.9 * skill.chainPower : 1), points[points.length - 2].x, points[points.length - 2].y, { element: skill.element, src: skill, shock: skill.shock });
+        state._hitMonster(cur.monster, dmg * (c ? 0.9 * skill.chainPower : 1), points[points.length - 2].x, points[points.length - 2].y, {
+          element: skill.element, src: skill, shock: skill.shock, ...(cur.monster.def.immortal && !c ? { stack: { count: skill.chains } } : {}),
+        });
       } else {
         tileSet.add(`${cur.x},${cur.y}`);
         state._hitTile(cur.x, cur.y, mine, skill);
@@ -508,7 +510,7 @@ function meteorImpact(state, skill, mul, spot) {
   const hit = { element: skill.element, src: skill, slow: skill.slow };
   state.events.push({ type: 'meteorImpact', x: spot.x, y: spot.y, radius: skill.radius, element: skill.element, runeword: skill.runeword });
   for (const m of [...state.monsters]) {
-    if (!m.dead && len(m.x - spot.x, m.y - spot.y) <= skill.radius + m.radius) state._hitMonster(m, dmg, spot.x, spot.y, hit);
+    if (!m.dead && len(m.x - spot.x, m.y - spot.y) <= skill.radius + m.radius) state._hitMonster(m, dmg, spot.x, spot.y, { ...hit, stack: { x: spot.x, y: spot.y, radius: skill.radius } });
   }
   state._hitTilesWhere(spot.x, spot.y, skill.radius + skill.blockRadius, () => true, mine, skill);
   if (skill.explodeRadius > 0) state._explode(spot.x, spot.y, skill.radius + skill.explodeRadius, dmg, mine, skill.element, null, skill);
@@ -530,7 +532,7 @@ export function stepFields(state) {
     if (f.nextMs > 0) continue;
     f.nextMs = f.tickMs;
     for (const m of [...state.monsters]) {
-      if (!m.dead && len(m.x - f.x, m.y - f.y) <= f.radius + m.radius) state._hitMonster(m, f.damage, f.x, f.y, { element: f.element, src: f.src, noShatter: true, dot: true });
+      if (!m.dead && len(m.x - f.x, m.y - f.y) <= f.radius + m.radius) state._hitMonster(m, f.damage, f.x, f.y, { element: f.element, src: f.src, noShatter: true, dot: true, stack: { x: f.x, y: f.y, radius: f.radius } });
     }
   }
   state.fields = state.fields.filter((f) => f.leftMs > 0);

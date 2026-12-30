@@ -12,6 +12,8 @@ import { generateStage, generateRaid, shuffle } from './stageGenerator.js';
 import { calcUnitStats, calcGlobalStats, relicStarChances, EMPTY_EQUIPMENT } from './statCalculator.js';
 import { stageInfo, raidInfo } from './stageProgress.js';
 import { createRng, pickWeighted } from './rng.js';
+import { stackCells } from './dpsChallenge.js';
+import { DPS_STACK } from '../data/dpsChallenge.js';
 import { HARM_KINDS } from '../data/armors.js';
 import { stageBand, clampBand, rollGearDrops, rollRuneTier } from './gearDrops.js';
 import { rollExpeditionGem } from './crossDrops.js';
@@ -470,6 +472,7 @@ export class GameState {
     if (stats.cleave && (aim instanceof Monster || this._isPriority(aim))) this._cleave(unit, aim);
     const { chain } = stats;
     if (chain && !(aim instanceof Monster)) this._chain(unit, aim, chain.chance, chain.damage);
+    this._wearBoulder(unit, aim);
     this._elementProcs(unit, aim);
     if (stats.crossBlast && !(aim instanceof Monster) && this.rng() < stats.crossBlast.chance) this._crossBlast(unit, aim);
     if (stats.quakeFan && unit.hits % stats.quakeFan.every === 0) this._quakeFan(unit, aim);
@@ -485,7 +488,7 @@ export class GameState {
   _crossBlast(unit, { x, y }) {
     this._mythicEvent('crossBlast', { x, y }, { radius: 1 });
     const damage = unit.stats.blockDamage * unit.stats.crossBlast.ratio;
-    for (const [dx, dy] of [[0, 0], ...DIR4]) this._damageBlock(x + dx, y + dy, damage, unit);
+    this._damageCells([[0, 0], ...DIR4].map(([dx, dy]) => [x + dx, y + dy]), { x, y }, damage, unit);
   }
 
   /** [붉은 유성] 노린 자리에 떨어지는 광역 피해 */
@@ -512,9 +515,11 @@ export class GameState {
     const r = Math.ceil(reach);
     const cx = Math.round(unit.x);
     const cy = Math.round(unit.y);
+    const cells = [];
     for (let y = cy - r; y <= cy + r; y++) {
-      for (let x = cx - r; x <= cx + r; x++) if (inside({ x, y })) this._damageBlock(x, y, unit.stats.blockDamage * ratio, unit);
+      for (let x = cx - r; x <= cx + r; x++) if (inside({ x, y })) cells.push([x, y]);
     }
+    this._damageCells(cells, aim, unit.stats.blockDamage * ratio, unit);
     for (const m of caught) {
       this._damageMonster(m, unit.stats.monsterDamage * ratio, unit);
       if (m.alive) m.slow(slow);
@@ -576,6 +581,7 @@ export class GameState {
     const { aim, stats } = projectile;
     this._events.push({ type: 'projectileLanded', x: projectile.x, y: projectile.y, blast: !!stats.blast, ...vfxOf(projectile) });
     this._damageOne(aim, projectile);
+    this._wearBoulder(projectile, aim);
     if (stats.blast) this._damageArea(projectile, stats.blast.radius, stats.blast.ratio, projectile, aim);
     this._elementProcs(projectile, aim);
   }
@@ -611,11 +617,11 @@ export class GameState {
     this._events.push({ type: 'elementBurst', element: 'fire', x: aim.x, y: aim.y, radius, ...vfxOf(attacker) });
     const caught = this.monsters.filter((m) => m.alive && Math.hypot(m.x - aim.x, m.y - aim.y) <= reachTo(radius, m));
     const r = Math.floor(radius);
+    const cells = [];
     for (let y = cy - r; y <= cy + r; y++) {
-      for (let x = cx - r; x <= cx + r; x++) {
-        if (Math.hypot(x - cx, y - cy) <= radius) this._damageBlock(x, y, attacker.stats.blockDamage * ratio, attacker);
-      }
+      for (let x = cx - r; x <= cx + r; x++) if (Math.hypot(x - cx, y - cy) <= radius) cells.push([x, y]);
     }
+    this._damageCells(cells, { x: cx, y: cy }, attacker.stats.blockDamage * ratio, attacker);
     for (const m of caught) this._damageMonster(m, attacker.stats.monsterDamage * ratio, attacker);
   }
 
@@ -689,13 +695,36 @@ export class GameState {
       && Math.abs(m.x - center.x) <= reachTo(reach, m) && Math.abs(m.y - center.y) <= reachTo(reach, m));
     const cx = Math.round(center.x);
     const cy = Math.round(center.y);
+    const cells = [];
     for (let y = cy - radius; y <= cy + radius; y++) {
-      for (let x = cx - radius; x <= cx + radius; x++) {
-        if (skip && this.grid.blockAt(x, y) === skip) continue;
-        this._damageBlock(x, y, blockDamage * ratio, attacker);
-      }
+      for (let x = cx - radius; x <= cx + radius; x++) if (!skip || this.grid.blockAt(x, y) !== skip) cells.push([x, y]);
     }
+    this._damageCells(cells, center, blockDamage * ratio, attacker, !!skip);
     for (const m of caught) this._damageMonster(m, monsterDamage * ratio, attacker);
+  }
+
+  /**
+   * 공격 한 번이 덮은 칸들에 피해. 7B 거암이면 가까운 칸부터 상한(DPS_STACK)까지만 겹쳐 맞는다
+   * @param struck 한 칸은 이미 직격으로 맞았는지 (첫 칸 몫을 쓴 것으로 친다)
+   */
+  _damageCells(cells, center, amount, attacker, struck = false) {
+    if (!this.challenge) {
+      for (const [x, y] of cells) this._damageBlock(x, y, amount, attacker);
+      return;
+    }
+    const { extra, ratio } = DPS_STACK.expedition;
+    const rock = cells.map(([x, y]) => ({ x, y })).filter((c) => this.grid.blockAt(c.x, c.y));
+    stackCells(rock, center, extra + (struck ? 0 : 1)).forEach((c, i) => this._damageBlock(c.x, c.y, amount * (i || struck ? ratio : 1), attacker));
+  }
+
+  /** 7B 거암을 직접 친 횟수를 세어 breakEvery번마다 블록 하나를 부순 셈 친다: 옆 칸으로 [연쇄 파쇄]·[균열 파쇄]가 한 번 옮는다 */
+  _wearBoulder(attacker, block) {
+    if (!this.challenge || !BLOCK_TYPES[block.type]?.immortal) return;
+    this._boulderHits = (this._boulderHits ?? 0) + 1;
+    if (this._boulderHits % DPS_STACK.expedition.breakEvery) return;
+    const { breakChainChance, blockDamage, shatter } = attacker.stats;
+    if (breakChainChance > 0) this._chain(attacker, block, breakChainChance, blockDamage);
+    if (shatter) this._shatter(attacker, block, shatter);
   }
 
   /** 확률로 상하좌우 블록 하나에 추가 피해 */
@@ -764,7 +793,7 @@ export class GameState {
   _hitBoulder(block, amount, attacker) {
     const { blockDamage, monsterDamage } = attacker.stats;
     const dealt = amount * Math.max(1, monsterDamage / blockDamage) * rockMineMul(this._elementOf(attacker));
-    this._events.push({ type: 'boulderHit', x: block.x, y: block.y, fromX: attacker.x, fromY: attacker.y });
+    this._events.push({ type: 'boulderHit', x: block.x, y: block.y, fromX: attacker.x, fromY: attacker.y, amount: dealt });
     this._damageNumber(block, dealt, attacker, false, `b${block.index}`);
     const up = this.challenge?.hit(dealt);
     if (up) this._events.push({ type: 'challengeGrade', grade: up.id, index: up.index });

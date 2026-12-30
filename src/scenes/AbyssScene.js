@@ -112,7 +112,7 @@ export class AbyssScene extends Phaser.Scene {
         const r = this.state.applyCommand(choosePerkInRun(level, perkId));
         if (!r.ok) return this.hud.toast(r.reason, 'danger');
         this.sfx.play('relic');
-        return this.hud.toast(`회차 특성 [${r.perk.name}] ${r.perk.desc}`, 'gold');
+        return this.hud.pickedPerk(r.perk);
       },
       onPause: (on) => {
         this.paused = on;
@@ -332,6 +332,7 @@ export class AbyssScene extends Phaser.Scene {
     this.audio.play(abyssTrack(this.state));
     this.world.update(time, delta);
     this.vfx.update(delta);
+    this.effects.update(delta);
     this.drops.update(delta);
     this.vfx.drawStatus(this.state.monsters.filter((m) => !m.dead && (m.burn || m.chillMs > 0)).map((m) => ({
       x: m.x, y: m.y, burning: !!m.burn, chilled: m.chillMs > 0, size: m.radius,
@@ -344,7 +345,9 @@ export class AbyssScene extends Phaser.Scene {
   _fitCamera() {
     const cam = this.cameras.main;
     const { width, height } = this.scale.gameSize;
-    const zoom = Math.min(ABYSS_VIEW.zoom.max, Math.max(ABYSS_VIEW.zoom.min, Math.min(width, height) / (ABYSS_VIEW.zoomCells * TILE)));
+    const zoom = this.dps
+      ? Math.max(DPS_VIEW.minZoom, Math.min(width, height - DPS_VIEW.clockRoomPx) / (DPS_VIEW.viewCells.abyss * TILE))
+      : Math.min(ABYSS_VIEW.zoom.max, Math.max(ABYSS_VIEW.zoom.min, Math.min(width, height) / (ABYSS_VIEW.zoomCells * TILE)));
     cam.setZoom(zoom);
   }
 
@@ -355,6 +358,17 @@ export class AbyssScene extends Phaser.Scene {
     const a = this.state.tickAlpha;
     const hx = (h.prevX + (h.x - h.prevX) * a + 0.5) * TILE;
     const hy = (h.prevY + (h.y - h.prevY) * a + 0.5) * TILE;
+    if (this.dps) {
+      const { x, y } = this.dps.center;
+      const k = DPS_VIEW.followHero;
+      const px = (x + 0.5) * TILE;
+      const py = (y + 0.5) * TILE;
+      const tx = px + (hx - px) * k;
+      const ty = py + (hy - py) * k - DPS_VIEW.cameraUp * TILE;
+      const at = lerp >= 1 ? { x: tx, y: ty } : cam.midPoint;
+      cam.centerOn(at.x + (tx - at.x) * lerp, at.y + (ty - at.y) * lerp);
+      return;
+    }
     const viewW = cam.width / cam.zoom;
     const viewH = cam.height / cam.zoom;
     // 6M: 층마다 폭이 다르므로 지금 줄의 좌우 끝에 맞춘다 (바깥벽 한 칸까지 보인다)
@@ -362,7 +376,7 @@ export class AbyssScene extends Phaser.Scene {
     const x0 = (left - 1) * TILE;
     const x1 = (right + 2) * TILE;
     const cx = viewW >= x1 - x0 ? (x0 + x1) / 2 : Math.min(x1 - viewW / 2, Math.max(x0 + viewW / 2, hx));
-    const cy = this.state.challenge ? hy - DPS_VIEW.cameraUp * TILE : Math.max(viewH / 2 - TILE * ABYSS_VIEW.topPad[viewH > viewW ? 'tall' : 'wide'], hy);
+    const cy = Math.max(viewH / 2 - TILE * ABYSS_VIEW.topPad[viewH > viewW ? 'tall' : 'wide'], hy);
     const cur = cam.midPoint;
     const nx = cur.x + (cx - cur.x) * lerp;
     const ny = cur.y + (cy - cur.y) * lerp;
@@ -411,7 +425,8 @@ export class AbyssScene extends Phaser.Scene {
           } else if (e.kind === 'bolt') this.sfx.play('hitMage');
           break;
         case 'tileHit':
-          this.effects.chip({ type: 'rock', x: e.x, y: e.y }, hero.x, hero.y);
+          this.effects.chip({ type: TILE_POP[e.code] ?? this._rockChips(e.y), x: e.x, y: e.y }, hero.x, hero.y);
+          this.world.tileHit(e.x, e.y, hero.x, hero.y);
           if (this.state.classDef.basic.kind === 'melee') this.vfx.strike({ weaponId: body, x: e.x, y: e.y, fromX: hero.x, fromY: hero.y, vfxTier: 1, vfxElement: this.state.stats.basicElement });
           this.sfx.play(HIT_SOUND[body] ?? 'hitPickaxe');
           this.world.tileChanged();
@@ -432,7 +447,7 @@ export class AbyssScene extends Phaser.Scene {
           this.vfx.elementShield(e);
           break;
         case 'tileBroken':
-          this.effects.pop(TILE_POP[e.code] ?? this._rockChips(e.y), e.x, e.y, TILE_POP[e.code] ? 18 : 9);
+          this.effects.breakAt(TILE_POP[e.code] ?? this._rockChips(e.y), e.x, e.y);
           this.sfx.play(TILE_POP[e.code] ? 'ding' : 'blockBreak');
           break;
         case 'veinBonus': // 6V 기본 채굴로 광맥을 부쉈다
@@ -440,7 +455,7 @@ export class AbyssScene extends Phaser.Scene {
           break;
         case 'monsterHit':
           this.world.monsterHit(e.uid);
-          this.damageNumbers.add({ key: `m${e.uid}`, x: e.x, y: e.y, amount: e.amount, strong: e.boss, heavy: false, element: e.element });
+          this.damageNumbers.add({ key: this.dps ? `b${e.x},${e.y}` : `m${e.uid}`, x: e.x, y: e.y, amount: e.amount, strong: e.boss, heavy: false, element: e.element });
           if (e.pet) break; // 펫 타격은 petAttack에서 가볍게 연출한다
           if (this.state.classDef.basic.kind === 'melee' && !e.skill && !e.proc && !e.dot) {
             this.vfx.strike({ weaponId: body === 'pickaxe' ? 'pickaxe' : 'sword', x: e.x, y: e.y, fromX: e.fromX, fromY: e.fromY, onMonster: true, vfxTier: 1, vfxElement: e.element });
@@ -687,7 +702,7 @@ export class AbyssScene extends Phaser.Scene {
         case 'blessed':
           this.sfx.play('relic');
           this.effects.shockwave(hero.x, hero.y, TILE * 2.4, 420, VILLAGE_VIEW.springGlow);
-          this.hud.toast(`축복 [${e.name}] ${e.desc} (이번 탐사 동안)`, 'gold');
+          this.hud.picks.show({ id: `bless-${e.name}`, text: `${e.name} 축복 적용` });
           break;
         case 'shopOpen':
           this.hud.openShop();
@@ -806,7 +821,7 @@ export class AbyssScene extends Phaser.Scene {
       }
     }
     if (classes.length) {
-      this.hud.toast(`전직 조건 달성: ${classes.join(', ')}`, 'gold');
+      if (!this.dps) this.hud.toast(`전직 조건 달성: ${classes.join(', ')}`, 'gold');
       this.sfx.play('relic');
     }
     if (bank) this._provisionalSave();

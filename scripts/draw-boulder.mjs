@@ -1,4 +1,4 @@
-// 6Z 딜 측정용 고대 거암과 트로피 아이콘을 코드로 그린다: 128×128 거암 7장(금이 점점 깊어진다) + 48×48 트로피
+// 6Z 딜 측정용 고대 거암과 트로피 아이콘을 코드로 그린다: 160×160 거암 7장(금이 점점 깊어진다) + 48×48 트로피
 // node scripts/draw-boulder.mjs (npm run items:build가 함께 부른다)
 import { readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -7,8 +7,9 @@ import sharp from 'sharp';
 import { createRng } from '../src/core/rng.js';
 
 const OUT = path.resolve('public/assets');
-const N = 128;
-const MID = 63.5;
+const N = 160; // 5칸 × 32px
+const K = N / 128; // 처음 그린 128px 기준 치수를 늘리는 배율
+const MID = N / 2 - 0.5;
 const STAGES = 7; // 등급 수와 같다 (D ~ SSS)
 const ROCK = ['#1c1a22', '#2e2b36', '#45404c', '#5f5862', '#7c7376', '#9a8f8a', '#b9ada0', '#d6cbb8'].map(hex);
 const LINE = hex('#0e0c12');
@@ -27,15 +28,15 @@ const bumps = Array.from({ length: 6 }, (_, i) => ({ k: i + 2, a: range(0, 6.28)
 function radius(a) {
   const c = Math.abs(Math.cos(a));
   const s = Math.abs(Math.sin(a));
-  return 57 / (c ** 3.4 + s ** 3.4) ** (1 / 3.4) + bumps.reduce((n, b) => n + Math.sin(a * b.k + b.a) * b.s, 0) - 2.5;
+  return K * (57 / (c ** 3.4 + s ** 3.4) ** (1 / 3.4) + bumps.reduce((n, b) => n + Math.sin(a * b.k + b.a) * b.s, 0) - 2.5);
 }
-const inside = (x, y) => Math.hypot(x - MID, y - MID) <= Math.min(61, radius(Math.atan2(y - MID, x - MID)));
+const inside = (x, y) => Math.hypot(x - MID, y - MID) <= Math.min(61 * K, radius(Math.atan2(y - MID, x - MID)));
 
 // 깎인 면: 보로노이 칸마다 기울기를 하나씩 주고 왼쪽 위에서 빛을 비춘다
-const facets = Array.from({ length: 46 }, () => {
-  const x = range(4, 124);
-  const y = range(4, 124);
-  return { x, y, nx: (x - MID) / 62 + range(-0.35, 0.35), ny: (y - MID) / 62 + range(-0.35, 0.35) };
+const facets = Array.from({ length: 64 }, () => {
+  const x = range(4, N - 4);
+  const y = range(4, N - 4);
+  return { x, y, nx: (x - MID) / (62 * K) + range(-0.35, 0.35), ny: (y - MID) / (62 * K) + range(-0.35, 0.35) };
 });
 const speck = Array.from({ length: N * N }, () => rng());
 
@@ -71,9 +72,9 @@ for (let y = 0; y < N; y++) {
   for (let x = 0; x < N; x++) {
     const d = Math.hypot(x - MID, y - MID);
     const a = Math.atan2(y - MID, x - MID);
-    const spoke = Math.abs(Math.sin(a * 2)) * d < 1.6 && d > 26 && d < 35;
-    const ring = Math.abs(d - 22) < 1.6 && Math.abs(Math.sin(a * 4)) > 0.24;
-    const mark = Math.abs(Math.abs(x - MID) + Math.abs(y - MID) - 9) < 1.4;
+    const spoke = Math.abs(Math.sin(a * 2)) * d < 1.6 && d > 26 * K && d < 35 * K;
+    const ring = Math.abs(d - 22 * K) < 1.6 && Math.abs(Math.sin(a * 4)) > 0.24;
+    const mark = Math.abs(Math.abs(x - MID) + Math.abs(y - MID) - 9 * K) < 1.4;
     if (!ring && !spoke && !mark) continue;
     put(base, x, y, RUNE[(x + y) % 7 === 0 ? 2 : d % 2 > 1.1 ? 1 : 0]);
   }
@@ -85,7 +86,7 @@ const branches = Array.from({ length: 11 }, (_, i) => {
   let x = MID + Math.cos(a) * 5;
   let y = MID + Math.sin(a) * 5;
   const pts = [];
-  while (Math.hypot(x - MID, y - MID) < 62 && pts.length < 90) {
+  while (Math.hypot(x - MID, y - MID) < 62 * K && pts.length < 90 * K) {
     if (pts.length % 6 === 0) a += range(-0.75, 0.75);
     const out = Math.atan2(y - MID, x - MID);
     a += Math.atan2(Math.sin(out - a), Math.cos(out - a)) * 0.12;
@@ -105,7 +106,7 @@ function stageImage(stage) {
   const lines = shown.map((i, k) => branches[i].slice(0, Math.round(branches[i].length * Math.min(1, 0.35 + heat * 0.85 - k * 0.03))));
   for (const pts of lines) {
     pts.forEach(([x, y], i) => {
-      const wide = i < pts.length * (heat - 0.15) ? 1 : 0;
+      const wide = i < pts.length * (heat - 0.45) ? 2 : i < pts.length * (heat - 0.1) ? 1 : 0;
       for (let dy = -wide; dy <= 1 + wide; dy++) for (let dx = -wide; dx <= 1 + wide; dx++) if (Math.abs(dx - 0.5) + Math.abs(dy - 0.5) <= 1.2 + wide) ink(x + dx, y + dy, CRACK[0]);
       ink(x - 1 - wide, y - 1, ROCK[6]); // 깨진 모서리에 닿는 빛
     });
@@ -117,7 +118,8 @@ function stageImage(stage) {
         const near = 1 - i / Math.max(1, lit);
         const c = CRACK[Math.min(4, 1 + Math.floor(near * heat * 3.6))];
         ink(x, y, c);
-        if (near > 0.35 && stage >= 4) ink(x + 1, y, c);
+        if (near > 0.3 && stage >= 3) ink(x + 1, y, c);
+        if (near > 0.5 && stage >= 5) for (const [dx, dy] of [[0, 1], [-1, 0], [1, 1]]) ink(x + dx, y + dy, CRACK[Math.max(1, Math.min(4, Math.floor(near * heat * 3.6)))]);
       });
     }
   }

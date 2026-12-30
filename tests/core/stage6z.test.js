@@ -83,10 +83,10 @@ describe('원정 경기장', () => {
     expect(run()).toEqual(run());
   });
 
-  it('거암은 4×4이고 가운데에 있다', () => {
+  it('거암은 5×5이고 가운데에 있다', () => {
     const g = boulderGrid();
-    expect(g.blocks.filter(Boolean)).toHaveLength(16);
-    expect(g.arenaCenter).toEqual({ x: 6.5, y: 6.5 });
+    expect(g.blocks.filter(Boolean)).toHaveLength(25);
+    expect(g.arenaCenter).toEqual({ x: 9, y: 9 });
   });
 });
 

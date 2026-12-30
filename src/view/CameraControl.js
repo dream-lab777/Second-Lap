@@ -11,9 +11,11 @@ export class CameraControl {
    * @param opts.bounds 덩어리가 놓인 칸 범위 { minX, minY, maxX, maxY }
    * @param opts.field 끌어서 볼 수 있는 칸 범위 (빈 땅까지. 없으면 bounds + pad)
    * @param opts.pad 둘레로 더 보여 줄 칸
+   * @param opts.minCellPx 처음 맞출 때 한 칸의 최소 크기(px). 0이면 bounds 전체가 보이게 맞춘다
    * @param opts.onTap (pointer) => void, 왼쪽 탭
    */
-  constructor(scene, { bounds, field = null, pad, onTap }) {
+  constructor(scene, { bounds, field = null, pad, onTap, minCellPx = CAMERA_VIEW.openTilePx }) {
+    this.minCellPx = minCellPx;
     this.scene = scene;
     this.cam = scene.cameras.main;
     this.bounds = bounds;
@@ -59,7 +61,7 @@ export class CameraControl {
     this.fitZoom = Math.min(width / w, free / h);
     const f = this.field;
     this.wholeZoom = Math.min(this.fitZoom, width / ((f.maxX - f.minX + 1) * TILE), free / ((f.maxY - f.minY + 1) * TILE));
-    this.cam.setZoom(Math.max(this.fitZoom, CAMERA_VIEW.openTilePx / TILE));
+    this.cam.setZoom(Math.max(this.fitZoom, this.minCellPx / TILE));
     const cx = ((b.minX + b.maxX + 1) / 2) * TILE;
     const cy = ((b.minY + b.maxY + 1) / 2) * TILE;
     this._placeAt(cx, cy, width / 2, top + free / 2);

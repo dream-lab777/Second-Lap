@@ -32,6 +32,8 @@ export function weaponArtLook(art) {
   return { key: `tool-${tool}`, tint };
 }
 
+const FLINCH = { ms: 90, px: 2 }; // 7B 맞은 암반의 움찔
+
 /**
  * 심연 지도와 그 위의 영웅·몬스터·탄을 그린다. 상태는 읽기만 한다 (MVP 5A)
  * - 타일: 화면에 보이는 칸(줄과 열, 6M)만 이미지 묶음으로 돌려 쓴다. 지도 version이 바뀌거나 보이는 범위가 바뀔 때 다시 칠한다
@@ -379,6 +381,27 @@ export class AbyssWorldView {
     for (const [o, item] of this.objects) if (o.id === id) item.popLeft = 1;
   }
 
+  /** 7B 맞은 칸과 금이 반대쪽으로 살짝 움찔한다 */
+  tileHit(x, y, fromX, fromY) {
+    const l = Math.hypot(x - fromX, y - fromY) || 1;
+    this.flinches ??= new Map();
+    this.flinches.set(`${x},${y}`, { x, y, dx: (x - fromX) / l, dy: (y - fromY) / l, leftMs: FLINCH.ms });
+  }
+
+  _drawFlinches(ms) {
+    for (const [key, f] of this.flinches ?? []) {
+      f.leftMs = Math.max(0, f.leftMs - ms);
+      const push = Math.round(Math.sin((f.leftMs / FLINCH.ms) * Math.PI) * FLINCH.px);
+      const c = f.x - this.leftCol;
+      const r = f.y - this.topRow;
+      if (c >= 0 && c < this.cols && r >= 0 && r < this.rows) {
+        const i = r * this.cols + c;
+        for (const img of [this.tiles[i], this.cracks[i]]) img.setPosition(toWorld(f.x) + f.dx * push, toWorld(f.y) + f.dy * push);
+      }
+      if (!f.leftMs) this.flinches.delete(key);
+    }
+  }
+
   tileChanged() {
     this.hpDirty = true;
   }
@@ -416,6 +439,7 @@ export class AbyssWorldView {
       this.drawnFog = this.map.fogVersion;
       this._drawFog();
     }
+    this._drawFlinches(deltaMs);
     this._drawBounces(deltaMs);
     this._drawSparkles(time);
     this._heroTextures();

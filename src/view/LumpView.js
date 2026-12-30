@@ -4,7 +4,8 @@ import { TILE, COLORS, TURRET_VIEW, CORE_HINT_VIEW, CORE_VIEW, RAID_VIEW, EXP_TI
 import { sheetPose, tileKey } from './assetLoader.js';
 import { BLOCK_VARIANTS, CRACK_STAGES } from './textures.js';
 
-const SHAKE_MS = 170;
+const SHAKE_MS = 90; // 7B 짧고 또렷한 움찔
+const SHAKE_PX = 2;
 const BOUNCE_MS = 260;
 const BOUNCE_LAG_MS = 35; // 가운데에서 먼 블록일수록 늦게 떠오른다
 const BURIED_TINT = 0x8f8f9c; // 아직 노출되지 않은 안쪽 블록은 어둡게
@@ -309,12 +310,12 @@ export class LumpView {
     for (const item of this.shaking) {
       item.shakeLeft = Math.max(0, item.shakeLeft - deltaMs);
       const k = item.shakeLeft / SHAKE_MS;
-      const push = Math.sin(k * Math.PI * 3) * k * 4;
+      const push = Math.sin(k * Math.PI) * SHAKE_PX;
       item.bounceLeft = Math.max(0, item.bounceLeft - deltaMs);
       const lift = Math.sin(Math.min(1, item.bounceLeft / BOUNCE_MS) * Math.PI);
       const x = item.x + item.dirX * push;
       const y = item.y + item.dirY * push - lift * item.bouncePx;
-      const scale = 1 - k * 0.08 + lift * item.bouncePx * 0.012;
+      const scale = 1 - k * 0.04 + lift * item.bouncePx * 0.012;
       if (item.pose) Object.assign(item, { px: x, py: y, bump: scale });
       else item.image.setPosition(x, y).setScale(item.base * scale);
       item.crack?.setPosition(x, y).setScale(scale);

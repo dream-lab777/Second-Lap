@@ -1,5 +1,5 @@
 // 6Z 30초 거대 암석 딜 측정. 원정(GameState)과 심연(AbyssState)이 같은 측정기를 받아 맞은 피해와 남은 시간을 알린다. 순수 로직
-import { DPS_EXPEDITION, DPS_GRADES, DPS_MODES, DPS_MODE_IDS, DPS_REWARDS, DPS_RULES, DPS_SHARDS, NICKNAME } from '../data/dpsChallenge.js';
+import { DPS_BOULDER, DPS_EXPEDITION, DPS_GRADES, DPS_MODES, DPS_MODE_IDS, DPS_REWARDS, DPS_RULES, DPS_SHARDS, NICKNAME } from '../data/dpsChallenge.js';
 import { TITLES, TRIAL_SHOP } from '../data/trialShop.js';
 import { BlockGrid } from './BlockGrid.js';
 import { seedOf } from './rng.js';
@@ -57,6 +57,21 @@ export class DpsMeter {
   result() {
     return { mode: this.mode, totalDamage: Math.round(this.totalDamage), dps: Math.round(this.dps), maxHit: Math.round(this.maxHit), grade: this.grade.id };
   }
+}
+
+/**
+ * 7B 거암의 칸 가운데 공격이 겹쳐 맞는 칸: at에서 가까운 순서로 limit칸까지
+ * @param cells [{ x, y }]
+ */
+export function stackCells(cells, at, limit) {
+  const far = (c) => Math.hypot(c.x - at.x, c.y - at.y);
+  return cells.map((c) => [far(c), c]).sort((a, b) => a[0] - b[0]).slice(0, limit).map(([, c]) => c);
+}
+
+/** 거암(가운데 x, y)의 모든 칸 */
+export function boulderCells({ x, y }, size = DPS_BOULDER.cells) {
+  const r = (size - 1) / 2;
+  return Array.from({ length: size * size }, (_, i) => ({ x: x - r + (i % size), y: y - r + Math.floor(i / size) }));
 }
 
 /** 원정 경기장: 빈 땅 가운데에 부서지지 않는 거암 */

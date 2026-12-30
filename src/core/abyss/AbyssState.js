@@ -16,7 +16,8 @@ import {
   ACTIVE_6A_IDS, COMMON_SUPPORT_6A_IDS, RARE_SUPPORT_6A_IDS, ALL_ACTIVE_IDS, ALL_COMMON_SUPPORT_IDS, ALL_RARE_SUPPORT_IDS,
 } from '../../data/abyssSkills.js';
 import { ABYSS_CONSUMABLES, ABYSS_EQUIP_SLOT_IDS } from '../../data/abyssEquipment.js';
-import { DPS_ABYSS } from '../../data/dpsChallenge.js';
+import { DPS_ABYSS, DPS_STACK } from '../../data/dpsChallenge.js';
+import { boulderCells, stackCells } from '../dpsChallenge.js';
 import { ABYSS_CAMP, ABYSS_WARP } from '../../data/abyssCamp.js';
 import { AbyssMap, villageAt, campAt, CAMP_GATE, safeZoneAt, TILE_CODES as T, tileDef, isGateRow, arenaOf, FOG } from './AbyssMap.js';
 import { ABYSS_VILLAGES, floorOf, KEEPER_SHOP, LORE_TABLETS, VILLAGE_LAYOUT, SPRING_BLESSINGS } from '../../data/abyssVillages.js';
@@ -634,7 +635,7 @@ export class AbyssState {
       const cx = target ? Math.round(target.x) : tile.x;
       const cy = target ? Math.round(target.y) : tile.y;
       for (const m of [...this.monsters]) {
-        if (len(m.x - cx, m.y - cy) <= basic.blockRadius + 0.6 + m.radius) this._hitMonster(m, dmg, h.x, h.y, { element });
+        if (len(m.x - cx, m.y - cy) <= basic.blockRadius + 0.6 + m.radius) this._hitMonster(m, dmg, h.x, h.y, { element, stack: { x: cx, y: cy, radius: basic.blockRadius } });
       }
       let mined = false;
       for (let y = cy - basic.blockRadius; y <= cy + basic.blockRadius; y++) {
@@ -849,10 +850,8 @@ export class AbyssState {
     // 6Z 거암은 바위이자 표적이다: 채굴 위주 영웅도 제 힘이 재어지도록 공격·채굴 피해 가운데 높은 쪽을 쓴다
     if (m.def.immortal && !opts.pet) amount *= Math.max(1, opts.src?.damage ? opts.src.blockDamage / opts.src.damage : this.stats.mining / this.stats.atk);
     const dmg = Math.max(1, Math.round(amount));
-    if (m.def.immortal) {
-      const up = this.challenge?.hit(dmg);
-      if (up) this.events.push({ type: 'challengeGrade', grade: up.id, index: up.index });
-    } else m.hp -= dmg;
+    const spots = m.def.immortal ? this._hitBoulder(m, dmg, { x: fromX, y: fromY, ...opts.stack }) : [m];
+    if (!m.def.immortal) m.hp -= dmg;
     m.flashMs = 120;
     m.awake = true;
     if (opts.slow) {
@@ -869,7 +868,8 @@ export class AbyssState {
       const [kx, ky] = norm(m.x - fromX, m.y - fromY);
       this._moveCircle(m, kx * 0.12, ky * 0.12, m.def.phase);
     }
-    this.events.push({ type: 'monsterHit', uid: m.uid, x: m.x, y: m.y, amount: dmg, fromX, fromY, element: el ?? opts.element, boss: !!m.boss, pet: !!opts.pet, skill: !!opts.src, dot: !!opts.dot, proc: !!opts.proc, crit });
+    for (const s of spots.slice(1)) this.events.push({ type: 'boulderStack', x: s.x, y: s.y, amount: s.amount, fromX, fromY, element: el ?? opts.element });
+    this.events.push({ type: 'monsterHit', uid: m.uid, x: spots[0].x, y: spots[0].y, amount: dmg, fromX, fromY, element: el ?? opts.element, boss: !!m.boss, pet: !!opts.pet, skill: !!opts.src, dot: !!opts.dot, proc: !!opts.proc, crit });
     if (opts.src?.uids && !opts.dot) this._useGems(opts.src.uids, 'hit');
     if (el && !opts.dot) this._elementOnHit(m, el, base, !opts.proc);
     if (m.hp > 0) return { killed: false, oneShot: false };
@@ -877,6 +877,24 @@ export class AbyssState {
     const src = opts.src;
     if (full && src?.shatter && !opts.noShatter) shatterAt(this, m.x, m.y, src, amount, src.blockDamage);
     return { killed: true, oneShot: full };
+  }
+
+  /**
+   * 7B 거암의 칸별 피격. 첫 칸은 온전히, 넓은 공격이 걸친(또는 연쇄·관통이 옮은) 가까운 칸은 DPS_STACK.abyss만큼 더한다
+   * @param at 맞은 자리. radius: 이 반경에 걸친 칸, count: 옮는 칸 수
+   * @returns 맞은 칸 [{ x, y, amount }]. 첫 칸이 앞
+   */
+  _hitBoulder(m, dmg, { x, y, radius = 0, count = 0 }) {
+    const { extra, ratio } = DPS_STACK.abyss;
+    const cells = stackCells(boulderCells(m), { x, y }, 1 + extra);
+    const over = count > 0 ? 1 + count : cells.filter((c) => Math.hypot(c.x - x, c.y - y) <= radius + 0.5).length;
+    const spots = cells.slice(0, Math.max(1, over)).map((c, i) => ({ ...c, amount: i ? Math.max(1, Math.round(dmg * ratio)) : dmg }));
+    m.struck = spots[0];
+    for (const s of spots) {
+      const up = this.challenge?.hit(s.amount);
+      if (up) this.events.push({ type: 'challengeGrade', grade: up.id, index: up.index });
+    }
+    return spots;
   }
 
   // ── 6H 젬 사용 경험치 ─────────────────────────────────
@@ -940,7 +958,7 @@ export class AbyssState {
       }
     }
     if (!count) return;
-    this._elementCount(el, m.x, m.y, base);
+    this._elementCount(el, m.struck?.x ?? m.x, m.struck?.y ?? m.y, base);
     if (el === 'lightning') {
       let best = null;
       let bestD = Infinity;
@@ -969,7 +987,7 @@ export class AbyssState {
       const { radius, ratio } = FIRE_BURST;
       this.events.push({ type: 'elementBurst', element: 'fire', x, y, radius });
       for (const o of [...this.monsters]) {
-        if (!o.dead && len(o.x - x, o.y - y) <= radius + o.radius) this._hitMonster(o, base * ratio, x, y, { element: 'fire', proc: true });
+        if (!o.dead && len(o.x - x, o.y - y) <= radius + o.radius) this._hitMonster(o, base * ratio, x, y, { element: 'fire', proc: true, stack: { x, y, radius } });
       }
       const cx = Math.round(x);
       const cy = Math.round(y);
@@ -1204,7 +1222,7 @@ export class AbyssState {
     if (skill.shape === 'cone') {
       const half = (skill.arc * Math.PI) / 360;
       const inCone = (x, y, extra = 0) => len(x - h.x, y - h.y) <= skill.range + extra && (len(x - h.x, y - h.y) < 0.5 || angleDiff(Math.atan2(y - h.y, x - h.x), angle) <= half);
-      for (const m of [...this.monsters]) if (inCone(m.x, m.y, m.radius)) this._hitWithChain(m, dmg, hit, skill.chain, skill.chainPower);
+      for (const m of [...this.monsters]) if (inCone(m.x, m.y, m.radius)) this._hitWithChain(m, dmg, { ...hit, stack: { x: h.x, y: h.y, radius: skill.range } }, skill.chain, skill.chainPower);
       this._hitTilesWhere(h.x, h.y, skill.range + skill.blockRadius, (x, y) => inCone(x, y, skill.blockRadius), mine, skill);
       if (skill.beamLength) this._beam(angle, skill, mine, dmg);
       if (skill.pull) pullAround(this, h.x + Math.cos(angle) * skill.range * 0.5, h.y + Math.sin(angle) * skill.range * 0.5, skill.pull);
@@ -1215,7 +1233,7 @@ export class AbyssState {
     for (let i = 0; i < hits; i++) {
       const run = () => {
         for (const m of [...this.monsters]) {
-          if (len(m.x - h.x, m.y - h.y) <= skill.radius + m.radius) this._hitWithChain(m, dmg, hit, skill.chain, skill.chainPower);
+          if (len(m.x - h.x, m.y - h.y) <= skill.radius + m.radius) this._hitWithChain(m, dmg, { ...hit, stack: { x: h.x, y: h.y, radius: skill.radius } }, skill.chain, skill.chainPower);
         }
         this._hitTilesWhere(h.x, h.y, skill.radius + skill.blockRadius, () => true, mine, skill);
         if (i > 0) this.events.push({ type: 'spinHit', x: h.x, y: h.y, radius: skill.radius, element: skill.element });
@@ -1287,7 +1305,8 @@ export class AbyssState {
   /** 맞히고 연쇄 튕김 (튕긴 피해 80% × power). 이미 맞은 적은 건너뛴다 */
   _hitWithChain(first, dmg, hit, chain, power = 1) {
     const hitSet = new Set([first]);
-    this._hitMonster(first, dmg, this.hero.x, this.hero.y, hit);
+    // 7B 거암은 튕길 다른 적이 없으므로 옆 칸으로 한 단계만 옮는다
+    this._hitMonster(first, dmg, this.hero.x, this.hero.y, chain > 0 && !hit.stack ? { ...hit, stack: { count: chain } } : hit);
     let from = first;
     for (let c = 0; c < chain; c++) {
       const next = this.monsters
@@ -1305,7 +1324,7 @@ export class AbyssState {
     this.events.push({ type: 'explosion', x, y, radius, element });
     for (const m of [...this.monsters]) {
       if (m === skip) continue;
-      if (len(m.x - x, m.y - y) <= radius + m.radius) this._hitMonster(m, dmg * 0.7, x, y, { element, src });
+      if (len(m.x - x, m.y - y) <= radius + m.radius) this._hitMonster(m, dmg * 0.7, x, y, { element, src, stack: { x, y, radius } });
     }
     this._hitTilesWhere(x, y, radius, () => true, mine * 0.6, src);
   }
@@ -1462,7 +1481,9 @@ export class AbyssState {
     for (const m of this.monsters) {
       if (p.hitSet.has(m) || len(m.x - p.x, m.y - p.y) > m.radius + p.radius) continue;
       p.hitSet.add(m);
-      this._hitWithChain(m, p.damage, { element: p.element, slow: p.slow, src: p.src }, p.chain, p.src?.chainPower);
+      const hit = { element: p.element, slow: p.slow, src: p.src };
+      if (m.def.immortal) hit.stack = { x: p.x, y: p.y, count: p.chain + p.pierce }; // 7B 연쇄·관통은 거암의 옆 칸을 더 친다
+      this._hitWithChain(m, p.damage, hit, p.chain, p.src?.chainPower);
       if (p.fork > 0 && !p.forked && !returning) this._forkProjectile(p, m);
       if (p.pierce > 0) {
         p.pierce -= 1;

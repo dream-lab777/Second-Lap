@@ -1,4 +1,4 @@
-// 6Z 딜 측정 시뮬레이션: 스펙별 30초 누적 피해. node scripts/simulateDps.mjs [판 수=6]
+// 6Z 딜 측정 시뮬레이션: 스펙별 30초 누적 피해. node scripts/simulateDps.mjs [판 수=6] [expedition|abyss]
 // 등급 기준(data/dpsChallenge.js DPS_GRADES)을 정할 때 쓴다. 원정은 소환·유물·합체를 쉬지 않고, 심연은 평타와 Q·E를 쉬지 않는다
 import { GameState } from '../src/core/GameState.js';
 import { AbyssState } from '../src/core/abyss/AbyssState.js';
@@ -11,6 +11,7 @@ import { MASTERY } from '../src/data/mastery.js';
 import { BOARDS, SPECS, buildProfile, reborn } from './simulateAbyss.mjs';
 
 const RUNS = Number(process.argv[2]) || 6;
+const PART = process.argv[3] ?? 'all'; // expedition | abyss: 나눠서 동시에 돌릴 때
 const median = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
 const show = (mode, name, results) => {
   const total = median(results.map((r) => r.totalDamage));
@@ -40,7 +41,7 @@ const EXPEDITION = [
   ['+8 에픽 T3', { mastery: masteryAt(8), equipment: gear({ byproduct: 'guardianHeart', level: 8, rarity: 3, runeTier: 3, runeLevel: 6 }) }],
   ['+10 전설 T5', { mastery: masteryAt(10), equipment: gear({ byproduct: 'guardianHeart', level: 10, rarity: 4, runeTier: 5, runeLevel: 10 }) }],
 ];
-for (const [name, extra] of EXPEDITION) {
+for (const [name, extra] of PART === 'abyss' ? [] : EXPEDITION) {
   for (const focus of name.startsWith('+8') ? ['balanced', 'miner', 'knight', 'wizard', 'warrior'] : ['balanced']) {
     show('expedition', `${name} ${focus}`, seeds.map((seed) => {
       const s = new GameState({ seed, focus, ...extra, ...expeditionSetup() });
@@ -69,7 +70,7 @@ const ABYSS = [
   ['Act1', SPECS.act1, 'plain'], ['Act2', SPECS.act2, 'plain'], ['Act3', SPECS.act3, 'plain'], ['Act3 룬워드', SPECS.act3, 'runeword'],
   ['Act3 대마법사', { ...SPECS.act3, cls: 'archmage' }, 'runeword'], ['환생 룬워드', reborn(SPECS.act3), 'runeword'], ['끝까지 키움', max, 'runeword'],
 ];
-for (const [name, spec, board] of ABYSS) {
+for (const [name, spec, board] of PART === 'expedition' ? [] : ABYSS) {
   show('abyss', name, seeds.map((seed) => {
     const s = new AbyssState({ profile: buildProfile(spec, BOARDS[board], seed), seed, challenge: new DpsMeter('abyss') });
     s.applyCommand(holdAttack(true));

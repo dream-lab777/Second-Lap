@@ -13,9 +13,17 @@ export const DPS_RULES = {
   maxTotal: 1e11,
 };
 
+/**
+ * 7B 거암은 겉으로 한 덩어리지만 안은 cells×cells칸이고 피해 총량을 같이 쓴다. 넓은 공격은 걸친 칸 수만큼 겹쳐 맞는다.
+ * 공격·폭발 한 번이 겹치는 상한: 첫 칸 100% + 가까운 칸 extra개까지 ratio배씩. 더 먼 칸은 맞지 않는다
+ * breakEvery: 거암은 부서지지 않으므로 직접 타격 이만큼을 블록 하나 부순 것으로 치고 [연쇄 파쇄]·[균열 파쇄]를 굴린다 (옆 칸으로 한 번만 옮는다)
+ */
+export const DPS_BOULDER = { cells: 5 };
+export const DPS_STACK = { expedition: { extra: 5, ratio: 1, breakEvery: 3 }, abyss: { extra: 4, ratio: 0.2 } };
+
 /** 원정 부문 경기장: 가운데에 size×size 거암. 스테이지 1 테마(암석, 기믹 없음)를 쓴다 */
 export const DPS_EXPEDITION = {
-  stageNumber: 1, arena: 14, size: 4, startShards: 1500,
+  stageNumber: 1, arena: 19, size: DPS_BOULDER.cells, startShards: 1500,
   relicPicks: 2, // 시작하기 전에 무료로 고르는 유물 수 (3택 1)
   /** 가만히 있는 바위를 때릴 때 효과가 없어 후보에서 빼는 유물 */
   relicSkip: ['steelShield', 'whetstone', 'battleOath', 'leadWeight', 'shardHunter', 'lootCall', 'coreDrill', 'supplyLine', 'giantSlayer'],
@@ -24,7 +32,7 @@ export const DPS_EXPEDITION = {
 
 /** 심연 부문 경기장: 닫힌 석실 가운데의 거암. solid: 지나갈 수 없는 칸 수, radius: 맞는 반지름, heroGap: 영웅이 서는 거리 */
 export const DPS_ABYSS = {
-  arena: { size: 13, top: 1, width: 21 }, solid: 3, radius: 1.9, heroGap: 3,
+  arena: { size: 19, top: 1, width: 27 }, solid: DPS_BOULDER.cells, radius: DPS_BOULDER.cells / 2, heroGap: 4,
   boulder: { id: 'ancientBoulder', name: '고대 거암', stationary: true, immortal: true, baseCaptureRate: 0, damage: 0, exp: 0, speed: 0, hp: 1 },
 };
 

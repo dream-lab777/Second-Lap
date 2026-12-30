@@ -113,7 +113,7 @@ export class GameScene extends Phaser.Scene {
     this.projectileView = new ProjectileView(this);
     this.mobFx = new MobFxView(this);
     this.healthBars = new HealthBarView(this);
-    this.effects = new EffectsView(this, tileKey(this, `tile_exp_${themeId}_inner`) ? EXP_TILE_VIEW.debris[themeId] : {});
+    this.effects = new EffectsView(this, tileKey(this, `tile_exp_${themeId}_inner`) ? EXP_TILE_VIEW.debris[themeId] : {}, themeId);
     this.vfx = new VfxManager(this, { lumpView: this.lumpView, effects: this.effects });
     this.rallyView = new RallyView(this);
     this.audio = new AudioControl(this.save);
@@ -181,9 +181,10 @@ export class GameScene extends Phaser.Scene {
 
     // 짧게 누르면 그 자리로 한 번 집결, 끌면 맵 이동, 두 손가락·휠은 확대 (view/CameraControl.js)
     this.camera = new CameraControl(this, {
-      bounds: blockBounds(this.state.grid),
+      bounds: dps ? this.dps.viewBounds() : blockBounds(this.state.grid),
       field: { minX: 0, minY: 0, maxX: this.state.grid.size - 1, maxY: this.state.grid.size - 1 },
-      pad: VIEW_PAD,
+      pad: dps ? 0 : VIEW_PAD,
+      minCellPx: dps ? 0 : undefined,
       onTap: (pointer) => {
         const { x, y } = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
         if (this.state.applyCommand(rallyAt(toCell(x), toCell(y)))) this.hud.hideHint();
@@ -207,6 +208,7 @@ export class GameScene extends Phaser.Scene {
       saveNow();
       this.dps?.destroy();
       this.dps = null;
+      this.hud.destroy();
       this.sfx.destroy();
       this.loot.clear();
       this.rare.destroy();
@@ -223,6 +225,7 @@ export class GameScene extends Phaser.Scene {
     this.lumpView.shimmer = this.state.coreShimmer && !this.state.isOver;
     this.lumpView.update(time, delta);
     this.vfx.update(delta);
+    this.effects.update(delta);
     this.drops.update(delta);
     this.damageNumbers.update(delta);
     const { units, monsters, projectiles, tickAlpha, isOver, result } = this.state;

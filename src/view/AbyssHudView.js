@@ -6,7 +6,8 @@ import { ABYSS_MONSTERS, ABYSS_BOSS_RULES } from '../data/abyssMonsters.js';
 import { ABYSS_MAP } from '../data/abyssBalance.js';
 import { expRequired, actInfo, actOfDepth, pendingPerks, preferredWarp, warpDepths } from '../core/abyss/abyssProfile.js';
 import { TILE_CODES as T, FOG } from '../core/abyss/AbyssMap.js';
-import { bindLootGrid, dropIcon, lootGrid, lootSlot, pictureIcon, skillIconName, slotColor, stackSlots } from './dropArt.js';
+import { bindLootGrid, dropIcon, lootGrid, lootSlot, perkIconName, pictureIcon, skillIconName, slotColor, stackSlots } from './dropArt.js';
+import { PickToast } from './pickToast.js';
 import { petSlotCount } from '../core/abyss/abyssPets.js';
 import { statsHtml, perksHtml, gemKindClass, equipmentHtml, equipmentStatsText, petsHtml, petModal, abyssItemFace, abyssItemModal } from './abyssBoardHtml.js';
 import { ItemModal, gridCell, helpButton, itemModalHtml, modalButton } from './itemModal.js';
@@ -67,6 +68,7 @@ export class AbyssHudView {
     bindLootGrid(this.root.querySelector('.ab-result-body'));
     document.body.classList.add('in-abyss');
     this.q = (sel) => this.root.querySelector(sel);
+    this.picks = new PickToast(() => this.q('.ab-status'));
     this.cache = {};
     this.modal = null;
     this.itemModal = new ItemModal(this.root, { onClose: () => { this.item = null; } });
@@ -110,6 +112,7 @@ export class AbyssHudView {
   }
 
   destroy() {
+    this.picks.destroy();
     clearTimeout(this.placeTimer);
     this.skillBoard.closeAll();
     window.removeEventListener('touchstart', this.onFirstTouch);
@@ -653,6 +656,11 @@ export class AbyssHudView {
     box.hidden = false;
     this._backdrop('result');
     box.querySelector('button').focus();
+  }
+
+  /** 7B 회차 특성을 골랐다: 왼쪽 위 작은 칩 */
+  pickedPerk({ id, name }) {
+    this.picks.show({ id: `perk-${id}`, icon: pictureIcon(perkIconName(id), 'transparent'), text: `${name} 적용` });
   }
 
   toast(text, kind = '') {
