@@ -93,7 +93,7 @@ export class ForgeRitualView {
     const buttons = [];
     if (result) {
       if (this.again && result.ok) buttons.push('<button type="button" class="primary" data-r="again">한 번 더</button>');
-      buttons.push(`<button type="button" class="${buttons.length ? '' : 'primary'}" data-r="close">확인</button>`);
+      buttons.push(`<button type="button" class="${buttons.length ? '' : 'pos'}" data-r="close">확인</button>`);
     } else {
       if (FORGE_RITUAL.skip && !ritualDone(r)) buttons.push('<button type="button" data-r="skip" title="연출을 건너뛰고 바로 결과">바로 결과</button>');
       buttons.push('<button type="button" data-r="close">취소</button>');

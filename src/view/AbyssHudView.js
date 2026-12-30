@@ -1,4 +1,4 @@
-import { ABYSS_VIEW, VILLAGE_VIEW, cssColor } from './theme.js';
+import { ABYSS_VIEW, VILLAGE_VIEW, cssColor, PIXEL } from './theme.js';
 import { lootName } from './LootView.js';
 import { ABYSS_GEMS } from '../data/abyssSkills.js';
 import { ABYSS_KEY_LABELS as KEY } from '../data/abyssControls.js';
@@ -537,7 +537,7 @@ export class AbyssHudView {
     }
     ctx.globalAlpha = 1;
     // 보스방 위치는 처음부터 안다 (50m마다). 차원 석실 안에서는 생략
-    ctx.font = `${px * 2}px Galmuri11, sans-serif`;
+    ctx.font = `${px * 2}px ${PIXEL.font}`;
     for (let g = ABYSS_MAP.bossEvery; !map.isDimension && g < rows; g += ABYSS_MAP.bossEvery) {
       ctx.strokeStyle = map.openGates.has(g) ? '#7fe3b0' : '#ff5a5a';
       ctx.lineWidth = 1;

@@ -138,7 +138,7 @@ export function abyssItemModal(profile, item, { action = 'abyss' } = {}) {
   f.right += `<button type="button" class="im-tag lock-btn${item.locked ? ' on' : ''}" data-action="${action}-lock" data-uid="${item.uid}" title="잠근 장비는 분해되지 않습니다" aria-label="${item.locked ? '잠금 풀기' : '잠금'}" aria-pressed="${!!item.locked}">${iconHtml('ui_lock', item.locked ? '🔒' : '🔓')}</button>`;
   return itemModalHtml({
     ...f, cost: hub && affixes ? `<span class="${profile.essence >= cost ? 'have' : 'lack'}">재굴림 ◆${cost}</span><span class="have">보유 ◆${profile.essence}</span>` : '',
-    buttons: (worn ? modalButton(`${action}-unequip`, '해제', { data: { slot: item.slot } }) : modalButton(`${action}-equip`, '장착', { cls: 'primary', data: uid }))
+    buttons: (worn ? modalButton(`${action}-unequip`, '해제', { cls: 'danger-btn', data: { slot: item.slot } }) : modalButton(`${action}-equip`, '장착', { cls: 'pos', data: uid }))
       + (hub ? modalButton('abyss-reroll', '재굴림', { data: uid, off: !affixes || profile.essence < cost, title: affixes ? '' : '특수 접사가 있는 장비만 됩니다' }) + modalButton('party-board', '스킬 보드', { cls: 'aux' }) : '')
       + modalButton(`${action}-dismantle`, '분해', { cls: 'danger-btn', data: uid, sub: `◆${dismantleValue(item)}`, off: item.locked || worn, title: item.locked ? '잠금을 풀어야 합니다' : worn ? '해제한 뒤 분해합니다' : '' }),
   });
@@ -256,7 +256,7 @@ export function petModal(profile, id, { action = 'abyss', icons = {} } = {}) {
     main: ['공격 · 채굴', `×${petPower(c.level).toFixed(2)}`],
     effects: [`<b>동행</b> ${ABYSS_PETS[id].utilDesc}`, `<b>원정 ${art.name}</b> ${art.desc}${c.level > 1 ? ` (효과 ×${artifactScale(c.level).toFixed(1)})` : ''}`],
     buttons: going >= 0
-      ? modalButton(`${action}-pet-unequip`, '동행 해제', { data: { slot: going } })
-      : modalButton(`${action}-pet-equip`, free < 0 ? '빈 동행 칸 없음' : '동행', { cls: 'primary', data: { id, slot: free }, off: free < 0 }),
+      ? modalButton(`${action}-pet-unequip`, '동행 해제', { cls: 'danger-btn', data: { slot: going } })
+      : modalButton(`${action}-pet-equip`, free < 0 ? '빈 동행 칸 없음' : '동행', { cls: 'pos', data: { id, slot: free }, off: free < 0 }),
   });
 }

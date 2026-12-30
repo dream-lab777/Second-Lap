@@ -1,0 +1,84 @@
+/* ── 디자인 시스템: 글꼴 하나 · 둥근 모서리 · 눌리는 입체 단추 ─────────────
+   배치는 ui.css(base 층)가, 겉모습은 이 파일이 맡는다. 이 파일은 층 밖이라 base의 어떤 선택자보다 앞선다.
+   새 단추는 아무 클래스 없이 만들면 보조(남색)이고, .primary 금색 · .pos 초록 · .aux 파랑 · .danger-btn 빨강을 붙인다 */
+:root {
+  --fs-title: 18px; --fs-btn: 14px; --fs-body: 13px; --fs-badge: 12px;
+  --radius-panel: 12px; --radius-btn: 9px; --radius-slot: 8px; --radius-chip: 7px;
+  --edge: #111320; --btn-edge: #12131f; --btn-foot: #0e101a;
+  --panel-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 6px 16px rgb(0 0 0 / 0.45);
+  --slot-shadow: inset 0 2px 4px rgb(0 0 0 / 0.5);
+  --btn-shadow: inset 0 2px 0 rgb(255 255 255 / 0.28), inset 0 -3px 0 rgb(0 0 0 / 0.32), 0 3px 0 var(--btn-foot);
+  --btn-pressed: inset 0 1px 0 rgb(255 255 255 / 0.16), inset 0 -1px 0 rgb(0 0 0 / 0.32), 0 1px 0 var(--btn-foot);
+  --btn-text-shadow: 0 1.5px 0 rgb(0 0 0 / 0.72);
+}
+
+/* ── 글자 ── */
+*, *::before, *::after { font-family: var(--font-game); font-synthesis: none; }
+body { font-size: var(--fs-body); }
+b, strong, h1, h2, h3, h4 { font-weight: 700; }
+:is(#lobby-res, #topbar .stats, .cost, .bar, .im-chips, .im-cost, .ab-status, .loot-hud, #loot-hud, .shop-purse, .plus, .mini-stats, .count, .dps-panel, .dps-result) { font-variant-numeric: tabular-nums; }
+
+/* ── 단추 ──
+   그림을 담는 칸(아래 '슬롯')만 빼고 모든 단추가 같은 입체를 쓴다. 색은 --b1(위) --b2(아래)만 바꾼다 */
+button { -webkit-tap-highlight-color: transparent; border-radius: var(--radius-btn); transition: transform 70ms ease, filter 70ms ease; }
+button:where(:not(.bag-cell, .rune-socket, .rune-tile, .sb-tile, .sb-pick-tile, .loot-slot, .perk-card, .raid, .dot-switch, .anvil, .slot-face, #relic-cards *, .focus-bar *, .squad *, .party-strip *, .pet-slots *, .pet-mini *, .ab-skills *, .ab-touch-buttons *, #lobby-res-all li *)) {
+  --b1: #3a4663; --b2: #232c43; --bt: #eef2fb;
+  border: 2px solid var(--btn-edge); background: linear-gradient(var(--b1), var(--b2)); box-shadow: var(--btn-shadow);
+  color: var(--bt); font-size: var(--fs-btn); font-weight: 700; text-shadow: var(--btn-text-shadow); opacity: 1;
+}
+button.on, button[aria-selected="true"], button[aria-pressed="true"]:not(#title-mute, #lobby-mute) { --b1: #6b5227; --b2: #3b2d17; --bt: #ffe9b0; }
+button.primary, #result #next-stage, #title-start { --b1: #ffdc7d; --b2: #d98d28; --bt: #2f1804; text-shadow: 0 1px 0 rgb(255 240 190 / 0.6); }
+button.pos { --b1: #58cf8b; --b2: #1f8650; --bt: #fff; }
+button.aux { --b1: #4fb4e2; --b2: #21689c; --bt: #fff; }
+button.danger-btn { --b1: #e9796a; --b2: #a83a34; --bt: #fff; }
+button:is(.on, [aria-selected="true"]):not(.bag-cell, .sb-tile) { border-color: #ffd57a; }
+@media (hover: hover) { button:not(:disabled):hover { filter: brightness(1.1); } button:where(:not(.primary, .pos, .aux, .danger-btn, .x-close, .bag-cell, .raid)):not(:disabled):hover { border-color: #c8973f; } }
+button:not(:disabled):active { transform: translateY(2px); filter: brightness(0.94); }
+button:where(:not(.bag-cell, .rune-socket, .sb-tile, .loot-slot, .raid, .dot-switch, .anvil)):not(:disabled):active { box-shadow: var(--btn-pressed); }
+button:where(:not(.bag-cell, .loot-slot, .sb-tile, .rune-socket, .raid, .perk-card, .anvil, .ab-skills *, .party-strip *, .pet-slots *)):disabled {
+  --b1: #2b3040; --b2: #242936; --bt: #8f99ad;
+  border-color: #181b26; background: linear-gradient(var(--b1), var(--b2)); box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.3); color: var(--bt); text-shadow: none; opacity: 1; cursor: default;
+}
+button small { font-size: var(--fs-badge); }
+
+/* 전투 액션 바: 소환 금색, 유물 보라, 합체 자주, 영웅 금보라 */
+#hud #summon-one:not(:disabled) { --b1: #a5772c; --b2: #5b3d14; }
+#hud #summon-many:not(:disabled) { --b1: #86632a; --b2: #473113; }
+#hud #buy-relic:not(:disabled) { --b1: #7a5cae; --b2: #3d2c62; }
+#hud #merge-all:not(:disabled) { --b1: #9350cf; --b2: #47256f; }
+#hud #rally-call:not(:disabled) { --b1: #3f86b8; --b2: #1e4767; }
+#hud #summon-hero:not(:disabled) { --b1: #b8653a; --b2: #5f2c17; }
+#hud .actions .slot em { left: 4px; right: 4px; bottom: 4px; border-radius: 5px; }
+#hud .actions .slot b { font-size: var(--fs-badge); }
+.loot-slot u { border-radius: 4px; letter-spacing: -0.06em; }
+#lobby .abyss-tabs button { padding-inline: 1px; letter-spacing: -0.06em; }
+
+/* 닫기 ✕ */
+button.x-close, :is(#lobby, #hud, #abyss-hud, .overlay, .sb-picker) button.x-close { --b1: #d9685c; --b2: #8d302f; border-radius: var(--radius-btn); font-size: 0; }
+
+/* ── 슬롯: 안으로 살짝 파인 칸 ── */
+:is(button.bag-cell, .loot-slot, .sb-tile, .sb-pick-tile, .gem-slot, .rune-tile, .im-art, .focus-bar button, .squad button, .party-strip button, .pet-mini button, .hero-face, .ab-face, .talk-face, .face, .thumb, .sb-socket, .sb-gem, .ab-pets li, #focus-badge) { border-radius: var(--radius-slot); }
+:is(button.bag-cell, .loot-slot, .sb-tile, .sb-pick-tile, .im-art, .focus-bar button, .squad button, .party-strip button, .pet-mini button, .hero-face, .ab-face, .face) { box-shadow: var(--slot-shadow); }
+button.bag-cell { background: linear-gradient(#0f1420, #1a2132); }
+button.bag-cell.empty { background: #0e131e; }
+:is(em, kbd, .ab-level, .ab-skills button > b, .dot-switch i::after, .st-badge i, .n-badge):not(.ru-row em) { border-radius: 5px; }
+.dot-switch i { border-radius: var(--radius-chip); }
+.sb-gem b { letter-spacing: -0.1em; margin-inline: -4px; }
+:is(.face, .hero-face, .talk-face) { border-color: #c8973f; }
+.bag-cell .dots i { border-radius: 2px; }
+.mat-icon:not(.art) { border-radius: 5px; }
+.rune-socket { border-radius: var(--radius-slot); }
+:is(.raid, .perk-card, #relic-cards button, .class-card) { border-radius: var(--radius-panel); }
+
+/* ── 판과 팝업 ── */
+:is(.perk-pick, .sb-pick-now, .sb-bag, .sb-codex, .journal > li, .codex > li, .ab-shop, .overlay-box > .pane-in) { border-radius: var(--radius-panel); }
+:is(#lobby .pane, #lobby .banner, #lobby .save-box, #lobby-res-all, .save-box, #save-box, .im, .hud-pop, .settings-pop, .overlay-box.confirm, .sb-picker-box, #lobby-modal .modal-box > header, #abyss-hud .ab-modal, .ab-status, .ab-boss, .boss-bar, .dps-result .overlay-box, .dps-panel, #mastery-list article, #lobby-slots .slot, #lobby .card:not(.pane), .notice, #merge-bar) {
+  border: 2px solid var(--edge); border-radius: var(--radius-panel); box-shadow: var(--panel-shadow);
+}
+#lobby .pane { padding: 11px; }
+/* 주인공 판과 팝업은 안쪽에 가는 금색 선 */
+:is(#lobby .pane:is(.detail, .board-pane), .im, .hud-pop, .settings-pop, .overlay-box.confirm, .sb-picker-box, #abyss-hud .ab-modal, .dps-result .overlay-box, .dps-panel, #lobby-res-all) { box-shadow: inset 0 0 0 1px rgb(200 151 63 / 0.55), var(--panel-shadow); }
+
+/* ── 칩 ── */
+:is(.im-chips li, .im-cost span, .cost span, .im-tag, .ru-row em, .st-badge, .doll-stats li, .stat-grid li, .upgrade-list li, .el-mul li, .warp-line, .vol-bar, .sb-badge, .dot-switch, .toast, #hint, #loot-hud li, .ab-loot li, .ab-toast, .rare-banner, .loot-tip, .mini-stats li, .dps-stats li, .dps-daily, .dps-ranks li, .dps-badge, .dps-grade, .dps-name, .im-main, .im-more summary, textarea, #artifact-badge, .art-chip, .el-badge, #lobby-res button, .tag, .im-ribbon) { border-radius: var(--radius-chip); }
+:is(.bar, .hp, .ab-bar, .dps-bar) { border-radius: 5px; overflow: hidden; }

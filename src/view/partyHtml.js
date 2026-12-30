@@ -171,7 +171,7 @@ export function bagPane(model, who, slot, items) {
 }
 
 /** [일괄 합성 (N)]: 룬 또는 젬 */
-export const mergeButton = (what, n, label = '일괄 합성') => `<button type="button" class="aux" data-action="bulk-merge" data-what="${what}" ${n ? '' : 'disabled'} title="같은 종류·같은 등급 ${GROWTH.mergeCount}개씩 모두 합칩니다">${label}${n ? ` (${n})` : ''}</button>`;
+export const mergeButton = (what, n, label = '일괄 합성') => `<button type="button" class="pos" data-action="bulk-merge" data-what="${what}" ${n ? '' : 'disabled'} title="같은 종류·같은 등급 ${GROWTH.mergeCount}개씩 모두 합칩니다">${label}${n ? ` (${n})` : ''}</button>`;
 
 // ── 팝업 ─────────────────────────────────────────────
 
@@ -209,8 +209,8 @@ function forgeButtons({ materials }, item, slot, worn) {
   const maxed = item.level >= ENHANCE.maxLevel;
   const poor = !maxed && !canAfford(materials, enhanceCost(item));
   const free = item.sockets?.findIndex((r) => !r) ?? -1;
-  return (worn ? modalButton('party-off', '해제', { data: { slot } }) : modalButton('party-on', '장착', { cls: 'primary', data }))
-    + modalButton('enhance', '강화', { cls: worn ? 'primary' : '', data, off: maxed || poor, title: poor ? '강화 재료가 모자랍니다' : '' })
+  return (worn ? modalButton('party-off', '해제', { cls: 'danger-btn', data: { slot } }) : modalButton('party-on', '장착', { cls: 'pos', data }))
+    + modalButton('enhance', '강화', { cls: 'primary', data, off: maxed || poor, title: poor ? '강화 재료가 모자랍니다' : '' })
     + (item.sockets ? modalButton('rune-open', '소켓 룬', { cls: 'aux', data: { ...data, index: Math.max(0, free) } }) : '')
     + modalButton('dismantle', '분해', { cls: 'danger-btn', data });
 }
@@ -224,7 +224,7 @@ export function runeModal(stack, runes) {
     rank: `T${stack.tier} Lv.${r.level}`, name: RUNES[stack.id].name, tier: tierColorOf(stack.tier), art: gemPic(stack.id), badge: `×${stack.count}`,
     left: `<span class="im-tag">${RUNES[stack.id].tag}</span>`, main: ['효과', formatRuneEffect(r)], effects: [useExpBar(r, RUNE_GROWTH.expBase),
       max ? '<b class="gold">최고 등급</b>' : `<span class="im-next">${gemSlot(stack.id, { tier: stack.tier })}×${GROWTH.mergeCount} <b>▶</b> ${gemSlot(stack.id, { tier: stack.tier + 1, level: heir.level })}<span class="up">${formatRuneEffect({ ...heir, tier: stack.tier + 1 })}</span></span>`],
-    buttons: max ? '' : modalButton('rune-merge', `${GROWTH.mergeCount}개 합성`, { cls: 'primary', data: { rune: stack.key }, off: !stack.canMerge, sub: `${stack.count}/${GROWTH.mergeCount}` }),
+    buttons: max ? '' : modalButton('rune-merge', `${GROWTH.mergeCount}개 합성`, { cls: 'pos', data: { rune: stack.key }, off: !stack.canMerge, sub: `${stack.count}/${GROWTH.mergeCount}` }),
   });
 }
 
@@ -242,7 +242,7 @@ export function runePopup(model, item, index) {
     const known = rw && forge.runewords[rw.id] && rw !== findForgeRuneword(item.sockets);
     return `<button type="button" class="rune-tile" data-action="rune-put" data-item="${item.id}" data-index="${index}" data-rune="${r.uid}" style="--gem:${tierColorOf(r.tier)}" ${now && !extract ? 'disabled title="교체에는 룬 추출석 1개가 필요합니다"' : ''}>${gemSlot(r.id, { tier: r.tier, level: r.level })}<span><b>${RUNES[r.id].name}</b><small>${formatRuneEffect(r)}</small>${known ? `<small class="gold">★ ${rw.name}</small>` : ''}</span></button>`;
   }).join('');
-  const merge = ready.map((s) => `<button type="button" class="aux" data-action="rune-merge" data-rune="${s.id}:${s.tier}" style="--gem:${tierColorOf(s.tier)}">${gemPic(s.id)}<span>${RUNES[s.id].name}</span><b>T${s.tier} ▶ T${s.tier + 1}</b></button>`).join('');
+  const merge = ready.map((s) => `<button type="button" class="pos" data-action="rune-merge" data-rune="${s.id}:${s.tier}" style="--gem:${tierColorOf(s.tier)}">${gemPic(s.id)}<span>${RUNES[s.id].name}</span><b>T${s.tier} ▶ T${s.tier + 1}</b></button>`).join('');
   return `<section class="card pane detail rune-pop"><div class="rune-pop-head"><span class="act-pic">${itemPicture(recipeOf(item))}</span><b>${itemName(item)}</b>${socketButtons(item, index)}</div>
     ${now ? `<div class="rune-now" style="--gem:${tierColorOf(now.tier)}">${gemSlot(now.id, { tier: now.tier, level: now.level })}<div>${runeTitle(now)}<small>${formatRuneEffect(now)}</small>${useExpBar(now, RUNE_GROWTH.expBase)}</div>
       <button type="button" class="primary" data-action="extract" data-item="${item.id}" data-index="${index}" ${extract ? '' : 'disabled title="룬 추출석이 없습니다"'}>추출</button></div>

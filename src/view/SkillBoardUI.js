@@ -197,7 +197,7 @@ export class SkillBoardUI {
         <div class="sb-board"><div class="sb-row">${row(0)}</div>${line(SKILL_BOARD.half - 1)}<div class="sb-row">${row(SKILL_BOARD.half)}</div></div></div>
       <div class="sb-tabs" role="group">${[['store', `젬 보관함 ${p.gems.length}`], ['info', '수치 · 룬워드']].map(([id, name]) => `<button type="button" data-sb-pane="${id}" class="${this.pane === id ? 'on' : ''}" aria-pressed="${this.pane === id}">${name}</button>`).join('')}</div>
       <div class="sb-side">${this._summary(null) || '<p class="muted small">끼운 스킬이 없습니다</p>'}${this._codex(words)}</div>
-      <div class="sb-store"><div class="sb-store-head"><h4 class="sb-bag-title">젬 보관함 ${p.gems.length}</h4><button type="button" class="aux" data-sb-bulk ${merges ? '' : 'disabled'} title="같은 젬·같은 등급 3개씩 모두 합칩니다">일괄 합성${merges ? ` (${merges})` : ''}</button>${helpButton('board')}</div>
+      <div class="sb-store"><div class="sb-store-head"><h4 class="sb-bag-title">젬 보관함 ${p.gems.length}</h4><button type="button" class="pos" data-sb-bulk ${merges ? '' : 'disabled'} title="같은 젬·같은 등급 3개씩 모두 합칩니다">일괄 합성${merges ? ` (${merges})` : ''}</button>${helpButton('board')}</div>
         <div class="sb-bag">${bag || '<p class="muted small">젬이 없습니다</p>'}</div></div></div>`;
     this._renderPicker([...stacks.values()].filter((st) => !placed.has(st.gem.uid)), elOf);
     for (const [q, top, left] of keep) this.el.querySelector(q).scrollTo(left, top);
@@ -328,8 +328,8 @@ export class SkillBoardUI {
       effects: [bonus && `<b class="gold">${bonus}</b>`, useExpBar(g, GEM_GROWTH.expBase),
         max ? '<b class="gold">최고 등급</b>' : `T${g.tier + 1} 합성: ${rows.map((r) => `${r.label} ${r.from} <b class="up">▶ ${r.to}</b>`).join(' · ')}`],
       more: `${active ? `<p>${def.desc}</p>` : ''}${tagsOf(def).length ? `<div class="sb-detail-tags">${active ? '' : '<small>듣는 스킬</small>'}${tagBadges(def, 9)}</div>` : ''}${at != null ? this._summary(g) : ''}`,
-      buttons: (at != null ? modalButton('gem-out', '빼기', { data: { index: at } }) : modalButton('gem-put', '끼우기', { cls: 'primary', data: { uid: g.uid } }))
-        + modalButton('gem-merge', max ? '최고 등급' : `${GROWTH.mergeCount}개 합성`, { cls: 'aux', data: { gem: g.id, tier: g.tier }, off: max || spare < GROWTH.mergeCount, sub: max ? '' : `${spare}/${GROWTH.mergeCount}` }),
+      buttons: (at != null ? modalButton('gem-out', '빼기', { data: { index: at } }) : modalButton('gem-put', '끼우기', { cls: 'pos', data: { uid: g.uid } }))
+        + modalButton('gem-merge', max ? '최고 등급' : `${GROWTH.mergeCount}개 합성`, { cls: 'pos', data: { gem: g.id, tier: g.tier }, off: max || spare < GROWTH.mergeCount, sub: max ? '' : `${spare}/${GROWTH.mergeCount}` }),
     });
   }
 

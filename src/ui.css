@@ -1,0 +1,5 @@
+/* 화면별 배치 규칙. 모두 base 층에 넣어, 층 밖의 skin.css(디자인 시스템)가 선택자 세기와 상관없이 이긴다 */
+@import './style.css' layer(base);
+@import './lobby.css' layer(base);
+@import './hud.css' layer(base);
+@import './itemModal.css' layer(base);
