@@ -31,12 +31,12 @@ export const DPS_ABYSS = {
 /** 등급. min은 부문별 누적 피해량. scripts/simulateDps.mjs로 스펙별 피해를 재서 정했다 (원정 맨손 약 10만, 심연 끝까지 키움 약 170만) */
 export const DPS_GRADES = [
   { id: 'D', min: { expedition: 0, abyss: 0 } },
-  { id: 'C', min: { expedition: 100_000, abyss: 10_000 } },
-  { id: 'B', min: { expedition: 200_000, abyss: 40_000 } },
-  { id: 'A', min: { expedition: 350_000, abyss: 120_000 } },
-  { id: 'S', min: { expedition: 600_000, abyss: 350_000 } },
-  { id: 'SS', min: { expedition: 1_000_000, abyss: 1_000_000 } },
-  { id: 'SSS', min: { expedition: 2_000_000, abyss: 2_500_000 } },
+  { id: 'C', min: { expedition: 130_000, abyss: 10_000 } },
+  { id: 'B', min: { expedition: 260_000, abyss: 40_000 } },
+  { id: 'A', min: { expedition: 450_000, abyss: 120_000 } },
+  { id: 'S', min: { expedition: 800_000, abyss: 350_000 } },
+  { id: 'SS', min: { expedition: 1_300_000, abyss: 1_000_000 } },
+  { id: 'SSS', min: { expedition: 2_500_000, abyss: 2_500_000 } },
 ];
 
 /** 일일 보상 (부문마다 하루 한 번, 내 최고 등급 기준) */

@@ -116,6 +116,7 @@
 #lobby .icon-row .bag-cell { max-width: 58px; }
 #lobby .icon-row .bag-cell > :is(.mat-icon, .sprite-icon) { width: 82%; height: 82%; }
 #lobby .stage-grid button { position: relative; overflow: hidden; }
+#lobby .stage-grid button:has(.boss-tag) b { translate: -11px; } /* 두 자리 번호가 BOSS 표시에 가리지 않게 */
 #lobby .boss-tag { position: absolute; top: 0; right: 0; padding: 0 3px; background: #a3271f; color: #ffe3dc; font-size: var(--fs-badge); font-style: normal; font-weight: 700; line-height: 12px; }
 /* 병종 네 명: 얼굴 + 낀 장비 세 칸 */
 .squad { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }

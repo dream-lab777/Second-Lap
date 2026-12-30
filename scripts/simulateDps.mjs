@@ -44,12 +44,16 @@ for (const [name, extra] of EXPEDITION) {
   for (const focus of name.startsWith('+8') ? ['balanced', 'miner', 'knight', 'wizard', 'warrior'] : ['balanced']) {
     show('expedition', `${name} ${focus}`, seeds.map((seed) => {
       const s = new GameState({ seed, focus, ...extra, ...expeditionSetup() });
+      let mergeAt = 0;
       while (!s.isOver) {
         if (s.isPaused) s.applyCommand(chooseRelic(s.relicOffer[0].id));
         else {
           if (s.units.length >= 30 && s.canBuyRelic()) s.applyCommand(buyRelic());
           else if (s.canSummon()) s.applyCommand(summon());
-          if (s.elapsedMs % 1000 === 0) s.applyCommand(mergeUnits(null));
+          if (s.elapsedMs >= mergeAt) { // 유물을 고르는 틱과 겹쳐도 합체를 거르지 않는다
+            s.applyCommand(mergeUnits(null));
+            mergeAt = s.elapsedMs + 1000;
+          }
         }
         s.tick();
         s.drainEvents();
