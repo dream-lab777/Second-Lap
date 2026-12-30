@@ -3,6 +3,7 @@
 // 방어구 8종은 data/armors.js에 있고 RECIPES에 함께 들어간다. 로직은 core/forgeLogic.js. 재료 id는 materials.js와 같다 (세이브에 그대로 저장되므로 바꾸지 않는다)
 
 import { ARMORS } from './armors.js';
+import { MYTHIC_WEAPONS } from './mythic.js';
 
 /** 무기 틀 4종 = 병종. 무기는 같은 병종 슬롯에만 낄 수 있다 */
 export const FORGE_FRAMES = {
@@ -136,7 +137,8 @@ export const CHARM_RECIPES = {
 };
 for (const charm of Object.values(CHARM_RECIPES)) Object.assign(charm, { kind: 'charm', slot: 'charm', boss: !!FORGE_BYPRODUCTS[charm.byproduct].boss });
 
-export const RECIPES = { ...WEAPON_RECIPES, ...CHARM_RECIPES, ...ARMORS };
+/** 장비 종류 전체. 신화 4종(6Z-1)은 여기에만 있고 무작위 드롭 목록(WEAPON_RECIPES)에는 없다 */
+export const RECIPES = { ...WEAPON_RECIPES, ...CHARM_RECIPES, ...ARMORS, ...MYTHIC_WEAPONS };
 
 /**
  * 강화 +0 ~ +10. steps[현재 단계] = { chance 성공률, great 대성공(+2) 확률 }.
@@ -178,6 +180,7 @@ export const RUNE_EXTRACT_COST = { runeExtractor: 1 };
 export const WEAPON_VFX_TIERS = {
   normal: [{ minLevel: 0, tier: 2 }, { minLevel: 5, tier: 3 }, { minLevel: 8, tier: 4 }],
   boss: [{ minLevel: 0, tier: 3 }, { minLevel: 5, tier: 4 }],
+  mythic: [{ minLevel: 0, tier: 4 }], // 6Z-1 신화는 처음부터 가장 센 이펙트
 };
 
 /**

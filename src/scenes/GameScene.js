@@ -32,7 +32,8 @@ import { DamageNumberView } from '../view/DamageNumberView.js';
 import { LootView } from '../view/LootView.js';
 import { DropView } from '../view/DropView.js';
 import { RareBanner } from '../view/RareBanner.js';
-import { dropTier } from '../view/dropArt.js';
+import { dropTier, isTreasure } from '../view/dropArt.js';
+import { DROP_FX } from '../view/theme.js';
 import { forgeLoadout } from '../view/weaponSpriteMapper.js';
 import { RaidView } from '../view/RaidView.js';
 import { BossPatternView } from '../view/BossPatternView.js';
@@ -403,9 +404,9 @@ export class GameScene extends Phaser.Scene {
           if (e.x === null) this.loot.gain(e);
           else this.drops.spawn(e);
           // 에픽 이상은 보물 배너, 나머지는 오른쪽 위 획득 칩만 (6O)
-          if (dropTier(e) === 'epic') {
+          if (isTreasure(e)) {
             this.rare.show(e);
-            if (e.x === null) this.sfx.play('dropEpic');
+            if (e.x === null) this.sfx.play(DROP_FX[dropTier(e)].sound);
           }
           break;
         case 'damage':
@@ -456,6 +457,10 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'shattered':
           this.vfx.shatter(e);
+          break;
+        case 'mythicEffect':
+          this.vfx.mythicEffect(e);
+          this.sfx.play('mythicPulse');
           break;
         case 'counterWave':
           this.vfx.counterWave(e);

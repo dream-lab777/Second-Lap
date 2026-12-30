@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { cleanProgress, chooseStage, cleanMaterials, cleanRaids } from '../core/metaProgress.js';
 import { showsDamageNumbers, graphicsQualityOf, pcAimModeOf } from '../core/saveStorage.js';
 import { cleanForge, applyForgeCommand, heroArmor } from '../core/forgeLogic.js';
+import { craftMythic } from '../core/mythicForge.js';
 import { MasteryTracker } from '../core/MasteryTracker.js';
 import { createRng } from '../core/rng.js';
 import { cleanAbyss, withArmor, applyAbyssHubCommand, AbyssHubCommandType } from '../core/abyss/abyssProfile.js';
@@ -71,6 +72,7 @@ export class LobbyScene extends Phaser.Scene {
       },
       onForge: (command) => this._forge(command),
       onAbyss: (command) => this._abyss(command),
+      onCraft: (id) => this._craft(id),
       onAbyssSortie: () => this._start('AbyssScene'),
       onDps: {
         start: (mode) => this._start(mode === 'abyss' ? 'AbyssScene' : 'GameScene', { dps: true }),
@@ -187,6 +189,16 @@ export class LobbyScene extends Phaser.Scene {
       : FORGE_SOUNDS[e.type];
     if (sound) this.sfx.play(sound);
     this.view.render(this._model(), e);
+    return result;
+  }
+
+  /** 6Z-1 신화 확정 제작: 대장간·재료·심연 기록을 함께 저장한다 */
+  _craft(id) {
+    const result = craftMythic({ forge: cleanForge(this.save.get('forge')), materials: cleanMaterials(this.save.get('materials')), abyss: cleanAbyss(this.save.get('abyss')) }, id, this.rng);
+    if (!result.ok) return result;
+    for (const key of ['forge', 'materials', 'abyss']) this.save.set(key, result[key]);
+    this.sfx.play('dropMythic');
+    this.view.render(this._model());
     return result;
   }
 

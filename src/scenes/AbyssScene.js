@@ -20,7 +20,7 @@ import { GEAR_RARITIES } from '../data/gearDrops.js';
 import { lootName } from '../view/LootView.js';
 import { DropView } from '../view/DropView.js';
 import { RareBanner } from '../view/RareBanner.js';
-import { dropTier } from '../view/dropArt.js';
+import { isTreasure } from '../view/dropArt.js';
 import { LORE_IDS, PROLOGUE, PROLOGUE_ID } from '../data/abyssStory.js';
 import { DPS_VIEW, TILE, ABYSS_VIEW, VILLAGE_VIEW, CAMP_VIEW, BOSS_VIEW, COLORS, toCell, toWorld } from '../view/theme.js';
 import { createTextures } from '../view/textures.js';
@@ -413,6 +413,10 @@ export class AbyssScene extends Phaser.Scene {
           this.world.tileChanged();
           break;
         // ── 6B 5속성 ──
+        case 'mythicEffect':
+          this.vfx.mythicEffect(e);
+          this.sfx.play('mythicPulse');
+          break;
         case 'elementBurst':
           this.vfx.elementBurst(e);
           this.sfx.play('hitMage');
@@ -852,7 +856,7 @@ export class AbyssScene extends Phaser.Scene {
   /** 6K: 실물 드롭을 떨어뜨리고, 에픽 이상이면 보물 배너를 띄운다. 배너를 띄웠으면 true */
   _drop(e) {
     this.drops.spawn(e);
-    if (dropTier(e) !== 'epic') return false;
+    if (!isTreasure(e)) return false;
     this.rare.show(e);
     return true;
   }

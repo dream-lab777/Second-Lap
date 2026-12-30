@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { dropSpriteName, dropTier, dropColor, dropLabel, skillIconName, relicIconName, perkIconName, emphasize } from '../../src/view/dropArt.js';
 import { CHARM_SPRITE, GEM_SPRITE, RUNE_SPRITE } from '../../src/view/runeArt.js';
+import { MYTHIC_SPRITE } from '../../src/view/weaponSpriteMapper.js';
 import { DROP_FX, DROP_VIEW, GRAPHICS } from '../../src/view/theme.js';
 import { parseManifest } from '../../src/view/assetLoader.js';
 import { MATERIALS } from '../../src/data/materials.js';
@@ -19,7 +20,7 @@ const ICONS = ['shard', 'summon', 'relic', 'merge', 'rally', 'dash', 'attack', '
 const DROPS = ['rock_ore', 'iron_ingot', 'ice_crystal', 'gear_part', 'lava_core', 'abyss_crystal', 'gold_coin', 'boss_trophy', 'weapon_pickaxe', 'weapon_hammer',
   'weapon_sword', 'weapon_staff', 'charm', 'rune_stone', 'skill_gem', 'summon_ticket'].map((n) => `drop_${n}`);
 /** 6R 코드로 그린 재료 그림 */
-const MATS = ['mite_jaw', 'beetle_shell', 'golem_core', 'guardian_heart', 'rune_extractor'].map((n) => `mat_${n}`);
+const MATS = ['mite_jaw', 'beetle_shell', 'golem_core', 'guardian_heart', 'rune_extractor', 'mythic_core'].map((n) => `mat_${n}`);
 
 describe('6K 그림 등록', () => {
   it('HUD·스킬 아이콘 24종과 드롭 16종이 목록과 폴더에 있다', () => {
@@ -45,13 +46,13 @@ describe('아이템 → 드롭 그림', () => {
   it('원정 장비는 병종별 무기, 부적은 테마 그림(6N), 방어구는 제 그림', () => {
     const want = { pickaxe: 'drop_weapon_pickaxe', hammer: 'drop_weapon_hammer', sword: 'drop_weapon_sword', mage: 'drop_weapon_staff' };
     for (const r of Object.values(RECIPES)) {
-      expect(dropSpriteName({ kind: 'gear', id: r.id, rarity: 1 })).toBe({ charm: CHARM_SPRITE[r.id], armor: r.id }[r.kind] ?? want[r.frame]);
+      expect(dropSpriteName({ kind: 'gear', id: r.id, rarity: 1 })).toBe({ charm: CHARM_SPRITE[r.id], armor: r.id }[r.kind] ?? (r.mythic ? MYTHIC_SPRITE[r.id] : want[r.frame]));
     }
   });
 
   it('심연 장비·젬·룬·소환권·정수', () => {
     for (const [base, e] of Object.entries(ABYSS_EQUIPMENT)) {
-      expect(dropSpriteName({ kind: 'equip', base, tier: 1 }).startsWith('eq_')).toBe(e.slot === 'weapon');
+      expect(dropSpriteName({ kind: 'equip', base, tier: 1 }).startsWith('eq_')).toBe(e.slot === 'weapon' && !e.mythic);
     }
     for (const g of Object.values(ABYSS_GEMS)) expect(dropSpriteName({ kind: 'gem', id: g.id, tier: 1 })).toBe(GEM_SPRITE[g.id]);
     for (const id of Object.keys(RUNES)) expect(dropSpriteName({ kind: 'rune', id, tier: 1 })).toBe(RUNE_SPRITE[id]);

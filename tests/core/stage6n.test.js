@@ -7,7 +7,7 @@ import { HANDS, HELD } from '../../src/view/theme.js';
 import { DismissStack, isBackdropClick, closeButton } from '../../src/view/overlayDismiss.js';
 import { RUNES } from '../../src/data/runes.js';
 import { ABYSS_GEMS } from '../../src/data/abyssSkills.js';
-import { ABYSS_EQUIPMENT } from '../../src/data/abyssEquipment.js';
+import { ABYSS_EQUIPMENT, ABYSS_EQUIPMENT_IDS } from '../../src/data/abyssEquipment.js';
 import { RECIPES } from '../../src/data/forge.js';
 import { WEAPONS } from '../../src/data/weapons.js';
 import { SAVE_VERSION } from '../../src/core/saveStorage.js';
@@ -34,7 +34,7 @@ describe('6N 룬·젬·심연 장비 도트', () => {
   });
 
   it('심연 장비 21종: 무기는 eq_*, 부적은 charm_*, 인챈트는 ench_*', () => {
-    const ids = Object.keys(ABYSS_EQUIPMENT);
+    const ids = ABYSS_EQUIPMENT_IDS;
     expect(ids).toHaveLength(21);
     for (const id of ids) {
       const { slot } = ABYSS_EQUIPMENT[id];
@@ -84,7 +84,7 @@ describe('6N 무기 착용감', () => {
       expect(HELD[kind].size, kind).toBeLessThanOrEqual(hi);
       expect(HELD[kind].grip).toHaveLength(2);
     }
-    expect(Object.keys(manifest.weapons)).toHaveLength(20);
+    expect(Object.keys(manifest.weapons).filter((n) => n.startsWith('eq_'))).toHaveLength(20);
     for (const [name, w] of Object.entries(manifest.weapons)) {
       // 손잡이는 그림의 왼쪽 아래에 있다
       expect(w.grip[0], name).toBeLessThan(0.5);

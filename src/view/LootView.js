@@ -5,7 +5,7 @@ import { ABYSS_GEMS } from '../data/abyssSkills.js';
 import { GEAR_RARITIES } from '../data/gearDrops.js';
 import { ToastStack } from './toastStack.js';
 import { LOOT_TOAST, MATERIAL_VIEW, RAID_VIEW, toWorld } from './theme.js';
-import { dropIcon, pictureIcon, slotColor } from './dropArt.js';
+import { dropIcon, gradeOf, gradeTag, pictureIcon, slotColor } from './dropArt.js';
 
 const $ = (id) => document.getElementById(id);
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -16,7 +16,7 @@ export const lootName = (id) => (MATERIALS[id] ?? RUNES[id] ?? RECIPES[id] ?? AB
 /** 재료·룬·젬 아이콘 (6K: 글자 약칭 대신 드롭 그림) */
 export const materialIcon = (id) => dropIcon({ id });
 
-const GEAR_KEY = /^gear[1-4]$/;
+const GEAR_KEY = /^gear[1-5]$/;
 /** 전리품 칸 아이콘: 재료·룬, 또는 'gear2'처럼 희귀도로 묶은 장비 */
 const lootIcon = (id) => (GEAR_KEY.test(id) ? pictureIcon('hud_attack', slotColor({ kind: 'gear', rarity: Number(id.slice(4)) })) : materialIcon(id));
 
@@ -117,7 +117,9 @@ export class LootView {
       el = document.createElement('li');
       el.dataset.id = id;
       el.title = GEAR_KEY.test(id) ? `${GEAR_RARITIES[id.slice(4)].name} 장비` : lootName(id);
-      el.innerHTML = `${lootIcon(id)}<b></b>`;
+      const grade = GEAR_KEY.test(id) ? null : gradeOf({ id });
+      el.className = grade ? `g-${grade}` : id === 'gear5' ? 'mythic' : '';
+      el.innerHTML = `${lootIcon(id)}${gradeTag(grade)}<b></b>`;
       this.list.append(el);
     }
     el.querySelector('b').textContent = `×${row.count}`;

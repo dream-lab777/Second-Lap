@@ -58,6 +58,9 @@ export const HIT_FLASH = { ms: 70, gapMs: 160, alpha: 0.6, ally: 0xff8a80 };
 /** 로비를 PC 3단(대장간·심연 한 화면)으로 그리는 최소 폭. lobby.css의 미디어 쿼리와 같은 값 (6F) */
 export const UI_VIEW = { wideMinPx: 1024 };
 
+/** 6Z-1 재료·재화 등급색 (data/materials.js MATERIAL_GRADES). 장비 희귀도 색과 같은 계열이고 희귀(파랑)만 재료에 있다 */
+export const GRADE_VIEW = { common: 0x9aa4b8, uncommon: 0x5fd16b, rare: 0x4aa8ff, epic: 0xb06bff, legendary: 0xffd23f };
+
 /** 재료 아이콘 색 (data/materials.js의 id). 없으면 kind 색 */
 export const MATERIAL_VIEW = {
   kinds: { region: 0xc9a66b, byproduct: 0xe2557a, rune: 0xb57bff, special: 0x5fe8ff, gem: 0xff9a5a },
@@ -77,12 +80,13 @@ export const MATERIAL_VIEW = {
 export const DROP_VIEW = {
   size: 26, minScreenPx: 26, max: 36,
   popMs: 420, popPx: 34, spreadPx: 18, bounceMs: 190, bouncePx: 8, absorbMs: 360,
-  restMs: { common: 260, uncommon: 620, rare: 1300, epic: 2100 },
-  grow: { common: 1, uncommon: 1.1, rare: 1.25, epic: 1.4 }, // 등급이 높을수록 조금 크게
+  restMs: { common: 260, uncommon: 620, rare: 1300, epic: 2100, mythic: 2800 },
+  grow: { common: 1, uncommon: 1.1, rare: 1.25, epic: 1.4, mythic: 1.7 }, // 등급이 높을수록 조금 크게
   bannerMs: 2200, bannerMax: 4, flashMs: 620, flashGapMs: 900,
 };
 /** 6K 드롭 이펙트 등급 (view/VfxManager.js dropLanded). cross 십자 섬광(px·ms), beam 빛기둥(높이·폭 px·진하기), aura 도는 별 수 */
 export const DROP_FX = {
+  mythic: { color: 0xff2e4c, stars: 14, ring: 104, cross: { px: 84, ms: 820 }, beam: { h: 230, w: 26, alpha: 0.75 }, aura: 8, sound: 'dropMythic' }, // 6Z-1
   common: { color: 0xffffff, sparkle: 3, sound: 'dropPop' },
   uncommon: { color: 0x6ff2c4, stars: 5, ring: 40, sound: 'dropNice' },
   rare: { color: 0x8f8bff, stars: 6, ring: 52, cross: { px: 34, ms: 420 }, beam: { h: 92, w: 14, alpha: 0.5 }, sound: 'dropRare' },
@@ -178,7 +182,15 @@ export const RARITY_VIEW = [
   { scale: 1.12, color: 0x5fd16b, mark: 'outline' },
   { scale: 1.25, color: 0xb06bff, mark: 'aura' },
   { scale: 1.42, color: COLORS.elite, mark: 'aura' },
+  { scale: 1.42, color: 0xff2e4c, mark: 'aura' }, // 6Z-1 신화 (장비만. 소인 희귀도는 4까지)
 ];
+/** 6Z-1 신화 색. dark 이중 테두리 바깥쪽, wave 고유 효과의 도트 충격파 (칸 수, 단계 수, 시간, 동시에 뜨는 수), ghost 무기 잔상 진하기와 사라지는 시간 */
+export const MYTHIC_VIEW = {
+  color: 0xff2e4c, dark: 0x8f0b1e, gold: 0xffd23f,
+  wave: { dots: 22, steps: 6, ms: 340, max: 14, px: 5 },
+  ghost: { alpha: 0.6, ms: 260 }, glow: { size: 0.62, alpha: 0.55, beatMs: 210 },
+};
+export const MYTHIC_CSS = '#ff2e4c';
 
 // 타격 이펙트 등급 1~4. size 크기 배율, layers 링·폭발·베기 겹 수, shake 화면 흔들림 세기
 export const VFX_TIERS = [
@@ -351,7 +363,7 @@ export const ABYSS_VIEW = {
   },
   // 6A 스킬 확장팩 연출. [무기] 스킬은 장착 무기 종류 → 도구 도트, 희귀도 → RARITY_VIEW 색 (미장착이면 곡괭이·무색)
   skills6a: {
-    weaponTool: { rustyPick: 'pickaxe', minerDrill: 'pickaxe', boneBlade: 'sword', emberStaff: 'mage', quakeMaul: 'hammer', crystalSpear: 'sword', voidEdge: 'sword' },
+    weaponTool: { rustyPick: 'pickaxe', minerDrill: 'pickaxe', boneBlade: 'sword', emberStaff: 'mage', quakeMaul: 'hammer', crystalSpear: 'sword', voidEdge: 'sword', crimsonStaff: 'mage' },
     cloneAura: 0x9fd8ff, cloneAlpha: 0.75, cloneSwingMs: 160, cloneScale: 1.5, sawScale: 1.4, sawSpinPerSec: 14,
     throwScale: 1.6, throwSpinPerSec: 16,
     afterimageMs: 80, afterimageAlpha: 0.55, afterimageTint: 0xbfe9ff,
@@ -628,7 +640,7 @@ export const DPS_VIEW = {
   grades: { D: '#9aa6bd', C: '#7fe08a', B: '#6fb4ff', A: '#c58bff', S: '#ffc857', SS: '#ff8a4a', SSS: '#ff5a7a' },
   boulder: { cells: 4, shakePx: 2, shakeMs: 90, shadow: 0.35 },
   gradeShake: { ms: 260, power: 0.006 }, endShake: { ms: 700, power: 0.014 },
-  effectGapMs: { strike: 70, cleave: 260, projectileLanded: 140, elementBurst: 260, elementArc: 120, shattered: 260, chained: 120 }, // 온 부대가 한곳을 때리므로 타격 연출을 솎아 거암의 금이 보이게 한다
+  effectGapMs: { strike: 70, mythicEffect: 160, cleave: 260, projectileLanded: 140, elementBurst: 260, elementArc: 120, shattered: 260, chained: 120 }, // 온 부대가 한곳을 때리므로 타격 연출을 솎아 거암의 금이 보이게 한다
   cameraUp: 1.7, // 심연: 시계가 거암을 가리지 않게 화면을 위로 올리는 칸 수
   glow: 0xff9a3c, resultDelayMs: 1100, clockRoomPx: 104, // 원정: 시계 아래로 비워 두는 높이
 };

@@ -17,6 +17,7 @@ import { betterAbyss, weakAbyssGear } from '../core/gearScore.js';
 import { equipmentName, dismantleValue, bagCount } from '../core/abyss/abyssEquipment.js';
 import { gridCell, gridEmpty, itemGrid, itemModalHtml, modalButton, statChips, helpButton } from './itemModal.js';
 import { RARITY_VIEW } from './theme.js';
+import { mythicEffectLine } from './mythicHtml.js';
 import { ABYSS_PETS, ABYSS_ARTIFACTS, ABYSS_PET_RULES } from '../data/abyssPets.js';
 import { ABYSS_MONSTERS } from '../data/abyssMonsters.js';
 import { PET_IDS, petSlotCount, petPower, artifactScale } from '../core/abyss/abyssPets.js';
@@ -119,7 +120,7 @@ export function abyssItemFace(profile, item, { worn = false } = {}) {
     left: `<span class="im-tag" title="${ELEMENTS[el].name}">${elementIcon(el)}</span><span class="im-tag">${ABYSS_EQUIP_SLOTS[item.slot].name}</span>`,
     right: `<span class="im-tag">${item.depth}m</span>`,
     main, chips: worn ? statChips(heroRows(profile)) : statChips(heroRows(profile), heroRowsWith(profile, item.slot, item)),
-    effects: [rest.map(([n, v]) => `${n} <b>${v}</b>`).join(' · '), affixes.join(' · ')],
+    effects: [mythicEffectLine(item.base), rest.map(([n, v]) => `${n} <b>${v}</b>`).join(' · '), affixes.join(' · ')],
     more: item.slot === 'weapon' ? `${ELEMENTS[el].name}: ${ELEMENTS[el].desc}` : '',
   };
 }

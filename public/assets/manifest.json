@@ -1442,6 +1442,16 @@
       "url": "drops/mat_rebirth_essence.webp?v=de4aaadc",
       "width": 48,
       "height": 48
+    },
+    "mat_mythic_core": {
+      "url": "drops/mat_mythic_core.webp?v=6692e10a",
+      "width": 48,
+      "height": 48
+    },
+    "mat_trial_shard": {
+      "url": "drops/mat_trial_shard.webp?v=05e4b523",
+      "width": 48,
+      "height": 48
     }
   },
   "weapons": {
@@ -1623,6 +1633,51 @@
       "grip": [
         0.2196,
         0.7596
+      ]
+    },
+    "myth_pickaxe": {
+      "url": "weapons/myth_pickaxe.webp?v=0cb19f39",
+      "width": 48,
+      "height": 48,
+      "grip": [
+        0.24,
+        0.76
+      ]
+    },
+    "myth_sword": {
+      "url": "weapons/myth_sword.webp?v=5c9e7640",
+      "width": 48,
+      "height": 48,
+      "grip": [
+        0.24,
+        0.76
+      ]
+    },
+    "myth_hammer": {
+      "url": "weapons/myth_hammer.webp?v=77871a9c",
+      "width": 48,
+      "height": 48,
+      "grip": [
+        0.24,
+        0.76
+      ]
+    },
+    "myth_staff": {
+      "url": "weapons/myth_staff.webp?v=fa5b43d5",
+      "width": 48,
+      "height": 48,
+      "grip": [
+        0.24,
+        0.76
+      ]
+    },
+    "myth_moonstaff": {
+      "url": "weapons/myth_moonstaff.webp?v=e54c2a87",
+      "width": 48,
+      "height": 48,
+      "grip": [
+        0.24,
+        0.76
       ]
     }
   },
@@ -2010,6 +2065,11 @@
     },
     "charm_warden_seal": {
       "url": "trinkets/charm_warden_seal.webp?v=d7ad8d7a",
+      "width": 48,
+      "height": 48
+    },
+    "myth_titan_heart": {
+      "url": "trinkets/myth_titan_heart.webp?v=742700e2",
       "width": 48,
       "height": 48
     }

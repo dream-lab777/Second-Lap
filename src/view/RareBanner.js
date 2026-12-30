@@ -1,6 +1,6 @@
 import { DROP_VIEW, cssColor } from './theme.js';
 import { quality } from './quality.js';
-import { dropColor, dropIcon, dropLabel } from './dropArt.js';
+import { dropColor, dropIcon, dropLabel, dropTier } from './dropArt.js';
 
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -28,10 +28,10 @@ export class RareBanner {
     this.busy = !!e;
     if (!e) return;
     const note = document.createElement('p');
-    note.className = 'rare-banner';
+    note.className = `rare-banner${dropTier(e) === 'mythic' ? ' mythic' : ''}`;
     note.style.setProperty('--rar', cssColor(dropColor(e)));
     note.style.setProperty('--ms', `${DROP_VIEW.bannerMs}ms`);
-    note.innerHTML = `${dropIcon(e)}<b></b>`;
+    note.innerHTML = `${dropIcon(e)}${dropTier(e) === 'mythic' ? '<em>✦ 신화 획득 ✦</em>' : ''}<b></b>`;
     note.querySelector('b').textContent = `${dropLabel(e)}${e.count > 1 ? ` ×${e.count}` : ''}`;
     this.slot.replaceChildren(note);
     this.timer = setTimeout(() => {

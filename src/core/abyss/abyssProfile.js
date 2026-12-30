@@ -10,6 +10,7 @@ import { ABYSS_ACTS, ABYSS_ENDLESS_NAME } from '../../data/abyssStages.js';
 import { GEM_GROWTH, GROWTH } from '../../data/growth.js';
 import { clampTier, addUseExp, pickMergeSet, planBulkMerge, groupMade, mergeResult } from '../growth.js';
 import { canSocketGem, swapSockets, resolveLinks, findRuneword } from './abyssSkillEngine.js';
+import { ABYSS_HERO as HERO_RULES } from '../../data/abyssBalance.js';
 import { cleanAbyssEquipment, equipmentBonus, dismantleValue, rerollAffixes } from './abyssEquipment.js';
 import { ABYSS_EQUIP_SLOTS } from '../../data/abyssEquipment.js';
 import { ABYSS_PET_RULES, ABYSS_SUMMON_CHARGES } from '../../data/abyssPets.js';
@@ -301,7 +302,10 @@ export function heroStats(profile, buffs = null) {
     gearPoints: gear.points,
     // 5C 동행 펫 유틸
     damageTakenMul: pet.damageTakenMul * perk.damageTakenMul,
-    skillCooldownMul: pet.skillCooldownMul * perk.skillCooldownMul,
+    skillCooldownMul: pet.skillCooldownMul * perk.skillCooldownMul * (gear.unique.skillCooldownMul ?? 1),
+    // 6Z-1 신화 고유 효과
+    skillEcho: gear.unique.skillEcho ?? null,
+    hitInvulnMs: HERO_RULES.hitInvulnMs + (gear.unique.hitInvulnAddMs ?? 0),
     lootMul: pet.lootMul * perk.dropMul,
     gemDropMul: pet.gemDropMul * perk.dropMul,
     rareDropMul: pet.rareDropMul,

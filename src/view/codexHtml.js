@@ -21,19 +21,24 @@ import { itemPicture, modLines, pct, weaponColor } from './forgeHtml.js';
 import { gemPic } from './runeArt.js';
 import { lootName } from './LootView.js';
 import { petIcons } from './petArt.js';
+import { MYTHIC_ABYSS, MYTHIC_DROPS } from '../data/mythic.js';
+import { hasMythic, mythicInfoHtml, mythicPicture } from './mythicHtml.js';
+import { MYTHIC_CSS } from './theme.js';
 
 const ENTRIES = [
   ...[...Object.values(WEAPON_RECIPES), ...Object.values(CHARM_RECIPES), ...Object.values(ARMORS)],
+  ...Object.entries(MYTHIC_ABYSS).map(([id, m]) => ({ ...m, id, kind: m.slot, frame: 'mage' })), // 6Z-1 심연 신화 2종
   ...Object.values(RUNES).map((r) => ({ ...r, kind: 'rune' })),
 ];
 const KIND_COLOR = { charm: '#e2b65a', armor: '#7fb2ff', rune: '#c79bff' };
 const tabOf = (r) => (r.kind === 'weapon' ? r.frame : r.kind);
-const colorOf = (r) => (r.kind === 'weapon' ? weaponColor(r.frame) : KIND_COLOR[r.kind]);
-const pictureOf = (r) => (r.kind === 'rune' ? gemPic(r.id) : itemPicture(r));
-const elementOf = (r) => (r.kind === 'weapon' ? forgeWeaponElement(r) : null);
+const colorOf = (r) => (r.mythic ? MYTHIC_CSS : r.kind === 'weapon' ? weaponColor(r.frame) : KIND_COLOR[r.kind]);
+const pictureOf = (r) => (r.mythic ? mythicPicture(r.id) : r.kind === 'rune' ? gemPic(r.id) : itemPicture(r));
+const elementOf = (r) => (MYTHIC_ABYSS[r.id] ? MYTHIC_ABYSS[r.id].element : r.kind === 'weapon' ? forgeWeaponElement(r) : null);
 
 /** 못 얻은 것의 단서 [종류, 얻는 곳] */
 function hintOf(r) {
+  if (r.mythic) return ['신화', `심연 ${MYTHIC_DROPS.fromDepth}m 아래 · 토벌전 · 신화 제작`];
   const boss = r.boss && `${MONSTERS[Object.keys(BOSS_BYPRODUCTS).find((id) => BOSS_BYPRODUCTS[id] === r.byproduct)].name} 처치`;
   if (r.kind === 'rune') return ['룬', r.tag];
   if (r.kind === 'armor') return ['방어구', boss || (r.abyss ? '심연에서만' : `${lootName(r.region)} 지역`)];
@@ -55,15 +60,16 @@ function filterBar({ kind, element, open }) {
 }
 
 /** [획득 도감] 한 판 */
-export function gearCodexHtml({ forge }, filter) {
-  const found = ENTRIES.filter((r) => forge.codex[r.id]).length;
+export function gearCodexHtml(model, filter) {
+  const has = (r) => (r.mythic ? hasMythic(model, r.id) : !!model.forge.codex[r.id]);
+  const found = ENTRIES.filter(has).length;
   const list = ENTRIES.filter((r) => (filter.kind === 'all' || tabOf(r) === filter.kind) && (filter.element === 'all' || elementOf(r) === filter.element));
   const cells = list.map((r) => {
-    const got = !!forge.codex[r.id];
+    const got = has(r);
     const el = elementOf(r);
     return gridCell({
       data: { action: 'codex-open', kind: 'gear', id: r.id }, picture: pictureOf(r), label: got ? r.name : `미발견 · ${hintOf(r).join(' · ')}`,
-      tier: got ? (r.boss ? '#e9a8ff' : colorOf(r)) : '', element: got && el ? elementIcon(el) : '', cls: got ? '' : 'unknown',
+      tier: got ? (r.boss && !r.mythic ? '#e9a8ff' : colorOf(r)) : '', element: got && el ? elementIcon(el) : '', cls: got ? '' : 'unknown',
     });
   });
   return `<section class="card pane list full codex-pane">${filterBar(filter)}
@@ -72,10 +78,12 @@ export function gearCodexHtml({ forge }, filter) {
 }
 
 /** 획득 도감 한 칸의 팝업. 못 얻은 것은 얻는 곳만 알려 준다 */
-export function gearEntryHtml({ forge }, id) {
+export function gearEntryHtml(model, id) {
+  const { forge } = model;
   const r = ENTRIES.find((x) => x.id === id);
   const [kind, where] = hintOf(r);
   const left = `<span class="im-tag">${kind}</span>`;
+  if (r.mythic && hasMythic(model, id)) return mythicInfoHtml(model, id);
   if (!forge.codex[id]) return itemModalHtml({ name: '미발견', tier: '#4a5670', left, art: `<span class="im-shadow">${pictureOf(r)}</span>`, main: ['단서', where] });
   const el = elementOf(r);
   const [main, ...rest] = r.kind === 'rune' ? [['T1 효과', r.desc]] : modLines(itemMods({ recipe: id, rarity: 1, level: 0, sockets: [], spent: {} }));

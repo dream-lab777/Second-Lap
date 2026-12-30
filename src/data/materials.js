@@ -2,20 +2,34 @@
 // 6H: 룬은 재료가 아니라 하나하나 등급·레벨을 가진 아이템이다 (data/runes.js, 세이브 forge.runes). 장비 드롭은 data/gearDrops.js
 // kind: region 지역 주재료, byproduct 몬스터·보스 부산물, special 특수 재화
 // boss: 보스 부산물 (대장간 제작 비용·분해 환원 규칙이 다르다)
+// grade: 6Z-1 장비와 같은 5단계 등급 (룬·젬의 T1~T5와 다른 말). 색은 view/theme.js GRADE_VIEW
 // id는 세이브에 그대로 저장되므로 바꾸지 않는다
-export const MATERIALS = {
-  rockShard: { id: 'rockShard', name: '암석 파편', kind: 'region' },
-  iceCrystal: { id: 'iceCrystal', name: '빙결 수정', kind: 'region' },
-  ancientGear: { id: 'ancientGear', name: '고대 톱니', kind: 'region' },
-  obsidian: { id: 'obsidian', name: '화산 흑요석', kind: 'region' },
+/** 재료·재화 등급. short는 아이콘 모서리에 붙는 짧은 배지 */
+export const MATERIAL_GRADES = {
+  common: { name: '일반', short: '일반', rank: 1 },
+  uncommon: { name: '고급', short: '고급', rank: 2 },
+  rare: { name: '희귀', short: '희귀', rank: 3 },
+  epic: { name: '에픽', short: '에픽', rank: 4 },
+  legendary: { name: '전설', short: '전설', rank: 5 },
+};
+/** 재료가 아닌 재화의 등급 */
+export const CURRENCY_GRADES = { shard: 'common', essence: 'rare', rebirthEssence: 'epic', ticket: 'legendary' };
 
-  miteJaw: { id: 'miteJaw', name: '진드기 턱뼈', kind: 'byproduct' },
-  beetleShell: { id: 'beetleShell', name: '딱정벌레 등갑', kind: 'byproduct' },
-  golemCore: { id: 'golemCore', name: '골렘의 핵', kind: 'byproduct', boss: true },
-  guardianHeart: { id: 'guardianHeart', name: '수호자의 심장', kind: 'byproduct', boss: true },
+export const MATERIALS = {
+  rockShard: { id: 'rockShard', name: '암석 파편', kind: 'region', grade: 'common' },
+  iceCrystal: { id: 'iceCrystal', name: '빙결 수정', kind: 'region', grade: 'uncommon' },
+  ancientGear: { id: 'ancientGear', name: '고대 톱니', kind: 'region', grade: 'uncommon' },
+  obsidian: { id: 'obsidian', name: '화산 흑요석', kind: 'region', grade: 'rare' },
+
+  miteJaw: { id: 'miteJaw', name: '진드기 턱뼈', kind: 'byproduct', grade: 'common' },
+  beetleShell: { id: 'beetleShell', name: '딱정벌레 등갑', kind: 'byproduct', grade: 'uncommon' },
+  golemCore: { id: 'golemCore', name: '골렘의 핵', kind: 'byproduct', grade: 'epic', boss: true },
+  guardianHeart: { id: 'guardianHeart', name: '수호자의 심장', kind: 'byproduct', grade: 'legendary', boss: true },
 
   // 무기 소켓에 박힌 룬을 꺼낼 때 1개 쓴다 (4단계 대장간)
-  runeExtractor: { id: 'runeExtractor', name: '룬 추출석', kind: 'special' },
+  runeExtractor: { id: 'runeExtractor', name: '룬 추출석', kind: 'special', grade: 'rare' },
+  // 6Z-1 신화 장비 6종을 확정 제작하는 핵심 재료 (data/mythic.js). 심연 150m 아래와 토벌전에서만 나온다
+  mythicCore: { id: 'mythicCore', name: '심연의 적핵', kind: 'special', grade: 'legendary' },
 };
 
 /**

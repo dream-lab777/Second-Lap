@@ -29,6 +29,7 @@ import { materialIcon } from './LootView.js';
 import { forgeLoadout } from './weaponSpriteMapper.js';
 import { dollHtml } from './paperDoll.js';
 import { iconHtml } from './assetLoader.js';
+import { mythicEffectLine } from './mythicHtml.js';
 import {
   pct, modLines, modsText, itemName, itemPicture, rarityColor, weaponColor, runeTitle, useExpBar,
 } from './forgeHtml.js';
@@ -117,7 +118,7 @@ function cellOf(model, who, slot, item, data, extra = {}) {
   const el = itemElement(item);
   return gridCell({
     data, picture: itemPicture(recipeOf(item)), label: `${GEAR_RARITIES[item.rarity].name} ${itemName(item)}`, tier: rarityColor(item.rarity), element: el ? elementIcon(el) : '',
-    plus: item.level, sockets: item.sockets?.map((r) => (r ? tierColorOf(r.tier) : null)), tag: at && at.classId !== who ? wearerName(at.classId, model).slice(0, 2) : '', ...extra,
+    plus: item.level, sockets: item.sockets?.map((r) => (r ? tierColorOf(r.tier) : null)), locked: item.locked, tag: at && at.classId !== who ? wearerName(at.classId, model).slice(0, 2) : '', ...extra,
   });
 }
 
@@ -191,9 +192,9 @@ export function gearModal(model, who, slot, item) {
   return itemModalHtml({
     rank: `${GEAR_RARITIES[item.rarity].name}${item.level ? ` +${item.level}` : ''}`, name: recipeOf(item).name, tier: rarityColor(item.rarity),
     left: item.sockets ? socketButtons(item) : `<span class="im-tag">${slotName(slot)}</span>`, art: itemPicture(recipeOf(item)), badge: item.level ? `+${item.level}` : '',
-    right: `${el ? `<span class="im-tag" title="${ELEMENTS[el].name}">${elementIcon(el)}</span>` : ''}${at ? `<span class="im-tag">${wearerName(at.classId, model)}</span>` : ''}`,
+    right: `${el ? `<span class="im-tag" title="${ELEMENTS[el].name}">${elementIcon(el)}</span>` : ''}${at ? `<span class="im-tag">${wearerName(at.classId, model)}</span>` : ''}<button type="button" class="im-tag lock-btn${item.locked ? ' on' : ''}" data-action="forge-lock" data-item="${item.id}" title="잠근 장비는 분해되지 않습니다" aria-label="${item.locked ? '잠금 풀기' : '잠금'}" aria-pressed="${!!item.locked}">${iconHtml('ui_lock', item.locked ? '🔒' : '🔓')}</button>`,
     main, chips: worn ? statChips(from) : statChips(from, statRows(model, who, slot, item)),
-    effects: [rest.map(([n, v]) => `${n} <b>${v}</b>`).join(' · '), rw ? `<b class="gold">★ ${rw.name}</b> ${modsText(forgeRunewordMods(rw, item.sockets))}` : ''],
+    effects: [mythicEffectLine(item.recipe), rest.map(([n, v]) => `${n} <b>${v}</b>`).join(' · '), rw ? `<b class="gold">★ ${rw.name}</b> ${modsText(forgeRunewordMods(rw, item.sockets))}` : ''],
     more: el ? `${ELEMENTS[el].name}: ${ELEMENTS[el].desc}` : '', cost: enhanceCostHtml(model, item), buttons: forgeButtons(model, item, slot, worn),
   });
 }
@@ -212,7 +213,7 @@ function forgeButtons({ materials }, item, slot, worn) {
   return (worn ? modalButton('party-off', '해제', { cls: 'danger-btn', data: { slot } }) : modalButton('party-on', '장착', { cls: 'pos', data }))
     + modalButton('enhance', '강화', { cls: 'primary', data, off: maxed || poor, title: poor ? '강화 재료가 모자랍니다' : '' })
     + (item.sockets ? modalButton('rune-open', '소켓 룬', { cls: 'aux', data: { ...data, index: Math.max(0, free) } }) : '')
-    + modalButton('dismantle', '분해', { cls: 'danger-btn', data });
+    + modalButton('dismantle', '분해', { cls: 'danger-btn', data, off: item.locked, title: item.locked ? '잠금을 풀어야 합니다' : '' });
 }
 
 /** 룬 한 묶음의 팝업: 효과, 사용 경험치, 3합성 미리보기 */

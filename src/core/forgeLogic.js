@@ -7,6 +7,7 @@ import {
 import { GEAR_RARITIES, LEGACY_GEAR_RARITY } from '../data/gearDrops.js';
 import { ARMOR_RULES, GEAR_SLOTS } from '../data/armors.js';
 import { RUNE_GROWTH, GROWTH } from '../data/growth.js';
+import { MYTHIC_RARITY } from '../data/mythic.js';
 import { mergeMods, scaleMods } from './statCalculator.js';
 import { cleanMaterials } from './metaProgress.js';
 import { clampTier, clampUseLevel, addUseExp, pickMergeSet, planBulkMerge, groupMade, mergeResult, runewordPower, scalePower } from './growth.js';
@@ -17,8 +18,8 @@ import { forgeWeaponElement } from './elementEffects.js';
  * 대장간 순수 로직: 보유 장비 강화·룬 장착/추출/3합성·분해·장착. 화면·저장소를 모른다 (6H: 제작은 없앴다)
  *
  * 세이브 'forge' 항목 모양 (버전 7):
- * - items: [{ id, recipe, rarity, level, failBonus, sockets?, spent }]
- *   rarity: 1~4 희귀도, sockets: 무기만. [룬 | null, ...] 1~3칸
+ * - items: [{ id, recipe, rarity, level, failBonus, sockets?, spent, locked? }]
+ *   rarity: 1~5 희귀도 (5 신화), locked: 잠금 (6Z-1. 없으면 안 잠긴 것, 신화는 얻을 때 잠긴다), sockets: 무기만. [룬 | null, ...] 1~3칸
  *   spent: 강화에 들인 재료 누계 { 재료 id: 개수 } (분해 환원 계산용)
  * - runes: 소켓에 박히지 않은 룬 가방. 룬 = { uid, id, tier 1~5, level 1~10, exp }
  * - equipped: { [병종 id]: { weapon, charm, armor: itemId | null }, hero: { armor: itemId | null } }
@@ -108,7 +109,7 @@ function cleanItem(raw, cleanRune) {
   const item = {
     id: raw.id,
     recipe: recipe.id,
-    rarity: GEAR_RARITIES[raw.rarity] ? Number(raw.rarity) : recipe.boss ? LEGACY_GEAR_RARITY.boss : LEGACY_GEAR_RARITY.normal,
+    rarity: recipe.mythic ? MYTHIC_RARITY : GEAR_RARITIES[raw.rarity] && raw.rarity < MYTHIC_RARITY ? Number(raw.rarity) : recipe.boss ? LEGACY_GEAR_RARITY.boss : LEGACY_GEAR_RARITY.normal,
     level: clampInt(raw.level, 0, ENHANCE.maxLevel),
     failBonus: Number.isFinite(raw.failBonus) && raw.failBonus > 0 ? Math.min(1, raw.failBonus) : 0,
     spent: cleanMaterials(raw.spent),
@@ -117,6 +118,8 @@ function cleanItem(raw, cleanRune) {
     const sockets = Array.isArray(raw.sockets) ? raw.sockets.slice(0, MAX_SOCKETS) : [null];
     item.sockets = (sockets.length ? sockets : [null]).map(cleanRune);
   }
+  if (raw.locked === true || (recipe.mythic && raw.locked !== false)) item.locked = true;
+  else if (recipe.mythic) item.locked = false;
   return item;
 }
 
@@ -193,7 +196,7 @@ export const dismantleRunes = (item) => Object.entries(recipeOf(item).cost)
 export function itemVfxTier(item) {
   const recipe = recipeOf(item);
   if (recipe.kind !== 'weapon') return 0;
-  const rules = recipe.boss ? WEAPON_VFX_TIERS.boss : WEAPON_VFX_TIERS.normal;
+  const rules = recipe.mythic ? WEAPON_VFX_TIERS.mythic : recipe.boss ? WEAPON_VFX_TIERS.boss : WEAPON_VFX_TIERS.normal;
   return rules.filter((r) => item.level >= r.minLevel).at(-1).tier;
 }
 
@@ -266,6 +269,7 @@ export function heroArmor(forge) {
 export function addGear(forge, { recipe, rarity, sockets }) {
   const item = { id: forge.nextItemId++, recipe, rarity, level: 0, failBonus: 0, spent: {} };
   if (RECIPES[recipe].kind === 'weapon') item.sockets = Array(Math.min(MAX_SOCKETS, Math.max(1, sockets || 1))).fill(null);
+  if (rarity === MYTHIC_RARITY) item.locked = true; // 6Z-1 신화는 얻자마자 잠근다
   const discovered = !forge.codex[recipe];
   forge.codex[recipe] = true;
   forge.items.push(item);
@@ -316,8 +320,8 @@ export function mergeableRunes(forge) {
     .map(([key, count]) => ({ id: key.split(':')[0], tier: Number(key.split(':')[1]), count })).sort((a, b) => a.tier - b.tier);
 }
 
-/** 일괄 분해 대상: 희귀도 maxRarity 이하이고 장착·강화·룬 장착을 하지 않은 장비 */
-export const bulkTargets = (forge, maxRarity) => forge.items.filter((it) => it.rarity <= maxRarity && it.level === 0
+/** 일괄 분해 대상: 희귀도 maxRarity 이하이고 장착·강화·룬 장착·잠금을 하지 않은 장비. 신화는 잠금을 풀어도 절대 들어가지 않는다 */
+export const bulkTargets = (forge, maxRarity) => forge.items.filter((it) => it.rarity <= maxRarity && it.rarity < MYTHIC_RARITY && !it.locked && it.level === 0
   && !isEquipped(forge, it.id) && !(it.sockets ?? []).some(Boolean));
 
 // ── 명령 ─────────────────────────────────────────────
@@ -346,6 +350,7 @@ const HANDLERS = {
   [ForgeCommandType.BULK_DISMANTLE]: bulkDismantle,
   [ForgeCommandType.EQUIP]: equip,
   [ForgeCommandType.UNEQUIP]: unequip,
+  [ForgeCommandType.LOCK]: lockItem,
 };
 
 function enhance({ forge, materials, rng }, { itemId }) {
@@ -432,6 +437,7 @@ function dismantle({ forge, materials }, { itemId, destroyRunes = false }) {
   const item = findItem(forge, itemId);
   if (!item) return fail('장비가 없습니다');
   if (isEquipped(forge, itemId)) return fail('장착 중인 장비입니다', 'equipped');
+  if (item.locked) return fail('잠긴 장비입니다', 'locked');
   const lostRunes = (item.sockets ?? []).filter(Boolean);
   if (lostRunes.length && !destroyRunes) return fail('룬이 박혀 있습니다', 'hasRunes');
   const refund = dismantleRefund(item);
@@ -475,6 +481,14 @@ function unequip({ forge }, { classId, slot }) {
   if (!forge.equipped[classId] || !(slot in forge.equipped[classId])) return fail('없는 칸입니다');
   forge.equipped[classId][slot] = null;
   return { type: 'unequipped', classId, slot };
+}
+
+/** 6Z-1 잠금 켜고 끄기 */
+function lockItem({ forge }, { itemId, locked }) {
+  const item = findItem(forge, itemId);
+  if (!item) return fail('장비가 없습니다');
+  item.locked = !!locked;
+  return { type: 'locked', item };
 }
 
 // ── 도우미 ───────────────────────────────────────────

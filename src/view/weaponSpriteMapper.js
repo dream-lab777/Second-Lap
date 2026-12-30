@@ -12,13 +12,19 @@ const THEME = { physical: 'phys', fire: 'fire', ice: 'ice', lightning: 'volt', a
 /** 무기 종류(병종 id)와 5속성 → 그림 이름. 모르는 값은 곡괭이·물리 */
 export const weaponSpriteKey = (kind, element) => `eq_${KIND[kind] ?? KIND.pickaxe}_${THEME[element] ?? THEME.physical}`;
 
+/** 6Z-1 신화 6종 → 그림 이름 */
+export const MYTHIC_SPRITE = {
+  mythicPickaxe: 'myth_pickaxe', mythicSword: 'myth_sword', mythicStaff: 'myth_staff', mythicHammer: 'myth_hammer', crimsonStaff: 'myth_moonstaff', titanHeart: 'myth_titan_heart',
+};
+const mythicLook = (id) => (MYTHIC_SPRITE[id] ? { key: MYTHIC_SPRITE[id], mythic: true } : {});
+
 /** 강화 단계 → 무기 끝 광채: 0 없음, 1 은은한 반짝임(+5~+7), 2 황금·속성 오라(+8~+10) */
 export const weaponGlow = (level) => GEAR_GLOW.steps.filter((min) => level >= min).length;
 
 /** 원정 장비 하나의 손 무기 모습. art: 6R 무기마다 다른 그림 (로비 페이퍼돌용. 전투에서는 작아 key 그림을 쓴다) */
 export const forgeWeaponLook = (kind, item) => {
   const element = item ? itemElement(item) ?? 'physical' : 'physical';
-  return { key: weaponSpriteKey(kind, element), kind, element, glow: weaponGlow(item?.level ?? 0), ...(item ? { art: item.recipe } : {}) };
+  return { key: weaponSpriteKey(kind, element), kind, element, glow: weaponGlow(item?.level ?? 0), ...(item ? { art: item.recipe } : {}), ...mythicLook(item?.recipe) };
 };
 
 /** 심연 장비 베이스 → 무기 종류 */
@@ -32,7 +38,7 @@ export function abyssWeaponLook(classId, item) {
   }
   const kind = abyssWeaponKind(item.base);
   const element = abyssEquipElement(item.base);
-  return { key: weaponSpriteKey(kind, element), kind, element, glow: Math.max(0, item.tier - 2) };
+  return { key: weaponSpriteKey(kind, element), kind, element, glow: Math.max(0, item.tier - 2), ...mythicLook(item.base) };
 }
 
 /** 방어구 오라 { id, color, glow }. 안 입었으면 null */

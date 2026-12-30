@@ -3,6 +3,7 @@
 import { iconHtml } from './assetLoader.js';
 import { closeButton, wireOverlayDismiss } from './overlayDismiss.js';
 import { statIcon } from './statArt.js';
+import { MYTHIC_CSS } from './theme.js';
 
 const attrs = (data) => Object.entries(data).map(([k, v]) => `data-${k}="${v}"`).join(' ');
 
@@ -13,7 +14,7 @@ const attrs = (data) => Object.entries(data).map(([k, v]) => `data-${k}="${v}"`)
 export function gridCell({
   data, picture, label, tier = '', element = '', plus = 0, lv = '', sockets = null, locked = false, worn = false, on = false, tag = '', count = 0, cls = '', off = false, up = false,
 }) {
-  return `<button type="button" class="bag-cell ${cls}${on ? ' on' : ''}${worn ? ' worn' : ''}" ${attrs(data)} ${tier ? `style="--tier:${tier}"` : ''} ${off ? 'disabled' : ''} title="${label}" aria-label="${label}${worn ? ' 장착 중' : ''}${up ? ' 지금 장비보다 좋음' : ''}">${picture}${element}${up ? '<em class="up-tag">▲</em>' : ''}${plus ? `<em class="plus">+${plus}</em>` : lv ? `<em class="plus lv">${lv}</em>` : ''}${sockets ? `<span class="dots">${sockets.map((c) => (c ? `<i class="on" style="--gem:${c}"></i>` : '<i></i>')).join('')}</span>` : ''}${worn ? '<em class="worn-tag">장착</em>' : tag ? `<em class="worn-tag other">${tag}</em>` : count > 1 ? `<em class="worn-tag count">×${count}</em>` : ''}${locked ? `<em class="lock-tag">${iconHtml('ui_lock', '🔒')}</em>` : ''}</button>`;
+  return `<button type="button" class="bag-cell ${cls}${tier === MYTHIC_CSS ? ' mythic' : ''}${on ? ' on' : ''}${worn ? ' worn' : ''}" ${attrs(data)} ${tier ? `style="--tier:${tier}"` : ''} ${off ? 'disabled' : ''} title="${label}" aria-label="${label}${worn ? ' 장착 중' : ''}${up ? ' 지금 장비보다 좋음' : ''}">${picture}${element}${up ? '<em class="up-tag">▲</em>' : ''}${plus ? `<em class="plus">+${plus}</em>` : lv ? `<em class="plus lv">${lv}</em>` : ''}${sockets ? `<span class="dots">${sockets.map((c) => (c ? `<i class="on" style="--gem:${c}"></i>` : '<i></i>')).join('')}</span>` : ''}${worn ? '<em class="worn-tag">장착</em>' : tag ? `<em class="worn-tag other">${tag}</em>` : count > 1 ? `<em class="worn-tag count">×${count}</em>` : ''}${locked ? `<em class="lock-tag">${iconHtml('ui_lock', '🔒')}</em>` : ''}</button>`;
 }
 
 /** 빈 칸 (장착 칸이 비었을 때) */
@@ -56,7 +57,7 @@ const ribbonFit = (rank, name) => {
 export function itemModalHtml({
   rank = '', name, tier = '#c8973f', left = '', art, badge = '', right = '', main = null, chips = '', effects = [], more = '', cost = '', buttons = '',
 }) {
-  return `<div class="im-in" style="--tier:${tier}"><div class="im-ribbon${ribbonFit(rank, name)}">${rank ? `<em>${rank}</em>` : ''}<b>${name}</b></div>
+  return `<div class="im-in${tier === MYTHIC_CSS ? ' mythic' : ''}" style="--tier:${tier}"><div class="im-ribbon${ribbonFit(rank, name)}">${rank ? `<em>${rank}</em>` : ''}<b>${name}</b></div>
     <div class="im-body"><div class="im-show"><div class="im-side">${left}</div><div class="im-art">${art}${badge ? `<em class="plus">${badge}</em>` : ''}</div><div class="im-side">${right}</div></div>
     ${main ? `<p class="im-main"><span>${main[0]}</span><b>${main[1]}</b></p>` : ''}${chips}
     ${effects.filter(Boolean).map((t) => `<p class="im-fx">${t}</p>`).join('')}${more ? `<details class="im-more"><summary>자세히</summary><div>${more}</div></details>` : ''}</div>

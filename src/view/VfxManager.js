@@ -1,6 +1,6 @@
 import {
   TILE, MAGIC_VFX, VFX_TIERS, VFX_TIER_EXTRAS, VFX_LIMITS, TURRET_VIEW, RARITY_VIEW, vfxColor, toWorld,
-  ELEMENT_HEX, ELEMENT_FX, DROP_FX,
+  ELEMENT_HEX, ELEMENT_FX, DROP_FX, MYTHIC_VIEW,
 } from './theme.js';
 import { ImpactThrottle } from './ImpactThrottle.js';
 import { quality } from './quality.js';
@@ -54,6 +54,8 @@ export class VfxManager {
       speed: { min: 40, max: 120 }, lifespan: { min: 320, max: 640 }, scale: { start: 0.6, end: 0.1 }, gravityY: 70, blendMode: 'ADD',
     });
     this.dropGfx = scene.add.graphics().setDepth(5.5).setBlendMode('ADD');
+    this.waveGfx = scene.add.graphics().setDepth(6.3);
+    this.waves = []; // 6Z-1 신화 충격파
     this.dropGlows = []; // { x, y, fx, color, age, ms, k }
   }
 
@@ -273,6 +275,44 @@ export class VfxManager {
     this._burst(this.sparks, e.x, e.y, 8, color);
   }
 
+  /**
+   * 6Z-1 신화 고유 효과: 붉은 도트가 단계마다 끊기며 퍼지는 충격파. 지진파는 부채꼴, 십자 폭발은 네 방향
+   * @param e mythicEffect 이벤트 { effect, x, y, radius, angle?, arcDeg? }
+   */
+  mythicEffect(e) {
+    const V = MYTHIC_VIEW;
+    if (this.waves.length >= V.wave.max * quality.sprites) return;
+    this.waves.push({ ...e, age: 0 });
+    this._play('star', e.x, e.y, { size: TILE * 1.4, ms: V.wave.ms, color: V.color });
+    if (e.effect === 'bloodMeteor') this._play('slash', e.x, e.y - 0.8, { size: TILE * 2, ms: V.wave.ms * 0.6, color: V.color, angle: Math.PI / 2 });
+    this._burst(this.sparks, e.x, e.y, 6, V.color, e.effect === 'quakeFan' ? e.angle : null, e.effect === 'quakeFan' ? e.arcDeg / 2 : 180);
+  }
+
+  _drawWaves(deltaMs) {
+    const g = this.waveGfx.clear();
+    const { wave: V, color, dark, gold } = MYTHIC_VIEW;
+    this.waves = this.waves.filter((w) => (w.age += deltaMs) < V.ms);
+    for (const w of this.waves) {
+      const t = Math.floor((w.age / V.ms) * V.steps + 1) / V.steps; // 도트 느낌: 단계로 끊는다
+      const reach = Math.max(1, w.radius) * TILE * t;
+      const fan = w.effect === 'quakeFan';
+      const span = fan ? (w.arcDeg * Math.PI) / 180 : Math.PI * 2;
+      const from = fan ? w.angle - span / 2 : 0;
+      const cross = w.effect === 'crossBlast';
+      const n = cross ? 4 : V.dots;
+      const size = V.px * (1.5 - t * 0.7);
+      for (let i = 0; i < n; i++) {
+        const a = from + (span * i) / (fan ? n - 1 : n);
+        for (const [k, tint] of [[1, color], [0.8, dark], ...(cross ? [[0.55, color]] : []), ...(i % 4 ? [] : [[0.62, gold]])]) {
+          g.fillStyle(tint, 1 - t * 0.6);
+          const x = Math.round((toWorld(w.x) + Math.cos(a) * reach * k) / 2) * 2;
+          const y = Math.round((toWorld(w.y) + Math.sin(a) * reach * k) / 2) * 2;
+          g.fillRect(x - size / 2, y - size / 2, size, size);
+        }
+      }
+    }
+  }
+
   /** 번개 전격: 맞은 적에서 옆 적으로 짧게 튀는 선 */
   elementArc(e) {
     const angle = Math.atan2(e.y - e.fromY, e.x - e.fromX);
@@ -371,6 +411,7 @@ export class VfxManager {
     for (const pool of Object.values(this.pools)) pool.update(deltaMs);
     this._drawLines(deltaMs);
     this._drawDrops(deltaMs);
+    this._drawWaves(deltaMs);
   }
 
   _play(key, x, y, options) {

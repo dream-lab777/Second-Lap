@@ -23,7 +23,7 @@ export const summonAbyssHero = () => ({ type: CommandType.SUMMON_ABYSS_HERO });
 // 로비 대장간 입력. core/forgeLogic.js의 applyForgeCommand()에 전달한다
 export const ForgeCommandType = {
   ENHANCE: 'ENHANCE', SOCKET_RUNE: 'SOCKET_RUNE', EXTRACT_RUNE: 'EXTRACT_RUNE', MERGE_RUNE: 'MERGE_RUNE',
-  BULK_MERGE_RUNES: 'BULK_MERGE_RUNES', DISMANTLE: 'DISMANTLE', BULK_DISMANTLE: 'BULK_DISMANTLE', EQUIP: 'EQUIP', UNEQUIP: 'UNEQUIP',
+  BULK_MERGE_RUNES: 'BULK_MERGE_RUNES', DISMANTLE: 'DISMANTLE', BULK_DISMANTLE: 'BULK_DISMANTLE', EQUIP: 'EQUIP', UNEQUIP: 'UNEQUIP', LOCK: 'LOCK',
 };
 
 export const enhanceItem = (itemId) => ({ type: ForgeCommandType.ENHANCE, itemId });
@@ -44,4 +44,5 @@ export const dismantleItems = (itemIds) => ({ type: ForgeCommandType.BULK_DISMAN
 /** destroyRunes: 박힌 룬과 함께 분해해도 된다고 확인받았을 때 true */
 export const dismantleItem = (itemId, destroyRunes = false) => ({ type: ForgeCommandType.DISMANTLE, itemId, destroyRunes });
 export const equipItem = (classId, itemId) => ({ type: ForgeCommandType.EQUIP, classId, itemId });
+export const lockItem = (itemId, locked) => ({ type: ForgeCommandType.LOCK, itemId, locked });
 export const unequipItem = (classId, slot) => ({ type: ForgeCommandType.UNEQUIP, classId, slot });

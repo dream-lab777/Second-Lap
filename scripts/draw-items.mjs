@@ -67,7 +67,8 @@ const C = {
   green: ['#0f3324', '#1c5a35', '#30884a', '#5dbb63', '#b9ec95'], bone: ['#5d4630', '#94754c', '#c9ab78', '#ead7a8', '#fff7dc'],
   rock: ['#2d2a30', '#4a454b', '#6d666a', '#918a88', '#bcb5ab'], ember: ['#7a1b08', '#c93d0d', '#f47a1a', '#ffb937', '#fff3a8'],
   paper: ['#7a5a38', '#ae8a58', '#dcbd84', '#f3e0b0', '#fffbe2'], glass: ['#33526b', '#5a8299', '#90b7c8', '#c5e2ea', '#ffffff'],
-  dark: ['#0c0e16', '#151925', '#212738', '#30384e', '#46516c'], mono: ['#3a465f', '#44516c', '#50607e', '#5f7092', '#7386ab'],
+  dark: ['#0c0e16', '#151925', '#212738', '#30384e', '#46516c'], crim: ['#3d0614', '#8f0b1e', '#cf1838', '#ff2e4c', '#ffb3a6'], obs: ['#0d0812', '#211829', '#382a40', '#5a4663', '#957d9c'], // 6Z-1 신화: 진홍과 흑요석
+  mono: ['#3a465f', '#44516c', '#50607e', '#5f7092', '#7386ab'],
 };
 const LINE = '#120e18';
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -125,8 +126,66 @@ const cord = (p, ramp) => p.add(curve(arcPts(32, 8, 15, 170, 10, 12, 12), 1.6), 
 const bolt = (x, y, s) => poly(...[[2, -9], [-6, 2], [-1, 2], [-3, 9], [6, -2], [1, -2]].map(([a, b]) => [x + a * s, y + b * s]));
 const heart = (cx, cy, s) => or(circle(cx - 6.5 * s, cy - 4 * s, 7.6 * s), circle(cx + 6.5 * s, cy - 4 * s, 7.6 * s), poly([cx - 13 * s, cy], [cx - 6 * s, cy - 4 * s], [cx + 6 * s, cy - 4 * s], [cx + 13 * s, cy], [cx, cy + 15 * s]));
 
+/** 6Z-1 신화 무기 공통: 흑요석 자루에 진홍 띠와 금 고리 (그림 왼쪽 아래 → 오른쪽 위) */
+const haft = (p, x1, y1, r = 3.4) => p.add(seg(9, 55, x1, y1, r), C.obs, { bevel: 4 })
+  .on(or(...[0.2, 0.36, 0.52].map((t) => { const x = 9 + (x1 - 9) * t; const y = 55 + (y1 - 55) * t; return seg(x - 4, y - 1, x + 4, y + 2, 1.1); })), C.crim[3])
+  .add(circle(8, 56, 4.6), C.gold, { bevel: 4 }).on(circle(8, 56, 1.6), C.crim[3]);
+const ruby = (p, x, y, r) => p.add(poly([x, y - r], [x + r, y], [x, y + r], [x - r, y]), C.gold, { bevel: 3 }).add(poly([x, y - r + 2.6], [x + r - 2.6, y], [x, y + r - 2.6], [x - r + 2.6, y]), C.crim, { bevel: 4, line: null, lift: 0.15 });
+
 const ITEMS = {
+  weapons: { // 6Z-1 신화 무기 5종 (손에 드는 그림 겸 아이콘). 쥐는 자리는 아래 MYTHIC_GRIP
+    myth_pickaxe: () => {
+      const p = haft(pic(), 43, 21);
+      p.add(curve([[40, 24], [30, 13], [18, 8], [6, 9]], 6.4, 0.8), C.obs, { bevel: 6 }).add(curve([[40, 24], [51, 34], [56, 46], [55, 58]], 6.4, 0.8), C.obs, { bevel: 6 });
+      p.add(curve([[34, 12.5], [22, 6.5], [7, 8]], 2.6, 0.7), C.crim, { bevel: 3, line: null }).add(curve([[51.5, 30], [57.5, 42], [56, 57]], 2.6, 0.7), C.crim, { bevel: 3, line: null });
+      p.add(turn(box(34, 14, 16, 16), 45, 42, 22), C.gold, { bevel: 4 });
+      return ruby(p.add(poly([50, 14], [59, 5], [56, 18]), C.crim, { bevel: 3 }), 42, 22, 8).glint(27, 9, 2.4);
+    },
+    myth_sword: () => {
+      const p = haft(pic(), 24, 40, 3.2);
+      p.add(poly([20, 36], [46, 8], [60, 4], [56, 18], [28, 44]), C.obs, { bevel: 7 });
+      p.add(poly([24, 37], [48, 11.5], [57, 7], [52.5, 16], [27, 40]), C.crim, { bevel: 4, line: null }).on(seg(26, 38, 54, 10, 0.9), C.crim[4]);
+      p.add(poly([10, 26], [16, 25], [39, 48], [38, 54], [32, 53], [11, 32]), C.gold, { bevel: 5 });
+      for (const [x, y] of [[12, 27], [37, 52]]) p.add(circle(x, y, 4), C.gold, { bevel: 4 });
+      return ruby(p, 24.5, 39.5, 6.6).glint(50, 13, 2.6);
+    },
+    myth_hammer: () => {
+      const p = haft(pic(), 36, 28, 3.8);
+      const head = (f) => turn(f, 45, 39, 26);
+      p.add(head(box(21, 16, 36, 20)), C.obs, { bevel: 8 }).add(head(box(17, 13, 7, 26)), C.gold, { bevel: 4 }).add(head(box(54, 13, 7, 26)), C.gold, { bevel: 4 });
+      p.on(head(or(curve([[27, 18], [31, 23], [28, 29], [32, 35]], 0.9), curve([[51, 18], [47, 23], [50, 29], [46, 35]], 0.9))), C.crim[3]);
+      p.on(head(or(box(18.5, 24, 4, 4), box(55.5, 24, 4, 4))), C.crim[2]);
+      return ruby(p, 39, 26, 7).glint(33, 14, 2.4);
+    },
+    myth_staff: () => { // 별부수기: 갈라진 별을 문 지팡이
+      const p = haft(pic(), 40, 24);
+      p.add(curve([[37, 27], [31, 18], [34, 8]], 3.2, 1), C.gold, { bevel: 3 }).add(curve([[37, 27], [47, 33], [57, 29]], 3.2, 1), C.gold, { bevel: 3 });
+      p.add(star(46, 18, 15, 5, 0.46, -60), C.crim, { bevel: 8, lift: 0.1 }).add(circle(46, 18, 5), C.ember, { bevel: 5, line: null, lift: 0.3 });
+      return p.on(curve([[46, 18], [50, 12], [52, 5]], 0.8), C.crim[4]).glint(42, 13, 2.6);
+    },
+    myth_moonstaff: () => { // 적월: 초승달을 얹은 대지팡이
+      const p = haft(pic(), 40, 24);
+      p.add(poly([33, 25], [39, 31], [44, 26], [38, 20]), C.gold, { bevel: 3 });
+      p.add(cut(circle(45, 19, 16), circle(50, 13, 11.5)), C.crim, { bevel: 6, lift: 0.1 });
+      p.add(circle(50.5, 13, 5.4), C.obs, { bevel: 5 }).on(circle(49.5, 12, 1.8), C.crim[4]);
+      for (const [x, y] of [[33, 9], [55, 31]]) p.add(circle(x, y, 2), C.gold, { bevel: 2 });
+      return p.glint(35, 22, 2.4);
+    },
+  },
   drops: {
+    mat_mythic_core: () => { // 심연의 적핵: 흑요석 껍질이 갈라진 붉은 핵
+      const p = pic().add(poly([32, 4], [52, 14], [59, 34], [49, 54], [32, 60], [15, 54], [5, 34], [12, 14]), C.obs, { bevel: 9 });
+      p.add(circle(32, 32, 16), C.crim, { bevel: 14, lift: 0.1 }).add(circle(30, 30, 6), C.ember, { bevel: 6, line: null, lift: 0.4 });
+      p.on(or(curve([[32, 16], [35, 10], [32, 5]], 1), curve([[47, 36], [53, 35], [58, 38]], 1), curve([[21, 44], [16, 49], [16, 54]], 1), curve([[19, 25], [12, 23], [9, 18]], 1)), C.crim[3]);
+      for (const [x, y] of [[32, 58], [8, 34], [56, 24]]) p.add(circle(x, y, 2.6), C.gold, { bevel: 3 });
+      return p.glint(26, 25, 3);
+    },
+    mat_trial_shard: () => { // 6Z-2 시련의 조각: 보랏빛 거암 조각에 박힌 금 눈금
+      const p = pic().add(poly([20, 8], [40, 4], [54, 20], [50, 44], [32, 60], [13, 48], [9, 24]), C.violet, { bevel: 10 });
+      p.on(or(seg(20, 8, 31, 27, 0.7), seg(31, 27, 54, 20, 0.7), seg(31, 27, 32, 60, 0.7), seg(31, 27, 9, 24, 0.7)), C.violet[4]);
+      p.add(ring(31, 30, 10, 1.9), C.gold, { bevel: 2 }).add(seg(31, 30, 37, 22, 1.7, 0.7), C.gold, { bevel: 2 });
+      return p.glint(41, 14, 3);
+    },
     mat_mite_jaw: () => {
       const L = curve([[26, 55], [15, 48], [9, 36], [11, 22], [21, 10]], 7, 1);
       const p = pic();
@@ -174,6 +233,13 @@ const ITEMS = {
     },
   },
   trinkets: {
+    myth_titan_heart: () => {
+      const p = cord(pic(), C.gold).add(heart(32, 40, 1.55), C.obs, { bevel: 9 });
+      p.add(heart(32, 39, 1.02), C.crim, { bevel: 9, lift: 0.1 });
+      for (const f of [curve([[14, 34], [21, 38], [19, 44]], 1.1), curve([[50, 34], [43, 38], [45, 45]], 1.1), curve([[32, 60], [31, 54], [33, 50]], 1.1)]) p.on(f, C.crim[3]);
+      for (const [x, y] of [[13, 30], [51, 30], [32, 27]]) p.add(circle(x, y, 2.6), C.gold, { bevel: 3 });
+      return p.glint(25, 34, 3);
+    },
     charm_gale_feather: () => {
       const p = cord(pic(), C.leather);
       const vane = turn(oval(32, 42, 9, 20), 18, 32, 42);
@@ -328,6 +394,8 @@ const ORNAMENT = {
   },
 };
 /** 장식 자리: 손잡이에서 머리 쪽으로 (그림은 왼쪽 아래 → 오른쪽 위 45도) */
+/** 6Z-1 신화 무기에서 손이 쥐는 자리 (비율) */
+const MYTHIC_GRIP = [0.24, 0.76];
 const MOUNT = { pickaxe: [38, 26], hammer: [27, 37], sword: [20, 44], mage: [32, 32] };
 /** 보스 무기는 모두 심연 그림이라, 지역 색 보석을 하나 더 달아 구분한다 */
 const REGION_GEM = { rockShard: C.steel, iceCrystal: C.cyan, ancientGear: C.gold, obsidian: C.ember };
@@ -450,6 +518,7 @@ async function main() {
   };
   const toImage = (p) => sharp(p.raw(), { raw: { width: N, height: N, channels: 4 } });
   for (const [group, list] of Object.entries(ITEMS)) for (const [name, draw] of Object.entries(list)) await save(group, name, toImage(draw().edge()));
+  for (const name of Object.keys(ITEMS.weapons)) manifest.weapons[name].grip = MYTHIC_GRIP;
   const drawn = new Set(Object.values(ITEMS).flatMap((l) => Object.keys(l)));
   let refined = 0;
   for (const group of [...REFINE.groups, 'icons']) for (const [name, info] of Object.entries(manifest[group])) {

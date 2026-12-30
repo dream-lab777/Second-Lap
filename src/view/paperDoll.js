@@ -1,6 +1,6 @@
 // 로비 페이퍼돌: 빈손 몸통 + 장착 무기 + 손을 캔버스 한 장에 그린다. 손 자리·크기·컷은 전투와 같은 값(theme.js HANDS·HELD·BODY_SNAP, heldPose.js)
 // 6Q: 겹친 HTML 그림을 없앴다. 문자열로 끼워 넣어도 스스로 그리도록 사용자 정의 요소 <tiny-doll>로 만들었다
-import { HELD, SWING, GEAR_GLOW, ELEMENT_COLORS, cssColor } from './theme.js';
+import { HELD, MYTHIC_CSS, SWING, GEAR_GLOW, ELEMENT_COLORS, cssColor } from './theme.js';
 import { sheetInfo, dropUrl, spriteIcon, weaponGrip } from './assetLoader.js';
 import { arcCells, armOf, armPose, heldDots, snapPose } from './heldPose.js';
 import { fistTurn, gripParts, HAND_SIZE } from './handArt.js';
@@ -27,7 +27,8 @@ function image(url) {
 /** 컷 하나를 그린다. (0, 0)은 발 기준점, 단위는 몸 도트 */
 export function drawDoll(ctx, { body, sheet, weapon, grip, uppers, fores, fist, look }, cut) {
   const step = { dip: 'idle', arc: 'strike' }[cut] ?? cut;
-  const { kind, glow, element } = look.weapon;
+  const { kind, glow, element, mythic } = look.weapon;
+  const halo = mythic ? MYTHIC_CSS : cssColor(GEAR_GLOW.gold); // 6Z-1 신화는 붉은 기운
   const pose = snapPose(kind, step);
   const color = ELEMENT_COLORS[element] ?? 0xffffff;
   const arm = armPose(sheet, pose.frame, pose.arm);
@@ -41,23 +42,23 @@ export function drawDoll(ctx, { body, sheet, weapon, grip, uppers, fores, fist, 
   ctx.scale(pose.sx, pose.sy * (cut === 'dip' ? SWING.idleDip : 1));
   const drawWeapon = () => {
     const size = heldDots(kind, sheet);
-    if (glow > 1) {
+    if (glow > 1 || mythic) {
       const a = pose.rot - Math.PI / 4;
       const r = size * 0.42;
       const cx = hx + Math.cos(a) * size * HELD[kind].head;
       const cy = hy + Math.sin(a) * size * HELD[kind].head;
       const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-      g.addColorStop(0, `${cssColor(GEAR_GLOW.gold)}99`);
-      g.addColorStop(1, `${cssColor(GEAR_GLOW.gold)}00`);
+      g.addColorStop(0, `${halo}99`);
+      g.addColorStop(1, `${halo}00`);
       ctx.fillStyle = g;
       ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
     }
     ctx.save();
     ctx.translate(hx, hy);
     ctx.rotate(pose.rot);
-    if (glow) {
-      ctx.shadowColor = cssColor(glow > 1 ? GEAR_GLOW.gold : color);
-      ctx.shadowBlur = zoom * (glow > 1 ? 2.4 : 1.6);
+    if (glow || mythic) {
+      ctx.shadowColor = glow > 1 || mythic ? halo : cssColor(color);
+      ctx.shadowBlur = zoom * (glow > 1 || mythic ? 2.4 : 1.6);
     }
     ctx.drawImage(weapon, -grip[0] * size, -grip[1] * size, size, size);
     ctx.restore();
@@ -76,7 +77,7 @@ export function drawDoll(ctx, { body, sheet, weapon, grip, uppers, fores, fist, 
   hang(uppers[pose.frame], arm.shoulder, joint.shoulder, arm.up);
   hang(fores[pose.frame], arm.elbow, joint.elbow, arm.fore);
   if (cut === 'arc') {
-    ctx.fillStyle = cssColor(element === 'physical' ? 0xffffff : color);
+    ctx.fillStyle = mythic ? MYTHIC_CSS : cssColor(element === 'physical' ? 0xffffff : color);
     for (const [x, y, alpha] of arcCells(kind, sheet)) {
       ctx.globalAlpha = alpha;
       ctx.fillRect(hx + x - 0.5, hy + y - 0.5, 1, 1);

@@ -37,12 +37,12 @@ const item = (over = {}) => ({ ...rollAbyssEquipment(createRng(7), { depth: 20, 
 // ── 장비 ───────────────────────────────────────────────
 
 describe('심연 장비 데이터와 생성기', () => {
-  it('3칸 × 7종 = 21종 베이스, 희귀도 4단계', () => {
+  it('3칸 × 7종 = 21종 베이스, 희귀도 5단계 (신화는 무작위 목록에 없다)', () => {
     expect(ABYSS_EQUIPMENT_IDS).toHaveLength(21);
     for (const slot of ['weapon', 'charm', 'enchant']) {
       expect(ABYSS_EQUIPMENT_IDS.filter((id) => ABYSS_EQUIPMENT[id].slot === slot).length).toBeGreaterThanOrEqual(6);
     }
-    expect(Object.keys(ABYSS_EQUIP_TIERS)).toEqual(['1', '2', '3', '4']);
+    expect(Object.keys(ABYSS_EQUIP_TIERS)).toEqual(['1', '2', '3', '4', '5']);
   });
 
   it('같은 난수면 같은 장비, 칸 지정, 희귀도마다 접사 수, 깊을수록 스탯이 크다', () => {

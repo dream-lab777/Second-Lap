@@ -8,7 +8,7 @@ import { forgeWeaponElement } from '../core/elementEffects.js';
 import { recipeOf } from '../core/forgeLogic.js';
 import { WEAPON_COLORS, RARITY_VIEW, cssColor } from './theme.js';
 import { gearIcon, gearPicture } from './gearArt.js';
-import { weaponSpriteKey } from './weaponSpriteMapper.js';
+import { MYTHIC_SPRITE, weaponSpriteKey } from './weaponSpriteMapper.js';
 import { CHARM_SPRITE } from './runeArt.js';
 import { dropUrl } from './assetLoader.js';
 
@@ -68,5 +68,5 @@ export function itemPicture(recipe) {
   if (recipe.kind === 'armor') return gearPicture(recipe.id, () => gearIcon('enchant', '#a9bfb3'));
   if (recipe.kind === 'charm') return gearPicture(CHARM_SPRITE[recipe.id] ?? 'drop_charm', () => gearIcon('charm', CHARM_COLOR));
   const element = forgeWeaponElement(recipe);
-  return gearPicture(dropUrl(recipe.id) ? recipe.id : weaponSpriteKey(recipe.frame, element), () => gearIcon(recipe.frame, ELEMENTS[element].color));
+  return gearPicture(MYTHIC_SPRITE[recipe.id] ?? (dropUrl(recipe.id) ? recipe.id : weaponSpriteKey(recipe.frame, element)), () => gearIcon(recipe.frame, ELEMENTS[element].color));
 }

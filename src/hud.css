@@ -466,3 +466,39 @@ body.dps-mode #abyss-hud :is([data-ab="map"], [data-ab="panel"], .ab-loot, .ab-d
   body.in-abyss .dps-panel { top: 76px; right: 8px; left: auto; translate: none; min-width: 170px; padding: 4px 10px 6px; }
   body.in-abyss .dps-clock b { font-size: calc(var(--fs-title) * 1.56); }
 }
+
+/* ── 6Z-1 등급 배지와 신화 ── */
+.g-tag { flex: none; padding: 0 4px; border: 1px solid var(--grade); background: color-mix(in srgb, var(--grade) 26%, #0b0f18); color: color-mix(in srgb, var(--grade) 72%, #fff); font-size: var(--fs-badge); font-style: normal; font-weight: 700; line-height: 15px; white-space: nowrap; }
+.loot-slot .g-tag { position: absolute; left: 0; top: 0; right: auto; bottom: auto; padding: 0 2px; line-height: 13px; }
+#lobby-res-all .mat-icon { flex: none; }
+.mat-icon.art.graded { border: 1px solid var(--mat); background-color: color-mix(in srgb, var(--mat) 16%, #0b0f18); }
+.mat-icon.art.graded.legendary, .mat-icon.art.mythic { position: relative; }
+.mat-icon.art.legendary::after, .bag-cell.mythic::after, .im-in.mythic .im-art::after, .loot-slot.mythic::after { content: '✦'; position: absolute; top: -5px; right: -4px; color: #ffe27a; font-size: var(--fs-badge); font-style: normal; line-height: 1; text-shadow: 0 0 3px #7a4f0a; pointer-events: none; animation: spark-tw 1.8s steps(6) infinite; }
+.loot-slot .mat-icon.art.graded, .im-art .mat-icon.art.graded, .bag-cell > .mat-icon.art.graded, .px-only .mat-icon.art.graded { border: 0; background-color: transparent; }
+.loot-slot .mat-icon.art.mythic::after { content: none; }
+#loot-hud li:is(.g-epic, .g-legendary) { border: 2px solid #b06bff; box-shadow: 0 0 9px -1px #b06bff; }
+#loot-hud li.g-legendary { border-color: #ffd23f; box-shadow: 0 0 9px -1px #ffd23f; }
+#loot-hud li.mythic { border: 2px solid #ff2e4c; box-shadow: 0 0 10px #ff2e4c; }
+@keyframes spark-tw { 0%, 100% { opacity: 0.25; transform: scale(0.7) rotate(0deg); } 45% { opacity: 1; transform: scale(1.25) rotate(45deg); } }
+@keyframes myth-pulse { 0%, 100% { box-shadow: 0 0 0 2px #8f0b1e, 0 0 5px 1px rgb(255 46 76 / 0.45), inset 0 0 12px rgb(255 46 76 / 0.35); } 50% { box-shadow: 0 0 0 2px #8f0b1e, 0 0 13px 3px rgb(255 46 76 / 0.8), inset 0 0 18px rgb(255 46 76 / 0.55); } }
+.im-in.mythic .im-art::before, .loot-slot.mythic::before { content: '✦'; position: absolute; left: 1px; bottom: 0; color: #ff6a80; font-size: var(--fs-badge); line-height: 1; pointer-events: none; animation: spark-tw 1.8s steps(6) 0.8s infinite; }
+.bag-cell.mythic::after, .loot-slot.mythic::after { top: -4px; right: -3px; }
+.rare-banner.mythic { flex-wrap: wrap; }
+#top .rare-banner.mythic, #abyss-hud .rare-banner.mythic { border: 3px double #ff2e4c; background: linear-gradient(90deg, #8f0b1e, #2a0710 55%, #8f0b1e); box-shadow: 0 0 22px #ff2e4c; }
+.rare-banner.mythic em { flex: 1 0 100%; order: -1; color: #ffd57a; font-size: var(--fs-badge); font-style: normal; font-weight: 700; text-align: center; }
+.rare-banner.mythic b { color: #fff; font-size: var(--fs-btn); }
+
+.myth-fx { color: #ff6a80; }
+.myth-title { color: #ff8a9a; }
+#lobby .myth-core { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; }
+.myth-core .mat-icon.art { width: 22px; height: 22px; }
+.myth-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 9px; margin: 0; padding: 6px 4px; list-style: none; }
+.myth-card { display: grid; grid-template-columns: 60px minmax(0, 1fr) 72px; align-items: center; gap: 7px 9px; padding: 9px; border: 2px solid #5c1522; background: linear-gradient(120deg, rgb(143 11 30 / 0.3), rgb(17 21 33 / 0.9) 60%); }
+.myth-text { min-width: 0; }
+.myth-text > b { color: #ffd9de; font-size: var(--fs-btn); }
+.myth-text > small { margin-left: 6px; color: #9aa6bd; font-size: var(--fs-badge); }
+.myth-text p { margin: 2px 0 0; color: #d6deee; font-size: var(--fs-badge); line-height: 1.4; word-break: keep-all; }
+.myth-card .im-cost { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; }
+#lobby .myth-card > .primary { min-height: 44px; padding: 0 6px; }
+.notice.mythic { border-color: #ff2e4c; background: linear-gradient(#5c0d1a, #2a0710); color: #ffe7a6; }
+@media (prefers-reduced-motion: reduce) { .bag-cell.mythic, .im-in.mythic .im-art, .loot-slot.mythic, .mat-icon.art.legendary::after, .mythic::before, .mythic::after, .im-in.mythic .im-art::before, .im-in.mythic .im-art::after { animation: none; } }

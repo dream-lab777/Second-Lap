@@ -1,3 +1,5 @@
+import { MYTHIC_DROPS, MYTHIC_WEAPONS } from '../data/mythic.js';
+import { mythicGear, rollMythic } from './mythicForge.js';
 import { Unit } from './Unit.js';
 import { Monster } from './Monster.js';
 import { Projectile } from './Projectile.js';
@@ -448,6 +450,7 @@ export class GameState {
     });
     if (stats.range) {
       this._shoot(unit, aim);
+      if (stats.bloodMeteor && unit.hits % stats.bloodMeteor.every === 0) this._bloodMeteor(unit, aim);
       return;
     }
     this._strongHit = !!combo;
@@ -462,6 +465,65 @@ export class GameState {
     const { chain } = stats;
     if (chain && !(aim instanceof Monster)) this._chain(unit, aim, chain.chance, chain.damage);
     this._elementProcs(unit, aim);
+    if (stats.crossBlast && !(aim instanceof Monster) && this.rng() < stats.crossBlast.chance) this._crossBlast(unit, aim);
+    if (stats.quakeFan && unit.hits % stats.quakeFan.every === 0) this._quakeFan(unit, aim);
+  }
+
+  // ── 6Z-1 신화 고유 효과. 수치는 data/mythic.js MYTHIC_EFFECTS, 연출은 mythicEffect 이벤트 ──
+
+  _mythicEvent(effect, at, extra = {}) {
+    this._events.push({ type: 'mythicEffect', effect, x: at.x, y: at.y, ...extra });
+  }
+
+  /** [심연 파쇄] 맞은 블록과 상하좌우 블록에 폭발 */
+  _crossBlast(unit, { x, y }) {
+    this._mythicEvent('crossBlast', { x, y }, { radius: 1 });
+    const damage = unit.stats.blockDamage * unit.stats.crossBlast.ratio;
+    for (const [dx, dy] of [[0, 0], ...DIR4]) this._damageBlock(x + dx, y + dy, damage, unit);
+  }
+
+  /** [붉은 유성] 노린 자리에 떨어지는 광역 피해 */
+  _bloodMeteor(unit, { x, y }) {
+    const { radius, ratio } = unit.stats.bloodMeteor;
+    this._mythicEvent('bloodMeteor', { x, y }, { radius: radius + 0.5 });
+    this._damageArea({ x, y }, radius, ratio, unit);
+  }
+
+  /** [거신의 발걸음] 앞쪽 부채꼴의 블록과 몬스터를 함께 치고 느리게 한다 */
+  _quakeFan(unit, aim) {
+    const { reach, arcDeg, ratio, slow } = unit.stats.quakeFan;
+    const angle = Math.atan2(aim.y - unit.y, aim.x - unit.x);
+    const half = (arcDeg * Math.PI) / 360;
+    const inside = (p, pad = 0) => {
+      const dx = p.x - unit.x;
+      const dy = p.y - unit.y;
+      if (Math.hypot(dx, dy) > reach + pad) return false;
+      const off = Math.abs(Math.atan2(dy, dx) - angle);
+      return Math.min(off, Math.PI * 2 - off) <= half;
+    };
+    this._mythicEvent('quakeFan', unit, { angle, radius: reach, arcDeg });
+    const caught = this.monsters.filter((m) => m.alive && (m === aim || inside(m, m.def.bodyRadius ?? 0)));
+    const r = Math.ceil(reach);
+    const cx = Math.round(unit.x);
+    const cy = Math.round(unit.y);
+    for (let y = cy - r; y <= cy + r; y++) {
+      for (let x = cx - r; x <= cx + r; x++) if (inside({ x, y })) this._damageBlock(x, y, unit.stats.blockDamage * ratio, unit);
+    }
+    for (const m of caught) {
+      this._damageMonster(m, unit.stats.monsterDamage * ratio, unit);
+      if (m.alive) m.slow(slow);
+    }
+  }
+
+  /** [불멸의 성채] 맞으면 보호막과 붉은 충격파 (재사용 대기 있음) */
+  _thornShield(unit) {
+    const { shieldPct, cooldownSec, radius, ratio } = unit.stats.thornShield;
+    if (this.elapsedMs < (unit.thornReadyMs ?? 0)) return;
+    unit.thornReadyMs = this.elapsedMs + cooldownSec * 1000;
+    const add = unit.stats.maxHp * shieldPct;
+    unit.shield = Math.min(unit.shield + add, (unit.stats.shield ?? 0) + add);
+    this._mythicEvent('thornShield', unit, { unitId: unit.id, radius });
+    for (const m of this.monsters.filter((o) => o.alive && unit.distanceTo(o) <= reachTo(radius, o))) this._damageMonster(m, unit.stats.monsterDamage * ratio, unit);
   }
 
   /** 마법탄 발사. [이중 영창]이면 옆 목표로 갈라지는 여러 발, 한 발 피해는 shotDamageMul배 */
@@ -903,6 +965,7 @@ export class GameState {
     this._events.push({ type: 'unitHit', unit });
     if (unit.alive) {
       if (source && unit.stats.counter) this._counter(unit, source);
+      if (unit.stats.thornShield) this._thornShield(unit);
       return;
     }
     this._release(unit);
@@ -950,6 +1013,7 @@ export class GameState {
       this._rollDrops(this.stage.raid.drops, null);
       this._rollGear('raid', null, { bossByproduct: BOSS_BYPRODUCTS[this.stage.raid.id] ?? null });
       this._rollGem('raid', null);
+      this._rollMythic(MYTHIC_DROPS.raid[this.stage.raid.id]);
     } else {
       const bonus = 1 + Math.max(0, ...this.units.filter((u) => u.alive).map((u) => u.stats.dropBonus ?? 0));
       this._rollDrops(DROPS.clear, null, { bonus });
@@ -1009,6 +1073,19 @@ export class GameState {
       this.gearLoot.push(gear);
       this._events.push({ type: 'lootGained', kind: 'gear', id: gear.recipe, rarity: gear.rarity, sockets: gear.sockets, count: 1, x: at?.x ?? null, y: at?.y ?? null });
     }
+  }
+
+  /** 6Z-1 토벌전 보상: 신화 무기(아주 드묾)와 심연의 적핵 */
+  _rollMythic(table) {
+    const { id, cores } = rollMythic(this.rng, table, Object.keys(MYTHIC_WEAPONS));
+    if (cores) {
+      this.loot.mythicCore = (this.loot.mythicCore ?? 0) + cores;
+      this._events.push({ type: 'lootGained', id: 'mythicCore', count: cores, x: null, y: null });
+    }
+    if (!id) return;
+    const gear = mythicGear(id);
+    this.gearLoot.push(gear);
+    this._events.push({ type: 'lootGained', kind: 'gear', id, rarity: gear.rarity, sockets: gear.sockets, count: 1, x: null, y: null });
   }
 
   // ── 몬스터와 보스 ─────────────────────────────────────

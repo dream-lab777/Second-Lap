@@ -140,6 +140,17 @@ const RECIPES = {
     s.notes(t, [semi(0), semi(4), semi(7), semi(12)], { stepMs: 110, ms: 260, gain: 0.2 });
     s.notes(t + 0.48, [semi(16), semi(19)], { stepMs: 0, ms: 420, type: 'sawtooth', gain: 0.07 });
   } },
+  // 6Z-1 신화 획득: 낮은 북소리 뒤 짧은 팡파르
+  dropMythic: { ms: 1600, make: (s, t) => {
+    s.tone(t, { freq: 82, slide: 41, ms: 420, type: 'sawtooth', gain: 0.2 });
+    s.notes(t + 0.1, [semi(0), semi(0), semi(7), semi(12)], { stepMs: 95, ms: 210, type: 'square', gain: 0.09 });
+    s.notes(t + 0.56, [semi(12), semi(16), semi(19), semi(24)], { stepMs: 0, ms: 900, type: 'sawtooth', gain: 0.055 });
+    s.notes(t + 0.62, [semi(24), semi(28), semi(31), semi(36)], { stepMs: 80, ms: 260, gain: 0.07 });
+  } },
+  mythicPulse: { ms: 170, make: (s, t) => {
+    s.tone(t, { freq: 190, slide: 70, ms: 150, type: 'sawtooth', gain: 0.08 });
+    s.hiss(t, { ms: 120, freq: 900, slide: 200, gain: 0.08 });
+  } },
   relic: { ms: 600, make: (s, t) => {
     s.tone(t, { freq: semi(12), ms: 550, gain: 0.16 });
     s.tone(t + 0.09, { freq: semi(19), ms: 500, gain: 0.12 });

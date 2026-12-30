@@ -34,6 +34,8 @@ import {
 } from './abyssProfile.js';
 import { GEM_GROWTH } from '../../data/growth.js';
 import { RUNES } from '../../data/runes.js';
+import { abyssMythicTable, isMythicBase, mythicGear, rollMythic } from '../mythicForge.js';
+import { MYTHIC_RARITY } from '../../data/mythic.js';
 import { rollAbyssEquipment, addEquipment, dismantleValue, rollTier, equipmentName } from './abyssEquipment.js';
 import { AbyssCommandType } from './abyssCommands.js';
 import { calculateCaptureChance } from './abyssProfile.js';
@@ -1069,6 +1071,7 @@ export class AbyssState {
     const S = ABYSS_SUMMON_CHARGES;
     if (act >= S.bossFromAct && this.rng() < S.actBossChance * (this.stats.rareDropMul ?? 1)) this._gainSummonCharge(m.x, m.y, 'actBoss');
     this._gainEquipment(rollTier(this.rng, ABYSS_EQUIP_DROPS.actBoss.tiers), m.gateY, m.x, m.y);
+    this._mythicDrops('actBoss', m.gateY, m.x, m.y);
     this.events.push({ type: 'bossDown', id: def.id, name: def.name, act, x: m.x, y: m.y });
     this.events.push({ type: 'gateOpen', y: m.gateY });
   }
@@ -1090,7 +1093,7 @@ export class AbyssState {
     h.shield -= absorbed;
     dmg -= absorbed;
     h.hp -= dmg;
-    h.invulnMs = ABYSS_HERO.hitInvulnMs;
+    h.invulnMs = this.stats.hitInvulnMs;
     // 6H 회차 특성 [불굴]: 한 탐사에 한 번 다시 일어선다
     if (h.hp <= 0 && this.stats.revive > 0 && !this.reviveUsed) {
       this.reviveUsed = true;
@@ -1133,6 +1136,9 @@ export class AbyssState {
     this._doCast(skill, 1);
     this._castingAuto = false;
     if (skill.echo) this.pending.push({ atMs: this.timeMs + SKILL_BOARD.echoDelayMs, run: () => this._doCast(skill, skill.echo, true) });
+    // 6Z-1 [적월의 대지팡이]: 조금 뒤 붉은 잔상이 같은 스킬을 한 번 더 쓴다 (메아리 룬과 따로)
+    const { skillEcho } = this.stats;
+    if (skillEcho) this.pending.push({ atMs: this.timeMs + skillEcho.delayMs, run: () => this._mythicEcho(skill, skillEcho.ratio) });
     this._checkUnlocks();
   }
 
@@ -1150,6 +1156,12 @@ export class AbyssState {
       const sk = this.skills[slot];
       if (sk?.autoCast && this.hero.skillCd[slot] <= 0) this._cast(slot, true);
     }
+  }
+
+  _mythicEcho(skill, ratio) {
+    const h = this.hero;
+    this.events.push({ type: 'mythicEffect', effect: 'skillEcho', x: h.x, y: h.y, radius: skill.radius || skill.range || 1.5 });
+    this._doCast(skill, ratio, true);
   }
 
   /** 섬광 쇄도 가속 배율 (이동·기본 공격) */
@@ -1843,7 +1855,27 @@ export class AbyssState {
     this._dropMaterial(actInfo(actOfDepth(depth)).material, scaled(mLo + Math.floor(rng() * (mHi - mLo + 1))), x, y);
     if (C.special && rng() < C.special.chance) this._dropMaterial(pick(C.special.ids, rng), 1, x, y);
     this._expeditionDrops(o.tier, depth, x, y);
+    this._mythicDrops(o.tier, depth, x, y);
     return true;
+  }
+
+  /** 6Z-1 깊은 곳의 금색 상자·보스: 신화 장비와 심연의 적핵. 원정 무기는 원정 가방으로, 적핵은 쓰러져도 남는 재료로 들어간다 */
+  _mythicDrops(place, depth, x, y) {
+    const table = abyssMythicTable(place, this.dimension?.depth ?? depth);
+    if (!table) return;
+    const { id, cores } = rollMythic(this.rng, table);
+    if (cores) {
+      this.loot.banked.mythicCore = (this.loot.banked.mythicCore ?? 0) + cores;
+      this.events.push({ type: 'loot', kind: 'material', id: 'mythicCore', count: cores, x, y, banked: true });
+    }
+    if (!id) return;
+    if (isMythicBase(id)) {
+      this._gainEquipment(MYTHIC_RARITY, this.dimension?.depth ?? depth, x, y, id);
+      return;
+    }
+    const gear = mythicGear(id);
+    this.loot.gear.push(gear);
+    this.events.push({ type: 'loot', kind: 'gear', id, rarity: gear.rarity, sockets: gear.sockets, x, y });
   }
 
   /** 장비 하나를 굴려 바로 영구 가방에 넣는다 (가방이 가득이면 자동 분해) */
@@ -2234,6 +2266,7 @@ export class AbyssState {
     this._dropMaterial(pick(R.bossMaterial, this.rng), 1, m.x, m.y);
     this._dropMaterialList(R.fixedMaterials, m.x, m.y);
     this._expeditionDrops('hiddenBoss', m.y, m.x, m.y);
+    this._mythicDrops('hiddenBoss', m.y, m.x, m.y);
     if (this.rng() < ABYSS_DROPS.bossGem.hiddenRare) this._dropGem(this._pickFair(RARE_SUPPORT_6A_IDS), m.x, m.y, 1); // 6A 확장팩 희귀 룬
     // 소환권 (망령 동행 시 ×1.2)
     if (this.rng() < ABYSS_SUMMON_CHARGES.hiddenBossChance * (this.stats.rareDropMul ?? 1)) this._gainSummonCharge(m.x, m.y, 'hiddenBoss');

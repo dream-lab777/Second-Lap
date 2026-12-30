@@ -2,7 +2,7 @@
 import { ABYSS_EQUIPMENT } from '../data/abyssEquipment.js';
 import { TIER_COLORS } from '../data/growth.js';
 import { abyssEquipElement } from '../core/elementEffects.js';
-import { weaponSpriteKey, abyssWeaponKind } from './weaponSpriteMapper.js';
+import { MYTHIC_SPRITE, weaponSpriteKey, abyssWeaponKind } from './weaponSpriteMapper.js';
 import { dropUrl } from './assetLoader.js';
 
 /** 원정 룬 12종 */
@@ -41,7 +41,7 @@ export const RUNEWORD_SPRITE = 'gem_runeword_core';
 export const gemSpriteName = (id) => RUNE_SPRITE[id] ?? GEM_SPRITE[id] ?? null;
 
 /** 심연 장비 베이스 → 그림 이름 */
-export const abyssGearSprite = (base) => (ABYSS_EQUIPMENT[base]?.slot === 'weapon'
+export const abyssGearSprite = (base) => MYTHIC_SPRITE[base] ?? (ABYSS_EQUIPMENT[base]?.slot === 'weapon'
   ? weaponSpriteKey(abyssWeaponKind(base), abyssEquipElement(base)) : TRINKET_SPRITE[base] ?? null);
 
 /** 룬·젬 그림 하나 (글자나 단색 칸으로 대신하지 않는다) */

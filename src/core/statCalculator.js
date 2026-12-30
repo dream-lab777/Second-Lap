@@ -143,6 +143,11 @@ export function calcUnitStats({
     shield: maxHp * (m.shieldPctAdd ?? 0),
     aura: m.aura ?? null,
     counter: m.counter ?? null,
+    // ── 6Z-1 신화 고유 효과 (data/mythic.js MYTHIC_EFFECTS) ──
+    crossBlast: m.crossBlast ?? null,
+    thornShield: m.thornShield ?? null,
+    bloodMeteor: m.bloodMeteor ?? null,
+    quakeFan: m.quakeFan ?? null,
     // ── 심연 아티팩트 (MVP 5C) ──
     areaDamageMul: m.areaDamageMul ?? 1, // 광역(splash)·폭발(blast) 피해
     turretDamageTakenMul: m.turretDamageTakenMul ?? 1, // 레이저 포탑에게 받는 피해

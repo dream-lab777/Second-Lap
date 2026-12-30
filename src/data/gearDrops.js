@@ -1,7 +1,7 @@
 // 6H 원정 무기·부적·룬 드롭 (제작을 대신한다). 굴리는 곳은 core/gearDrops.js
 
 /**
- * 원정 장비 희귀도 1~4. statMul: 기본 스탯 배율, sockets: 무기 소켓 수 [1칸, 2칸, 3칸] 확률, refundMul: 분해 재료 배율
+ * 원정 장비 희귀도 1~5. statMul: 기본 스탯 배율, sockets: 무기 소켓 수 [1칸, 2칸, 3칸] 확률, refundMul: 분해 재료 배율
  * 5단계까지 만들던 장비(v5 이하 세이브)는 일반 무기·부적 = 1, 보스 무기·부적 = 2로 옮긴다
  */
 export const GEAR_RARITIES = {
@@ -9,6 +9,7 @@ export const GEAR_RARITIES = {
   2: { name: '고급', statMul: 1.1, sockets: [0.42, 0.44, 0.14], refundMul: 1.5 },
   3: { name: '에픽', statMul: 1.22, sockets: [0.16, 0.5, 0.34], refundMul: 2.2 },
   4: { name: '전설', statMul: 1.36, sockets: [0.04, 0.36, 0.6], refundMul: 3.2 },
+  5: { name: '신화', statMul: 1.6, sockets: [0, 0, 1], refundMul: 4 }, // 6Z-1 data/mythic.js 6종만. 드롭 구간에서는 나오지 않는다
 };
 export const LEGACY_GEAR_RARITY = { normal: 1, boss: 2 };
 

@@ -14,7 +14,7 @@ import { SAVE_SLOTS, PC_AIM_MODES } from '../data/balance.js';
 import { GEAR_SLOTS } from '../data/armors.js';
 import { HERO, recipeOf, findItem, equippedAt, canAfford, enhanceChance, enhanceCost, dismantleRefund, dismantleRunes, canEquip } from '../core/forgeLogic.js';
 import {
-  socketRune, replaceRune, extractRune, mergeRune, bulkMergeRunes, dismantleItems, dismantleItem, equipItem, unequipItem,
+  lockItem, socketRune, replaceRune, extractRune, mergeRune, bulkMergeRunes, dismantleItems, dismantleItem, equipItem, unequipItem,
 } from '../core/commands.js';
 import { THEME_VIEW, UI_VIEW, GRAPHICS, AMBIENT, cssColor } from './theme.js';
 import { materialIcon, lootName } from './LootView.js';
@@ -43,11 +43,13 @@ import { wireOverlayDismiss, wirePopoverDismiss } from './overlayDismiss.js';
 import { gemPic, gemSlot, tierColorOf, RUNEWORD_SPRITE } from './runeArt.js';
 import { SkillBoardUI } from './SkillBoardUI.js';
 import { petIcons } from './petArt.js';
-import { dropIcon, pictureIcon } from './dropArt.js';
+import { dropIcon, gradeOf, gradeTag, pictureIcon } from './dropArt.js';
 import { artifactBonus } from '../core/abyss/abyssPets.js';
 import { ForgeRitualView } from './ForgeRitualView.js';
 import { dpsScreen } from './dpsBoardHtml.js';
 import { dropInfoHtml, mobInfoHtml, raidCard, raidHelpHtml, squadHtml, stageCard, stageHelpHtml } from './sortieHtml.js';
+import { mythicInfoHtml, mythicPane } from './mythicHtml.js';
+import { MYTHIC_WEAPONS, mythicDef } from '../data/mythic.js';
 import { gearCodexHtml, gearEntryHtml, monsterCodexHtml, monsterEntryHtml } from './codexHtml.js';
 import { foldSave } from './saveFold.js';
 import { audioPatch, audioSettingsHtml } from './settingsHtml.js';
@@ -90,10 +92,11 @@ const segments = (action, entries, current) => `<div class="subtabs" role="group
  */
 export class LobbyView {
   constructor({
-    onSortie, onRaid, onForge, onSfx, onToggleMute, onAudio, onExportSave, onImportSave, onSlot, onToggleDamage, onAbyss, onAbyssSortie, onQuality, onAimMode, onFocus, onDps,
+    onSortie, onRaid, onForge, onSfx, onToggleMute, onAudio, onExportSave, onImportSave, onSlot, onToggleDamage, onAbyss, onAbyssSortie, onQuality, onAimMode, onFocus, onDps, onCraft,
   }) {
     this.onDps = onDps; // 6Z 딜 측정 { start(mode), rename(name), board(mode, scope) }
     this.dps = { mode: 'expedition', scope: 'all', boards: {}, naming: false }; // boards: 받아 온 순위표 '부문:기간'
+    this.onCraft = onCraft; // 6Z-1 신화 제작 (id) → { ok, event? }
     this.onAbyss = onAbyss; // 심연 거점 명령 → { ok, reason? }
     this.onAbyssSortie = onAbyssSortie;
     this.onQuality = onQuality;
@@ -269,19 +272,19 @@ export class LobbyView {
     const total = all.reduce((n, m) => n + (materials[m.id] ?? 0), 0);
     const depth = Math.max(abyss.classProgress.maxDepth, abyss.bestDepth);
     const chip = (id, icon, name, value, action = 'res-use') => `<li><button type="button" class="res ${id}" data-action="${action}" data-id="${id}" title="${name}" aria-label="${name} ${value}">${icon}<b>${value}</b></button></li>`;
-    const cell = (cls, id, icon, name, n) => `<li class="${cls}${n ? '' : ' none'}"><button type="button" data-action="res-use" data-id="${id}" aria-label="${name} ${n}">${icon}<span>${name}</span><b>${formatDamage(n)}</b></button></li>`;
+    const cell = (cls, id, icon, name, n) => `<li class="${cls}${n ? '' : ' none'}"><button type="button" data-action="res-use" data-id="${id}" aria-label="${name} ${n}">${icon}${gradeTag(gradeOf({ id, kind: id === 'essence' || id === 'ticket' || id === 'rebirthEssence' ? id : undefined }))}<span>${name}</span><b>${formatDamage(n)}</b></button></li>`;
     $('lobby-res').innerHTML = [
       chip('stage', iconHtml('icon_nav_expedition', '⚔'), '최고 스테이지', progress.best),
       chip('depth', iconHtml('icon_nav_abyss', '◈'), '심연 최고 깊이', `${depth}m`),
       chip('essence', dropIcon({ kind: 'essence' }), '심연의 정수', formatDamage(abyss.essence)),
-      chip('rebirthEssence', pictureIcon('mat_rebirth_essence', '#c79bff'), '윤회의 정수', formatDamage(abyss.rebirthEssence)),
+      chip('rebirthEssence', dropIcon({ kind: 'rebirthEssence' }), '윤회의 정수', formatDamage(abyss.rebirthEssence)),
       chip('materials', materialIcon('rockShard'), '재료 전체 보기', formatDamage(total), 'res-open'),
       chip('runes', dropIcon({ kind: 'rune' }), '룬 전체 보기', formatDamage(forge.runes.length), 'res-open'),
       chip('ticket', dropIcon({ kind: 'ticket' }), '심연 영웅 소환권', abyss.expeditionSummonCharges),
     ].join('');
     $('lobby-res-all').querySelector('ul').innerHTML = [
       cell('essence', 'essence', dropIcon({ kind: 'essence' }), '심연의 정수', abyss.essence),
-      cell('rebirth', 'rebirthEssence', pictureIcon('mat_rebirth_essence', '#c79bff'), '윤회의 정수', abyss.rebirthEssence),
+      cell('rebirth', 'rebirthEssence', dropIcon({ kind: 'rebirthEssence' }), '윤회의 정수', abyss.rebirthEssence),
       cell('ticket', 'ticket', dropIcon({ kind: 'ticket' }), '영웅 소환권', abyss.expeditionSummonCharges),
       ...all.map((m) => cell(m.kind, m.id, materialIcon(m.id), m.name, materials[m.id] ?? 0)),
       ...Object.values(RUNES).map((r) => cell('rune', r.id, materialIcon(r.id), r.name, forge.runes.filter((x) => x.id === r.id).length)),
@@ -298,9 +301,10 @@ export class LobbyView {
     }[id] ?? (RUNES[id] ? forge.runes.filter((r) => r.id === id).length : materials[id] ?? 0);
     const icon = {
       stage: () => iconHtml('icon_nav_expedition', '⚔'), depth: () => iconHtml('icon_nav_abyss', '◈'), essence: () => dropIcon({ kind: 'essence' }),
-      rebirthEssence: () => pictureIcon('mat_rebirth_essence', '#c79bff'), ticket: () => dropIcon({ kind: 'ticket' }),
+      rebirthEssence: () => dropIcon({ kind: 'rebirthEssence' }), ticket: () => dropIcon({ kind: 'ticket' }),
     }[id]?.() ?? materialIcon(id);
-    return `<div class="im-ribbon"><b>${info.name}</b></div><div class="im-body res-use"><p class="ru-have">${icon}<span>보유</span><b>${typeof amount === 'number' ? amount.toLocaleString() : amount}</b></p>
+    const grade = gradeOf({ id, kind: ['essence', 'ticket', 'rebirthEssence'].includes(id) ? id : undefined });
+    return `<div class="im-ribbon">${grade ? gradeTag(grade) : ''}<b>${info.name}</b></div><div class="im-body res-use"><p class="ru-have">${icon}<span>보유</span><b>${typeof amount === 'number' ? amount.toLocaleString() : amount}</b></p>
       <div class="ru-row"><small>사용처</small><p>${info.uses.map((t) => `<em>${t}</em>`).join('')}</p></div>
       <div class="ru-row"><small>획득처</small><ul>${info.from.map((t) => `<li>${t}</li>`).join('')}</ul></div></div>`;
   }
@@ -401,8 +405,9 @@ export class LobbyView {
 
   _party() {
     const merges = planBulkMerge(this.model.forge.runes).merges;
-    const tabs = segments('party-view', [['doll', '캐릭터 · 장비'], ['runes', `룬 합성${merges ? ` <em class="ready-dot">${merges}</em>` : ''}`], ['codex', '도감']], this.partyView);
+    const tabs = segments('party-view', [['doll', '캐릭터 · 장비'], ['runes', `룬 합성${merges ? ` <em class="ready-dot">${merges}</em>` : ''}`], ['mythic', '신화 제작'], ['codex', '도감']], this.partyView);
     if (this.partyView === 'runes') return `${tabs}${this._runes(merges)}`;
+    if (this.partyView === 'mythic') return `${tabs}${mythicPane(this.model)}`;
     if (this.partyView === 'codex') return `${tabs}${this._codex()}`;
     const { model } = this;
     const { who, slot } = this.party;
@@ -849,6 +854,14 @@ export class LobbyView {
         const [id, tier] = d.rune.split(':');
         return this._send(mergeRune(id, Number(tier)));
       }
+      case 'forge-lock':
+        return this._send(lockItem(item, !findItem(this.model.forge, item).locked));
+      case 'mythic-info':
+        return this._openStill(mythicInfoHtml(this.model, d.id));
+      case 'mythic-craft':
+        return this._askCraft(d.id);
+      case 'mythic-goto':
+        return this._gotoMythic(d.id);
       case 'bulk-open':
         return this._askBulk();
       case 'bulk-abyss':
@@ -998,6 +1011,33 @@ export class LobbyView {
     this._confirm(`${itemName(item)} 분해`, `${at ? `${wearerName(at.classId, this.model)}에게 장착 중입니다. 해제하고 분해합니다. ` : ''}돌려받는 재료: ${refund}`, [
       ['ok', at ? '해제하고 분해' : '분해', () => doIt(false), 'danger-btn'],
     ]);
+  }
+
+  /** 6Z-1 신화 확정 제작: 큰 재료가 드니 한 번 묻는다 */
+  _askCraft(id) {
+    this._confirm(`${mythicDef(id).name} 제작`, '재료와 심연의 정수를 써서 반드시 신화 장비 하나를 만듭니다.', [['ok', '제작', () => {
+      const result = this.onCraft(id);
+      if (!result.ok) this._notice(result.reason, 'error');
+      else {
+        this._openStill(mythicInfoHtml(this.model, id, { born: true }));
+        this._notice(`✦ 신화 장비 [${mythicDef(id).name}] 제작 ✦`, 'mythic');
+      }
+    }]]);
+  }
+
+  /** 만든 신화가 들어간 가방으로 */
+  _gotoMythic(id) {
+    const weapon = MYTHIC_WEAPONS[id];
+    this.itemModal.close();
+    this.tab = weapon ? 'party' : 'abyss';
+    if (weapon) {
+      this.partyView = 'doll';
+      Object.assign(this.party, { who: weapon.frame, slot: 'weapon' });
+    } else {
+      this.abyssView = 'equip';
+      this.hero.slot = mythicDef(id).slot;
+    }
+    this.render(this.model);
   }
 
   /** 6S 약한 장비 일괄 분해: 지금 장비보다 약한 것만 희귀도별로 묻는다. 장착·강화·룬 장착을 한 것과 ▲가 뜨는 것은 늘 남긴다 */

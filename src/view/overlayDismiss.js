@@ -113,6 +113,7 @@ export function wirePopoverDismiss(panelEl, closeFn, { ignore = [] } = {}) {
       panelEl.dismiss.abort();
       return;
     }
+    if (overlayStack.top()?.key !== panelEl) return; // 이 창 위에 다른 팝업이 떠 있으면 그 팝업의 누름이다
     if (panelEl.contains(e.target) || ignore.some((el) => el?.contains(e.target))) return;
     swallowGesture(e);
     close();

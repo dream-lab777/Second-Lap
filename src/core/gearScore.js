@@ -1,6 +1,8 @@
+import { ABYSS_HERO } from '../data/abyssBalance.js';
 import { WEAPONS } from '../data/weapons.js';
 import { GEAR_SLOTS } from '../data/armors.js';
 import { ABYSS_EQUIP_SLOT_IDS } from '../data/abyssEquipment.js';
+import { MYTHIC_RARITY } from '../data/mythic.js';
 import { GEAR_COMPARE, HERO_SCORE, UNIT_SCORE } from '../data/gearScore.js';
 import { calcUnitStats } from './statCalculator.js';
 import { HERO, buildEquipment, bulkTargets, canEquip, equippedAt, findItem, heroArmor } from './forgeLogic.js';
@@ -24,11 +26,14 @@ export function unitScore(s, who) {
     + Object.entries(W.add).reduce((sum, [k, w]) => sum + w * s[k], 0)
     + (W.heal * s.healOnKill + W.shield * s.shield) / s.maxHp
     + W.blast * (s.blast?.ratio ?? 0) + W.slow * (s.slow ? 1 - s.slow.mul : 0)
+    + Object.entries(W.unique).reduce((sum, [k, w]) => sum + (s[k] ? w : 0), 0)
     + (s.chain ? (W.chain * s.chain.chance * s.chain.damage) / s.monsterDamage : 0);
 }
 
 export function heroScore(s) {
-  return ratios({ ...s, damageTaken: (1 - s.damageReduction) * s.damageTakenMul }, HERO_SCORE.ratio) + harmScore(s.harmMul, HERO_SCORE.harm);
+  const H = HERO_SCORE;
+  return ratios({ ...s, damageTaken: (1 - s.damageReduction) * s.damageTakenMul }, H.ratio) + harmScore(s.harmMul, H.harm)
+    + H.skillEcho * (s.skillEcho?.ratio ?? 0) + (H.invuln * (s.hitInvulnMs - ABYSS_HERO.hitInvulnMs)) / 1000;
 }
 
 /** who의 slot을 item으로 바꿨을 때의 점수 (null이면 비웠을 때) */
@@ -112,6 +117,6 @@ export function weakAbyssGear(profile) {
   return ABYSS_EQUIP_SLOT_IDS.flatMap((slot) => {
     const worn = inventory.find((it) => it.uid === profile.equipment[slot]);
     const better = betterAbyss(profile, slot);
-    return inventory.filter((it) => it.slot === slot && it !== worn && !it.locked && !better.has(it) && it.tier <= (worn?.tier ?? Infinity));
+    return inventory.filter((it) => it.slot === slot && it !== worn && !it.locked && it.tier < MYTHIC_RARITY && !better.has(it) && it.tier <= (worn?.tier ?? Infinity));
   });
 }

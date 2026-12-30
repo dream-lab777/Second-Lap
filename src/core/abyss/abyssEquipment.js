@@ -2,6 +2,7 @@
 import {
   ABYSS_EQUIPMENT, ABYSS_EQUIPMENT_IDS, ABYSS_EQUIP_SLOT_IDS, ABYSS_EQUIP_TIERS, ABYSS_EQUIP_RULES, ABYSS_AFFIXES,
 } from '../../data/abyssEquipment.js';
+import { MYTHIC_RARITY } from '../../data/mythic.js';
 import { ABYSS_STAT_IDS } from '../../data/abyssBalance.js';
 
 const pick = (list, rng) => list[Math.floor(rng() * list.length)];
@@ -11,11 +12,12 @@ const isRecord = (v) => typeof v === 'object' && v !== null && !Array.isArray(v)
 /**
  * 장비 하나를 굴린다 (uid는 가방에 넣을 때 붙는다)
  * @param rng core/rng.js 난수
- * @param opts depth: 깊이(m), tier: 1~4, slot: 칸(없으면 무작위), base: 템플릿 id(없으면 그 칸에서 무작위)
+ * @param opts depth: 깊이(m), tier: 1~4(신화 베이스는 늘 5), slot: 칸(없으면 무작위), base: 템플릿 id(없으면 그 칸에서 무작위)
  * @returns {{ base, slot, tier, depth, stats: {}, affixes: {} }}
  */
 export function rollAbyssEquipment(rng, { depth = 0, tier = 1, slot = null, base = null } = {}) {
-  const t = Math.min(4, Math.max(1, Math.floor(tier)));
+  const mythic = !!ABYSS_EQUIPMENT[base]?.mythic;
+  const t = mythic ? MYTHIC_RARITY : Math.min(MYTHIC_RARITY - 1, Math.max(1, Math.floor(tier)));
   const T = ABYSS_EQUIP_TIERS[t];
   const d = Math.max(0, Math.floor(depth));
   const pool = ABYSS_EQUIPMENT_IDS.filter((id) => !slot || ABYSS_EQUIPMENT[id].slot === slot);
@@ -24,7 +26,7 @@ export function rollAbyssEquipment(rng, { depth = 0, tier = 1, slot = null, base
   const depthMul = 1 + d * ABYSS_EQUIP_RULES.statPerMeter;
   const stats = {};
   for (const [stat, v] of Object.entries(def.stats)) stats[stat] = Math.max(1, Math.round(v * T.statMul * depthMul));
-  return { base: id, slot: def.slot, tier: t, depth: d, stats, affixes: rerollAffixes(rng, { base: id, tier: t }), locked: false };
+  return { base: id, slot: def.slot, tier: t, depth: d, stats, affixes: rerollAffixes(rng, { base: id, tier: t }), locked: mythic };
 }
 
 /** 그 장비의 특수 접사를 (다시) 굴린다: 종류와 값 모두 */
@@ -52,7 +54,7 @@ export function cleanEquipmentItem(raw) {
   if (!isRecord(raw) || !Number.isInteger(raw.uid) || raw.uid < 1) return null;
   const def = ABYSS_EQUIPMENT[raw.base];
   const tier = Number(raw.tier);
-  if (!def || !ABYSS_EQUIP_TIERS[tier]) return null;
+  if (!def || !ABYSS_EQUIP_TIERS[tier] || !!def.mythic !== (tier === MYTHIC_RARITY)) return null;
   const stats = {};
   for (const id of ABYSS_STAT_IDS) {
     const v = raw.stats?.[id];
@@ -107,12 +109,15 @@ export const bagCount = (equipment) => {
 
 /**
  * 장착 장비의 합계. 스탯 포인트는 더하고, Mul 접사는 곱하고, Add·damageReduction은 더한다
- * @returns {{ points: {stat: n}, skillDamageMul, bossDamageMul, visionAdd, expGainMul, essenceGainMul, damageReduction }}
+ * 6Z-1 신화의 고유 효과(unique)는 그대로 모아 넘긴다
+ * @returns {{ points: {stat: n}, skillDamageMul, bossDamageMul, visionAdd, expGainMul, essenceGainMul, damageReduction, unique }}
  */
 export function equipmentBonus(equipment) {
   const points = Object.fromEntries(ABYSS_STAT_IDS.map((id) => [id, 0]));
   const acc = { skillDamageMul: 1, bossDamageMul: 1, visionAdd: 0, expGainMul: 1, essenceGainMul: 1, damageReduction: 0 };
+  const unique = {};
   for (const item of equipment ? equippedItems(equipment) : []) {
+    Object.assign(unique, ABYSS_EQUIPMENT[item.base].unique);
     for (const [stat, v] of Object.entries(item.stats)) points[stat] += v;
     for (const [key, v] of Object.entries(item.affixes)) {
       if (key.endsWith('Mul')) acc[key] *= v;
@@ -120,7 +125,7 @@ export function equipmentBonus(equipment) {
     }
   }
   acc.damageReduction = Math.min(ABYSS_EQUIP_RULES.damageReductionCap, acc.damageReduction);
-  return { points, ...acc };
+  return { points, unique, ...acc };
 }
 
 /** 자동 분해 순서: 희귀도가 낮은 것, 같으면 깊이가 얕은 것, 같으면 먼저 얻은 것(uid 작은 것)부터 */
@@ -137,18 +142,23 @@ export function addEquipment(profile, item) {
   const eq = profile.equipment;
   if (bagCount(eq) >= ABYSS_EQUIP_RULES.bagMax) {
     const on = new Set(ABYSS_EQUIP_SLOT_IDS.map((s) => eq[s]));
-    const victims = eq.inventory.filter((it) => !on.has(it.uid) && !it.locked);
+    const victims = eq.inventory.filter((it) => !on.has(it.uid) && !it.locked && it.tier < MYTHIC_RARITY);
+    // 6Z-1 신화는 절대 자동 분해하지 않는다: 비켜 줄 것이 없으면 가방을 넘겨서라도 넣는다
+    if (item.tier === MYTHIC_RARITY && !victims.length) return keep(profile, item);
     const victim = [...victims, item].sort(autoDismantleOrder)[0];
     const gain = dismantleValue(victim);
     profile.essence += gain;
     if (victim === item) return { uid: null, dismantled: gain, dismantledItem: item };
     eq.inventory = eq.inventory.filter((it) => it !== victim);
-    const uid = profile.nextEquipId++;
-    eq.inventory.push({ ...item, uid, locked: !!item.locked });
-    return { uid, dismantled: gain, dismantledItem: victim };
+    return { ...keep(profile, item), dismantled: gain, dismantledItem: victim };
   }
+  return keep(profile, item);
+}
+
+/** 가방에 넣기만 한다. 신화는 잠긴 채로 들어간다 */
+function keep(profile, item) {
   const uid = profile.nextEquipId++;
-  eq.inventory.push({ ...item, uid, locked: !!item.locked });
+  profile.equipment.inventory.push({ ...item, uid, locked: !!item.locked || item.tier === MYTHIC_RARITY });
   return { uid, dismantled: 0, dismantledItem: null };
 }
 

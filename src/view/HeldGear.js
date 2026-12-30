@@ -1,6 +1,6 @@
 // 빈손 몸통 + 장착 무기 + 손 + 강화 광채. UnitView(원정)와 AbyssWorldView(심연)가 같이 쓴다
 // 6Q: 셋을 부모 Container 하나에 담아 좌우 반전·기울기·눌림·돌진을 함께 받게 했다. 무기가 몸에서 따로 놀지 않는다
-import { GEAR_GLOW, HELD, ELEMENT_COLORS } from './theme.js';
+import { GEAR_GLOW, HELD, MYTHIC_VIEW, ELEMENT_COLORS } from './theme.js';
 import { quality } from './quality.js';
 import { weaponGrip } from './assetLoader.js';
 import { arcCells, armOf, armPose, heldDots } from './heldPose.js';
@@ -32,10 +32,13 @@ export class HeldGear {
     this.hand = part(this.grip.fist);
     this.gold = glow > 1 ? orb(GEAR_GLOW.gold) : null;
     this.shine = glow ? orb(color) : null;
-    this.trail = this._arc(element === 'physical' ? 0xffffff : color, scale);
+    // 6Z-1 신화: 강화 광채(금색)와 따로, 컷이 바뀔 때마다 앞 컷의 무기가 붉은 잔상으로 남는다
+    this.red = look.weapon.mythic ? orb(MYTHIC_VIEW.color) : null;
+    this.ghosts = look.weapon.mythic ? [0, 1].map(() => ({ image: scene.make.image({ key, add: false }).setOrigin(this.weapon.originX, this.weapon.originY).setScale(this.weapon.scale).setTintFill(MYTHIC_VIEW.color).setAlpha(0), at: -Infinity })) : [];
+    this.trail = this._arc(look.weapon.mythic ? MYTHIC_VIEW.color : element === 'physical' ? 0xffffff : color, scale);
     this.bareKey = body.texture.key;
     body.setTexture(this.grip.body, 0).setOrigin(...sheet.anchor).setFlipX(false).setPosition(0, 0).setScale(scale);
-    this.root = scene.add.container(0, 0, [this.gold, this.weapon, body, this.upper, this.fore, this.shine, this.trail, this.hand].filter(Boolean)).setDepth(depth);
+    this.root = scene.add.container(0, 0, [...this.ghosts.map((g) => g.image), this.red, this.gold, this.weapon, body, this.upper, this.fore, this.shine, this.trail, this.hand].filter(Boolean)).setDepth(depth);
     this.ring = look.armor ? scene.add.image(0, 0, 'aura').setBlendMode('ADD').setDepth(depth - 1.5).setTint(look.armor.color) : null;
   }
 
@@ -62,7 +65,15 @@ export class HeldGear {
   /** (x, y)는 몸 중심, swing은 heldPose.swingPose의 결과. sx·sy는 컷의 눌림에 더 곱하는 값 */
   update({ x, y, dir, swing, sx = 1, sy = 1, time = 0, phase = 0 }) {
     const { pose, root } = this;
-    if (swing.step !== this.step) this._snap(swing);
+    if (swing.step !== this.step) {
+      this._ghost(time);
+      this._snap(swing);
+    }
+    for (const g of this.ghosts) g.image.setAlpha(MYTHIC_VIEW.ghost.alpha * Math.max(0, 1 - (time - g.at) / MYTHIC_VIEW.ghost.ms));
+    if (this.red) {
+      const beat = quality.glow ? Math.sin(time / MYTHIC_VIEW.glow.beatMs + phase) : 0;
+      this.red.setScale((pose.height / this.red.width) * MYTHIC_VIEW.glow.size * (1 + beat * 0.25)).setAlpha(MYTHIC_VIEW.glow.alpha + beat * 0.2);
+    }
     this.trail.setVisible(swing.arc && quality.glow);
     root.setPosition(x, y + pose.foot - swing.lift * pose.scale).setRotation(dir * swing.tilt).setScale(dir * swing.sx * sx, swing.sy * sy);
     if (this.shine) {
@@ -78,6 +89,14 @@ export class HeldGear {
       this.ring.setPosition(x, y + pose.foot - 2).setScale(wide * (1 + pulse * 0.05), wide * GEAR_GLOW.ringSquash * (1 + pulse * 0.05))
         .setAlpha(GEAR_GLOW.ringAlpha + this.look.armor.glow * 0.1 + pulse * 0.06);
     }
+  }
+
+  /** 지금 무기 자리에 붉은 잔상 하나를 남긴다 (오래된 것부터 다시 쓴다) */
+  _ghost(time) {
+    if (!this.ghosts.length || this.step === null) return;
+    const g = this.ghosts.reduce((a, b) => (a.at <= b.at ? a : b));
+    g.at = time;
+    g.image.setPosition(this.weapon.x, this.weapon.y).setRotation(this.weapon.rotation);
   }
 
   /** 컷이 바뀔 때만: 몸통 프레임, 어깨·팔꿈치·손목 각도, 무기 앞뒤 순서 */
@@ -101,7 +120,7 @@ export class HeldGear {
     else this.root.moveBelow(this.weapon, this.body);
     // 그림 속 무기는 45도로 기울어 있다: 손에서 무기 머리까지
     const a = rot - Math.PI / 4;
-    for (const p of [this.shine, this.gold]) p?.setPosition(hx + Math.cos(a) * this.reach, hy + Math.sin(a) * this.reach);
+    for (const p of [this.shine, this.gold, this.red]) p?.setPosition(hx + Math.cos(a) * this.reach, hy + Math.sin(a) * this.reach);
   }
 
   /** 베기 잔상은 타격 컷에서 늘 같은 모양이라 한 번만 그려 두고 켰다 끈다 */

@@ -19,6 +19,8 @@ export const UNIT_SCORE = {
   shield: 0.4, // 보호막 ÷ 최대 체력
   blast: 0.5, // 폭발 피해 비율
   slow: 0.2, // 둔화 비율
+  // 6Z-1 신화 고유 효과: 켜져 있으면 이만큼 (어림한 화력·생존 증가분)
+  unique: { crossBlast: 0.35, thornShield: 0.35, bloodMeteor: 0.35, quakeFan: 0.35 },
   chain: 0.5, // 전격 확률 × (전격 피해 ÷ 몬스터 피해)
 };
 
@@ -26,7 +28,10 @@ export const HERO_SCORE = {
   ratio: {
     atk: 0.6, mining: 0.5, attackIntervalMs: -0.6, maxHp: 0.6, damageTaken: -0.6, moveSpeed: 0.3,
     skillDamageMul: 0.65, bossDamageMul: 0.2, expGainMul: 0.25, essenceGainMul: 0.25, captureStat: 0.1, vision: 0.15,
+    skillCooldownMul: -0.4,
   },
+  skillEcho: 0.65, // 6Z-1 잔상 스킬의 피해 비율에 곱하는 무게 (스킬 피해와 같게 본다)
+  invuln: 0.25, // 6Z-1 늘어난 피격 무적(초)
   harm: -0.08,
 };
 

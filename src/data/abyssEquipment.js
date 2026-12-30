@@ -1,6 +1,8 @@
 // MVP 5B 심연 전용 장비 3칸 (무기·부적·인챈트). 생성 로직은 core/abyss/abyssEquipment.js
 // id는 세이브(장비 가방)에 저장되므로 바꾸지 않는다
 
+import { MYTHIC_ABYSS } from './mythic.js';
+
 /** 장비 칸 */
 export const ABYSS_EQUIP_SLOTS = {
   weapon: { name: '무기' },
@@ -10,7 +12,7 @@ export const ABYSS_EQUIP_SLOTS = {
 export const ABYSS_EQUIP_SLOT_IDS = Object.keys(ABYSS_EQUIP_SLOTS);
 
 /**
- * 희귀도 1~4 (일반·고급·에픽·전설). 색은 원정 RARITY_VIEW를 그대로 쓴다
+ * 희귀도 1~5 (일반·고급·에픽·전설·신화). 색은 원정 RARITY_VIEW를 그대로 쓴다
  * statMul: 기본 스탯 배율, affixes: 붙는 특수 접사 수, dismantle: 분해 정수(0m 기준)
  */
 export const ABYSS_EQUIP_TIERS = {
@@ -18,6 +20,7 @@ export const ABYSS_EQUIP_TIERS = {
   2: { name: '고급', statMul: 1.6, affixes: 1, affixMul: 1, dismantle: 8 },
   3: { name: '에픽', statMul: 2.4, affixes: 2, affixMul: 1.4, dismantle: 20 },
   4: { name: '전설', statMul: 3.5, affixes: 3, affixMul: 1.9, dismantle: 50 },
+  5: { name: '신화', statMul: 4.6, affixes: 3, affixMul: 2.3, dismantle: 150 }, // 6Z-1 신화 2종만
 };
 
 /**
@@ -78,8 +81,10 @@ export const ABYSS_EQUIPMENT = {
   stormSigil: { slot: 'enchant', element: 'lightning', name: '폭풍 인장', stats: { moveSpeed: 1, atkSpeed: 2 }, affixPool: ['skillDamageMul', 'visionAdd', 'bossDamageMul'] },
   voidEmber: { slot: 'enchant', element: 'abyss', name: '공허 불씨', stats: { atk: 3 }, affixPool: ['bossDamageMul', 'skillDamageMul', 'expGainMul'] },
   deepAmber: { slot: 'enchant', element: 'abyss', name: '심층 호박', stats: { mining: 1, hp: 2 }, affixPool: ['expGainMul', 'essenceGainMul', 'damageReduction'] },
+  ...MYTHIC_ABYSS,
 };
-export const ABYSS_EQUIPMENT_IDS = Object.keys(ABYSS_EQUIPMENT);
+/** 무작위로 나오는 21종 (신화 제외) */
+export const ABYSS_EQUIPMENT_IDS = Object.keys(ABYSS_EQUIPMENT).filter((id) => !ABYSS_EQUIPMENT[id].mythic);
 
 /**
  * 탐사 전용 소모품 (떠돌이 상인이 판다). 산 판에서만 효과가 있다
