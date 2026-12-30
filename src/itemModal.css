@@ -96,7 +96,7 @@
 .im-more summary::after { content: '▼'; position: absolute; color: #c8973f; font-size: var(--fs-badge); }
 .im-more[open] summary::after { content: '▲'; }
 .im-more > div { display: grid; gap: 5px; padding: 5px 2px; line-height: 1.45; word-break: keep-all; }
-.im-made { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 8px; max-height: 46vh; padding: 4px; }
+.im-made { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 8px; max-height: 46dvh; padding: 4px; }
 .im-made span:not(.gem-slot) { display: grid; justify-items: center; gap: 2px; }
 .im-made .gem-slot { --slot: 54px; }
 .im-made b { color: #ffd23f; font-size: var(--fs-body); }

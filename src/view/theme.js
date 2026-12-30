@@ -433,7 +433,7 @@ export const ABYSS_VIEW = {
   aimMarker: { tip: 0xffd23f, wing: 0x5fe8ff, shadow: 0x10141f, alpha: 0.78, radius: 26, footY: 5, squash: 0.82, turnMs: 60, pulseMs: 520, pulsePx: 1.5 },
   stickDeadzone: 0.1,
   actionDedupMs: 180, // 6B: 같은 동작이 다른 입력 경로(키보드·버튼 접근성 click)로 이 시간 안에 또 오면 무시
-  board: { dragPx: 6, shakeMs: 420 }, // 6소켓 보드: 이만큼 끌면 드래그, 거부 흔들기 길이
+  board: { dragPx: 6, shakeMs: 420, holdMs: 220, edgePx: 56, edgeStep: 9 }, // 6소켓 보드: 이만큼 끌면 드래그, 거부 흔들기 길이, 손가락은 이만큼 누르면 집힘, 끌다가 가장자리에 닿으면 화면을 미는 폭과 속도
   pulse: { ring: 0xb9a6ff, marks: { tablet: 0x7fe8ff, signpost: 0xffb347, chest: 0xffd23f, vein: 0x5fe8ff, merchant: 0x7fe3b0, portal: 0xd28cff, exit: 0xffd23f, retreat: 0x5fb8ff } },
   captureBanner: 0x5fffd0,
 };

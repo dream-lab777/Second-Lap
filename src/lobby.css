@@ -241,14 +241,6 @@
   #lobby .sb-socket .px-icon { width: 14px; height: 14px; }
   #lobby .pane-foot button.big { min-height: 36px; padding: 4px; font-size: var(--fs-body); }
 }
-/* 손가락: 보관함은 옆으로 밀어 넘기고, 위(보드 쪽)로 끌면 젬을 집는다 */
-@media (pointer: coarse) {
-  /* 6V 한 번에 꼭 다섯 칸이 보이고, 밀면 칸 경계에 멈춘다 */
-  #lobby .sb-bag { grid-auto-flow: column; grid-template: repeat(auto-fill, 60px) / none; grid-auto-columns: calc((100% - 24px) / 5); overflow: auto hidden; scroll-snap-type: x mandatory; scroll-padding-left: 6px; }
-  #lobby .sb-bag > * { min-width: 0; scroll-snap-align: start; }
-  #lobby .sb-bag > p { grid-column: 1 / span 3; }
-  #lobby .sb-tile { touch-action: pan-x; }
-}
 
 /* ── MVP 6F: RPG 창틀 · 선택 카드 · 굵은 도트 버튼 ───────
    창틀과 단추 겉모습은 skin.css */
@@ -505,8 +497,8 @@
   .party.with-strip { grid-template-rows: auto auto minmax(0, 1fr); }
   .party.with-strip > .bag-pane { grid-area: auto; }
   .party .doll-stage { flex: none; height: clamp(150px, 25dvh, 260px); }
-  .doll.big { --doll: clamp(112px, 17dvh, 180px); }
-  .doll-slots { --cell: clamp(48px, 8.4dvh, 78px); gap: 6px; }
+  .doll.big { --doll: clamp(92px, min(16dvh, 30vw), 180px); margin-right: calc(var(--doll) * 0.74); } /* 7C 앞으로 뻗은 무기 끝(DOLL_VIEW.right)까지 비워 부적·숙련 칸을 덮지 않는다 */
+  .doll-slots { --cell: clamp(48px, min(8.4dvh, 16vw), 78px); gap: 6px; }
   #lobby .doll-pane, #lobby .bag-pane, #lobby .rune-pane { gap: 4px; padding: 8px 10px; }
 }
 @media (max-width: 899px) {
@@ -540,6 +532,8 @@
   #lobby .doll-stats li { height: 26px; }
   #lobby .doll-pane, #lobby .bag-pane { padding: 7px 9px; gap: 3px; }
 }
+/* 폭 320px 안팎 */
+@media (max-width: 339px) { .doll.big { --doll: 84px; } .doll-slots { --cell: 46px; } }
 /* 눕힌 휴대폰: 두 칸으로, 캐릭터 줄은 얇게 */
 @media (max-height: 480px) and (orientation: landscape) {
   .party { grid-template: minmax(0, 1fr) / minmax(0, 0.8fr) minmax(0, 1fr); }

@@ -503,7 +503,7 @@ html[data-gfx="low"] .ab-boss em { animation: none; }
 .ab-help { position: absolute; left: 10px; bottom: calc(12px + env(safe-area-inset-bottom)); max-width: 26vw; color: #a39ab3; font-size: var(--fs-badge); }
 .ab-stick-zone, .ab-touch-buttons { display: none; }
 #abyss-hud.touch .ab-help { display: none; }
-#abyss-hud.touch .ab-stick-zone { position: absolute; left: 0; bottom: 0; display: block; width: 45vw; height: 45vh; pointer-events: auto; touch-action: none; }
+#abyss-hud.touch .ab-stick-zone { position: absolute; left: 0; bottom: 0; display: block; width: 45vw; height: 45dvh; pointer-events: auto; touch-action: none; }
 /* 6V 도트 팔각 방향 패드. 모서리 둥글리기는 전역에서 끄므로 그림(SVG 도트)으로 팔각을 만든다 */
 .ab-stick { position: absolute; left: 80px; top: calc(100% - 110px); width: 112px; height: 112px; translate: -50% -50%; opacity: 0.72; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' shape-rendering='crispEdges'%3E%3Cpath d='M9 0h10v1h3v2h3v3h2v3h1v10h-1v3h-2v3h-3v2h-3v1H9v-1H6v-2H3v-3H1v-3H0V9h1V6h2V3h3V1h3z' fill='%230b0f18'/%3E%3Cpath d='M9 1h10v1h3v2h2v2h2v3h1v10h-1v3h-2v2h-2v2h-3v1H9v-1H6v-2H4v-2H2v-3H1V9h1V6h2V4h2V2h3z' fill='%236b7a99'/%3E%3Cpath d='M9 2h10v1h2v2h2v2h2v2h1v10h-1v2h-2v2h-2v2h-2v1H9v-1H7v-2H5v-2H3v-2H2V9h1V7h2V5h2V3h2z' fill='%23182032'/%3E%3Cpath d='M13 3h2v1h1v1h1v1h-6V5h1V4h1zM11 22h6v1h-1v1h-1v1h-2v-1h-1v-1h-1zM5 11h1v6H5v-1H4v-1H3v-2h1v-1h1zM22 11h1v1h1v1h1v2h-1v1h-1v1h-1z' fill='%23c8973f'/%3E%3C/svg%3E") center / 100% 100% no-repeat; image-rendering: pixelated; }
 .ab-stick.on { opacity: 0.95; }
@@ -513,7 +513,7 @@ html[data-gfx="low"] .ab-boss em { animation: none; }
 #abyss-hud .ab-touch-buttons .held { background: #4a3a1a; border-color: var(--a-gold); }
 #abyss-hud.touch .ab-skills { left: auto; right: 10px; translate: none; bottom: calc(168px + env(safe-area-inset-bottom)); }
 #abyss-hud.touch .ab-skills button { width: 62px; }
-.ab-modal { position: absolute; inset: 50% auto auto 50%; translate: -50% -50%; display: grid; gap: 10px; width: min(560px, 94vw); max-height: 88vh; overflow-y: auto; padding: 16px; border: 3px solid var(--a-line); background: #17141d; pointer-events: auto; box-shadow: 0 8px 0 #0b0a0e; }
+.ab-modal { position: absolute; inset: 50% auto auto 50%; translate: -50% -50%; display: grid; gap: 10px; width: min(560px, 94vw); max-height: 88dvh; overflow-y: auto; padding: 16px; border: 3px solid var(--a-line); background: #17141d; pointer-events: auto; box-shadow: 0 8px 0 #0b0a0e; }
 .ab-modal h2 { color: var(--a-gold); font-size: var(--fs-title); }
 .ab-modal h3 { color: #8fe3ff; font-size: var(--fs-body); margin: 6px 0 4px; }
 .ab-modal .foot { display: flex; justify-content: flex-end; gap: 8px; }
@@ -524,7 +524,7 @@ html[data-gfx="low"] .ab-boss em { animation: none; }
 .ab-modal .muted, #abyss-hud .muted { color: #a39ab3; }
 .ab-modal .small { font-size: var(--fs-badge); }
 .ab-map { width: min(420px, 94vw); }
-.ab-map-scroll { height: min(60vh, 520px); overflow: auto; border: 2px solid var(--a-line); background: #0b0a0e; cursor: grab; touch-action: none; }
+.ab-map-scroll { height: min(60dvh, 520px); overflow: auto; border: 2px solid var(--a-line); background: #0b0a0e; cursor: grab; touch-action: none; }
 .ab-map canvas { display: block; margin: 0 auto; image-rendering: pixelated; }
 
 /* 스킬 보드·스탯 (로비와 HUD 공용) */
@@ -718,16 +718,16 @@ html[data-gfx="low"] .ab-boss em { animation: none; }
 /* 타이틀 */
 #lobby .title {
   position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 12px;
-  padding: calc(3vh + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(5vh + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  padding: calc(3dvh + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(5dvh + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
   background: linear-gradient(rgb(12 10 16 / 0.1) 50%, rgb(12 10 16 / 0.82)), var(--bg) center / cover no-repeat, linear-gradient(160deg, #3a2140, #1b2f3c 55%, #5a2f1c);
   image-rendering: pixelated; user-select: none; -webkit-user-select: none; transition: opacity 0.5s, transform 0.5s;
 }
 #lobby .title.leaving { opacity: 0; transform: scale(1.06); pointer-events: none; }
 #title-fx, #lobby-fx { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
 .title header { position: relative; display: grid; place-items: center; min-height: 0; flex: 0 1 auto; }
-#title-logo { display: block; max-width: min(400px, 78vw); max-height: min(52vh, 400px); object-fit: contain; filter: drop-shadow(0 6px 0 rgb(0 0 0 / 0.45)); animation: logoFloat 4s ease-in-out infinite; }
+#title-logo { display: block; max-width: min(400px, 78vw); max-height: min(52dvh, 400px); object-fit: contain; filter: drop-shadow(0 6px 0 rgb(0 0 0 / 0.45)); animation: logoFloat 4s ease-in-out infinite; }
 @keyframes logoFloat { 50% { transform: translateY(-6px); } }
-#lobby #title-text { margin-top: 8vh; font-size: clamp(calc(var(--fs-title) * 2), 10vw, calc(var(--fs-title) * 4.2)); font-weight: 700; color: #ffd75e; text-align: center; text-shadow: 4px 4px 0 #7a3a10, 8px 8px 0 rgb(0 0 0 / 0.5); }
+#lobby #title-text { margin-top: 8dvh; font-size: clamp(calc(var(--fs-title) * 2), 10vw, calc(var(--fs-title) * 4.2)); font-weight: 700; color: #ffd75e; text-align: center; text-shadow: 4px 4px 0 #7a3a10, 8px 8px 0 rgb(0 0 0 / 0.5); }
 #lobby #title-text.sr-only { margin: 0; }
 #title-text small { display: block; font-size: 0.32em; color: #8ff5ff; text-shadow: 2px 2px 0 #14303a; }
 .title-menu { position: relative; display: grid; gap: 10px; width: min(420px, 100%); }
@@ -876,7 +876,7 @@ html[data-gfx="low"] .ab-boss em { animation: none; }
   #abyss-call { right: calc(60px + env(safe-area-inset-right)); }
   #lobby .title { flex-direction: row; justify-content: space-evenly; }
   .title header { flex: 0 1 42%; }
-  #title-logo { max-height: 84vh; max-width: 100%; }
+  #title-logo { max-height: 84dvh; max-width: 100%; }
   #lobby #title-text { margin: 0; font-size: calc(var(--fs-title) * 2.11); }
   .title-menu { flex: 0 1 46%; }
   #abyss-hud.touch .ab-skills { right: calc(112px + env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom)); }
@@ -1075,7 +1075,7 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 
 /* 6Y 고대 차원문 창 */
 #abyss-hud .ab-warp { --fr: #4a7fb8; width: min(300px, 88vw); }
-.ab-warp-body { display: grid; gap: 6px; max-height: 50vh; overflow-y: auto; }
+.ab-warp-body { display: grid; gap: 6px; max-height: 50dvh; overflow-y: auto; }
 #abyss-hud .ab-warp-body button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 12px; text-align: left; }
 .ab-warp-body b { min-width: 52px; color: #9fd0ff; font-size: var(--fs-title); }
 .ab-warp-body span { flex: 1; color: #cfd6e4; }

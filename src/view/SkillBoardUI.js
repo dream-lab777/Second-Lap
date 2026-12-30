@@ -50,6 +50,7 @@ export class SkillBoardUI {
     this.selected = null; // 보관함에서 고른 젬 uid
     this.lastWords = null; // 링크별 발동 중인 룬워드 이름 (각성 순간을 알아내려고)
     this.drag = null;
+    this._block = (e) => this.drag?.active && e.cancelable && e.preventDefault();
     this.picking = null; // 소켓을 눌러 연 젬 선택 팝업의 소켓 번호
     this.pickFilter = 'all';
     this.pickGuide = false; // 팝업의 [레벨업] 안내를 펼쳤는지
@@ -78,7 +79,11 @@ export class SkillBoardUI {
       for (const slot of fresh) this.notify(`★ [${words[slot].name}] 각성`, 'gold');
     }
     el.onpointerdown = (e) => this._down(e);
+    // 집어 든 뒤에는 브라우저가 화면을 밀지 못하게 한다 (누르기 전부터 붙어 있어야 막을 수 있다)
+    el.removeEventListener('touchmove', this._block);
+    el.addEventListener('touchmove', this._block, { passive: false });
     el.oncontextmenu = (e) => {
+      if (this.drag?.touch) return void e.preventDefault(); // 길게 누르기 메뉴가 아니라 집기
       const s = e.target.closest('[data-sb-socket]');
       if (!s) return;
       e.preventDefault();
@@ -486,7 +491,10 @@ export class SkillBoardUI {
     if (!tile && !sock) return;
     const from = tile ? { kind: 'bag', uid: Number(tile.dataset.sbGem) } : { kind: 'socket', index: Number(sock.dataset.sbSocket) };
     if (from.kind === 'socket') from.uid = this.profile.skillBoard.sockets[from.index];
-    this.drag = { from, x0: e.clientX, y0: e.clientY, id: e.pointerId, src: tile ?? sock, active: false, ghost: null, over: null };
+    const d = { from, x0: e.clientX, y0: e.clientY, id: e.pointerId, src: tile ?? sock, active: false, ghost: null, over: null, touch: e.pointerType === 'touch', moved: false };
+    this.drag = d;
+    // 손가락: 바로 쓸면 화면이 밀리고, 잠깐 누르고 있으면 젬을 집는다
+    if (d.touch && from.uid != null) d.hold = setTimeout(() => this.drag === d && !d.moved && this._lift(d, d.x0, d.y0), ABYSS_VIEW.board.holdMs);
     this._onMove = (ev) => this._move(ev);
     this._onUp = (ev) => this._up(ev);
     window.addEventListener('pointermove', this._onMove);
@@ -500,18 +508,52 @@ export class SkillBoardUI {
     if (!d.active) {
       if (d.from.uid == null) return; // 빈 소켓은 끌 것이 없다
       if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < ABYSS_VIEW.board.dragPx) return;
-      d.active = true;
-      const face = d.src.querySelector('.sb-gem');
-      d.ghost = document.createElement('div');
-      d.ghost.className = 'sb-ghost';
-      d.ghost.innerHTML = face ? face.outerHTML : '';
-      document.body.appendChild(d.ghost);
-      d.src.classList.add('lifted');
-      this.el.querySelector('.sb')?.classList.add('dragging', d.from.kind === 'socket' ? 'from-socket' : 'from-bag');
+      if (d.touch) { // 누르기 전에 움직였다: 화면을 미는 손짓이다
+        d.moved = true;
+        return;
+      }
+      this._lift(d, e.clientX, e.clientY);
     }
     e.preventDefault();
-    d.ghost.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
-    const hit = document.elementFromPoint(e.clientX, e.clientY);
+    this._carry(d, e.clientX, e.clientY);
+  }
+
+  /** 젬을 집어 든다 */
+  _lift(d, x, y) {
+    d.active = true;
+    const face = d.src.querySelector('.sb-gem');
+    d.ghost = document.createElement('div');
+    d.ghost.className = 'sb-ghost';
+    d.ghost.innerHTML = face ? face.outerHTML : '';
+    document.body.appendChild(d.ghost);
+    d.src.classList.add('lifted');
+    this.el.querySelector('.sb')?.classList.add('dragging', d.from.kind === 'socket' ? 'from-socket' : 'from-bag');
+    this._carry(d, x, y);
+    this._edge(d);
+  }
+
+  /** 끌다가 스크롤 상자의 위아래 끝에 닿으면 그쪽으로 민다 (아래쪽 젬을 위의 소켓까지 옮길 수 있게) */
+  _edge(d) {
+    const box = this.el.closest('#lobby-body, .ab-scroll');
+    if (!box) return;
+    const { edgePx, edgeStep } = ABYSS_VIEW.board;
+    const step = () => {
+      if (this.drag !== d) return;
+      const r = box.getBoundingClientRect();
+      const way = d.y < r.top + edgePx ? -1 : d.y > r.bottom - edgePx ? 1 : 0;
+      if (way) {
+        box.scrollTop += way * edgeStep;
+        this._carry(d, d.x, d.y);
+      }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  _carry(d, x, y) {
+    Object.assign(d, { x, y });
+    d.ghost.style.transform = `translate(${x}px, ${y}px)`;
+    const hit = document.elementFromPoint(x, y);
     const over = hit && this.el.contains(hit) ? hit.closest('[data-sb-socket], .sb-bag') : null;
     if (over !== d.over) {
       d.over?.classList.remove('drop');
@@ -525,7 +567,9 @@ export class SkillBoardUI {
     if (!d || e.pointerId !== d.id) return;
     this._endDrag();
     if (e.type === 'pointercancel') return;
-    if (!d.active) {
+    if (!d.active && d.moved) return;
+    const still = d.touch && d.active && Math.hypot(d.x - d.x0, d.y - d.y0) < ABYSS_VIEW.board.dragPx; // 천천히 누른 것도 누르기다
+    if (!d.active || still) {
       // 끌지 않고 뗐으면 클릭
       if (d.from.kind === 'bag') this._select(this.selected === d.from.uid ? null : d.from.uid);
       else this._tapSocket(d.from.index);
@@ -545,6 +589,7 @@ export class SkillBoardUI {
   _endDrag() {
     const d = this.drag;
     if (!d) return;
+    clearTimeout(d.hold);
     window.removeEventListener('pointermove', this._onMove);
     window.removeEventListener('pointerup', this._onUp);
     window.removeEventListener('pointercancel', this._onUp);
