@@ -31,7 +31,7 @@ export const STAGES = {
  */
 export const MAP_SIZES = [
   { upTo: 2, name: '도입', gridSize: 32, margin: 4, hpMul: 0.8, gainMul: 0.6, buried: { relic: 4, nest: 5, eliteNest: 2 }, pack: { nest: [3, 3], eliteNest: [1, 1] }, turrets: [1, 2] },
-  { every: 10, offset: 0, name: '초대형', gridSize: 52, margin: 6, hpMul: 0.7, gainMul: 0.45, boss: { hpMul: 1.6, damageMul: 2.2 }, buried: { relic: 6, nest: 8, eliteNest: 4 }, pack: { nest: [5, 6], eliteNest: [1, 2] }, turrets: [5, 6] },
+  { every: 10, offset: 0, name: '초대형', gridSize: 52, margin: 6, hpMul: 0.7, gainMul: 0.45, boss: { hpMul: 1.3, damageMul: 1.7 }, buried: { relic: 6, nest: 8, eliteNest: 4 }, pack: { nest: [5, 6], eliteNest: [1, 2] }, turrets: [5, 6] },
   { every: 10, offset: 5, name: '대형', gridSize: 46, margin: 5, hpMul: 0.7, gainMul: 0.45, boss: { hpMul: 1.3, damageMul: 1.6 }, buried: { relic: 6, nest: 8, eliteNest: 3 }, pack: { nest: [4, 4], eliteNest: [1, 2] }, turrets: [3, 4] },
   { every: 1, offset: 0, name: '보통', gridSize: 40, margin: 5, hpMul: 0.6, gainMul: 0.4, buried: { relic: 5, nest: 7, eliteNest: 3 }, pack: { nest: [3, 3], eliteNest: [1, 1] }, turrets: [2, 3] },
 ];
@@ -158,6 +158,12 @@ export const MID_SCALING = {
   monsterDamagePerStage: 0.08,
   turretPerStage: 0.045,
 };
+
+/**
+ * 7D 둥지 몬스터 존재감: from 스테이지를 넘으면 to 스테이지까지 고르게 올라 hpMul·damageMul에 닿고 그 뒤로 유지한다.
+ * 둥지에서 나온 일반·정예 몬스터에만 곱한다. 보스·준보스·증원은 그대로
+ */
+export const NEST_SCALING = { from: 10, to: 14, hpMul: 1.5, damageMul: 1.6 };
 
 /**
  * 고난도 구간 (MVP 5C). from 스테이지를 넘으면 위 배율에 스테이지마다 (1 + 값)을 거듭 곱한다.

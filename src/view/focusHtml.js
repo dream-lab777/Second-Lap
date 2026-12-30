@@ -1,22 +1,20 @@
-// 6W 주력 병종(깃발) 선택 바와 아이콘. 출격 화면과 전투 HUD가 같이 쓴다. 상태는 읽기만 한다
-import { EXPEDITION_FOCUS, FOCUS_RULES } from '../data/focus.js';
+// 7D 병종 소환 확률 한 줄과 병종 그림. 전투 HUD(배지·유물 3택 1·전투 가방)가 같이 쓴다. 상태는 읽기만 한다
+import { WEAPONS } from '../data/weapons.js';
 import { WEAPON_SPRITE, pictureIcon } from './dropArt.js';
 import { weaponColor } from './forgeHtml.js';
-import { iconHtml } from './assetLoader.js';
 
-/** 병종은 무기 그림, 균형은 깃발 그림. 그림이 없으면 이름 첫 글자 */
-export function focusIcon(id) {
-  const { name, weapon } = EXPEDITION_FOCUS[id];
-  return weapon ? pictureIcon(WEAPON_SPRITE[weapon], weaponColor(weapon)) : iconHtml('hud_rally', `<b>${name[0]}</b>`);
+export const weaponIcon = (weaponId) => pictureIcon(WEAPON_SPRITE[weaponId], weaponColor(weaponId));
+
+/** 합이 100이 되도록 반올림한 퍼센트 { weaponId: 정수 } */
+export function sharePercents(shares) {
+  const rows = Object.entries(shares).map(([id, v]) => ({ id, whole: Math.floor(v * 100), rest: (v * 100) % 1 }));
+  const left = 100 - rows.reduce((n, r) => n + r.whole, 0);
+  [...rows].sort((a, b) => b.rest - a.rest).slice(0, left).forEach((r) => { r.whole += 1; });
+  return Object.fromEntries(rows.map((r) => [r.id, r.whole]));
 }
 
-export function focusSummary(id) {
-  const { name, weapon, tag } = EXPEDITION_FOCUS[id];
-  return weapon ? `${name} 집중 · 소환 ${FOCUS_RULES.summonMain}% · 유물 ×${FOCUS_RULES.relicMul}${tag ? ` · ${tag}` : ''}` : '균형 편성 · 모든 병종 균등';
-}
-
-/** 출격 버튼 바로 위 한 줄 선택 바와 한 줄 요약 */
-export function focusBar(current) {
-  const cells = Object.values(EXPEDITION_FOCUS).map(({ id, name, weapon, perk }) => `<button type="button" data-action="focus" data-id="${id}" class="${id === current ? 'on' : ''}" ${weapon ? `style="--weapon:${weaponColor(weapon)}"` : ''} aria-pressed="${id === current}" aria-label="주력 병종 ${name}" title="${focusSummary(id)}${perk ? ` (${perk})` : ''}">${focusIcon(id)}</button>`).join('');
-  return `<div class="focus-bar" role="group" aria-label="주력 병종">${cells}</div><p class="focus-line">${focusSummary(current)}</p>`;
+/** 지금 네 병종의 소환 확률 한 줄 (아이콘 + %). 가장 높은 병종(main)은 밝게 */
+export function oddsRow(shares, main = null) {
+  const pct = sharePercents(shares);
+  return Object.values(WEAPONS).map(({ id, name }) => `<span class="${id === main ? 'on' : ''}" style="--weapon:${weaponColor(id)}" title="${name} 소환 확률 ${pct[id]}%">${weaponIcon(id)}<b>${pct[id]}%</b></span>`).join('');
 }

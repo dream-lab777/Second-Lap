@@ -128,7 +128,7 @@ export const MOB_FX = {
     beam: { core: 0xe8ffff, glow: 0x4fe3ff, size: 3, trail: 7 },
     ember: { core: 0xfff1a8, glow: 0xff7a2d, size: 4, trail: 4 },
   },
-  barrier: 0x7fe8ff, poison: 0xb06be0, chill: 0x8fd8ff, burst: 0xff7a2d,
+  barrier: 0x7fe8ff, eliteGuard: 0xffc14d, poison: 0xb06be0, chill: 0x8fd8ff, burst: 0xff7a2d,
 };
 
 /** 덩어리 테마별 색. tint는 블록에 곱하는 색, ground는 바탕색 (stages.js의 THEMES와 같은 키) */

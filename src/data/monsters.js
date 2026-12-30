@@ -74,6 +74,9 @@ export const NEST_POOLS = {
   },
 };
 
+/** 7D 정예 둥지에서 나온 정예의 등장 보호막: sec초 동안 받는 피해 × damageTakenMul */
+export const ELITE_GUARD = { sec: 1, damageTakenMul: 0.5 };
+
 /**
  * 준보스 (6I): 토벌전을 깬 보스가 약해져서 일반 스테이지 중층의 정예 둥지 하나에 숨어 나온다.
  * raid: raids 기록에서 이 토벌전을 1회 이상 클리어해야 하고, from 스테이지부터, 그 보스가 정식으로 나오는 스테이지는 뺀다

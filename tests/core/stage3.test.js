@@ -4,7 +4,7 @@ import { MasteryTracker, migrateMasteryV1 } from '../../src/core/MasteryTracker.
 import { SaveStorage, SAVE_VERSION } from '../../src/core/saveStorage.js';
 import { stageInfo } from '../../src/core/stageProgress.js';
 import { generateStage } from '../../src/core/stageGenerator.js';
-import { calcUnitStats, calcGlobalStats, relicMods, relicStarChances, scaleMods } from '../../src/core/statCalculator.js';
+import { calcUnitStats, calcGlobalStats, relicMods, relicStarChances, scaleMods, summonCostAt } from '../../src/core/statCalculator.js';
 import { cleanProgress, afterRun, chooseStage, addLoot, cleanMaterials } from '../../src/core/metaProgress.js';
 import { createRng } from '../../src/core/rng.js';
 import { summon, chooseRelic } from '../../src/core/commands.js';
@@ -60,7 +60,8 @@ describe('숙련도 지표 (3단계)', () => {
   it('세이브 1의 숙련도는 레벨과 레벨 안 진행률을 유지하며 옮겨진다', () => {
     const old = { pickaxe: 1000, sword: 200, mage: 400, hammer: 21000 * 1.5 };
     const moved = migrateMasteryV1(old);
-    expect(moved.pickaxe).toBe(1000);
+    const p = MASTERY.pickaxe.needs; // 1000 = Lv.3(850)과 Lv.4(1600) 사이 1/5 지점
+    expect(moved.pickaxe).toBe(Math.round(p[2] + 0.2 * (p[3] - p[2])));
     for (const id of Object.keys(MASTERY)) {
       const before = new MasteryTracker({});
       before.counts[id] = old[id];
@@ -79,7 +80,7 @@ describe('세이브 버전 2', () => {
   it('버전 1 세이브는 읽을 때 옮기고 버전 2로 다시 저장한다', () => {
     const store = backend(JSON.stringify({ version: 1, data: { mastery: { sword: 160, pickaxe: 5 } } }));
     const save = new SaveStorage(store);
-    expect(save.get('mastery')).toMatchObject({ sword: MASTERY.sword.needs[1], pickaxe: 5 });
+    expect(save.get('mastery')).toMatchObject({ sword: MASTERY.sword.needs[1], pickaxe: 4 }); // 7D 곡괭이 기준이 낮아져 5/150 → 4/125
     expect(JSON.parse(store.peek()).version).toBe(SAVE_VERSION);
   });
 
@@ -107,7 +108,7 @@ describe('세이브 버전 2', () => {
   it('버전 1로 내보낸 문자열도 불러올 수 있다', () => {
     const save = new SaveStorage(backend());
     expect(save.importText('{"version":1,"data":{"mastery":{"pickaxe":400}}}').ok).toBe(true);
-    expect(save.get('mastery').pickaxe).toBe(400);
+    expect(save.get('mastery').pickaxe).toBe(MASTERY.pickaxe.needs[1]);
   });
 });
 
@@ -267,11 +268,11 @@ describe('보스', () => {
   });
 });
 
-describe('유물 20종과 등급', () => {
-  it('병종별 3종씩 12종과 공통 8종', () => {
+describe('유물 24종과 등급', () => {
+  it('병종별 4종씩 16종과 공통 8종', () => {
     const list = Object.values(RELICS);
-    expect(list).toHaveLength(20);
-    for (const weapon of Object.keys(WEAPONS)) expect(list.filter((r) => r.weapon === weapon)).toHaveLength(3);
+    expect(list).toHaveLength(24);
+    for (const weapon of Object.keys(WEAPONS)) expect(list.filter((r) => r.weapon === weapon)).toHaveLength(4);
     expect(list.filter((r) => !r.weapon)).toHaveLength(8);
     for (const r of list) for (let star = 1; star <= 5; star++) expect(r.desc(relicMods(r.id, star))).not.toMatch(/NaN|undefined/);
   });
@@ -305,8 +306,9 @@ describe('유물 20종과 등급', () => {
     const own = (id, star = 2, n = 1) => Array(n).fill({ id, star });
     expect(calcGlobalStats({ relics: own('coreDrill') }).coreDamageMul).toBeCloseTo(1.3);
     expect(calcGlobalStats({ relics: own('supplyLine') }).passivePerSec).toBeCloseTo(PASSIVE_SHARDS_PER_SEC * 1.5);
-    expect(calcGlobalStats({ relics: own('recruitBanner') }).summonCost).toBe(Math.round(SUMMON.cost * 0.9));
-    expect(calcGlobalStats({ relics: own('recruitBanner', 5, 10) }).summonCost).toBe(SUMMON.minCost);
+    const cost = (relics) => summonCostAt(0, calcGlobalStats({ relics }).summonDiscount);
+    expect(cost(own('recruitBanner'))).toBe(Math.round(SUMMON.cost * 0.9));
+    expect(cost(own('recruitBanner', 5, 10))).toBe(SUMMON.minCost);
     expect(calcUnitStats({ weapon: WEAPONS.mage, relics: own('windBoots') }).speed).toBeCloseTo(WEAPONS.mage.speed * 1.12);
   });
 
@@ -336,7 +338,7 @@ describe('유물 20종과 등급', () => {
     state.relicOffer = [{ id: 'recruitBanner', star: 2 }];
     state.applyCommand(chooseRelic('recruitBanner'));
     state.applyCommand(summon());
-    expect(state.shards).toBe(100 - state.summonCost);
+    expect(state.shards).toBe(100 - Math.round(SUMMON.cost * 0.9));
     expect(state.summonCost).toBeLessThan(SUMMON.cost);
   });
 });

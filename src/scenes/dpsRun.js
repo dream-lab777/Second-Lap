@@ -7,7 +7,7 @@ import { DPS_VIEW, TILE } from '../view/theme.js';
 import { dpsIdentity, loadBoard, renameDps, storeResult } from './dpsRecords.js';
 
 export class DpsRun {
-  /** @param scene save·sfx·effects를 갖춘 전투 장면. center: 거암 가운데 칸, meta: 순위표에 보일 { who, level } */
+  /** @param scene save·sfx·effects를 갖춘 전투 장면. center: 거암 가운데 칸, meta: 순위표에 보일 { who, level } 또는 끝날 때 그것을 돌려주는 함수 */
   constructor(scene, { mode, meter, center, meta }) {
     Object.assign(this, { scene, mode, meter, center, meta });
     this.lastEffect = {}; // 연출 종류마다 마지막으로 그린 때
@@ -78,7 +78,7 @@ export class DpsRun {
       }
       case 'challengeEnd': {
         this.hud.timeUp();
-        this.done = storeResult(scene.save, this.meter.result(), this.meta);
+        this.done = storeResult(scene.save, this.meter.result(), typeof this.meta === 'function' ? this.meta() : this.meta);
         this._finale(() => scene.time.delayedCall(DPS_VIEW.resultDelayMs, () => this._showResult()));
         return true;
       }

@@ -9,7 +9,7 @@ import { CommandType } from './commands.js';
 import { chooseTarget } from './targeting.js';
 import { tracePath, tracePathToStart } from './pathfinding.js';
 import { generateStage, generateRaid, shuffle } from './stageGenerator.js';
-import { calcUnitStats, calcGlobalStats, relicStarChances, EMPTY_EQUIPMENT } from './statCalculator.js';
+import { calcUnitStats, calcGlobalStats, relicStarChances, summonCostAt, EMPTY_EQUIPMENT } from './statCalculator.js';
 import { stageInfo, raidInfo } from './stageProgress.js';
 import { createRng, pickWeighted } from './rng.js';
 import { stackCells } from './dpsChallenge.js';
@@ -20,8 +20,7 @@ import { rollExpeditionGem } from './crossDrops.js';
 import {
   subBossIds, subBossDef, stepTraits, canShoot, shoot, stepEnemyShot, stepUnitAilments, chillUnit, absorbBarrier, deathBurst,
 } from './monsterTraits.js';
-import { DEFAULT_FOCUS } from '../data/focus.js';
-import { focusInfo, rollRelics, summonOdds } from './focus.js';
+import { rollRelics, summonWeights } from './focus.js';
 import { endRally, orderRally, stepRally } from './rally.js';
 import { stepBossSkill, cancelCast, absorbShell, evadeCast } from './bossSkills.js';
 import {
@@ -29,7 +28,7 @@ import {
 } from './elementEffects.js';
 import { DEFAULT_ELEMENT } from '../data/elements.js';
 import { WEAPONS } from '../data/weapons.js';
-import { MONSTERS, NEST_POOLS } from '../data/monsters.js';
+import { ELITE_GUARD, MONSTERS, NEST_POOLS } from '../data/monsters.js';
 import { MASTERY } from '../data/mastery.js';
 import { RELICS, RELIC_SHOP } from '../data/relics.js';
 import { DROPS } from '../data/materials.js';
@@ -76,14 +75,13 @@ export class GameState {
    * raid: 보스 토벌전 id (data/stages.js의 RAIDS). 주면 스테이지 대신 토벌전 경기장으로 시작한다
    * artifacts: 5C 심연 아티팩트 (core/abyss/abyssPets.js artifactBonus(captured)의 결과). 없으면 없음
    * abyssHero: 5C 원정에 부를 심연 영웅 요약 (core/abyssHero.js buildAbyssHero). summonCharges: 보유 소환권 수
-   * focus: 6W 주력 병종 (data/focus.js의 id). 소환 비율과 유물 후보에 쓴다
    * raids: 6I 토벌전 클리어 기록 (세이브 'raids'). 깬 보스가 준보스로 일반 스테이지에 숨는다
    * openingRelics: 6Z-2 시작하기 전에 고르는 무료 유물 { picks, skip, seed 후보를 고정하는 시드 }. 다 고를 때까지 시간이 흐르지 않는다. bonusMods: 칭호처럼 모든 소인에 더하는 mods
    * challenge: 6Z 딜 측정기 (core/dpsChallenge.js DpsMeter). 거암에 준 피해를 넘기고, 시간이 다 되면 판이 끝난다
    */
   constructor({
     stage, stageNumber = 1, grid, seed = 1, startUnits = START_UNITS, startShards,
-    equipment = EMPTY_EQUIPMENT, mastery = {}, raid = null, artifacts = null, abyssHero = null, summonCharges = 0, raids = null, focus = DEFAULT_FOCUS, challenge = null,
+    equipment = EMPTY_EQUIPMENT, mastery = {}, raid = null, artifacts = null, abyssHero = null, summonCharges = 0, raids = null, challenge = null,
     openingRelics = null, bonusMods = null,
   }) {
     this.rng = createRng(seed);
@@ -114,10 +112,7 @@ export class GameState {
     this.summonCharges = Number.isInteger(summonCharges) && summonCharges > 0 ? summonCharges : 0;
     this.abyssHeroUsed = false;
     this.abyssHero = null; // 소환된 영웅 소인
-    this.focus = focusInfo(focus); // 6W 주력 병종
-    if (this.focus.mods) this.fieldMods.push({ appliesTo: this.focus.weapon, mods: this.focus.mods });
-    const odds = summonOdds(this.focus.id);
-    this._summonWeights = WEAPON_LIST.map((w) => odds[w.id]);
+    this._weights = summonWeights(this.relics); // 7D 병종별 소환 가중치. 유물을 얻을 때마다 다시 센다
     this.lastPing = null; // 6W 마지막 집결 핑 { x, y, leftSec }. 소인을 끌지 않고 심연 영웅이 내려올 자리로만 쓴다
     this.relicOffer = null; // 고르기를 기다리는 유물 [{ id, star }]. 있는 동안 시간이 멈춘다
     this.offerIsFree = false;
@@ -207,14 +202,32 @@ export class GameState {
     return this.isOver || this.isPaused ? 1 : this._accumulatorMs / TICK_MS;
   }
 
-  /** 소인 1명 비용 (할인 유물 반영) */
+  /** 살아 있는 소인 수 (심연 영웅 제외). 소환 비용의 기준 */
+  get aliveUnits() {
+    return this.units.reduce((n, u) => n + (u.alive && !u.isAbyssHero ? 1 : 0), 0);
+  }
+
+  /** 지금 소인 1명 비용 (인원 비례, 할인 유물 반영) */
   get summonCost() {
-    return this.globals.summonCost;
+    return this.summonPrice(1);
+  }
+
+  /** count명을 한 명씩 차례로 뽑을 때의 합계. 묶음 소환이 낱개보다 싸지지 않는다 */
+  summonPrice(count) {
+    const alive = this.aliveUnits;
+    let sum = 0;
+    for (let i = 0; i < count; i++) sum += summonCostAt(alive + i, this.globals.summonDiscount);
+    return sum;
+  }
+
+  /** 지금 병종별 소환 가중치 { weaponId: 무게 } */
+  getSummonWeights() {
+    return { ...this._weights };
   }
 
   canSummon(count = 1) {
     return Number.isInteger(count) && count > 0 && !this.isOver && !this.isPaused
-      && this.shards >= this.summonCost * count && this.units.length + count <= UNIT_CAP;
+      && this.units.length + count <= UNIT_CAP && this.shards >= this.summonPrice(count);
   }
 
   get relicCost() {
@@ -848,8 +861,9 @@ export class GameState {
     const bossMul = monster.isBoss ? this.globals.bossDamageMul * (attacker.stats.bossDamageMul ?? 1) * this._raidGuardMul(monster, element, attacker.stats.shieldPierce) : 1;
     // 6B 심연: 보스·정예에게 +12% (상성 배율이 아니라 공격 속성의 특징. 몬스터 종류·테마와 무관)
     const strongMul = strongTargetMul(element, monster.isBoss || monster.elite);
+    const guardMul = monster.guardLeft > READY ? ELITE_GUARD.damageTakenMul : 1; // 7D 정예 등장 보호막
     // 6G 암석 껍질: 껍질이 먼저 닳고, 깨고 남은 피해만 체력으로 간다
-    const { through: raw, absorbed } = absorbShell(this, monster, amount * bossMul * strongMul * (monster.def.damageTakenMul ?? 1), attacker);
+    const { through: raw, absorbed } = absorbShell(this, monster, amount * bossMul * strongMul * guardMul * (monster.def.damageTakenMul ?? 1), attacker);
     const through = absorbBarrier(monster, raw); // 6I 드론 보호막
     const dealt = Math.min(monster.hp, through);
     monster.hp = Math.max(0, monster.hp - dealt);
@@ -1142,8 +1156,14 @@ export class GameState {
     const weights = Object.values(pool);
     const [min, max] = (this.stage.map?.pack ?? STAGES[DEFAULT_STAGE].pack)[block.type];
     const count = min + Math.floor(this.rng() * (max - min + 1));
-    const spawned = this._spawnMonsters(Array.from({ length: count }, () => ids[pickWeighted(weights, this.rng)]), block.x, block.y);
-    if (block.type === 'eliteNest') for (const m of spawned) m.elite = true; // 6B: 심연 속성의 '강적'
+    const { nestHpMul = 1, nestDamageMul = 1 } = this.stage; // 7D 11스테이지부터 둥지 몬스터가 더 버틴다
+    const kinds = Array.from({ length: count }, () => MONSTERS[ids[pickWeighted(weights, this.rng)]]);
+    const spawned = this._spawnMonsters(kinds.map((def) => (nestHpMul === 1 && nestDamageMul === 1 ? def : { ...def, hp: def.hp * nestHpMul, damage: def.damage * nestDamageMul })), block.x, block.y);
+    if (block.type !== 'eliteNest') return;
+    for (const m of spawned) {
+      m.elite = true; // 6B: 심연 속성의 '강적'
+      m.guardLeft = ELITE_GUARD.sec;
+    }
   }
 
   /** 6I 준보스: 정예 둥지 하나에 하나씩 숨긴다 (정예 대신 나온다). 정예 둥지가 모자라면 남은 준보스는 나오지 않는다 */
@@ -1195,6 +1215,7 @@ export class GameState {
 
   _stepMonster(monster, dtSec) {
     if (!monster.alive || this.isOver) return;
+    monster.guardLeft = Math.max(0, monster.guardLeft - dtSec);
     this._stepBurn(monster, dtSec);
     if (!monster.alive || this.isOver) return;
     monster.chillLeft = Math.max(0, monster.chillLeft - dtSec);
@@ -1496,11 +1517,11 @@ export class GameState {
     return true;
   }
 
-  /** 서로 다른 유물 3개를 고르고 각각 등급을 굴린다. 가진 유물도 다시 나온다. 주력 병종이 있으면 전용 유물이 더 자주 나온다 (6W) */
+  /** 서로 다른 유물 3개를 고르고 각각 등급을 굴린다. 가진 유물도 다시 나온다. 모은 병종의 유물이 더 자주 나오고, 바위 속 유물은 등급이 높다 (7D) */
   _offerRelics(isFree) {
     const rng = this.opening ? this._openingRng : this.rng;
-    const stars = relicStarChances(this.stage.number, this.relics.length);
-    this.relicOffer = rollRelics(this.focus.id, rng, (id) => this._relicMaxed(id), this._relicSkip)
+    const stars = relicStarChances(this.stage.number, this.relics.length, isFree && !this.opening);
+    this.relicOffer = rollRelics(this.relics, rng, (id) => this._relicMaxed(id), this._relicSkip)
       .map((id) => ({ id, star: pickWeighted(stars, rng) + 1 }));
     this.offerIsFree = isFree;
     this._accumulatorMs = 0;
@@ -1524,6 +1545,7 @@ export class GameState {
     this.relics.push(pick);
     this.relicOffer = null;
     this.globals = calcGlobalStats(this);
+    this._weights = summonWeights(this.relics);
     this._refreshStats();
     if (this.opening) {
       this.opening = this.opening.now < this.opening.total ? { ...this.opening, now: this.opening.now + 1 } : null;
@@ -1639,13 +1661,13 @@ export class GameState {
 
   _summon(count) {
     if (!this.canSummon(count)) return false;
-    this.shards -= this.summonCost * count;
+    this.shards -= this.summonPrice(count);
     for (let i = 0; i < count; i++) this._spawnAtEdge(this._rollWeapon(), this._rollRarity());
     return true;
   }
 
   _rollWeapon() {
-    return WEAPON_LIST[pickWeighted(this._summonWeights, this.rng)];
+    return WEAPON_LIST[pickWeighted(WEAPON_LIST.map((w) => this._weights[w.id]), this.rng)];
   }
 
   _rollRarity() {

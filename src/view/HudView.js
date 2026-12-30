@@ -10,8 +10,8 @@ import { PickToast } from './pickToast.js';
 import { bindLootGrid, emphasize, lootGrid, lootSlot, pictureIcon, relicIconName, stackSlots } from './dropArt.js';
 import { formatDamage } from './numberFormat.js';
 import { iconHtml, spriteIcon } from './assetLoader.js';
-import { focusIcon, focusSummary } from './focusHtml.js';
-import { summonOdds } from '../core/focus.js';
+import { oddsRow, sharePercents, weaponIcon } from './focusHtml.js';
+import { mainWeapon, summonShares } from '../core/focus.js';
 import { RARITIES, SUMMON } from '../data/balance.js';
 import { MONSTERS } from '../data/monsters.js';
 import { EXPEDITION_BOSS, RAID_PHASES } from '../data/stages.js';
@@ -80,6 +80,7 @@ export class HudView {
     };
     $('hud-settings').onclick = () => showSettings($('settings-pop').hidden);
     $('settings-x').onclick = () => showSettings(false);
+    this.shownBuild = null;
     this.shownCore = '';
     $('core-gauge').querySelector('span').replaceChildren();
     bindLootGrid($('result-loot'));
@@ -147,9 +148,8 @@ export class HudView {
   }
 
   /** 스테이지 배지: 번호와 기믹 그림만. 설명은 배지를 누르면 뜬다 (6O). 테마 색을 바탕에 입힌다 */
-  setStage(stage, focus) {
+  setStage(stage) {
     this.stage = stage;
-    this._showFocus(focus);
     const { number, theme, raid } = stage;
     const { accent, ground, gimmickArt } = THEME_VIEW[theme.id];
     $('stage-name').textContent = raid ? '토벌' : `S${number}`;
@@ -159,15 +159,20 @@ export class HudView {
     document.body.style.setProperty('--ground', cssColor(ground));
   }
 
-  /** 6W 주력 병종 배지. 균형이면 숨긴다 */
-  _showFocus({ id, name, weapon }) {
+  /** 7D 이번 판의 빌드: 한 병종의 소환 확률이 40%를 넘으면 스테이지 배지 옆에 그 병종을 띄운다. 유물이 늘 때만 다시 그린다 */
+  _showBuild({ relics }) {
+    if (this.shownBuild === relics.length) return;
+    this.shownBuild = relics.length;
+    const shares = summonShares(relics);
+    const main = mainWeapon(relics);
+    const text = main ? `${WEAPONS[main].name} 소환 확률 ${sharePercents(shares)[main]}%` : '';
     const badge = $('focus-badge');
-    badge.hidden = !weapon;
-    badge.innerHTML = weapon ? focusIcon(id) : '';
-    badge.style.setProperty('--weapon', weapon ? weaponColor(weapon) : '');
-    badge.title = weapon ? focusSummary(id) : '';
-    badge.setAttribute('aria-label', weapon ? `${name} 집중` : '');
-    $('summon-one').title = oddsText(id);
+    badge.hidden = !main;
+    badge.innerHTML = main ? weaponIcon(main) : '';
+    badge.style.setProperty('--weapon', main ? weaponColor(main) : '');
+    badge.title = text;
+    badge.setAttribute('aria-label', text);
+    $('summon-one').title = oddsText(shares);
   }
 
   /** 배지를 누르면 뜨는 짧은 스테이지·기믹 안내 */
@@ -227,7 +232,7 @@ export class HudView {
     this._showCore(state);
     setText($('income'), `+${+state.globals.passivePerSec.toFixed(2)}/초`);
     for (const [button, count] of this.summonButtons) {
-      setText(button.querySelector('.cost'), state.summonCost * count);
+      setText(button.querySelector('.cost'), state.summonPrice(count)); // 7D 소환·합체·사망으로 인원이 바뀌면 바로 달라진다
       setDisabled(button, !state.canSummon(count));
     }
     setText($('relic-cost'), state.relicCost);
@@ -250,6 +255,7 @@ export class HudView {
       const width = `${Math.floor(info.ratio * 100)}%`;
       if (fill.style.width !== width) fill.style.width = width;
     }
+    this._showBuild(state);
     this._showMerge(state);
     this._showAbyssCall(state);
     if (state.relicOffer !== this.shownOffer) this._showOffer(state);
@@ -403,6 +409,7 @@ export class HudView {
       };
       return card;
     }));
+    $('relic-odds').innerHTML = oddsRow(summonShares(relics), mainWeapon(relics));
     $('relic-modal').focus();
   }
 
@@ -436,7 +443,7 @@ export class HudView {
   _openRelics() {
     if (!this.run) return;
     this._popover($('relic-pop'), $('relic-open'), '전투 가방',
-      '<div class="pop-tabs" role="tablist"><button type="button" role="tab" data-tab="relics">보유 유물</button><button type="button" role="tab" data-tab="loot">이번 판 전리품</button></div><div class="pop-list"></div>',
+      '<p class="odds-row" role="group" aria-label="지금 소환 확률"></p><div class="pop-tabs" role="tablist"><button type="button" role="tab" data-tab="relics">보유 유물</button><button type="button" role="tab" data-tab="loot">이번 판 전리품</button></div><div class="pop-list"></div>',
       [{ contains: (el) => !!this.relicModal?.el?.contains(el) }]); // 유물 팝업을 누르는 것은 바깥 누름이 아니다
     if ($('relic-pop').hidden) return;
     for (const tab of $('relic-pop').querySelectorAll('[data-tab]')) {
@@ -461,6 +468,7 @@ export class HudView {
     const tab = this.relicTab ?? 'relics';
     this.lootKey = this._relicKey();
     for (const b of pop.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+    pop.querySelector('.odds-row').innerHTML = oddsRow(summonShares(this.run.relics), mainWeapon(this.run.relics));
     const empty = (text) => `<p class="pop-empty">${text}</p>`;
     pop.querySelector('.pop-list').innerHTML = tab === 'loot'
       ? lootGrid(lootSlots(this.run)) || empty('아직 얻은 전리품이 없습니다')
@@ -666,9 +674,9 @@ function pulse(button) {
   button.onanimationend = () => button.classList.remove('pulse');
 }
 
-/** 소환 버튼에 마우스를 올렸을 때의 기본 확률 안내 */
-function oddsText(focusId) {
-  const odds = summonOdds(focusId);
+/** 소환 버튼에 마우스를 올렸을 때의 지금 확률 안내 */
+function oddsText(shares) {
+  const odds = sharePercents(shares);
   const weapons = Object.values(WEAPONS).map((w) => `${w.name} ${odds[w.id]}%`);
   const rarities = RARITIES.map((r) => `${r.name} ${+(r.chance * 100).toFixed(1)}%`);
   // 같은 병종·같은 등급 3명을 합치면 한 단계 위가 된다 (에픽·전설은 특수 능력)

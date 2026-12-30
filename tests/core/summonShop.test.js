@@ -12,7 +12,7 @@ const P = ELEMENTS.physical.damageMul; // 6B: 무기 미장착 = 물리
 const make = (options = {}) => new GameState({ grid: gridFrom(Array(9).fill('.........')), startUnits: [], ...options });
 
 describe('랜덤 소환', () => {
-  it('1명은 SUMMON.cost, 5명은 그 5배이고 모자라면 거절한다', () => {
+  it('12명까지 1명은 SUMMON.cost, 5명은 그 5배이고 모자라면 거절한다', () => {
     const state = make({ startShards: SUMMON.cost - 1 });
     expect(state.applyCommand(summon())).toBe(false);
     state.shards = SUMMON.cost * 6 - 1;
@@ -32,14 +32,14 @@ describe('랜덤 소환', () => {
     const seen = { weapon: {}, rarity: {} };
     const total = 12000;
     for (let i = 0; i < total / 100; i++) {
-      const state = make({ seed: i + 1, startShards: SUMMON.cost * 100 });
+      const state = make({ seed: i + 1, startShards: SUMMON.maxCost * 100 });
       state.applyCommand(summon(100));
       for (const u of state.units) {
         seen.weapon[u.weapon.id] = (seen.weapon[u.weapon.id] ?? 0) + 1;
         seen.rarity[u.rarity] = (seen.rarity[u.rarity] ?? 0) + 1;
       }
     }
-    for (const w of Object.values(WEAPONS)) expect(Math.abs(seen.weapon[w.id] / total - w.summonWeight / 100)).toBeLessThan(0.02);
+    for (const w of Object.values(WEAPONS)) expect(Math.abs(seen.weapon[w.id] / total - 0.25)).toBeLessThan(0.02);
     for (const r of RARITIES) expect(Math.abs(seen.rarity[r.level] / total - r.chance)).toBeLessThan(0.02);
     expect(seen.rarity[4]).toBeGreaterThan(0);
   });

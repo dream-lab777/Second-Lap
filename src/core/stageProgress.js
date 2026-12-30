@@ -1,5 +1,5 @@
 import {
-  STAGES, DEFAULT_STAGE, THEMES, THEME_CYCLE, STAGE_SCALING, MID_SCALING, HARD_SCALING, BOSS_WAVES, MAP_SIZES, SILHOUETTES, SILHOUETTE_CYCLE, RAIDS,
+  STAGES, DEFAULT_STAGE, THEMES, THEME_CYCLE, STAGE_SCALING, MID_SCALING, HARD_SCALING, NEST_SCALING, BOSS_WAVES, MAP_SIZES, SILHOUETTES, SILHOUETTE_CYCLE, RAIDS,
 } from '../data/stages.js';
 
 /**
@@ -37,7 +37,11 @@ export function stageScaling(number) {
   const curve = (key) => (1 + M[key]) ** mid * (1 + H[key]) ** hard;
   const blockLinear = 1 + S.blockHpPerStage * step;
   const damageLinear = 1 + S.monsterDamagePerStage * step;
+  const N = NEST_SCALING;
+  const nest = Math.max(0, Math.min(1, (stage - N.from) / (N.to - N.from))); // 7D
   return {
+    nestHpMul: 1 + (N.hpMul - 1) * nest,
+    nestDamageMul: 1 + (N.damageMul - 1) * nest,
     blockHpMul: blockLinear * curve('blockHpPerStage'),
     monsterHpMul: (1 + S.monsterHpPerStage * step) * curve('monsterHpPerStage'),
     monsterDamageMul: damageLinear * curve('monsterDamagePerStage'),

@@ -27,7 +27,8 @@ describe('6J 스테이지 곡선', () => {
   it('한 스테이지 만에 배율이 15% 넘게 뛰는 곳은 초반을 지나면 없다', () => {
     for (let n = 8; n < 40; n++) {
       const [a, b] = [stageScaling(n), stageScaling(n + 1)];
-      for (const key of Object.keys(a)) {
+      for (const key of ['nestHpMul', 'nestDamageMul']) expect(b[key]).toBeGreaterThanOrEqual(a[key]); // 7D 둥지 배율은 14에서 멈춘다
+      for (const key of Object.keys(a).filter((k) => !k.startsWith('nest'))) {
         expect(b[key], `${key} ${n}`).toBeGreaterThan(a[key]);
         expect(b[key] / a[key], `${key} ${n}`).toBeLessThan(1.15);
       }

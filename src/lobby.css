@@ -60,15 +60,6 @@
 #lobby :is(.scroll, .sb-bag, .sb-side, #lobby-res-all) { scrollbar-width: thin; scrollbar-color: var(--iron) transparent; }
 #lobby .pane-foot { flex: none; display: grid; gap: 6px; padding-top: 8px; border-top: 2px solid #2a3348; font-size: var(--fs-body); }
 #lobby .pane-foot button.big { min-height: 46px; padding: 8px; }
-/* 6W 주력 병종 선택 바: 정사각 5칸 한 줄과 한 줄 요약 */
-.focus-bar { display: grid; grid-template-columns: repeat(5, 44px); justify-content: space-between; }
-#lobby .focus-bar button { display: grid; place-items: center; width: 44px; height: 44px; min-height: 0; padding: 0; border: 2px solid #2f3a50; border-bottom-color: var(--weapon, #ffd75e); background: #10151f; }
-#lobby .focus-bar button.on { border-color: #ffd23f; background: linear-gradient(#4a3a18, #241d10); box-shadow: inset 0 0 0 1px #0b0a0e, inset 0 0 12px rgb(255 210 63 / 0.35); }
-.focus-bar :is(.mat-icon, .px-icon) { width: 32px; height: 32px; }
-.focus-bar button:not(.on) :is(.mat-icon, .px-icon) { opacity: 0.72; }
-@media (min-width: 1024px) { .focus-bar { justify-content: center; gap: 12px; } }
-@media (max-height: 480px) and (orientation: landscape) { .focus-bar { grid-template-columns: repeat(5, 36px); } #lobby .focus-bar button { width: 36px; height: 36px; } }
-#lobby .focus-line { margin: 0; color: #d9c48a; font-size: var(--fs-badge); line-height: 16px; text-align: center; white-space: nowrap; }
 #lobby .btn-row { display: flex; gap: 6px; }
 #lobby .btn-row .big { flex: 1; }
 #lobby .cost { font-size: var(--fs-body); }
@@ -195,7 +186,7 @@
   #lobby #lobby-body { padding: 6px calc(6px + env(safe-area-inset-right)) 6px calc(6px + env(safe-area-inset-left)); }
   #lobby-body > section, .split { gap: 6px; }
   .split, .abyss-hub[data-view="class"] { grid-template: minmax(0, 0.7fr) minmax(0, 1fr) / minmax(0, 1fr); }
-  .split.sortie { grid-template-rows: minmax(0, 0.52fr) minmax(0, 1fr); } /* 6W 주력 병종 바 자리 */
+  .split.sortie { grid-template-rows: minmax(0, 0.52fr) minmax(0, 1fr); } /* 6W */
   .split:has(> .full), .split:has(> .wide), .abyss-hub:is([data-view="board"], [data-view="equip"], [data-view="pets"]) { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
   .abyss-hub[data-view="go"] { grid-template-rows: auto minmax(0, 1fr); }
   .abyss-hub[data-view="class"] { grid-template-rows: minmax(0, 2fr) minmax(0, 1fr); }

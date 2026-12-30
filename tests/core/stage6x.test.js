@@ -8,13 +8,10 @@ import { GameState } from '../../src/core/GameState.js';
 import { rallyAt, summon } from '../../src/core/commands.js';
 import { resourceInfo } from '../../src/core/resourceInfo.js';
 import { AUDIO_DEFAULTS, SAVE_VERSION, SaveStorage, audioSettingsOf } from '../../src/core/saveStorage.js';
-import { calcUnitStats } from '../../src/core/statCalculator.js';
 import { RALLY, TICK_MS } from '../../src/data/balance.js';
-import { EXPEDITION_FOCUS } from '../../src/data/focus.js';
 import { MATERIALS } from '../../src/data/materials.js';
 import { RESOURCE_INFO } from '../../src/data/resourceInfo.js';
 import { RUNES } from '../../src/data/runes.js';
-import { WEAPONS } from '../../src/data/weapons.js';
 import { petModal, petsHtml } from '../../src/view/abyssBoardHtml.js';
 import { fistDots, isOldHand } from '../../src/view/handArt.js';
 import { PARTY, UNITS } from '../../src/view/partyHtml.js';
@@ -79,32 +76,6 @@ describe('6X 배경음', () => {
     expect(toggledMute({ ...AUDIO_DEFAULTS, muted: true })).toEqual({ muted: false });
     expect(toggledMute({ muted: false, bgmOn: false, sfxOn: false })).toEqual({ muted: false, bgmOn: true, sfxOn: true });
     expect(audioPatch).toBeTypeOf('function');
-  });
-});
-
-describe('6X 곡괭이 집중', () => {
-  it('곡괭이만 블록·코어 피해와 파편 보너스를 받는다', () => {
-    const { mods } = EXPEDITION_FOCUS.miner;
-    const fieldMods = [{ appliesTo: 'pickaxe', mods }];
-    const base = calcUnitStats({ weapon: WEAPONS.pickaxe });
-    const boosted = calcUnitStats({ weapon: WEAPONS.pickaxe, fieldMods });
-    expect(boosted.blockDamage).toBeCloseTo(base.blockDamage * mods.blockDamageMul);
-    expect(boosted.coreHitMul).toBeCloseTo(1 + mods.coreHitPctAdd);
-    expect(boosted.monsterDamage).toBeCloseTo(base.monsterDamage); // 싸움은 세지지 않는다
-    for (const id of ['sword', 'mage', 'hammer']) expect(calcUnitStats({ weapon: WEAPONS[id], fieldMods })).toEqual(calcUnitStats({ weapon: WEAPONS[id] }));
-  });
-
-  it('실제 판에서 같은 시간에 더 깊이 판다', () => {
-    const dug = (focus) => {
-      let sum = 0;
-      for (let seed = 1; seed <= 6; seed++) {
-        const state = new GameState({ stageNumber: 5, seed, focus, startUnits: [{ weapon: 'pickaxe', count: 6 }], startShards: 0 });
-        wait(state, 30); // 7A: 넓은 맵은 걸어가는 시간이 길다
-        sum += state.blocksDestroyed;
-      }
-      return sum;
-    };
-    expect(dug('miner')).toBeGreaterThan(dug('knight') * 1.05);
   });
 });
 

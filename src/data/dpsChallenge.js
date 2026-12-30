@@ -23,7 +23,7 @@ export const DPS_STACK = { expedition: { extra: 5, ratio: 1, breakEvery: 3 }, ab
 
 /** 원정 부문 경기장: 가운데에 size×size 거암. 스테이지 1 테마(암석, 기믹 없음)를 쓴다 */
 export const DPS_EXPEDITION = {
-  stageNumber: 1, arena: 19, size: DPS_BOULDER.cells, startShards: 1500,
+  stageNumber: 1, arena: 19, size: DPS_BOULDER.cells, startShards: 3000, // 7D 1,500 → 3,000: 인원 비례 소환 비용으로 줄어든 점수를 예전 등급 기준에 맞춘다
   relicPicks: 2, // 시작하기 전에 무료로 고르는 유물 수 (3택 1)
   /** 가만히 있는 바위를 때릴 때 효과가 없어 후보에서 빼는 유물 */
   relicSkip: ['steelShield', 'whetstone', 'battleOath', 'leadWeight', 'shardHunter', 'lootCall', 'coreDrill', 'supplyLine', 'giantSlayer'],

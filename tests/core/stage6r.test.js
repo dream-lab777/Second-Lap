@@ -30,8 +30,8 @@ describe('6R 하나씩 다른 그림', () => {
     for (const id of ids) expect(manifest.variants[id].grip, id).toHaveLength(2); // 페이퍼돌이 손잡이를 쥔다
   });
 
-  it('유물 20종 · 영웅 특성 15종', () => {
-    expect(Object.keys(RELICS)).toHaveLength(20);
+  it('유물 24종 · 영웅 특성 15종', () => {
+    expect(Object.keys(RELICS)).toHaveLength(24);
     allDistinct(Object.keys(RELICS).map((id) => ['icons', relicIconName(id)]));
     const perks = Object.values(ABYSS_PERKS).flat();
     expect(perks).toHaveLength(15);

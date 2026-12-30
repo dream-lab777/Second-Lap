@@ -3,7 +3,8 @@
 //   구역: all(전부) | ab(3합체 A/B) | raid(보스 토벌전) | base(스테이지·숙련도·장비·합체 통계)
 //         | c5(5C 고난도: 아티팩트·심연 영웅) | mastery(숙련도 성장 속도만) | el(6B 5속성 무기 세트 비교)
 //         | target(6J 권장 목표: 스테이지별 장비·룬·회피, 준보스 포함, 보스 패턴 피해 통계)
-//         | focus(6W 주력 병종 4종 vs 균형: 스테이지 5·10·20과 골렘 토벌전, 세 번째 자리는 `5,miner`처럼 스테이지·병종)
+//         | build(7D 인게임 빌드: 한 병종 유물만 고를 때 vs 등급만 볼 때, 세 번째 자리는 `5,pickaxe`처럼 스테이지·병종)
+//         | d7(7D 목표: 1·5·10·14·15·20·25·30과 토벌전 × 장비 4단계. 승률·시간·최대 인원·몬스터 생존 시간, 세 번째 자리는 `14,g5`처럼 대상·장비. STYLE=spam이면 합체 없이 ×5 연타)
 //         | abyss(6J 심연 보스 벤치마크: 스펙별 처치 시간·패턴 노출·생존, 룬워드 T1/T3)
 // 코어 비교(6O): 환경 변수 CORES=개수 CORE_HP=체력 CORE_DEPTH=깊이 비율로 원정 코어 수치를 바꿔 돌린다
 // 결과는 PROJECT_CONTEXT.md의 "난이도 시뮬레이션"에 옮겨 적는다
@@ -17,16 +18,20 @@ import { rollAbyssEquipment } from '../src/core/abyss/abyssEquipment.js';
 import { createRng } from '../src/core/rng.js';
 import { inCast } from '../src/core/bossSkills.js';
 import { benchAbyss } from './simulateAbyss.mjs';
-import { RAIDS, STAGES } from '../src/data/stages.js';
+import { MAP_SIZES, NEST_SCALING, RAIDS, STAGES } from '../src/data/stages.js';
 import { BLOCK_TYPES } from '../src/data/balance.js';
 import { MASTERY } from '../src/data/mastery.js';
 import { cleanForge, buildEquipment } from '../src/core/forgeLogic.js';
 import { weaponRecipeId } from '../src/data/forge.js';
-import { EXPEDITION_FOCUS } from '../src/data/focus.js';
+import { WEAPONS } from '../src/data/weapons.js';
+import { RELICS } from '../src/data/relics.js';
+import { summonShares } from '../src/core/focus.js';
 import { ELEMENTS } from '../src/data/elements.js';
 
 if (process.env.CORES) STAGES.lump.cores.count = Number(process.env.CORES);
 if (process.env.CORE_DEPTH) STAGES.lump.cores.depth = Number(process.env.CORE_DEPTH);
+if (process.env.NEST) [NEST_SCALING.hpMul, NEST_SCALING.damageMul] = process.env.NEST.split(',').map(Number); // 7D 둥지 몬스터 배율 비교
+if (process.env.BIGBOSS) [MAP_SIZES[1].boss.hpMul, MAP_SIZES[1].boss.damageMul] = process.env.BIGBOSS.split(',').map(Number); // 초대형 맵 보스 배율 비교
 if (process.env.CORE_HP) BLOCK_TYPES.core.hp = Number(process.env.CORE_HP);
 
 const argv = process.argv.slice(2);
@@ -85,6 +90,16 @@ const AB = {
 /** 6J 권장 목표 플레이: 3합체·집결·유물에 더해 예고를 보고 피한다 / 피하지 않는다 */
 const SKILLED = { ...AB.eagerMerge, name: '회피', dodge: true };
 const CARELESS = { ...AB.eagerMerge, name: '회피 안 함' };
+
+/** 7D ×5 연타: 합체하지 않고 5명을 살 수 있을 때마다 바로 소환하고, 남는 파편이 소환비보다 싼 유물에 닿으면 유물을 산다 */
+const SPAM = {
+  name: '×5 연타', every: 400, dodge: true,
+  act: (s) => {
+    rallyOnThreat(s);
+    if (s.canSummon(5)) s.applyCommand(summon(5));
+    else if (s.canBuyRelic() && s.relicCost < (s.summonPrice?.(5) ?? s.summonCost * 5)) s.applyCommand(buyRelic());
+  },
+};
 
 /** 플레이 방식. every ms마다 불린다 */
 const STRATEGIES = {
@@ -160,16 +175,18 @@ function watchDamage(state, stats) {
   };
 }
 
+const NOW = { ms: 0 }; // play가 돌리고 있는 판의 시각 (이벤트 통계용)
 function play(stageNumber, seed, strategy, mastery = {}, equipment = undefined, raid = null, onEvent = null, extra = {}) {
-  const { stats, ...options } = extra;
+  const { stats, wish, ...options } = extra; // wish: 모으려는 병종 (7D 빌드)
   const state = new GameState({ stageNumber, seed, mastery, equipment, raid, ...options });
   if (stats) watchDamage(state, stats);
   const dodge = {};
   let wait = 0;
   while (!state.isOver && state.elapsedMs < LIMIT_MS) {
     if (state.relicOffer) {
-      // 높은 등급을 고른다
-      const best = [...state.relicOffer].sort((a, b) => b.star - a.star)[0];
+      // 높은 등급을 고른다. 모으려는 병종이 있으면 그 병종 유물이 먼저
+      const mine = (r) => (wish && RELICS[r.id].weapon === wish ? 10 : 0);
+      const best = [...state.relicOffer].sort((a, b) => mine(b) + b.star - mine(a) - a.star)[0];
       state.applyCommand(chooseRelic(best.id));
     }
     wait -= 50;
@@ -179,6 +196,7 @@ function play(stageNumber, seed, strategy, mastery = {}, equipment = undefined, 
     }
     if (strategy.dodge) dodgeCasts(state, dodge);
     state.tick();
+    NOW.ms = state.elapsedMs;
     const events = state.drainEvents();
     if (stats) for (const e of events) if (e.type === 'bossCast') stats.casts++;
     if (onEvent) events.forEach(onEvent);
@@ -355,29 +373,91 @@ for (const stageNumber of [1, 5, 10, 20].filter(picked)) {
 
 }
 
-// 6W 주력 병종 비교: 권장 플레이(3합체·핑·회피), 스테이지에 맞는 숙련도와 드롭 장비
-if (PART === 'focus') {
-  console.log('\n## 6W 주력 병종 (3합체 + 일회성 핑 + 예고 회피)');
-  console.log('대상 | 병종 | 승률 | 평균 클리어 시간 | 나온 일반 소인 중 주력 (시작 곡괭이 포함)');
+/** 6L 방어구 세트까지 갖춘 마지막 단계 (7D) */
+const withArmor = (rarity, level) => {
+  const ids = Object.keys(MASTERY);
+  return buildEquipment(cleanForge({
+    items: ids.map((_, i) => ({ id: i + 1, recipe: 'armor_quarry_plate', rarity, level })),
+    equipped: Object.fromEntries(ids.map((id, i) => [id, { weapon: null, charm: null, armor: i + 1 }])),
+  }));
+};
+
+// 7D 인게임 빌드: 한 병종 유물을 우선 고를 때 소환 확률이 얼마나 쏠리고 승률이 어떻게 되는지
+if (PART === 'build') {
+  console.log('\n## 7D 인게임 빌드 (3합체 + 핑 + 회피)');
+  console.log('대상 | 모으는 병종 | 승률 | 평균 클리어 시간 | 끝날 때 그 병종 소환 확률 | 유물 수');
   const CASES = { 5: [5, 0, 'g0', null], 10: [10, 3, 'g5', null], 20: [20, 5, 'g8t1', null], golem: [RAIDS.golem.stage, 3, 'g5', 'golem'] };
   const wanted = (keys) => { const own = ONLY?.filter((x) => keys.includes(x)); return own?.length ? own : keys; };
   for (const key of wanted(Object.keys(CASES))) {
     const [stageNumber, level, gear, raid] = CASES[key];
-    for (const id of wanted(Object.keys(EXPEDITION_FOCUS))) {
+    for (const id of wanted(['none', ...Object.keys(WEAPONS)])) {
+      const wish = id === 'none' ? null : id;
       let wins = 0;
       let time = 0;
-      const born = {};
+      let share = 0;
+      let relics = 0;
       for (let seed = 1; seed <= RUNS; seed++) {
-        const s = play(stageNumber, seed * 7919 + stageNumber, SKILLED, masteryAt(level), DROP_GEAR[gear][1], raid,
-          (e) => { if (e.type === 'unitSpawned' && e.unit.rarity === 1) born[e.unit.weapon.id] = (born[e.unit.weapon.id] ?? 0) + 1; }, { focus: id });
+        const s = play(stageNumber, seed * 7919 + stageNumber, SKILLED, masteryAt(level), DROP_GEAR[gear][1], raid, null, { wish });
         if (s.result === 'clear') {
           wins++;
           time += s.elapsedMs;
         }
+        const shares = summonShares(s.relics);
+        share += wish ? shares[wish] : Math.max(...Object.values(shares));
+        relics += s.relics.length;
       }
-      const { weapon, name } = EXPEDITION_FOCUS[id];
-      const all = Object.values(born).reduce((n, v) => n + v, 0);
-      console.log(`${key} | ${name} | ${pct(wins, RUNS)} | ${wins ? sec(time / wins) : '-'} | ${weapon ? `${Math.round((born[weapon] / all) * 100)}%` : '-'}`);
+      console.log(`${key} | ${wish ? WEAPONS[wish].name : '등급만 봄'} | ${pct(wins, RUNS)} | ${wins ? sec(time / wins) : '-'} | ${Math.round((share / RUNS) * 100)}% | ${(relics / RUNS).toFixed(1)}`);
+    }
+  }
+}
+
+// 7D 목표 표
+if (PART === 'd7') {
+  const allPets = artifactBonus(Object.fromEntries(PET_IDS.map((id) => [id, { count: 1 }])));
+  const STEPS = {
+    none: ['장비 없음', undefined, {}],
+    g5: ['+5 고급', DROP_GEAR.g5[1], {}],
+    g8: ['+8 에픽', DROP_GEAR.g8t1[1], {}],
+    full: ['+8 + 아티팩트 + 방어구', { ...DROP_GEAR.g8[1], ...withArmor(3, 8) }, { artifacts: allPets }],
+  };
+  const LEVEL = { 1: 0, 5: 0, 10: 3, 12: 4, 14: 4, 15: 4, 17: 5, 18: 5, 20: 5, 25: 7, 30: 8, golem: 3, guardian: 4 }; // 그 스테이지에 처음 닿을 때쯤의 숙련도
+  const wanted = (keys) => { const own = ONLY?.filter((x) => keys.includes(x)); return own?.length ? own : keys; };
+  const style = process.env.STYLE === 'spam' ? SPAM : SKILLED;
+  console.log('대상 | 숙련도 | 장비 | 승률 | 시간 | 최대 인원(중앙값) | 끝날 때 유물 | 일반 몬스터 생존 | 정예 생존 | 판당 잃은 소인 | 진 까닭');
+  for (const key of ONLY?.some((x) => x in LEVEL) ? ONLY.filter((x) => x in LEVEL) : ['1', '5', '10', '14', '15', '20', '25', '30', 'golem', 'guardian']) {
+    const raid = RAIDS[key]?.id ?? null;
+    const stage = raid ? RAIDS[raid].stage : Number(key);
+    for (const g of wanted(Object.keys(STEPS))) {
+      const [name, equipment, extra] = STEPS[g];
+      let wins = 0;
+      let time = 0;
+      let lost = 0;
+      let relics = 0;
+      let timeout = 0;
+      const peaks = [];
+      const lives = { normal: [], elite: [] };
+      for (let seed = 1; seed <= RUNS; seed++) {
+        const born = new Map();
+        let peak = 0;
+        const act = (st) => {
+          peak = Math.max(peak, st.units.length);
+          style.act(st);
+        };
+        const watch = (e) => {
+          if (e.type === 'monsterSpawned') born.set(e.monster.id, NOW.ms);
+          else if (e.type === 'monsterDied' && !e.monster.isBoss) lives[e.monster.elite ? 'elite' : 'normal'].push(NOW.ms - born.get(e.monster.id));
+          else if (e.type === 'unitDied') lost++;
+        };
+        const s = play(stage, seed * 7919 + stage, { ...style, act }, masteryAt(LEVEL[key]), equipment, raid, watch, { ...extra, raids: stage >= 6 ? { cleared: { golem: 1, guardian: 1 } } : null });
+        peaks.push(peak);
+        relics += s.relics.length;
+        if (s.result === 'clear') {
+          wins++;
+          time += s.elapsedMs;
+        } else if (s.result === null) timeout++;
+      }
+      const mean = (l) => (l.length ? `${(l.reduce((a, b) => a + b, 0) / l.length / 1000).toFixed(1)}초` : '-');
+      console.log(`${RAIDS[key]?.name ?? key} | ${LEVEL[key]} | ${name} | ${Math.round((wins / RUNS) * 100)}% | ${wins ? sec(time / wins) : '-'} | ${peaks.sort((a, b) => a - b)[Math.floor(RUNS / 2)]} | ${(relics / RUNS).toFixed(1)} | ${mean(lives.normal)} | ${mean(lives.elite)} | ${(lost / RUNS).toFixed(0)} | ${timeout ? `시간 초과 ${timeout}` : wins < RUNS ? '전멸' : '-'}`);
     }
   }
 }
@@ -520,7 +600,7 @@ if (runs('target')) {
       const [name, equipment] = DROP_GEAR[g];
       const cells = [SKILLED, CARELESS].map((strategy) => {
         const stats = { casts: 0, patternHits: 0, patternDamage: 0, normalDamage: 0, otherDamage: 0 };
-        const extra = { stats, raids: stage >= 6 ? { golem: 1, guardian: 1 } : null };
+        const extra = { stats, raids: stage >= 6 ? { cleared: { golem: 1, guardian: 1 } } : null };
         if (artifacts) extra.artifacts = allPets;
         let wins = 0;
         let time = 0;

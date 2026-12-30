@@ -447,6 +447,26 @@
       "url": "icons/dps_trophy.webp?v=49279b64",
       "width": 48,
       "height": 48
+    },
+    "relic_pickaxe_muster": {
+      "url": "icons/relic_pickaxe_muster.webp?v=67ed5b78",
+      "width": 48,
+      "height": 48
+    },
+    "relic_shield_muster": {
+      "url": "icons/relic_shield_muster.webp?v=fd5e34e3",
+      "width": 48,
+      "height": 48
+    },
+    "relic_tower_call": {
+      "url": "icons/relic_tower_call.webp?v=b246f868",
+      "width": 48,
+      "height": 48
+    },
+    "relic_hammer_rally": {
+      "url": "icons/relic_hammer_rally.webp?v=bc960929",
+      "width": 48,
+      "height": 48
     }
   },
   "sprites": {

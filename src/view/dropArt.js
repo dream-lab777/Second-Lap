@@ -23,10 +23,10 @@ const SKILL_ICON = {
   chainLightning: 'skill_chain_lightning', meteorDrop: 'skill_meteor',
 };
 const RELIC_ICON = {
-  diamondEdge: 'relic_diamond_edge', quickGrip: 'relic_quick_grip', chainCrush: 'relic_chain_crush',
-  steelShield: 'relic_steel_shield', whetstone: 'relic_whetstone', battleOath: 'relic_battle_oath',
-  arcaneAmplifier: 'relic_arcane_amplifier', farSight: 'relic_far_sight', blastOrb: 'relic_blast_orb',
-  quakeCore: 'relic_quake_core', overloadHammer: 'relic_overload_hammer', leadWeight: 'relic_lead_weight',
+  diamondEdge: 'relic_diamond_edge', quickGrip: 'relic_quick_grip', chainCrush: 'relic_chain_crush', pickaxeMuster: 'relic_pickaxe_muster',
+  steelShield: 'relic_steel_shield', whetstone: 'relic_whetstone', battleOath: 'relic_battle_oath', shieldMuster: 'relic_shield_muster',
+  arcaneAmplifier: 'relic_arcane_amplifier', farSight: 'relic_far_sight', blastOrb: 'relic_blast_orb', towerCall: 'relic_tower_call',
+  quakeCore: 'relic_quake_core', overloadHammer: 'relic_overload_hammer', leadWeight: 'relic_lead_weight', hammerRally: 'relic_hammer_rally',
   shardHunter: 'relic_shard_hunter', goldenBlood: 'relic_golden_blood', windBoots: 'relic_wind_boots', lootCall: 'relic_loot_call',
   coreDrill: 'relic_core_drill', supplyLine: 'relic_supply_line', recruitBanner: 'relic_recruit_banner', giantSlayer: 'relic_giant_slayer',
 };

@@ -331,8 +331,8 @@ describe('5C 보정', () => {
     for (const t of s.turrets) expect(t.damage).toBeCloseTo(t.def.damage * s.stage.turretDamageMul);
   });
 
-  it('망치 숙련도 Lv.10은 10,500', () => {
-    expect(MASTERY.hammer.needs.at(-1)).toBe(10500);
+  it('망치 숙련도 Lv.10은 12,300 (7D)', () => {
+    expect(MASTERY.hammer.needs.at(-1)).toBe(12300);
   });
 
   it('잠긴 장비는 분해할 수 없고, 가방이 넘치면 잠기지 않은 가장 낮은 장비가 분해된다', () => {

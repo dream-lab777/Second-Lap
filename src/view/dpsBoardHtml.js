@@ -1,11 +1,10 @@
 // 6Z [딜 측정] 화면의 HTML: 준비(거암·내 최고 기록·일일 보상)와 순위표, 결과 창이 같이 쓰는 조각. 상태는 읽기만 한다
 import { DPS_GRADES, DPS_MODES, DPS_REWARDS, DPS_SHARDS, NICKNAME } from '../data/dpsChallenge.js';
-import { EXPEDITION_FOCUS } from '../data/focus.js';
+import { BUILD_TAGS } from '../data/focus.js';
 import { ABYSS_CLASSES } from '../data/abyssClasses.js';
 import { dailyReady, gradeOf, myScore, weeklyReward } from '../core/dpsChallenge.js';
 import { iconHtml, pictureHtml, spriteIcon } from './assetLoader.js';
 import { dropIcon } from './dropArt.js';
-import { focusBar } from './focusHtml.js';
 import { canBuyAny } from '../core/trialShopLogic.js';
 import { shardIcon, titleBadge, titleColor } from './trialShopHtml.js';
 import { DPS_VIEW } from './theme.js';
@@ -18,7 +17,7 @@ export const gradeBadge = (grade, cls = '') => `<em class="dps-grade ${cls}" sty
 /** 주력 병종 또는 심연 직업 그림 */
 export function whoIcon(mode, who) {
   if (mode === 'abyss') return ABYSS_CLASSES[who] ? spriteIcon('abyssClass', who) : '';
-  const f = EXPEDITION_FOCUS[who];
+  const f = BUILD_TAGS[who];
   if (!f) return '';
   const weapon = f.weapon === 'mage' ? 'staff' : f.weapon;
   return weapon ? pictureHtml(`drop_weapon_${weapon}`) : iconHtml('icon_nav_gear', '');
@@ -69,7 +68,7 @@ export function dpsScreen(model, { mode, scope, boards, naming }) {
         <p class="dps-daily ${ready ? 'ready' : ''}"><span>오늘${ready ? ` ${gradeBadge(top)}` : ''}</span>${ready ? rewardRow(DPS_REWARDS[top], DPS_SHARDS.daily[top]) : `${more > 0 ? `<small>등급을 올리면 조각 최대 +${more}</small>` : ''}<b>받음</b>`}</p>
         <p class="dps-daily ${week.state === 'ready' ? 'ready' : ''}"><span>이번 주${week.grade ? ` ${gradeBadge(week.grade)}` : ''}</span>${weekly}</p>
       </div>
-      <div class="pane-foot">${mode === 'expedition' ? focusBar(model.focus) : ''}<button type="button" class="primary big" data-action="dps-start">30초 측정 시작</button></div>
+      <div class="pane-foot"><button type="button" class="primary big" data-action="dps-start">30초 측정 시작</button></div>
     </section>
     <section class="card pane detail dps-board">
       <h2><b>순위표</b><span class="dps-badge${board?.online ? ' on' : ''}">${board?.badge ?? ''}</span></h2>

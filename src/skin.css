@@ -21,7 +21,7 @@ b, strong, h1, h2, h3, h4 { font-weight: 700; }
 /* ── 단추 ──
    그림을 담는 칸(아래 '슬롯')만 빼고 모든 단추가 같은 입체를 쓴다. 색은 --b1(위) --b2(아래)만 바꾼다 */
 button { -webkit-tap-highlight-color: transparent; border-radius: var(--radius-btn); transition: transform 70ms ease, filter 70ms ease; }
-button:where(:not(.bag-cell, .rune-socket, .rune-tile, .sb-tile, .sb-pick-tile, .loot-slot, .perk-card, .raid, .dot-switch, .anvil, .slot-face, #relic-cards *, .focus-bar *, .squad *, .party-strip *, .pet-slots *, .pet-mini *, .ab-skills *, .ab-touch-buttons *, #lobby-res-all li *)) {
+button:where(:not(.bag-cell, .rune-socket, .rune-tile, .sb-tile, .sb-pick-tile, .loot-slot, .perk-card, .raid, .dot-switch, .anvil, .slot-face, #relic-cards *, .squad *, .party-strip *, .pet-slots *, .pet-mini *, .ab-skills *, .ab-touch-buttons *, #lobby-res-all li *)) {
   --b1: #3a4663; --b2: #232c43; --bt: #eef2fb;
   border: 2px solid var(--btn-edge); background: linear-gradient(var(--b1), var(--b2)); box-shadow: var(--btn-shadow);
   color: var(--bt); font-size: var(--fs-btn); font-weight: 700; text-shadow: var(--btn-text-shadow); opacity: 1;
@@ -57,8 +57,8 @@ button small { font-size: var(--fs-badge); }
 button.x-close, :is(#lobby, #hud, #abyss-hud, .overlay, .sb-picker) button.x-close { --b1: #d9685c; --b2: #8d302f; border-radius: var(--radius-btn); font-size: 0; }
 
 /* ── 슬롯: 안으로 살짝 파인 칸 ── */
-:is(button.bag-cell, .loot-slot, .sb-tile, .sb-pick-tile, .gem-slot, .rune-tile, .im-art, .focus-bar button, .squad button, .party-strip button, .pet-mini button, .hero-face, .ab-face, .talk-face, .face, .thumb, .sb-socket, .sb-gem, .ab-pets li, #focus-badge) { border-radius: var(--radius-slot); }
-:is(button.bag-cell, .loot-slot, .sb-tile, .sb-pick-tile, .im-art, .focus-bar button, .squad button, .party-strip button, .pet-mini button, .hero-face, .ab-face, .face) { box-shadow: var(--slot-shadow); }
+:is(button.bag-cell, .loot-slot, .sb-tile, .sb-pick-tile, .gem-slot, .rune-tile, .im-art, .squad button, .party-strip button, .pet-mini button, .hero-face, .ab-face, .talk-face, .face, .thumb, .sb-socket, .sb-gem, .ab-pets li, #focus-badge) { border-radius: var(--radius-slot); }
+:is(button.bag-cell, .loot-slot, .sb-tile, .sb-pick-tile, .im-art, .squad button, .party-strip button, .pet-mini button, .hero-face, .ab-face, .face) { box-shadow: var(--slot-shadow); }
 button.bag-cell { background: linear-gradient(#0f1420, #1a2132); }
 button.bag-cell.empty { background: #0e131e; }
 :is(em, kbd, .ab-level, .ab-skills button > b, .dot-switch i::after, .st-badge i, .n-badge):not(.ru-row em) { border-radius: 5px; }

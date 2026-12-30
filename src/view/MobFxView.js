@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { ELITE_GUARD } from '../data/monsters.js';
 import { MOB_FX, PIXEL, TILE, toWorld } from './theme.js';
 
 /**
@@ -20,7 +21,10 @@ export class MobFxView {
     const at = (o) => [toWorld(o.prevX + (o.x - o.prevX) * alpha), toWorld(o.prevY + (o.y - o.prevY) * alpha)];
     const live = isOver ? [] : monsters.filter((m) => m.alive);
     for (const s of isOver ? [] : enemyShots) this._shot(s, at(s));
-    for (const m of live) if (m.barrier > 0) this._barrier(m, at(m), time);
+    for (const m of live) {
+      if (m.barrier > 0) this._hex(at(m), time, MOB_FX.barrier, m.barrier / m.barrierMax);
+      if (m.guardLeft > 0) this._hex(at(m), time, MOB_FX.eliteGuard, m.guardLeft / ELITE_GUARD.sec, 1 + 0.35 * (m.guardLeft / ELITE_GUARD.sec)); // 7D 정예 등장 보호막: 조여들며 사라진다
+    }
     for (const u of isOver ? [] : units) if (u.alive && (u.poison || u.chillLeft > 0)) this._ailments(u, at(u), time);
     this._tags(live.filter((m) => m.sub), at);
   }
@@ -39,16 +43,16 @@ export class MobFxView {
     this.front.fillStyle(V.core, 1).fillRect(Math.round(x - V.size / 2), Math.round(y - V.size / 2), V.size, V.size);
   }
 
-  /** 육각 보호막: 남은 양만큼 진하다 */
-  _barrier(m, [x, y], time) {
-    const r = TILE * 0.72;
-    const a = 0.35 + 0.45 * (m.barrier / m.barrierMax);
+  /** 육각 보호막: 남은 양(left 0~1)만큼 진하다 */
+  _hex([x, y], time, color, left, scale = 1) {
+    const r = TILE * 0.72 * scale;
+    const a = 0.35 + 0.45 * left;
     const points = Array.from({ length: 6 }, (_, i) => {
       const t = (i / 6) * Math.PI * 2 + time / 2400;
       return { x: x + Math.cos(t) * r, y: y - 3 + Math.sin(t) * r };
     });
-    this.glow.fillStyle(MOB_FX.barrier, 0.14).fillPoints(points, true);
-    this.front.lineStyle(2, MOB_FX.barrier, a).strokePoints(points, true);
+    this.glow.fillStyle(color, 0.14).fillPoints(points, true);
+    this.front.lineStyle(2, color, a).strokePoints(points, true);
   }
 
   /** 독: 보라 방울이 떠오른다 / 둔화: 발밑 서리 */

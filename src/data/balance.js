@@ -12,9 +12,11 @@ export const UNIT_CAP = 150; // 동시에 존재할 수 있는 소인 수 (성�
 
 export const PASSIVE_SHARDS_PER_SEC = 0.5; // 기본 보급: 블록을 부수지 않아도 들어오는 파편
 
-// 랜덤 소환. 무기별 비율은 weapons.js의 summonWeight, 주력 병종을 고르면 focus.js
+// 랜덤 소환. 병종 비율은 focus.js(BUILD_RULES)와 가진 유물이 정한다
+// 7D 비용은 지금 살아 있는 소인 수를 따라간다: crowdFree명까지 cost, 그 위로 1명마다 +crowdStep, maxCost까지.
+// 합체하거나 소인이 죽으면 다시 싸진다. 묶음 소환은 한 명씩 차례로 뽑은 합계
 // minCost: 할인 유물을 아무리 모아도 1명 비용은 이 아래로 내려가지 않는다
-export const SUMMON = { cost: 26, batch: 5, minCost: 14 };
+export const SUMMON = { cost: 26, batch: 5, minCost: 14, crowdFree: 12, crowdStep: 2.5, maxCost: 130 };
 
 // 희귀도 1~4단계 (MVP 4.5C 개편). chance는 직접 소환 확률, 크기와 색은 view/theme.js
 // hpMul 최대 체력, damageMul 블록·몬스터 피해, atkSpeedMul 공격 속도(공격 간격을 이 값으로 나눈다)

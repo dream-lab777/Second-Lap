@@ -200,7 +200,6 @@ function blastOf(m) {
 /** 특정 유닛이 아니라 판 전체에 적용되는 스탯 (artifacts: 5C 심연 아티팩트) */
 export function calcGlobalStats({ relics = [], equipment = EMPTY_EQUIPMENT, artifacts = [] }) {
   const m = mergeMods(collectMods(relics, equipment, undefined, artifacts));
-  const summonCost = Math.max(SUMMON.minCost, Math.round(SUMMON.cost * (1 - (m.summonDiscountAdd ?? 0))));
   return {
     rarityChances: rarityChances(m.rareChanceAdd ?? 0, m.legendChanceAdd ?? 0),
     shardBonus: m.shardBonusAdd ?? 0,
@@ -208,8 +207,15 @@ export function calcGlobalStats({ relics = [], equipment = EMPTY_EQUIPMENT, arti
     coreDamageMul: 1 + (m.coreDamagePctAdd ?? 0),
     bossDamageMul: 1 + (m.bossDamagePctAdd ?? 0),
     passivePerSec: PASSIVE_SHARDS_PER_SEC * (1 + (m.passiveIncomePctAdd ?? 0)),
-    summonCost,
+    summonDiscount: m.summonDiscountAdd ?? 0,
   };
+}
+
+/** 소인 1명 소환 비용 (7D). alive: 살아 있는 소인 수(심연 영웅 제외), discount: 할인 유물 합계 */
+export function summonCostAt(alive, discount = 0) {
+  const { cost, crowdFree, crowdStep, maxCost, minCost } = SUMMON;
+  const crowd = Math.min(maxCost, cost + Math.max(0, alive - crowdFree) * crowdStep);
+  return Math.max(minCost, Math.round(crowd * (1 - discount)));
 }
 
 /** 희귀·전설 확률을 올린 만큼 일반에서 뺀다. 일반은 하한 아래로 내려가지 않는다 */
@@ -222,11 +228,24 @@ function rarityChances(rareAdd, legendAdd) {
 
 /**
  * 유물 등급 ★1~★5의 등장 확률. 스테이지와 이번 판에 얻은 유물 수가 늘수록 ★1에서 위로 옮겨 간다
- * @param stage 스테이지 번호(1부터), draws 이번 판에 이미 얻은 유물 수
+ * @param stage 스테이지 번호(1부터), draws 이번 판에 이미 얻은 유물 수, buried 바위 속에서 캔 유물인지
  */
-export function relicStarChances(stage, draws) {
-  const { chances, shiftPerStage, shiftPerDraw, maxShift, shiftTo, minCommon } = RELIC_STARS;
+export function relicStarChances(stage, draws, buried = false) {
+  const { chances, shiftPerStage, shiftPerDraw, maxShift, shiftTo, minCommon, buried: dug, caps } = RELIC_STARS;
   const wanted = Math.min(maxShift, shiftPerStage * Math.max(0, stage - 1) + shiftPerDraw * Math.max(0, draws));
   const shift = Math.min(wanted, chances[0] - minCommon);
-  return chances.map((c, i) => (i === 0 ? c - shift : c + shift * shiftTo[i - 1]));
+  const out = chances.map((c, i) => (i === 0 ? c - shift : c + shift * shiftTo[i - 1]));
+  if (buried) {
+    const fromCommon = Math.min(dug.shift, out[0] - minCommon);
+    out[0] -= fromCommon;
+    out[1] -= dug.shift - fromCommon;
+    dug.shiftTo.forEach((share, i) => { out[i + 2] += dug.shift * share; });
+  }
+  // 상한을 넘친 만큼은 ★3으로
+  caps.forEach((cap, i) => {
+    if (!cap || out[i] <= cap) return;
+    out[2] += out[i] - cap;
+    out[i] = cap;
+  });
+  return out;
 }

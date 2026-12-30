@@ -7,7 +7,6 @@ import { MasteryTracker } from '../core/MasteryTracker.js';
 import { createRng } from '../core/rng.js';
 import { cleanAbyss, withArmor, withDamageBonus, applyAbyssHubCommand, AbyssHubCommandType } from '../core/abyss/abyssProfile.js';
 import { LobbyView } from '../view/LobbyView.js';
-import { expeditionFocusOf } from '../core/focus.js';
 import { AudioControl } from '../audio/audioControl.js';
 import { setQuality } from '../view/quality.js';
 import { TitleView } from '../view/TitleView.js';
@@ -49,10 +48,6 @@ export class LobbyScene extends Phaser.Scene {
       onQuality: (id) => {
         this.save.set('settings', { ...this.save.get('settings', {}), graphicsQuality: id });
         this._applyQuality();
-        this.view.render(this._model());
-      },
-      onFocus: (id) => {
-        this.save.set('settings', { ...this.save.get('settings', {}), expeditionFocus: id });
         this.view.render(this._model());
       },
       onAimMode: (id) => {
@@ -157,7 +152,6 @@ export class LobbyScene extends Phaser.Scene {
       showDamageNumbers: showsDamageNumbers(this.save.get('settings')),
       graphicsQuality: graphicsQualityOf(this.save.get('settings')),
       pcAimMode: pcAimModeOf(this.save.get('settings')),
-      focus: expeditionFocusOf(this.save.get('settings')),
       dps, // 6Z 딜 측정 기록과 순위표 이름
       today: localDate(new Date()),
       abyss: withDamageBonus(withArmor(cleanAbyss(this.save.get('abyss')), heroArmor(forge)), titleDamageBonus(dps)), // 6L 영웅 방어구와 6Z-2 칭호는 계산용으로만 붙인다

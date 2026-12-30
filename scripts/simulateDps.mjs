@@ -8,6 +8,7 @@ import { castSkill, holdAttack } from '../src/core/abyss/abyssCommands.js';
 import { cleanForge, buildEquipment } from '../src/core/forgeLogic.js';
 import { weaponRecipeId } from '../src/data/forge.js';
 import { MASTERY } from '../src/data/mastery.js';
+import { RELICS } from '../src/data/relics.js';
 import { BOARDS, SPECS, buildProfile, reborn } from './simulateAbyss.mjs';
 
 const RUNS = Number(process.argv[2]) || 6;
@@ -42,12 +43,16 @@ const EXPEDITION = [
   ['+10 전설 T5', { mastery: masteryAt(10), equipment: gear({ byproduct: 'guardianHeart', level: 10, rarity: 4, runeTier: 5, runeLevel: 10 }) }],
 ];
 for (const [name, extra] of PART === 'abyss' ? [] : EXPEDITION) {
-  for (const focus of name.startsWith('+8') ? ['balanced', 'miner', 'knight', 'wizard', 'warrior'] : ['balanced']) {
-    show('expedition', `${name} ${focus}`, seeds.map((seed) => {
-      const s = new GameState({ seed, focus, ...extra, ...expeditionSetup() });
+  // 7D 빌드: 등급만 보고 고를 때와 한 병종 유물을 먼저 고를 때
+  for (const wish of name.startsWith('+8') ? ['', 'pickaxe', 'sword', 'mage', 'hammer'] : ['']) {
+    show('expedition', `${name} ${wish}`, seeds.map((seed) => {
+      const s = new GameState({ seed, ...extra, ...expeditionSetup() });
       let mergeAt = 0;
       while (!s.isOver) {
-        if (s.isPaused) s.applyCommand(chooseRelic(s.relicOffer[0].id));
+        if (s.isPaused) {
+          const mine = (r) => (wish && RELICS[r.id].weapon === wish ? 10 : 0);
+          s.applyCommand(chooseRelic([...s.relicOffer].sort((a, b) => mine(b) + b.star - mine(a) - a.star)[0].id));
+        }
         else {
           if (s.units.length >= 30 && s.canBuyRelic()) s.applyCommand(buyRelic());
           else if (s.canSummon()) s.applyCommand(summon());

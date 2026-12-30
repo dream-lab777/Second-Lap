@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { SaveStorage, gameSpeedOf, nextGameSpeed } from '../../src/core/saveStorage.js';
 import { MasteryTracker } from '../../src/core/MasteryTracker.js';
+import { MASTERY } from '../../src/data/mastery.js';
 
 const fakeBackend = (initial = null) => {
   let text = initial;
@@ -36,7 +37,7 @@ describe('영구 저장', () => {
 
 describe('숙련도 누적', () => {
   it('저장된 누적치에서 이어지고, 기준에 닿는 순간에만 새 레벨을 알린다', () => {
-    const m = new MasteryTracker({ pickaxe: 148 });
+    const m = new MasteryTracker({ pickaxe: MASTERY.pickaxe.needs[0] - 2 });
     expect([m.add('pickaxe', 'blocks'), m.add('pickaxe', 'blocks'), m.add('pickaxe', 'blocks')]).toEqual([0, 1, 0]);
     expect(m.level('pickaxe')).toBe(1);
     expect(m.add('sword', 'blocks')).toBe(0);
@@ -44,8 +45,9 @@ describe('숙련도 누적', () => {
   });
 
   it('진행률은 이번 레벨 안에서 계산하고 최고 레벨이면 다음 목표가 없다', () => {
-    const m = new MasteryTracker({ pickaxe: 275, mage: 99999 });
-    expect(m.info('pickaxe')).toMatchObject({ level: 1, next: 400, ratio: 0.5 });
+    const [one, two] = MASTERY.pickaxe.needs;
+    const m = new MasteryTracker({ pickaxe: (one + two) / 2, mage: 99999 });
+    expect(m.info('pickaxe')).toMatchObject({ level: 1, next: two, ratio: 0.5 });
     expect(m.info('mage')).toMatchObject({ level: 10, maxLevel: 10, next: null, ratio: 1 });
   });
 

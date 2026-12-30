@@ -15,6 +15,7 @@ export class Monster extends Mover {
     this.slowLeft = 0;
     this.slowMul = 1;
     // 6B 5속성 상태: 화상 { left, dps, tickSec, tickLeft, attacker }, 빙결 감속(이동·공격 속도 배율)
+    this.guardLeft = 0; // 7D 정예 등장 보호막 남은 시간 (data/monsters.js ELITE_GUARD)
     this.burn = null;
     this.chillLeft = 0;
     this.chillMove = 1;

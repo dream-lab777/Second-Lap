@@ -106,6 +106,14 @@
 #focus-badge { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--weapon, #ffd23f); background: #10151f; }
 #focus-badge[hidden] { display: none; }
 #focus-badge .mat-icon { width: 18px; height: 18px; }
+/* 7D 지금 소환 확률 한 줄: 유물 3택 1 아래, 전투 가방 위 */
+.odds-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 0; padding: 5px 6px; border: 2px solid #2f3a50; background: #10151f; }
+#relic-odds { width: min(700px, 100%); }
+.odds-row span { display: flex; align-items: center; justify-content: center; gap: 4px; color: #9aa6bd; font-size: var(--fs-body); line-height: 20px; }
+.odds-row b { font-weight: 400; }
+.odds-row .on { color: var(--weapon); }
+.odds-row .on b { font-weight: 700; }
+.odds-row .mat-icon { width: 20px; height: 20px; }
 #core-gauge i.spark { animation: core-spark 0.6s steps(6); }
 @keyframes core-spark { 0% { background: #fff; box-shadow: 0 0 14px 4px #ffe08a; scale: 1.5; } 40% { background: #ffd23f; box-shadow: 0 0 10px 2px #ff9a3d; } 100% { background: #1a2030; scale: 1; } }
 
@@ -462,7 +470,6 @@ body.dps-mode #abyss-hud :is([data-ab="map"], [data-ab="panel"], .ab-loot, .ab-d
 @media (max-width: 760px) {
   #lobby .split.dps { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
   .dps-prep .dps-rock .px-icon { width: 80px; height: 80px; }
-  #lobby .split.dps .focus-line { display: none; }
   .dps-panel { top: 52px; min-width: 190px; }
   body.in-abyss .dps-panel { top: 76px; right: 8px; left: auto; translate: none; min-width: 170px; padding: 4px 10px 6px; }
   body.in-abyss .dps-clock b { font-size: calc(var(--fs-title) * 1.56); }
@@ -569,3 +576,10 @@ body.dps-mode #abyss-hud :is([data-ab="map"], [data-ab="panel"], .ab-loot, .ab-d
 .pick-toasts li > :first-child:not(span) { flex: none; width: 22px; height: 22px; }
 @keyframes pick-in { 0% { opacity: 0; translate: -16px 0; } 8%, 82% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 0; } }
 body.in-lobby .pick-toasts { display: none; }
+body:has(:is(#relic-modal, #relic-pop):not([hidden])) .pick-toasts { visibility: hidden; } /* 7D 유물 카드와 확률 줄을 가리지 않는다 */
+@media (max-width: 760px) and (max-height: 610px) { /* 7D 낮은 화면에서도 확률 줄까지 한 번에 보인다 */
+  #relic-modal { gap: 8px; padding-block: 8px; }
+  #relic-title { font-size: var(--fs-title); }
+  #relic-cards { gap: 8px; }
+  #relic-cards button { padding: 8px 12px; gap: 1px 12px; }
+}

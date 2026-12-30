@@ -12,7 +12,7 @@ import { titleMods } from '../core/trialShopLogic.js';
 import { preloadBoulder } from '../view/BoulderView.js';
 import { clearEntry, expeditionEntry, isDpsEntry, lobbyEntry } from '../core/sceneEntry.js';
 import { DpsRun } from './dpsRun.js';
-import { expeditionFocusOf } from '../core/focus.js';
+import { buildTag } from '../core/focus.js';
 import { showsDamageNumbers, gameSpeedOf, nextGameSpeed } from '../core/saveStorage.js';
 import { getSave } from './sharedSave.js';
 import { TILE, COLORS, RARITY_VIEW, THEME_VIEW, EXP_TILE_VIEW, CAMERA_VIEW, RAID_VIEW, BOSS_VIEW, MOB_FX, ABYSS_HERO_VIEW, DPS_VIEW, toCell } from '../view/theme.js';
@@ -97,7 +97,6 @@ export class GameScene extends Phaser.Scene {
       abyssHero: buildAbyssHero(withArmor(abyss, heroArmor(forge))),
       summonCharges: abyss.expeditionSummonCharges,
       raids: cleanRaids(this.save.get('raids')), // 6I 토벌전을 깬 보스는 준보스로 숨는다
-      focus: expeditionFocusOf(this.save.get('settings')), // 6W 주력 병종
       bonusMods: titleMods(cleanDpsChallenge(this.save.get('dpsChallenge'))), // 6Z-2 칭호의 모든 피해
       ...(dps ? { ...expeditionSetup(localDate(new Date())), summonCharges: 0 } : {}),
     });
@@ -171,12 +170,12 @@ export class GameScene extends Phaser.Scene {
         return result;
       },
     });
-    this.hud.setStage(this.state.stage, this.state.focus);
+    this.hud.setStage(this.state.stage);
     this.hud.setAudio(this.audio.settings);
     this.hud.setDamageNumbers(this.damageNumbers.enabled);
     this.hud.setSpeed(this.speed);
     this.dps = dps ? new DpsRun(this, {
-      mode: 'expedition', meter: this.state.challenge, center: this.state.grid.arenaCenter, meta: { who: this.state.focus.id, level: null },
+      mode: 'expedition', meter: this.state.challenge, center: this.state.grid.arenaCenter, meta: () => ({ who: buildTag(this.state.relics), level: null }), // 7D 끝난 순간의 빌드
     }) : null;
 
     // 짧게 누르면 그 자리로 한 번 집결, 끌면 맵 이동, 두 손가락·휠은 확대 (view/CameraControl.js)

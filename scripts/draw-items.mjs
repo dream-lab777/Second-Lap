@@ -1,4 +1,4 @@
-// 6R 원본 시트가 없는 아이템 그림을 코드로 그린다 (48×48): 재료 5종 · 부적 4종 · 유물 20종 · 영웅 특성 15종 · 소모품 2종 · 화면 아이콘 · 무기 장식 변형 64장
+// 6R 원본 시트가 없는 아이템 그림을 코드로 그린다 (48×48): 재료 5종 · 부적 4종 · 유물 24종 · 영웅 특성 15종 · 소모품 2종 · 화면 아이콘 · 무기 장식 변형 64장
 // 사용법: npm run items:build. 결과는 public/assets/에 저장하고 manifest.json에 더한다. 나중에 Gemini 시트가 오면 같은 이름으로 덮으면 된다
 // 도형마다 거리 함수로 볼록한 높이를 구해 왼쪽 위 빛으로 명암 5단을 나누고 어두운 외곽선을 두른다 (다른 아이템 그림과 같은 빛 방향)
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -385,6 +385,21 @@ const ITEMS = {
     slot_enchant: () => pic().add(star(32, 32, 29, 8, 0.72), C.mono, { bevel: 5 }).add(star(32, 32, 14, 4, 0.36), C.mono, { bevel: 5, lift: 0.2 }),
   },
 };
+
+/** 7D 소집 유물 4종: 가로대에 걸린 병종 색 깃발 위의 무기 문양 */
+const muster = (ramp) => {
+  const cloth = poly([10, 11], [54, 11], [54, 50], [43, 61], [32, 51], [21, 61], [10, 50]);
+  const p = pic().add(cloth, ramp, { bevel: 5, lift: -0.05 }).on(cut(cloth, poly([13.5, 11], [50.5, 11], [50.5, 48.6], [43, 56], [32, 46], [21, 56], [13.5, 48.6])), C.gold[3]);
+  p.add(seg(5, 9, 59, 9, 3.2), C.wood, { bevel: 3 });
+  for (const x of [5, 59]) p.add(circle(x, 9, 4.6), C.gold, { bevel: 4 });
+  return p;
+};
+Object.assign(ITEMS.icons, {
+  relic_pickaxe_muster: () => muster(C.ember).add(seg(21, 46, 38, 27, 2.6), C.wood, { bevel: 3 }).add(cut(circle(28, 36, 21), circle(24, 41, 19.5)), C.steel, { bevel: 4 }).glint(46, 19, 3),
+  relic_shield_muster: () => muster(C.blue).add(poly([18, 19], [32, 15], [46, 19], [45, 33], [39, 41], [32, 46], [25, 41], [19, 33]), C.steel, { bevel: 5 }).add(or(box(30, 19, 4, 23), box(22, 26, 20, 4)), C.gold, { bevel: 2 }).glint(24, 20, 3),
+  relic_tower_call: () => muster(C.violet).add(seg(23, 47, 36, 28, 2.4), C.wood, { bevel: 3 }).add(cut(circle(39, 24, 10), circle(39, 24, 7)), C.gold, { bevel: 3 }).add(circle(39, 24, 6), C.cyan, { bevel: 5 }).glint(37, 22, 3).glint(20, 24, 3),
+  relic_hammer_rally: () => muster(C.cyan).add(seg(21, 47, 35, 29, 2.8), C.wood, { bevel: 3 }).add(turn(box(25, 17, 24, 15), 45, 37, 25), C.iron, { bevel: 5 }).add(or(turn(box(23, 15, 5, 19), 45, 37, 25), turn(box(46, 15, 5, 19), 45, 37, 25)), C.gold, { bevel: 3 }).glint(33, 18, 3),
+});
 
 /** 영웅 특성 15종: 육각 판 위의 문양. 같은 레벨에서 고르는 셋은 판 색이 같다 */
 const plaque = (ramp) => pic().add(poly([32, 2], [58, 16], [58, 48], [32, 62], [6, 48], [6, 16]), C.gold, { bevel: 4 }).add(poly([32, 7], [53.5, 18.5], [53.5, 45.5], [32, 57], [10.5, 45.5], [10.5, 18.5]), ramp, { bevel: 5, lift: -0.25 });
