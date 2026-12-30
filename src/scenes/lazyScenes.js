@@ -14,7 +14,7 @@ export async function startLazy(scene, key, data) {
   try {
     const Scene = await LOADERS[key]();
     if (!scene.scene.manager.keys[key]) scene.scene.add(key, Scene, false);
-    scene.scene.start(key, data);
+    scene.scene.start(key, data); // data는 core/sceneEntry.js가 만든 객체 (빠뜨리면 지난번 데이터가 다시 쓰인다)
     scene.game.events.once('poststep', () => { cover.hidden = true; });
     return true;
   } catch (error) {

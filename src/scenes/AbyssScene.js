@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { titleDamageBonus } from '../core/trialShopLogic.js';
 import { DpsMeter, cleanDpsChallenge } from '../core/dpsChallenge.js';
 import { preloadBoulder } from '../view/BoulderView.js';
+import { clearEntry, isDpsEntry, lobbyEntry } from '../core/sceneEntry.js';
 import { DpsRun } from './dpsRun.js';
 import { AbyssState } from '../core/abyss/AbyssState.js';
 import { cleanAbyss, withArmor, withDamageBonus, settleRun, actInfo, actOfDepth } from '../core/abyss/abyssProfile.js';
@@ -56,7 +57,7 @@ export class AbyssScene extends Phaser.Scene {
     preloadTiles(this, 'tile_abyss_');
     preloadDrops(this);
     preloadVillage(this);
-    if (this.scene.settings.data?.dps) preloadBoulder(this);
+    if (isDpsEntry(this.sys.settings.data)) preloadBoulder(this);
   }
 
   /** 6Y: 언제나 0m 입구 캠프에서 시작한다. @param data 6Z 딜 측정이면 { dps: true } */
@@ -66,7 +67,8 @@ export class AbyssScene extends Phaser.Scene {
     smoothTiles(this, 'tile_abyss_');
     smoothDrops(this);
     this.save = getSave();
-    this.settled = !!data?.dps; // 6Z 딜 측정은 정산하지 않는다 (_settle·_provisionalSave가 아무것도 저장하지 않는다)
+    const dps = isDpsEntry(data);
+    this.settled = dps; // 6Z 딜 측정은 정산하지 않는다 (_settle·_provisionalSave가 아무것도 저장하지 않는다)
     this.paused = false;
     this.baseForge = cleanForge(this.save.get('forge')); // 심연에서 얻은 원정 룬·장비·방어구를 넣을 대장간
     const profile = withDamageBonus(withArmor(cleanAbyss(this.save.get('abyss')), heroArmor(this.baseForge)), titleDamageBonus(cleanDpsChallenge(this.save.get('dpsChallenge')))); // 6L 영웅 방어구, 6Z-2 칭호
@@ -75,7 +77,7 @@ export class AbyssScene extends Phaser.Scene {
     this.baseMaterials = cleanMaterials(this.save.get('materials'));
     this.aimMode = pcAimModeOf(this.save.get('settings')); // 6F PC 조준: 'facing' | 'mouse'
     // 새 판의 지형 시드 (Math.random 예외)
-    this.state = new AbyssState({ profile, seed: Math.floor(Math.random() * 2 ** 32), aimMode: this.aimMode, challenge: data?.dps ? new DpsMeter('abyss') : null });
+    this.state = new AbyssState({ profile, seed: Math.floor(Math.random() * 2 ** 32), aimMode: this.aimMode, challenge: dps ? new DpsMeter('abyss') : null });
     this._setBackground();
 
     this.world = new AbyssWorldView(this, this.state);
@@ -128,7 +130,7 @@ export class AbyssScene extends Phaser.Scene {
         this.save.set('settings', { ...this.save.get('settings', {}), showDamageNumbers: on });
         return on;
       },
-      onToHub: () => this.scene.start('LobbyScene', { tab: 'abyss' }),
+      onToHub: () => this.scene.start('LobbyScene', lobbyEntry({ tab: 'abyss' })),
       onInteract: () => !this.paused && this._interact(),
       onEnterPortal: () => {
         const r = this.state.applyCommand(enterPortal());
@@ -176,9 +178,8 @@ export class AbyssScene extends Phaser.Scene {
     this.hud.setAudio(this.audio.settings);
     this.hud.setDamageNumbers(this.damageNumbers.enabled);
     this.hud.update(this.state);
-    this.dps = data?.dps ? new DpsRun(this, {
+    this.dps = dps ? new DpsRun(this, {
       mode: 'abyss', meter: this.state.challenge, center: { x: this.state.map.cx, y: this.state.map.cy }, meta: { who: profile.currentClass, level: profile.level },
-      onRetry: () => this.scene.restart({ dps: true }),
     }) : null;
     if (!this.dps) this.hud.toast('심연 입구 캠프 · 안전 구역', 'big');
 
@@ -201,10 +202,12 @@ export class AbyssScene extends Phaser.Scene {
     window.addEventListener('pagehide', this.onPageHide);
     document.addEventListener('visibilitychange', this.onVisibility);
     this.events.once('shutdown', () => {
+      clearEntry(this);
       window.removeEventListener('pagehide', this.onPageHide);
       document.removeEventListener('visibilitychange', this.onVisibility);
       this.scale.off('resize', this._fitCamera, this);
       this.dps?.destroy();
+      this.dps = null;
       this.rare.destroy();
       this.hud.destroy();
       this.sfx.destroy();

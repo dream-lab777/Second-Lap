@@ -23,7 +23,7 @@ Gemini 리뷰와 다음 작업자(집 PC의 Claude) 인계용 요약. 매 단계
 - 이전 단계: **MVP 6F단계 구현 완료 (대장간·로비 RPG 비주얼, PC 1024px 이상 3단 올인원 화면, 심연 이동 방향 조준과 방향키 단축키, 발밑 방향 화살표). 규칙·밸런스 변화 없음. 세이브는 v5 그대로**
 - 로드맵: [docs/ROADMAP.md](docs/ROADMAP.md) (v0.8 기준선, v0.9~v1.3+ 패치 계획, 확장성 원칙)
 - 작업 브랜치: `tiny-breakers` (이전 게임 "팩션 워즈"는 `archive/faction-wars`에 보관)
-- 테스트: 단위 테스트 815개, `npm test`와 `npm run build` 통과
+- 테스트: 단위 테스트 824개, `npm test`와 `npm run build` 통과
 
 ## 폴더 트리
 
@@ -108,6 +108,7 @@ Second-Lap/
 │  │  ├─ pathfinding.js      굴을 따라 걷는 길찾기
 │  │  ├─ commands.js         전투 명령(MERGE 포함) + 대장간 명령 (ENHANCE, SOCKET_RUNE, EXTRACT_RUNE, MERGE_RUNE, DISMANTLE, BULK_DISMANTLE, EQUIP, UNEQUIP)
 │  │  ├─ bossSkills.js       6G 원정 보스: 지진 강타·암석 껍질·레이저 스윕·진드기 증원, 집결 핑 대피
+│  │  ├─ sceneEntry.js       장면 시작 데이터와 로비 탭 이동 규칙 (딜 측정 누수 방지)
 │  │  ├─ rng.js              시드 고정 난수
 │  │  └─ abyss/              심연 탐사 순수 로직 (MVP 5A·5B)
 │  │     ├─ AbyssMap.js      무한 청크 지도(시드 생성, 굴·광맥·보스방·관문), 타일 피해, 3단계 안개와 시야 갱신, 5B 오브젝트 배치(상자·상인·포탈, 별도 시드라 지형은 5A와 같음)
@@ -499,6 +500,12 @@ Second-Lap/
 - 심연 지진·보스 내려찍기에 둘레 블록 들썩임 (`AbyssWorldView.bounce`)
 - 그래픽 품질 높음/보통/낮음: 로비·타이틀 설정에서 바로 적용
 - 첫 화면은 로비만 읽고, 전투·심연 코드는 타이틀을 지나면 미리 읽는다. 못 읽으면 알림을 띄우고 로비에 남는다
+
+## 딜 측정 누수 핫픽스에서 바뀐 파일
+
+- 새 파일: `src/core/sceneEntry.js` (장면 시작 데이터와 로비 탭 이동 규칙), `tests/core/sceneEntry.test.js`
+- 고친 파일: `src/scenes/`의 `LobbyScene`, `GameScene`, `AbyssScene`, `dpsRun`, `lazyScenes`와 `src/view/LobbyView.js`
+- 규칙: `scene.start`와 `scene.restart`에는 언제나 `sceneEntry.js`가 만든 데이터를 넘긴다. 빠뜨리면 Phaser가 지난번 데이터를 다시 쓴다
 
 ## 스킨 개편 · 6Z-1 · 6Z-2에서 바뀐 파일
 

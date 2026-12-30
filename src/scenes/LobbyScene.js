@@ -11,6 +11,7 @@ import { expeditionFocusOf } from '../core/focus.js';
 import { AudioControl } from '../audio/audioControl.js';
 import { setQuality } from '../view/quality.js';
 import { TitleView } from '../view/TitleView.js';
+import { abyssEntry, clearEntry, dpsEntry, expeditionEntry } from '../core/sceneEntry.js';
 import { localDate } from '../core/dpsChallenge.js';
 import { titleDamageBonus } from '../core/trialShopLogic.js';
 import { buyTrial, claimDpsWeekly, dpsIdentity, loadBoard, renameDps, wearDpsTitle } from './dpsRecords.js';
@@ -44,7 +45,7 @@ export class LobbyScene extends Phaser.Scene {
     this.sfx = this.audio.sfx;
     this.view = new LobbyView({
       onSortie: (stage) => this._sortie(stage),
-      onRaid: (raid) => this._start('GameScene', { raid }),
+      onRaid: (raid) => this._start('GameScene', expeditionEntry({ raid })),
       onQuality: (id) => {
         this.save.set('settings', { ...this.save.get('settings', {}), graphicsQuality: id });
         this._applyQuality();
@@ -74,9 +75,9 @@ export class LobbyScene extends Phaser.Scene {
       onForge: (command) => this._forge(command),
       onAbyss: (command) => this._abyss(command),
       onCraft: (id) => this._craft(id),
-      onAbyssSortie: () => this._start('AbyssScene'),
+      onAbyssSortie: () => this._start('AbyssScene', abyssEntry()),
       onDps: {
-        start: (mode) => this._start(mode === 'abyss' ? 'AbyssScene' : 'GameScene', { dps: true }),
+        start: (mode) => this._start(mode === 'abyss' ? 'AbyssScene' : 'GameScene', dpsEntry()),
         rename: (name) => renameDps(this.save, name),
         board: (mode, scope) => loadBoard(this.save, mode, scope),
         weekly: () => this._trial(claimDpsWeekly(this.save), 'rareSummon'),
@@ -109,6 +110,7 @@ export class LobbyScene extends Phaser.Scene {
     else this.title.open(this._summary());
     titleShown = true;
     this.events.once('shutdown', () => {
+      clearEntry(this);
       this.title.close();
       this.view.close();
       this.sfx.destroy();
@@ -219,6 +221,6 @@ export class LobbyScene extends Phaser.Scene {
   _sortie(stageNumber) {
     const progress = chooseStage(this.save.get('progress'), stageNumber);
     this.save.set('progress', progress);
-    this._start('GameScene', { stage: progress.current });
+    this._start('GameScene', expeditionEntry({ stage: progress.current }));
   }
 }

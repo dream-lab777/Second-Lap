@@ -10,6 +10,7 @@ import { unlockedRaids } from '../core/stageProgress.js';
 import { cleanDpsChallenge, expeditionSetup } from '../core/dpsChallenge.js';
 import { titleMods } from '../core/trialShopLogic.js';
 import { preloadBoulder } from '../view/BoulderView.js';
+import { clearEntry, expeditionEntry, isDpsEntry, lobbyEntry } from '../core/sceneEntry.js';
 import { DpsRun } from './dpsRun.js';
 import { expeditionFocusOf } from '../core/focus.js';
 import { showsDamageNumbers, gameSpeedOf, nextGameSpeed } from '../core/saveStorage.js';
@@ -68,7 +69,7 @@ export class GameScene extends Phaser.Scene {
     preloadSheets(this, ['unit', 'unitBase', 'boss', 'abyssClass', 'abyssBase', 'mob', 'expObject']);
     preloadTiles(this, 'tile_exp_');
     preloadDrops(this);
-    if (this.scene.settings.data?.dps) preloadBoulder(this);
+    if (isDpsEntry(this.sys.settings.data)) preloadBoulder(this);
   }
 
   /** @param data 로비 출격이나 restart로 넘긴 { stage } 또는 보스 토벌전 { raid }, 딜 측정 { dps: true } */
@@ -78,12 +79,13 @@ export class GameScene extends Phaser.Scene {
     smoothDrops(this);
     this.save = getSave();
     this.runSaved = false;
-    this.skipSave = !!data?.dps; // 6Z 딜 측정은 숙련도·룬 경험치·스테이지 진행을 건드리지 않는다
+    const dps = isDpsEntry(data);
+    this.skipSave = dps; // 6Z 딜 측정은 숙련도·룬 경험치·스테이지 진행을 건드리지 않는다
     const progress = cleanProgress(this.save.get('progress'));
     // 토벌전은 열린 것만 들어갈 수 있다. 스테이지 진행은 바꾸지 않는다
     const raid = data?.raid && unlockedRaids(progress).includes(data.raid) ? data.raid : null;
     const stageNumber = chooseStage(progress, data?.stage ?? progress.current).current;
-    if (!raid && !data?.dps) this.save.set('progress', { ...progress, current: stageNumber });
+    if (!raid && !dps) this.save.set('progress', { ...progress, current: stageNumber });
 
     // 5C: 심연에서 포획한 펫의 원정 아티팩트와 심연 영웅 소환 (세이브 전체가 아니라 계산한 결과만 넘긴다)
     const abyss = cleanAbyss(this.save.get('abyss'));
@@ -97,7 +99,7 @@ export class GameScene extends Phaser.Scene {
       raids: cleanRaids(this.save.get('raids')), // 6I 토벌전을 깬 보스는 준보스로 숨는다
       focus: expeditionFocusOf(this.save.get('settings')), // 6W 주력 병종
       bonusMods: titleMods(cleanDpsChallenge(this.save.get('dpsChallenge'))), // 6Z-2 칭호의 모든 피해
-      ...(data?.dps ? { ...expeditionSetup(), summonCharges: 0 } : {}),
+      ...(dps ? { ...expeditionSetup(), summonCharges: 0 } : {}),
     });
     const look = THEME_VIEW[this.state.stage.theme.id];
     this.cameras.main.setBackgroundColor(look.ground);
@@ -118,7 +120,7 @@ export class GameScene extends Phaser.Scene {
     this.sfx = this.audio.sfx;
     this.damageNumbers = new DamageNumberView(this);
     this.damageNumbers.setEnabled(showsDamageNumbers(this.save.get('settings')));
-    this.speed = data?.dps ? 1 : gameSpeedOf(this.save.get('settings')); // 배속: core 시간만 빨라진다 (연출 시간은 그대로)
+    this.speed = dps ? 1 : gameSpeedOf(this.save.get('settings')); // 배속: core 시간만 빨라진다 (연출 시간은 그대로)
     this.loot = new LootView(this);
     // 6K 실물 드롭: 바닥에 떨어졌다가 흡수될 때 전리품 칸으로 날아간다
     this.drops = new DropView(this, { vfx: this.vfx, sfx: this.sfx, onAbsorb: (e, x, y) => this.loot.gain({ ...e, x, y }) });
@@ -130,7 +132,7 @@ export class GameScene extends Phaser.Scene {
       onBuyRelic: () => this.state.applyCommand(buyRelic()),
       onChooseRelic: (id) => this.state.applyCommand(chooseRelic(id)),
       onNextStage: () => this._startStage(this.state.stage.number + 1),
-      onRetry: () => (this.state.isRaid ? this.scene.restart({ raid: this.state.stage.raid.id }) : this._startStage(this.state.stage.number)),
+      onRetry: () => (this.state.isRaid ? this.scene.restart(expeditionEntry({ raid: this.state.stage.raid.id })) : this._startStage(this.state.stage.number)),
       // 6W [집결]: 보스 → 드러난 코어 → 지금 보는 화면 가운데로 한 번 부른다
       onRally: () => {
         const { centerX, centerY } = this.cameras.main.worldView;
@@ -164,7 +166,7 @@ export class GameScene extends Phaser.Scene {
         if (result.ok) {
           // 지금 판의 숙련도로 덮어쓰지 않도록 저장을 건너뛰고 로비로 간다
           this.skipSave = true;
-          this.time.delayedCall(900, () => this.scene.start('LobbyScene'));
+          this.time.delayedCall(900, () => this.scene.start('LobbyScene', lobbyEntry()));
         }
         return result;
       },
@@ -173,9 +175,8 @@ export class GameScene extends Phaser.Scene {
     this.hud.setAudio(this.audio.settings);
     this.hud.setDamageNumbers(this.damageNumbers.enabled);
     this.hud.setSpeed(this.speed);
-    this.dps = data?.dps ? new DpsRun(this, {
+    this.dps = dps ? new DpsRun(this, {
       mode: 'expedition', meter: this.state.challenge, center: this.state.grid.arenaCenter, meta: { who: this.state.focus.id, level: null },
-      onRetry: () => this.scene.restart({ dps: true }),
     }) : null;
 
     // 짧게 누르면 그 자리로 한 번 집결, 끌면 맵 이동, 두 손가락·휠은 확대 (view/CameraControl.js)
@@ -201,8 +202,10 @@ export class GameScene extends Phaser.Scene {
     this._fitCamera();
     this.scale.on('resize', this._fitCamera, this);
     this.events.once('shutdown', () => {
+      clearEntry(this);
       saveNow();
       this.dps?.destroy();
+      this.dps = null;
       this.sfx.destroy();
       this.loot.clear();
       this.rare.destroy();
@@ -239,12 +242,12 @@ export class GameScene extends Phaser.Scene {
   _toLobby() {
     if (this.dps) return void this.dps.toLobby();
     this._saveMastery();
-    this.scene.start('LobbyScene');
+    this.scene.start('LobbyScene', lobbyEntry());
   }
 
   _startStage(stageNumber) {
     this.save.set('progress', chooseStage(this.save.get('progress'), stageNumber));
-    this.scene.restart({ stage: stageNumber });
+    this.scene.restart(expeditionEntry({ stage: stageNumber }));
   }
 
   /** 5C [심연 영웅 소환]: 성공하면 소환권 1개를 세이브에서 바로 뺀다 (판 결과와 무관하게 영구 소모) */

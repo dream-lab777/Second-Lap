@@ -46,6 +46,7 @@ import { petIcons } from './petArt.js';
 import { dropIcon, gradeOf, gradeTag, pictureIcon } from './dropArt.js';
 import { artifactBonus } from '../core/abyss/abyssPets.js';
 import { ForgeRitualView } from './ForgeRitualView.js';
+import { tabState } from '../core/sceneEntry.js';
 import { dpsScreen } from './dpsBoardHtml.js';
 import { mythicPickHtml, shardIcon, trialGotHtml, trialShopHtml } from './trialShopHtml.js';
 import { TITLES, TRIAL_SHOP } from '../data/trialShop.js';
@@ -749,7 +750,8 @@ export class LobbyView {
     if (el?.dataset.action !== 'res-open' && !e.target.closest('#lobby-res-all')) $('lobby-res-all').hidden = true;
     if (!el || el.disabled) return undefined;
     if (el.dataset.tab) {
-      this.tab = el.dataset.tab;
+      Object.assign(this, tabState(this, el.dataset.tab)); // 딜 측정 화면은 탭을 옮기면 닫힌다
+      this.dps.naming = false;
       return this.render(this.model);
     }
     const d = el.dataset;
