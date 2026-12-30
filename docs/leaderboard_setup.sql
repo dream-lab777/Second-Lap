@@ -22,10 +22,14 @@ create table if not exists public.dps_scores (
   dps          bigint      not null,
   who          text        check (who ~ '^[a-zA-Z]{1,20}$'),
   level        int         check (level between 1 and 999),
+  title        text        check (title ~ '^[a-zA-Z]{1,24}$'), -- 6Z-2 칭호 id
   created_at   timestamptz not null default now(),
   -- 초당 피해는 누적 피해 / 30초와 맞아야 한다
   constraint dps_matches_total check (abs(dps - total_damage / 30.0) <= 1)
 );
+
+-- 예전 파일로 만든 표에는 칭호 칸만 더한다
+alter table public.dps_scores add column if not exists title text check (title ~ '^[a-zA-Z]{1,24}$');
 
 create index if not exists dps_scores_best on public.dps_scores (mode, player_id, total_damage desc);
 create index if not exists dps_scores_week on public.dps_scores (created_at);
@@ -48,17 +52,17 @@ alter table public.dps_scores enable row level security;
 drop policy if exists "anyone can submit" on public.dps_scores;
 create policy "anyone can submit" on public.dps_scores for insert to anon, authenticated with check (true);
 revoke all on public.dps_scores from anon, authenticated;
-grant insert (mode, player_id, nickname, total_damage, dps, who, level) on public.dps_scores to anon, authenticated;
+grant insert (mode, player_id, nickname, total_damage, dps, who, level, title) on public.dps_scores to anon, authenticated;
 
 -- 한 사람의 최고 기록 한 줄씩. 뷰는 만든 사람의 권한으로 표를 읽는다 (Supabase 점검 화면이 security definer view로 알려 주는데, 의도한 것이다)
 create or replace view public.dps_best as
-  select mode, nickname, total_damage, dps, who, level, created_at from (
+  select mode, nickname, total_damage, dps, who, level, created_at, title from (
     select distinct on (mode, player_id) * from public.dps_scores order by mode, player_id, total_damage desc, created_at
   ) best;
 
 -- 이번 주 (한국 시간 월요일 0시부터)
 create or replace view public.dps_best_weekly as
-  select mode, nickname, total_damage, dps, who, level, created_at from (
+  select mode, nickname, total_damage, dps, who, level, created_at, title from (
     select distinct on (mode, player_id) * from public.dps_scores
     where created_at >= date_trunc('week', now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul'
     order by mode, player_id, total_damage desc, created_at

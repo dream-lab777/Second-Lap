@@ -1452,6 +1452,36 @@
       "url": "drops/mat_trial_shard.webp?v=05e4b523",
       "width": 48,
       "height": 48
+    },
+    "trial_box_rune": {
+      "url": "drops/trial_box_rune.webp?v=ce0ae967",
+      "width": 48,
+      "height": 48
+    },
+    "trial_box_gem": {
+      "url": "drops/trial_box_gem.webp?v=eb031197",
+      "width": 48,
+      "height": 48
+    },
+    "trial_box_mythic": {
+      "url": "drops/trial_box_mythic.webp?v=682d2f8f",
+      "width": 48,
+      "height": 48
+    },
+    "trial_catalyst": {
+      "url": "drops/trial_catalyst.webp?v=aa2ea242",
+      "width": 48,
+      "height": 48
+    },
+    "title_boulder_crusher": {
+      "url": "drops/title_boulder_crusher.webp?v=1103a543",
+      "width": 48,
+      "height": 48
+    },
+    "title_abyss_overlord": {
+      "url": "drops/title_abyss_overlord.webp?v=f28bd4cd",
+      "width": 48,
+      "height": 48
     }
   },
   "weapons": {

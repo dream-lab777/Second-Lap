@@ -57,7 +57,7 @@ export function mythicPane(model) {
     <div class="scroll" data-scroll="mythic"><ul class="myth-list">${cards}</ul></div></section>`;
 }
 
-/** 신화 하나의 소개. born이면 방금 만든 것 */
+/** 신화 하나의 소개. born이면 방금 만든 것 (글이면 그 글을 보인다) */
 export function mythicInfoHtml(model, id, { born = false } = {}) {
   const def = mythicDef(id);
   const weapon = MYTHIC_WEAPONS[id];
@@ -66,7 +66,7 @@ export function mythicInfoHtml(model, id, { born = false } = {}) {
   return itemModalHtml({
     rank: '신화', name: def.name, tier: MYTHIC_CSS, art: mythicPicture(id), left: `<span class="im-tag">${whereOf(id)}</span>`, right: `<span class="im-tag">${elementIcon(elementOf(id))}</span>`, main,
     effects: [mythicEffectLine(id), rest.map(([n, v]) => `${n} <b>${v}</b>`).join(' · '), `“${def.hint}”`,
-      born ? '<b class="myth-fx">✦ 신화 제작 완료 ✦</b>' : `<span class="muted">심연 ${MYTHIC_DROPS.fromDepth}m부터의 황금·심연 상자와 보스, 골렘·가디언 토벌전, 신화 제작</span>`],
+      born ? `<b class="myth-fx">${born === true ? '✦ 신화 제작 완료 ✦' : born}</b>` : `<span class="muted">심연 ${MYTHIC_DROPS.fromDepth}m부터의 황금·심연 상자와 보스, 골렘·가디언 토벌전, 신화 제작</span>`],
     cost: born ? '' : costChips(model, id),
     buttons: born ? modalButton('mythic-goto', '장착하러 가기', { cls: 'primary', data: { id } }) : modalButton('mythic-craft', '제작', { cls: 'primary', data: { id }, off: !canCraft(model, id), title: '재료가 부족합니다' }),
   });

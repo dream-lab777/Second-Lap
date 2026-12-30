@@ -7,7 +7,8 @@ import { buildAbyssHero } from '../core/abyssHero.js';
 import { cleanProgress, cleanRaids, afterRun, afterRaid, chooseStage, addLoot } from '../core/metaProgress.js';
 import { cleanForge, buildEquipment, applyRuneUse, addForgeLoot, heroArmor } from '../core/forgeLogic.js';
 import { unlockedRaids } from '../core/stageProgress.js';
-import { expeditionSetup } from '../core/dpsChallenge.js';
+import { cleanDpsChallenge, expeditionSetup } from '../core/dpsChallenge.js';
+import { titleMods } from '../core/trialShopLogic.js';
 import { preloadBoulder } from '../view/BoulderView.js';
 import { DpsRun } from './dpsRun.js';
 import { expeditionFocusOf } from '../core/focus.js';
@@ -95,6 +96,7 @@ export class GameScene extends Phaser.Scene {
       summonCharges: abyss.expeditionSummonCharges,
       raids: cleanRaids(this.save.get('raids')), // 6I 토벌전을 깬 보스는 준보스로 숨는다
       focus: expeditionFocusOf(this.save.get('settings')), // 6W 주력 병종
+      bonusMods: titleMods(cleanDpsChallenge(this.save.get('dpsChallenge'))), // 6Z-2 칭호의 모든 피해
       ...(data?.dps ? { ...expeditionSetup(), summonCharges: 0 } : {}),
     });
     const look = THEME_VIEW[this.state.stage.theme.id];

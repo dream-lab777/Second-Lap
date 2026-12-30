@@ -132,6 +132,12 @@ const haft = (p, x1, y1, r = 3.4) => p.add(seg(9, 55, x1, y1, r), C.obs, { bevel
   .add(circle(8, 56, 4.6), C.gold, { bevel: 4 }).on(circle(8, 56, 1.6), C.crim[3]);
 const ruby = (p, x, y, r) => p.add(poly([x, y - r], [x + r, y], [x, y + r], [x - r, y]), C.gold, { bevel: 3 }).add(poly([x, y - r + 2.6], [x + r - 2.6, y], [x, y + r - 2.6], [x - r + 2.6, y]), C.crim, { bevel: 4, line: null, lift: 0.15 });
 
+/** 6Z-2 교환소 상자: 몸통, 금 테, 가운데 보석 */
+const trialBox = (body, trim, gem) => {
+  const p = pic().add(poly([9, 24], [14, 10], [50, 10], [55, 24], [55, 56], [9, 56]), body, { bevel: 8 });
+  p.add(box(6, 23, 52, 6), trim, { bevel: 3 }).add(box(11, 10, 5, 47), trim, { bevel: 2 }).add(box(48, 10, 5, 47), trim, { bevel: 2 }).add(box(8, 52, 48, 5), trim, { bevel: 2 });
+  return p.add(poly([32, 18], [43, 31], [32, 45], [21, 31]), trim, { bevel: 4 }).add(poly([32, 23], [39, 31], [32, 40], [25, 31]), gem, { bevel: 5, lift: 0.1 }).glint(30, 28, 3);
+};
 const ITEMS = {
   weapons: { // 6Z-1 신화 무기 5종 (손에 드는 그림 겸 아이콘). 쥐는 자리는 아래 MYTHIC_GRIP
     myth_pickaxe: () => {
@@ -185,6 +191,27 @@ const ITEMS = {
       p.on(or(seg(20, 8, 31, 27, 0.7), seg(31, 27, 54, 20, 0.7), seg(31, 27, 32, 60, 0.7), seg(31, 27, 9, 24, 0.7)), C.violet[4]);
       p.add(ring(31, 30, 10, 1.9), C.gold, { bevel: 2 }).add(seg(31, 30, 37, 22, 1.7, 0.7), C.gold, { bevel: 2 });
       return p.glint(41, 14, 3);
+    },
+    // 6Z-2 시련 교환소: 거암 문양 상자 3종, 강화 촉매, 칭호 배지 2종
+    trial_box_rune: () => trialBox(C.wood, C.gold, C.cyan),
+    trial_box_gem: () => trialBox(C.violet, C.gold, C.pink),
+    trial_box_mythic: () => trialBox(C.obs, C.gold, C.crim),
+    trial_catalyst: () => {
+      const p = pic().add(or(poly([26, 14], [38, 14], [38, 28], [54, 54], [48, 60], [16, 60], [10, 54], [26, 28])), C.glass, { bevel: 5 });
+      p.add(poly([20, 42], [44, 42], [51, 54], [47, 57], [17, 57], [13, 54]), C.ember, { bevel: 7, line: null, lift: 0.1 });
+      for (const [x, y, r] of [[24, 50, 2.4], [36, 46, 1.8], [41, 53, 2], [31, 36, 1.6]]) p.on(circle(x, y, r), C.ember[4]);
+      return p.add(box(23, 10, 18, 6), C.gold, { bevel: 3 }).add(box(27, 2, 10, 9), C.wood, { bevel: 4 }).glint(22, 40, 3);
+    },
+    title_boulder_crusher: () => {
+      const p = pic().add(poly([32, 4], [56, 13], [54, 40], [32, 60], [10, 40], [8, 13]), C.gold, { bevel: 5 }).add(poly([32, 11], [50, 18], [48, 38], [32, 52], [16, 38], [14, 18]), C.violet, { bevel: 6 });
+      p.add(poly([24, 22], [39, 19], [46, 30], [40, 42], [25, 42], [18, 31]), C.rock, { bevel: 7 });
+      return p.on(or(seg(33, 20, 29, 29, 1), seg(29, 29, 35, 34, 1), seg(35, 34, 31, 42, 1)), C.dark[0]).glint(23, 27, 3);
+    },
+    title_abyss_overlord: () => {
+      const p = pic().add(poly([32, 4], [56, 13], [54, 40], [32, 60], [10, 40], [8, 13]), C.gold, { bevel: 5 }).add(poly([32, 11], [50, 18], [48, 38], [32, 52], [16, 38], [14, 18]), C.obs, { bevel: 6 });
+      p.add(poly([17, 39], [15, 21], [24, 30], [32, 17], [40, 30], [49, 21], [47, 39]), C.gold, { bevel: 5 });
+      for (const [x, y] of [[32, 34], [22, 36], [42, 36]]) p.add(circle(x, y, 2.8), C.crim, { bevel: 3 });
+      return p.glint(28, 26, 3);
     },
     mat_mite_jaw: () => {
       const L = curve([[26, 55], [15, 48], [9, 36], [11, 22], [21, 10]], 7, 1);

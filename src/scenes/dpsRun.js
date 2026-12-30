@@ -12,6 +12,7 @@ export class DpsRun {
     this.boulder = new BoulderView(scene, center);
     this.hud = new DpsHudView({
       onRetry,
+      onShop: () => scene.scene.start('LobbyScene', { dps: mode, shop: true }),
       onBoard: () => scene.scene.start('LobbyScene', { dps: mode }),
       onLobby: () => this.toLobby(),
       onName: (name) => this._register(name),

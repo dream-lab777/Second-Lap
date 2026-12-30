@@ -13,7 +13,7 @@ export const MATERIAL_GRADES = {
   legendary: { name: '전설', short: '전설', rank: 5 },
 };
 /** 재료가 아닌 재화의 등급 */
-export const CURRENCY_GRADES = { shard: 'common', essence: 'rare', rebirthEssence: 'epic', ticket: 'legendary' };
+export const CURRENCY_GRADES = { shard: 'common', essence: 'rare', rebirthEssence: 'epic', ticket: 'legendary', trialShard: 'epic' }; // trialShard: 6Z-2 시련의 조각 (세이브 dpsChallenge.trialShards)
 
 export const MATERIALS = {
   rockShard: { id: 'rockShard', name: '암석 파편', kind: 'region', grade: 'common' },

@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
-import { DpsMeter } from '../core/dpsChallenge.js';
+import { titleDamageBonus } from '../core/trialShopLogic.js';
+import { DpsMeter, cleanDpsChallenge } from '../core/dpsChallenge.js';
 import { preloadBoulder } from '../view/BoulderView.js';
 import { DpsRun } from './dpsRun.js';
 import { AbyssState } from '../core/abyss/AbyssState.js';
-import { cleanAbyss, withArmor, settleRun, actInfo, actOfDepth } from '../core/abyss/abyssProfile.js';
+import { cleanAbyss, withArmor, withDamageBonus, settleRun, actInfo, actOfDepth } from '../core/abyss/abyssProfile.js';
 import {
   moveHero, aimHero, holdAttack, castSkill, dash, returnToHub, choosePerkInRun,
   interact, enterPortal, buyItem, closeShop, equipInRun, unequipInRun, dismantleInRun,
@@ -68,7 +69,7 @@ export class AbyssScene extends Phaser.Scene {
     this.settled = !!data?.dps; // 6Z 딜 측정은 정산하지 않는다 (_settle·_provisionalSave가 아무것도 저장하지 않는다)
     this.paused = false;
     this.baseForge = cleanForge(this.save.get('forge')); // 심연에서 얻은 원정 룬·장비·방어구를 넣을 대장간
-    const profile = withArmor(cleanAbyss(this.save.get('abyss')), heroArmor(this.baseForge)); // 6L 영웅 방어구
+    const profile = withDamageBonus(withArmor(cleanAbyss(this.save.get('abyss')), heroArmor(this.baseForge)), titleDamageBonus(cleanDpsChallenge(this.save.get('dpsChallenge')))); // 6L 영웅 방어구, 6Z-2 칭호
     this.levelBefore = profile.level;
     // 정산 기준 재료: 판을 시작할 때의 원정 재료. 정산을 몇 번 해도 같은 결과가 나오게 (임시 정산 → 최종 정산 덮어쓰기)
     this.baseMaterials = cleanMaterials(this.save.get('materials'));
@@ -901,7 +902,7 @@ export class AbyssScene extends Phaser.Scene {
   }
 
   _store(settled) {
-    this.save.set('abyss', withArmor(settled.profile, undefined)); // 방어구는 대장간 기록에만 저장한다
+    this.save.set('abyss', withDamageBonus(withArmor(settled.profile, undefined), undefined)); // 방어구는 대장간, 칭호는 딜 측정 기록에만 저장한다
     this.save.set('materials', settled.materials);
     this.save.set('forge', addForgeLoot(this.baseForge, settled.kept).forge);
   }

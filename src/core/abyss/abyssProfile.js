@@ -61,6 +61,9 @@ const idList = (list) => [...new Set((Array.isArray(list) ? list : []).filter((i
 /** 6L 심연 영웅이 입은 방어구(forgeLogic.heroArmor)를 계산용으로 붙인다. 세이브에는 남지 않는다 */
 export const withArmor = (profile, armor) => ({ ...profile, armor });
 
+/** 6Z-2 칭호의 '모든 피해' 보너스 비율(0.03 = +3%)을 계산용으로 붙인다 */
+export const withDamageBonus = (profile, damageBonus) => ({ ...profile, damageBonus });
+
 /** 저장된 심연 기록을 읽을 수 있는 값만 남겨 고친다. 없거나 깨졌으면 기본값 */
 export function cleanAbyss(saved) {
   const base = defaultAbyss();
@@ -68,6 +71,7 @@ export function cleanAbyss(saved) {
   const out = { ...base, ...saved };
   out.level = int(saved.level, 1, ABYSS_LEVEL.maxLevel);
   out.exp = int(saved.exp);
+  delete out.damageBonus;
   delete out.armor; // 6L 방어구는 대장간 기록에 있다. 계산할 때만 withArmor로 붙인다
   out.checkpointAct = int(saved.checkpointAct, 1);
   // 6Y 마지막으로 쓴 차원문 깊이: 있어도 없어도 된다. 열려 있지 않은 깊이면 버린다
@@ -285,8 +289,8 @@ export function heroStats(profile, buffs = null) {
   const base = {
     weaponElement,
     basicElement,
-    atk: (S.atk.base + G.atk * lv + S.atk.per * p.atk) * treeMul(profile, 'mightLevel') * perk.atkMul * pet.atkMul,
-    mining: (S.mining.base + G.mining * lv + S.mining.per * p.mining) * treeMul(profile, 'miningLevel') * perk.miningMul * pet.miningMul,
+    atk: (S.atk.base + G.atk * lv + S.atk.per * p.atk) * treeMul(profile, 'mightLevel') * perk.atkMul * pet.atkMul * (1 + (profile.damageBonus ?? 0)),
+    mining: (S.mining.base + G.mining * lv + S.mining.per * p.mining) * treeMul(profile, 'miningLevel') * perk.miningMul * pet.miningMul * (1 + (profile.damageBonus ?? 0)),
     moveSpeed: S.moveSpeed.base * (1 + S.moveSpeed.per * p.moveSpeed) * perk.moveSpeedMul,
     attackIntervalMs: Math.round((1000 * S.atkSpeed.base * cls.basic.intervalMul) / (1 + S.atkSpeed.per * p.atkSpeed) / attackSpeedMul(basicElement)),
     maxHp: Math.round((S.hp.base + G.hp * lv + S.hp.per * p.hp) * treeMul(profile, 'vitalityLevel') * perk.hpMul * (1 + (armor.hpPctAdd ?? 0))),

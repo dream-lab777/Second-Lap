@@ -2,20 +2,22 @@
 // Supabase 키가 있으면 온라인, 없거나 연결이 안 되면 기기 안의 기준표로 동작한다. iOS Game Center도 같은 모양의 어댑터로 꽂는다:
 //   { id, available(), fetch({ mode, scope, mine }) → { entries, total, myRank }, submit(score) }
 import { DPS_MODES, DPS_RULES, LEADERBOARD } from '../data/dpsChallenge.js';
+import { TITLES } from '../data/trialShop.js';
 import { cleanMeta, cleanNickname, isValidDamage } from '../core/dpsChallenge.js';
 
 const SCOPES = ['all', 'weekly'];
+const cleanTitle = (id) => (typeof id === 'string' && Object.hasOwn(TITLES, id) ? id : null);
 const byTotal = (a, b) => b.totalDamage - a.totalDamage;
 
 /** 순위 등록 전 검사. 이상하면 { ok: false, reason } */
-export function validateScore({ mode, nickname, totalDamage, dps, meta, playerId = null } = {}) {
+export function validateScore({ mode, nickname, titleId = null, totalDamage, dps, meta, playerId = null } = {}) {
   if (!DPS_MODES[mode]) return { ok: false, reason: '없는 부문입니다' };
   const name = cleanNickname(nickname);
   if (!name) return { ok: false, reason: '이름은 2~12자로 적어 주세요' };
   if (!isValidDamage(totalDamage) || totalDamage === 0) return { ok: false, reason: '기록이 올바르지 않습니다' };
   const expected = totalDamage / (DPS_RULES.durationMs / 1000);
   if (!Number.isFinite(dps) || Math.abs(dps - expected) > 1) return { ok: false, reason: '기록이 올바르지 않습니다' };
-  return { ok: true, score: { mode, nickname: name, totalDamage: Math.round(totalDamage), dps: Math.round(dps), meta: cleanMeta(meta), playerId } };
+  return { ok: true, score: { mode, nickname: name, titleId: cleanTitle(titleId), totalDamage: Math.round(totalDamage), dps: Math.round(dps), meta: cleanMeta(meta), playerId } };
 }
 
 /** 기기 안의 기준표: 탐사대 기준 기록 15개와 내 기록 */
@@ -23,8 +25,8 @@ export const localAdapter = {
   id: 'local',
   available: () => true,
   async fetch({ mode, mine }) {
-    const entries = LEADERBOARD.npcs.map((n) => ({ nickname: n.name, totalDamage: n.total[mode], who: n.who[mode], npc: true, mine: false }));
-    if (mine) entries.push({ nickname: mine.nickname, totalDamage: mine.totalDamage, who: mine.meta?.who ?? null, npc: false, mine: true });
+    const entries = LEADERBOARD.npcs.map((n) => ({ nickname: n.name, totalDamage: n.total[mode], who: n.who[mode], titleId: null, npc: true, mine: false }));
+    if (mine) entries.push({ nickname: mine.nickname, totalDamage: mine.totalDamage, who: mine.meta?.who ?? null, titleId: cleanTitle(mine.titleId), npc: false, mine: true });
     // 같은 피해량이면 내가 위
     entries.sort((a, b) => byTotal(a, b) || Number(b.mine) - Number(a.mine));
     return { entries, total: entries.length, myRank: mine ? entries.findIndex((e) => e.mine) + 1 : null };
@@ -59,7 +61,7 @@ export function supabaseAdapter({ url, key, fetchImpl = globalThis.fetch }) {
       const view = scope === 'weekly' ? 'dps_best_weekly' : 'dps_best';
       const at = `mode=eq.${encodeURIComponent(mode)}`;
       const [rows, total, above] = await Promise.all([
-        call(`${view}?select=nickname,total_damage,who,level&${at}&order=total_damage.desc&limit=${LEADERBOARD.limit}`).then((r) => r.json()),
+        call(`${view}?select=nickname,total_damage,who,level,title&${at}&order=total_damage.desc&limit=${LEADERBOARD.limit}`).then((r) => r.json()),
         count(view, at),
         mine ? count(view, `${at}&total_damage=gt.${mine.totalDamage}`) : null,
       ]);
@@ -68,16 +70,16 @@ export function supabaseAdapter({ url, key, fetchImpl = globalThis.fetch }) {
       const entries = rows.flatMap((r) => {
         const nickname = cleanNickname(r?.nickname);
         const totalDamage = Number(r?.total_damage);
-        return nickname && isValidDamage(totalDamage) ? [{ nickname, totalDamage, who: cleanMeta({ who: r.who }).who, npc: false, mine: false }] : [];
+        return nickname && isValidDamage(totalDamage) ? [{ nickname, totalDamage, who: cleanMeta({ who: r.who }).who, titleId: cleanTitle(r.title), npc: false, mine: false }] : [];
       });
       const me = mine && entries.find((e) => e.totalDamage === mine.totalDamage && e.nickname === mine.nickname);
       if (me) me.mine = true;
       return { entries, total, myRank: mine ? above + 1 : null };
     },
-    async submit({ mode, nickname, totalDamage, dps, meta, playerId }) {
+    async submit({ mode, nickname, titleId, totalDamage, dps, meta, playerId }) {
       await call('dps_scores', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-        body: JSON.stringify({ mode, player_id: playerId, nickname, total_damage: totalDamage, dps, who: meta.who, level: meta.level }),
+        body: JSON.stringify({ mode, player_id: playerId, nickname, total_damage: totalDamage, dps, who: meta.who, level: meta.level, title: titleId }),
       });
     },
   };

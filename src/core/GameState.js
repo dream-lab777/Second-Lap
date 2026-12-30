@@ -76,11 +76,13 @@ export class GameState {
    * abyssHero: 5C 원정에 부를 심연 영웅 요약 (core/abyssHero.js buildAbyssHero). summonCharges: 보유 소환권 수
    * focus: 6W 주력 병종 (data/focus.js의 id). 소환 비율과 유물 후보에 쓴다
    * raids: 6I 토벌전 클리어 기록 (세이브 'raids'). 깬 보스가 준보스로 일반 스테이지에 숨는다
+   * openingRelics: 6Z-2 시작하기 전에 고르는 무료 유물 { picks, skip }. 다 고를 때까지 시간이 흐르지 않는다. bonusMods: 칭호처럼 모든 소인에 더하는 mods
    * challenge: 6Z 딜 측정기 (core/dpsChallenge.js DpsMeter). 거암에 준 피해를 넘기고, 시간이 다 되면 판이 끝난다
    */
   constructor({
     stage, stageNumber = 1, grid, seed = 1, startUnits = START_UNITS, startShards,
     equipment = EMPTY_EQUIPMENT, mastery = {}, raid = null, artifacts = null, abyssHero = null, summonCharges = 0, raids = null, focus = DEFAULT_FOCUS, challenge = null,
+    openingRelics = null, bonusMods = null,
   }) {
     this.rng = createRng(seed);
     this.challenge = challenge;
@@ -99,7 +101,7 @@ export class GameState {
     this.relicsBought = 0;
     this.equipment = equipment;
     // 5C 심연 아티팩트: sources는 유물·장비처럼 스탯에 합치고, field는 판 규칙(탐지·기믹·드롭)에 쓴다
-    this.artifacts = artifacts?.sources ?? [];
+    this.artifacts = [...(artifacts?.sources ?? []), ...(bonusMods ? [{ mods: bonusMods }] : [])];
     this.artifactList = artifacts?.list ?? [];
     this.artifactField = { ...NO_ARTIFACT_FIELD, ...(artifacts?.field ?? {}) };
     this.globals = calcGlobalStats(this);
@@ -180,6 +182,9 @@ export class GameState {
     this._hideSubBosses(raids);
     this._refreshTurrets();
     this._checkCoreRevealed();
+    this.opening = openingRelics && { total: openingRelics.picks, now: 1 }; // 시작 유물을 몇 개째 고르는지. 다 고르면 null
+    this._relicSkip = openingRelics?.skip ?? [];
+    if (this.opening) this._offerRelics(true);
   }
 
   get isRaid() {
@@ -1462,7 +1467,7 @@ export class GameState {
   /** 서로 다른 유물 3개를 고르고 각각 등급을 굴린다. 가진 유물도 다시 나온다. 주력 병종이 있으면 전용 유물이 더 자주 나온다 (6W) */
   _offerRelics(isFree) {
     const stars = relicStarChances(this.stage.number, this.relics.length);
-    this.relicOffer = rollRelics(this.focus.id, this.rng, (id) => this._relicMaxed(id))
+    this.relicOffer = rollRelics(this.focus.id, this.rng, (id) => this._relicMaxed(id), this._relicSkip)
       .map((id) => ({ id, star: pickWeighted(stars, this.rng) + 1 }));
     this.offerIsFree = isFree;
     this._accumulatorMs = 0;
@@ -1487,6 +1492,10 @@ export class GameState {
     this.relicOffer = null;
     this.globals = calcGlobalStats(this);
     this._refreshStats();
+    if (this.opening) {
+      this.opening = this.opening.now < this.opening.total ? { ...this.opening, now: this.opening.now + 1 } : null;
+      if (this.opening) this._offerRelics(true);
+    }
     return true;
   }
 

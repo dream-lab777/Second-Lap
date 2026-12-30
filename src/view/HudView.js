@@ -377,12 +377,12 @@ export class HudView {
 
   // ── 유물 ─────────────────────────────────────────────
 
-  _showOffer({ relicOffer, offerIsFree, relics }) {
+  _showOffer({ relicOffer, offerIsFree, relics, opening }) {
     this.shownOffer = relicOffer;
     $('relic-modal').hidden = !relicOffer;
     if (!relicOffer) return;
     wireOverlayDismiss($('relic-modal'), () => {}, { closeOnBackdrop: false, closeOnEsc: false }); // 3택 1은 골라야 닫힌다
-    $('relic-title').textContent = offerIsFree ? '묻힌 유물 발견! 하나를 고르세요' : '유물 뽑기! 하나를 고르세요';
+    $('relic-title').textContent = opening ? `시작 유물 ${opening.now}/${opening.total} · 하나를 고르세요` : offerIsFree ? '묻힌 유물 발견! 하나를 고르세요' : '유물 뽑기! 하나를 고르세요';
     const openedAt = performance.now();
     $('relic-cards').replaceChildren(...relicOffer.map((offer) => {
       const { id, star } = offer;

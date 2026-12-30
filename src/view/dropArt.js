@@ -63,6 +63,7 @@ export function dropSpriteName(e) {
     case 'equip': return abyssGearSprite(e.base) ?? 'drop_charm';
     case 'essence': return 'drop_abyss_crystal';
     case 'rebirthEssence': return 'mat_rebirth_essence';
+    case 'trialShard': return 'mat_trial_shard';
     case 'shard': return 'drop_gold_coin';
     case 'ticket': return 'drop_summon_ticket';
     default: return MATERIAL_SPRITE[e.id] ?? 'drop_rock_ore';

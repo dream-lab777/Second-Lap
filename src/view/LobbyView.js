@@ -1,4 +1,4 @@
-import { MATERIALS } from '../data/materials.js';
+import { CURRENCY_GRADES, MATERIALS } from '../data/materials.js';
 import { MONSTERS } from '../data/monsters.js';
 import { RUNES, FORGE_RUNEWORDS } from '../data/runes.js';
 import { ABYSS_GEMS, SKILL_RUNEWORDS } from '../data/abyssSkills.js';
@@ -47,6 +47,8 @@ import { dropIcon, gradeOf, gradeTag, pictureIcon } from './dropArt.js';
 import { artifactBonus } from '../core/abyss/abyssPets.js';
 import { ForgeRitualView } from './ForgeRitualView.js';
 import { dpsScreen } from './dpsBoardHtml.js';
+import { mythicPickHtml, shardIcon, trialGotHtml, trialShopHtml } from './trialShopHtml.js';
+import { TITLES, TRIAL_SHOP } from '../data/trialShop.js';
 import { dropInfoHtml, mobInfoHtml, raidCard, raidHelpHtml, squadHtml, stageCard, stageHelpHtml } from './sortieHtml.js';
 import { mythicInfoHtml, mythicPane } from './mythicHtml.js';
 import { MYTHIC_WEAPONS, mythicDef } from '../data/mythic.js';
@@ -272,7 +274,7 @@ export class LobbyView {
     const total = all.reduce((n, m) => n + (materials[m.id] ?? 0), 0);
     const depth = Math.max(abyss.classProgress.maxDepth, abyss.bestDepth);
     const chip = (id, icon, name, value, action = 'res-use') => `<li><button type="button" class="res ${id}" data-action="${action}" data-id="${id}" title="${name}" aria-label="${name} ${value}">${icon}<b>${value}</b></button></li>`;
-    const cell = (cls, id, icon, name, n) => `<li class="${cls}${n ? '' : ' none'}"><button type="button" data-action="res-use" data-id="${id}" aria-label="${name} ${n}">${icon}${gradeTag(gradeOf({ id, kind: id === 'essence' || id === 'ticket' || id === 'rebirthEssence' ? id : undefined }))}<span>${name}</span><b>${formatDamage(n)}</b></button></li>`;
+    const cell = (cls, id, icon, name, n) => `<li class="${cls}${n ? '' : ' none'}"><button type="button" data-action="res-use" data-id="${id}" aria-label="${name} ${n}">${icon}${gradeTag(gradeOf({ id, kind: CURRENCY_GRADES[id] ? id : undefined }))}<span>${name}</span><b>${formatDamage(n)}</b></button></li>`;
     $('lobby-res').innerHTML = [
       chip('stage', iconHtml('icon_nav_expedition', '⚔'), '최고 스테이지', progress.best),
       chip('depth', iconHtml('icon_nav_abyss', '◈'), '심연 최고 깊이', `${depth}m`),
@@ -286,6 +288,7 @@ export class LobbyView {
       cell('essence', 'essence', dropIcon({ kind: 'essence' }), '심연의 정수', abyss.essence),
       cell('rebirth', 'rebirthEssence', dropIcon({ kind: 'rebirthEssence' }), '윤회의 정수', abyss.rebirthEssence),
       cell('ticket', 'ticket', dropIcon({ kind: 'ticket' }), '영웅 소환권', abyss.expeditionSummonCharges),
+      cell('trial', 'trialShard', shardIcon(), '시련의 조각', this.model.dps.trialShards),
       ...all.map((m) => cell(m.kind, m.id, materialIcon(m.id), m.name, materials[m.id] ?? 0)),
       ...Object.values(RUNES).map((r) => cell('rune', r.id, materialIcon(r.id), r.name, forge.runes.filter((x) => x.id === r.id).length)),
     ].join('');
@@ -297,13 +300,13 @@ export class LobbyView {
     if (!info) return '';
     const { materials, progress, abyss, forge } = this.model;
     const amount = {
-      stage: progress.best, depth: `${Math.max(abyss.classProgress.maxDepth, abyss.bestDepth)}m`, essence: abyss.essence, rebirthEssence: abyss.rebirthEssence, ticket: abyss.expeditionSummonCharges,
+      stage: progress.best, depth: `${Math.max(abyss.classProgress.maxDepth, abyss.bestDepth)}m`, essence: abyss.essence, rebirthEssence: abyss.rebirthEssence, ticket: abyss.expeditionSummonCharges, trialShard: this.model.dps.trialShards,
     }[id] ?? (RUNES[id] ? forge.runes.filter((r) => r.id === id).length : materials[id] ?? 0);
     const icon = {
       stage: () => iconHtml('icon_nav_expedition', '⚔'), depth: () => iconHtml('icon_nav_abyss', '◈'), essence: () => dropIcon({ kind: 'essence' }),
-      rebirthEssence: () => dropIcon({ kind: 'rebirthEssence' }), ticket: () => dropIcon({ kind: 'ticket' }),
+      rebirthEssence: () => dropIcon({ kind: 'rebirthEssence' }), ticket: () => dropIcon({ kind: 'ticket' }), trialShard: shardIcon,
     }[id]?.() ?? materialIcon(id);
-    const grade = gradeOf({ id, kind: ['essence', 'ticket', 'rebirthEssence'].includes(id) ? id : undefined });
+    const grade = gradeOf({ id, kind: CURRENCY_GRADES[id] ? id : undefined });
     return `<div class="im-ribbon">${grade ? gradeTag(grade) : ''}<b>${info.name}</b></div><div class="im-body res-use"><p class="ru-have">${icon}<span>보유</span><b>${typeof amount === 'number' ? amount.toLocaleString() : amount}</b></p>
       <div class="ru-row"><small>사용처</small><p>${info.uses.map((t) => `<em>${t}</em>`).join('')}</p></div>
       <div class="ru-row"><small>획득처</small><ul>${info.from.map((t) => `<li>${t}</li>`).join('')}</ul></div></div>`;
@@ -369,7 +372,7 @@ export class LobbyView {
     this.render(this.model);
     // 내 줄이 보이게 순위표만 굴린다
     const me = this.root.querySelector('.dps-ranks .me');
-    if (me) me.parentElement.scrollTop += me.getBoundingClientRect().bottom - me.parentElement.getBoundingClientRect().bottom + me.offsetHeight;
+    if (me) me.parentElement.scrollTop += me.getBoundingClientRect().bottom - me.parentElement.getBoundingClientRect().bottom + me.parentElement.clientHeight / 2 - me.offsetHeight / 2;
   }
 
   /** 6Z 딜 측정 화면을 연다 (심연 거점의 트로피 단추, 측정이 끝난 뒤) */
@@ -584,6 +587,33 @@ export class LobbyView {
     if (!r.ok) return this._notice(r.reason, 'error');
     Object.assign(this.dps, { naming: false, boards: {} });
     return this.render({ ...this.model, dps: r.saved });
+  }
+
+  /** 6Z-2 시련 교환소 팝업 */
+  openTrialShop() {
+    this._openStill(trialShopHtml(this.model));
+  }
+
+  /** 신화 상자는 먼저 고르고, 비싼 것은 한 번 묻고 산다 */
+  _askTrial(id, pick = null) {
+    const item = TRIAL_SHOP[id];
+    if (item.give.type === 'mythic' && !pick) return this._openStill(mythicPickHtml());
+    const buy = () => {
+      const r = this.onDps.buy(id, pick);
+      if (!r.ok) return this._notice(r.reason, 'error');
+      if (pick) {
+        this._openStill(mythicInfoHtml(this.model, pick, { born: '✦ 신화 장비 획득 ✦' }));
+        return this._notice(`✦ 신화 장비 [${mythicDef(pick).name}] 획득 ✦`, 'mythic');
+      }
+      if (item.give.type === 'title') {
+        this.dps.boards = {};
+        this.render(this.model);
+      }
+      return this._openStill(trialGotHtml(id, r.got));
+    };
+    if (item.limit.per === 'week') return buy();
+    const what = pick ? mythicDef(pick).name : TITLES[item.give.id].name;
+    return this._confirm(`${what}`, `시련의 조각 ${item.price}개를 씁니다. ${pick ? '이번 달에는 다시 살 수 없습니다.' : '산 칭호는 계속 남습니다.'}`, [['ok', '교환', buy]]);
   }
 
   /** 6Y 열린 차원문 한 줄. 이동은 출격한 뒤 0m 캠프의 차원문에서 한다 */
@@ -898,6 +928,25 @@ export class LobbyView {
         this.dps.naming = true;
         this.render(this.model);
         return $('dps-name')?.select();
+      case 'dps-weekly': {
+        const r = this.onDps.weekly();
+        return this._notice(r.ok ? `주간 보상: 시련의 조각 +${r.shards}` : r.reason, r.ok ? 'great' : 'error');
+      }
+      case 'trial-shop':
+        return this.openTrialShop();
+      case 'trial-buy':
+        return this._askTrial(d.id);
+      case 'trial-pick':
+        return this._openStill(mythicPickHtml(d.id));
+      case 'trial-take':
+        return this._askTrial('mythicBox', d.id);
+      case 'trial-title': {
+        const r = this.onDps.title(d.id || null);
+        if (!r.ok) return this._notice(r.reason, 'error');
+        this.dps.boards = {};
+        this.render(this.model);
+        return this.openTrialShop();
+      }
       case 'dps-name-save':
         return this._saveDpsName();
       case 'abyss-sortie':

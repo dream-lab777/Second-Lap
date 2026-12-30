@@ -461,10 +461,56 @@ body.dps-mode #abyss-hud :is([data-ab="map"], [data-ab="panel"], .ab-loot, .ab-d
 .trophy-btn .px-icon { width: 32px; height: 32px; }
 @media (max-width: 760px) {
   #lobby .split.dps { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
-  .dps-prep .dps-rock .px-icon { width: 104px; height: 104px; }
+  .dps-prep .dps-rock .px-icon { width: 80px; height: 80px; }
+  #lobby .split.dps .focus-line { display: none; }
   .dps-panel { top: 52px; min-width: 190px; }
   body.in-abyss .dps-panel { top: 76px; right: 8px; left: auto; translate: none; min-width: 170px; padding: 4px 10px 6px; }
   body.in-abyss .dps-clock b { font-size: calc(var(--fs-title) * 1.56); }
+}
+
+/* ── 6Z-2 시련의 조각 · 교환소 ── */
+.dps-shards { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 6px 10px; border: 2px solid #a573ec; background: linear-gradient(90deg, #22163f, #3b2370, #22163f); color: #e6d6ff; font-size: var(--fs-btn); animation: dps-up 0.5s steps(5); }
+.dps-shards > :is(.px-icon, .mat-icon) { width: 32px; height: 32px; }
+.dps-shards b { color: #fff; font-size: calc(var(--fs-title) * 1.44); line-height: 1; }
+.dps-shards small { color: #ffd977; font-size: var(--fs-badge); }
+#dps-hud button.dps-rank { width: 100%; min-height: 36px; padding: 4px 10px; text-align: left; }
+#dps-hud button.dps-rank:empty { visibility: hidden; }
+.dps-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+#lobby .dps-top .subtabs { flex: 1; margin: 0; }
+#lobby .trial-open { position: relative; display: inline-flex; flex: none; align-items: center; gap: 5px; min-height: 40px; padding: 0 9px; border-color: #a573ec; background: #2c1d52; color: #eadcff; font-size: var(--fs-body); white-space: nowrap; }
+.trial-open :is(.px-icon, .mat-icon) { width: 24px; height: 24px; }
+.trial-open .dot { position: absolute; right: -4px; top: -4px; width: 12px; height: 12px; border: 2px solid #10141f; background: #ff4a3d; }
+.dps-daily small { margin-left: auto; color: #9aa6bd; font-size: var(--fs-badge); }
+#lobby .dps-daily button { min-height: 36px; padding: 0 14px; }
+.dps-daily .dps-reward { margin-left: auto; }
+.dps-ranks b.titled { color: color-mix(in srgb, var(--t) 60%, #fff); font-weight: 700; }
+.dps-title { display: inline-block; width: 20px; height: 20px; margin-right: 4px; vertical-align: middle; }
+.dps-title .px-icon { display: block; width: 100%; height: 100%; }
+.im:has(.trial-shop) { width: min(640px, 100%); }
+.trial-shop { display: flex; flex-direction: column; min-height: 0; }
+.im .trial-purse { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 8px 0; color: #d9c6ff; font-size: var(--fs-btn); }
+.trial-purse :is(.px-icon, .mat-icon) { width: 36px; height: 36px; }
+.trial-purse b { color: #fff; font-size: calc(var(--fs-title) * 1.6); line-height: 1; font-variant-numeric: tabular-nums; }
+.trial-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; min-height: 0; margin: 0; padding: 4px; overflow-y: auto; list-style: none; }
+.trial-card { display: grid; grid-template-rows: auto auto 1fr auto auto; justify-items: center; gap: 3px; padding: 8px 7px; border: 2px solid var(--tier); background: linear-gradient(180deg, color-mix(in srgb, var(--tier) 20%, #161c2b), #161c2b 60%); text-align: center; }
+.trial-card.mythic { box-shadow: 0 0 0 1px #8f0b1e, 0 0 9px 1px rgb(255 46 76 / 0.45); }
+.trial-pic { width: 52px; height: 52px; }
+.trial-pic .px-icon { display: block; width: 100%; height: 100%; }
+.trial-card > b { color: #fff4d8; font-size: var(--fs-body); word-break: keep-all; }
+.trial-card p { color: #b9c4d8; font-size: var(--fs-badge); line-height: 1.35; word-break: keep-all; }
+.trial-card > small { color: #9aa6bd; font-size: var(--fs-badge); }
+.trial-card > small em { padding: 0 6px; background: #5c1f24; color: #ffc9c0; font-style: normal; }
+.trial-card.sold .trial-pic { opacity: 0.45; }
+:is(#lobby, body) .im .trial-card > button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: 100%; min-height: 40px; padding: 0 6px; }
+.trial-card > button :is(.px-icon, .mat-icon) { width: 22px; height: 22px; }
+.im-made.trial-got { display: flex; flex-wrap: wrap; justify-content: center; }
+.trial-got > span { width: 92px; }
+.trial-got > span > :is(.px-icon, .mat-icon) { width: 56px; height: 56px; }
+.trial-got small { display: block; font-size: var(--fs-badge); }
+@media (max-width: 760px) {
+  .trial-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .trial-card { gap: 2px; padding: 5px 6px 6px; }
+  .trial-pic { width: 44px; height: 44px; }
 }
 
 /* ── 6Z-1 등급 배지와 신화 ── */

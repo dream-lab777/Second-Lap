@@ -16,6 +16,9 @@ export const DPS_RULES = {
 /** 원정 부문 경기장: 가운데에 size×size 거암. 스테이지 1 테마(암석, 기믹 없음)를 쓴다 */
 export const DPS_EXPEDITION = {
   stageNumber: 1, arena: 14, size: 4, startShards: 1500,
+  relicPicks: 2, // 시작하기 전에 무료로 고르는 유물 수 (3택 1)
+  /** 가만히 있는 바위를 때릴 때 효과가 없어 후보에서 빼는 유물 */
+  relicSkip: ['steelShield', 'whetstone', 'battleOath', 'leadWeight', 'shardHunter', 'lootCall', 'coreDrill', 'supplyLine', 'giantSlayer'],
   startUnits: ['pickaxe', 'sword', 'mage', 'hammer'].map((weapon) => ({ weapon, count: 3, rarity: 1 })),
 };
 
@@ -47,6 +50,15 @@ export const DPS_REWARDS = {
   SSS: { essence: 150, materials: { rockShard: 25, iceCrystal: 6, ancientGear: 6, obsidian: 6, runeExtractor: 1 } },
 };
 
+/**
+ * 6Z-2 시련의 조각. daily: 부문마다 하루 한 번, 내 최고 등급만큼 (같은 날 등급을 올리면 차액을 더 준다)
+ * weekly: 이번 주 두 부문의 최고 등급으로 주마다 한 번 직접 받는다
+ */
+export const DPS_SHARDS = {
+  daily: { D: 5, C: 8, B: 12, A: 16, S: 20, SS: 25, SSS: 30 },
+  weekly: { D: 15, C: 20, B: 26, A: 33, S: 41, SS: 50, SSS: 60 },
+};
+
 export const NICKNAME = {
   min: 2, max: 12,
   adjectives: ['용감한', '날쌘', '묵직한', '졸린', '반짝이는', '배고픈', '끈질긴', '조용한'],
@@ -56,7 +68,7 @@ export const NICKNAME = {
 export const LEADERBOARD = {
   limit: 50,
   timeoutMs: 6_000,
-  localBadge: '로컬 기준표 (온라인 랭킹 연동 준비됨)',
+  localBadge: '로컬 기준표 · 온라인 연동 준비됨',
   /** 온라인이 아닐 때의 기준 기록 15명. who: 원정은 주력 병종 id, 심연은 직업 id */
   npcs: [
     { name: '심연의 군주 로드', total: { expedition: 4_000_000, abyss: 5_000_000 }, who: { expedition: 'balanced', abyss: 'voidbreaker' } },

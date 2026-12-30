@@ -86,7 +86,9 @@ button.bag-cell.empty { background: #0e131e; }
 /* ── 6Z-1 신화: 진홍 이중 테두리와 느린 붉은 맥박 ── */
 .g-tag { border-radius: 4px; }
 .mat-icon.art.graded { border-radius: 5px; }
-.myth-card { border-radius: var(--radius-panel); }
+.myth-card, .trial-card { border-radius: var(--radius-panel); }
+:is(.dps-shards, .trial-card > small em) { border-radius: var(--radius-chip); }
+.trial-open .dot { border-radius: 50%; }
 :is(button.bag-cell, .loot-slot, .im-in .im-art):is(.mythic, .im-in.mythic *) { border-color: #ff2e4c; animation: myth-pulse 2.4s ease-in-out infinite; }
 button.bag-cell.mythic { background: linear-gradient(#2a0a12, #16101a); overflow: visible; }
 @media (prefers-reduced-motion: reduce) { :is(button.bag-cell, .loot-slot, .im-in .im-art) { animation: none; } }

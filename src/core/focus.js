@@ -24,9 +24,10 @@ export function summonOdds(focusId) {
 /**
  * 서로 다른 유물 RELIC_CHOICES개. 주력 병종이 있으면 전용 유물의 무게를 올리고, 하나도 안 나왔으면 한 칸을 전용 유물로 바꾼다
  * @param isMaxed (relicId) => 더 얻어도 효과가 없는지. 전용 유물이 모두 그러면 공통(전체 시너지) 유물이 한 칸을 맡는다
+ * @param skip 후보에서 뺄 유물 (6Z-2 딜 측정)
  */
-export function rollRelics(focusId, rng, isMaxed = () => false) {
-  const ids = Object.keys(RELICS);
+export function rollRelics(focusId, rng, isMaxed = () => false, skip = []) {
+  const ids = Object.keys(RELICS).filter((id) => !skip.includes(id));
   const { weapon } = focusInfo(focusId);
   if (!weapon) return shuffle(ids, rng).slice(0, RELIC_CHOICES);
 

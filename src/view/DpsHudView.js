@@ -1,6 +1,7 @@
 // 6Z 딜 측정 HUD(시계·누적 피해·등급)와 결과 창. 원정과 심연 화면 위에 똑같이 얹는다
 import { DPS_GRADES, DPS_RULES } from '../data/dpsChallenge.js';
 import { closeButton, wireOverlayDismiss } from './overlayDismiss.js';
+import { shardIcon } from './trialShopHtml.js';
 import { gradeBadge, number, rankLine, registerRow, rewardRow } from './dpsBoardHtml.js';
 import { DPS_VIEW } from './theme.js';
 
@@ -12,8 +13,8 @@ const TEMPLATE = `<div class="dps-panel" role="status" aria-live="off">
   <section class="overlay dps-result" role="dialog" aria-modal="true" aria-label="측정 결과" hidden></section>`;
 
 export class DpsHudView {
-  constructor({ onRetry, onBoard, onLobby, onName }) {
-    this.cb = { onRetry, onBoard, onLobby, onName };
+  constructor({ onRetry, onBoard, onShop, onLobby, onName }) {
+    this.cb = { onRetry, onBoard, onShop, onLobby, onName };
     document.getElementById('dps-hud')?.remove();
     this.root = document.createElement('div');
     this.root.id = 'dps-hud';
@@ -73,10 +74,11 @@ export class DpsHudView {
       <header class="box-head"><h2>측정 결과</h2>${closeButton('data-dps="onLobby"')}</header>
       <div class="dps-final">${gradeBadge(result.grade, 'huge')}<div>${done.isNew ? '<span class="dps-new">NEW RECORD!</span>' : ''}<strong>${number(result.totalDamage)}</strong>${pct}</div></div>
       <ul class="dps-stats">${stat('초당 피해', number(result.dps))}${stat('최고 한 방', number(result.maxHit))}${stat('이전 최고', done.previous ? number(done.previous) : '—')}</ul>
+      ${done.shards ? `<p class="dps-shards">${shardIcon()}<span>시련의 조각</span><b>+${done.shards}</b>${done.reward ? '' : '<small>등급 상승 차액</small>'}</p>` : ''}
       ${done.reward ? `<p class="dps-daily ready"><span>오늘의 보상 ${gradeBadge(done.rewardGrade)}</span>${rewardRow(done.reward)}</p>` : '<p class="dps-daily"><span>오늘의 보상</span><b>받음</b></p>'}
-      <p class="dps-rank"></p>
+      <button type="button" class="dps-rank" data-dps="onBoard" title="순위표 보기"></button>
       ${registerRow(saved)}
-      <div class="foot"><button type="button" class="primary" data-dps="onRetry">다시 측정</button><button type="button" data-dps="onBoard">순위표 보기</button><button type="button" data-dps="onLobby">로비로</button></div>
+      <div class="foot"><button type="button" class="primary" data-dps="onRetry">다시 측정</button><button type="button" class="aux" data-dps="onShop">시련 교환소</button><button type="button" data-dps="onLobby">로비로</button></div>
     </div>`;
     box.hidden = false;
     wireOverlayDismiss(box, () => this.cb.onLobby());

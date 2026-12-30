@@ -1,8 +1,10 @@
 // 6Z 딜 측정의 저장과 순위표 등록. 로비와 두 전투 장면이 함께 쓴다 (판정은 core/dpsChallenge.js, 순위표는 services/leaderboardService.js)
-import { cleanNickname, finishChallenge, localDate, myScore, withIdentity } from '../core/dpsChallenge.js';
-import { addLoot } from '../core/metaProgress.js';
+import { claimWeekly, cleanNickname, finishChallenge, localDate, myScore, withIdentity } from '../core/dpsChallenge.js';
+import { addLoot, cleanMaterials } from '../core/metaProgress.js';
 import { cleanAbyss } from '../core/abyss/abyssProfile.js';
 import { createRng } from '../core/rng.js';
+import { cleanForge } from '../core/forgeLogic.js';
+import { buyTrialItem, wearTitle } from '../core/trialShopLogic.js';
 import { DPS_MODE_IDS, DPS_RULES } from '../data/dpsChallenge.js';
 import { leaderboard } from '../services/leaderboardService.js';
 
@@ -25,9 +27,32 @@ export function renameDps(save, name) {
   return { ok: true, saved };
 }
 
+/** 6Z-2 이번 주 보상을 받는다 */
+export function claimDpsWeekly(save) {
+  const r = claimWeekly(dpsIdentity(save), localDate(new Date()));
+  if (r.ok) save.set(KEY, r.saved);
+  return r;
+}
+
+/** 6Z-2 시련 교환소에서 하나를 산다. 조각·대장간·재료·심연 기록을 함께 저장한다 */
+export function buyTrial(save, id, pick, rng) {
+  const meta = { dps: dpsIdentity(save), forge: cleanForge(save.get('forge')), materials: cleanMaterials(save.get('materials')), abyss: cleanAbyss(save.get('abyss')) };
+  const r = buyTrialItem(meta, id, { date: localDate(new Date()), pick }, rng);
+  if (!r.ok) return r;
+  save.set(KEY, r.meta.dps);
+  for (const key of ['forge', 'materials', 'abyss']) if (r.meta[key] !== meta[key]) save.set(key, r.meta[key]);
+  return r;
+}
+
+export function wearDpsTitle(save, titleId) {
+  const r = wearTitle(dpsIdentity(save), titleId);
+  if (r.ok) save.set(KEY, r.saved);
+  return r;
+}
+
 async function submit(save, mode, score) {
   const saved = dpsIdentity(save);
-  const r = await leaderboard.submitScore({ mode, nickname: saved.nickname, playerId: saved.playerId, totalDamage: score.totalDamage, dps: Math.round(score.totalDamage / (DPS_RULES.durationMs / 1000)), meta: score.meta });
+  const r = await leaderboard.submitScore({ mode, nickname: saved.nickname, titleId: saved.titleId, playerId: saved.playerId, totalDamage: score.totalDamage, dps: Math.round(score.totalDamage / (DPS_RULES.durationMs / 1000)), meta: score.meta });
   const now = dpsIdentity(save);
   if (r.ok && r.stored !== 'local' && score.totalDamage >= (now.synced[mode] ?? 0)) {
     now.synced[mode] = score.totalDamage;

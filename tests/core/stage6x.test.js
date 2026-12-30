@@ -147,7 +147,7 @@ describe('6X 깊은 블록 핑', () => {
 
 describe('6X 자원 안내', () => {
   it('상단 바와 목록의 모든 자원에 사용처와 한두 줄 획득처가 있다', () => {
-    const ids = [...Object.keys(MATERIALS), ...Object.keys(RUNES), 'stage', 'depth', 'essence', 'rebirthEssence', 'ticket', 'materials', 'runes'];
+    const ids = [...Object.keys(MATERIALS), ...Object.keys(RUNES), 'stage', 'depth', 'essence', 'rebirthEssence', 'ticket', 'trialShard', 'materials', 'runes'];
     for (const id of ids) {
       const info = resourceInfo(id);
       expect(info, id).not.toBeNull();

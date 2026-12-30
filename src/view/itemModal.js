@@ -102,13 +102,15 @@ export class ItemModal {
         } else this.onClick?.(e);
       });
     }
-    const top = this.el.querySelector('.im-body')?.scrollTop ?? 0;
+    const SCROLL = '.im-body, .trial-list';
+    const top = this.el.querySelector(SCROLL)?.scrollTop ?? 0;
     const more = this.el.querySelector('.im-more')?.open;
     this.el.innerHTML = `<div class="im ${cls}" role="dialog" aria-modal="true">${html}${closeButton('data-im-close')}</div>`;
     const box = this.el.firstChild;
     box.setAttribute('aria-label', box.querySelector('.im-ribbon b')?.textContent ?? '');
     if (!fresh) {
-      box.querySelector('.im-body').scrollTop = top;
+      const scroll = box.querySelector(SCROLL);
+      if (scroll) scroll.scrollTop = top;
       if (more && box.querySelector('.im-more')) box.querySelector('.im-more').open = true;
       return;
     }

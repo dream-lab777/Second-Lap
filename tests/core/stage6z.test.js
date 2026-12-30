@@ -7,11 +7,14 @@ import { GameState } from '../../src/core/GameState.js';
 import {
   DpsMeter, boulderGrid, cleanDpsChallenge, cleanNickname, defaultDpsChallenge, expeditionSetup, finishChallenge, gradeOf, localDate, myScore, randomNickname, weekStart, withIdentity,
 } from '../../src/core/dpsChallenge.js';
+import { chooseRelic } from '../../src/core/commands.js';
 import { createRng } from '../../src/core/rng.js';
 import { SAVE_VERSION, SaveStorage } from '../../src/core/saveStorage.js';
 import { DPS_GRADES, DPS_MODE_IDS, DPS_REWARDS, DPS_RULES, LEADERBOARD } from '../../src/data/dpsChallenge.js';
 import { createLeaderboardService, localAdapter, supabaseAdapter, validateScore } from '../../src/services/leaderboardService.js';
 
+/** 6Z-2 시작 유물 2개를 앞에서부터 고른다 */
+const pickOpening = (s) => { while (s.isPaused) s.applyCommand(chooseRelic(s.relicOffer[0].id)); return s; };
 const TICKS = DPS_RULES.durationMs / 50;
 const result = (mode, totalDamage, maxHit = 10) => ({ mode, totalDamage, dps: Math.round(totalDamage / 30), maxHit });
 
@@ -47,7 +50,7 @@ describe('측정기', () => {
 
 describe('원정 경기장', () => {
   it('거암은 부서지지 않고, 정확히 600틱 뒤에 측정이 끝난다. 이벤트의 피해 합이 누적과 같다', () => {
-    const s = new GameState({ seed: 7, ...expeditionSetup() });
+    const s = pickOpening(new GameState({ seed: 7, ...expeditionSetup() }));
     const count = () => s.grid.blocks.filter((b) => b?.type === 'boulder').length;
     const before = count();
     let sum = 0;
@@ -73,7 +76,7 @@ describe('원정 경기장', () => {
 
   it('같은 시드면 결과가 같다', () => {
     const run = () => {
-      const s = new GameState({ seed: 11, ...expeditionSetup() });
+      const s = pickOpening(new GameState({ seed: 11, ...expeditionSetup() }));
       while (!s.isOver) s.tick();
       return s.challenge.result();
     };
@@ -197,7 +200,7 @@ describe('순위표: 로컬 기준표', () => {
       const totals = LEADERBOARD.npcs.map((n) => n.total[mode]).sort((a, b) => b - a);
       expect(totals).toHaveLength(15);
       const none = await service.fetchLeaderboard({ mode });
-      expect(none).toMatchObject({ source: 'local', online: false, badge: '로컬 기준표 (온라인 랭킹 연동 준비됨)', myRank: null, toNext: null });
+      expect(none).toMatchObject({ source: 'local', online: false, badge: '로컬 기준표 · 온라인 연동 준비됨', myRank: null, toNext: null });
       const mine = (totalDamage) => ({ nickname: '나야나', totalDamage, meta: { who: 'miner' } });
       const mid = await service.fetchLeaderboard({ mode, mine: mine(totals[4] - 100) });
       expect(mid.myRank).toBe(6);
@@ -238,7 +241,7 @@ describe('순위표: Supabase 어댑터', () => {
     const r = await s.fetchLeaderboard({ mode: 'abyss', scope: 'weekly', mine });
     expect(r).toMatchObject({ source: 'supabase', online: true, myRank: 72, total: 200, topPercent: 36, toNext: 201 });
     expect(r.entries.map((e) => [e.nickname, e.totalDamage, e.who])).toEqual([['일등', 9000, 'knight'], ['이등', 700, null]]);
-    expect(calls[0][0]).toBe('https://example.supabase.co/rest/v1/dps_best_weekly?select=nickname,total_damage,who,level&mode=eq.abyss&order=total_damage.desc&limit=50');
+    expect(calls[0][0]).toBe('https://example.supabase.co/rest/v1/dps_best_weekly?select=nickname,total_damage,who,level,title&mode=eq.abyss&order=total_damage.desc&limit=50');
     for (const [, o] of calls) expect(o.headers).toMatchObject({ apikey: 'anon', Authorization: 'Bearer anon' });
   });
 
@@ -252,7 +255,7 @@ describe('순위표: Supabase 어댑터', () => {
     const [url, o] = f.mock.calls[0];
     expect(url).toBe('https://example.supabase.co/rest/v1/dps_scores');
     expect(o.method).toBe('POST');
-    expect(JSON.parse(o.body)).toEqual({ mode: 'abyss', player_id: 'id-1', nickname: '나야나', total_damage: 3000, dps: 100, who: 'novice', level: 4 });
+    expect(JSON.parse(o.body)).toEqual({ mode: 'abyss', player_id: 'id-1', nickname: '나야나', total_damage: 3000, dps: 100, who: 'novice', level: 4, title: null });
   });
 
   it('연결이 안 되거나 응답이 이상하면 기준표로 되돌아간다', async () => {
