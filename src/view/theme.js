@@ -622,3 +622,13 @@ export const PROLOGUE_VIEW = {
     ],
   },
 };
+
+/** 6Z 딜 측정: 등급 색, 거암 그림(128px → 칸 수)과 맞을 때 흔들림, 승급·종료 연출 */
+export const DPS_VIEW = {
+  grades: { D: '#9aa6bd', C: '#7fe08a', B: '#6fb4ff', A: '#c58bff', S: '#ffc857', SS: '#ff8a4a', SSS: '#ff5a7a' },
+  boulder: { cells: 4, shakePx: 2, shakeMs: 90, shadow: 0.35 },
+  gradeShake: { ms: 260, power: 0.006 }, endShake: { ms: 700, power: 0.014 },
+  effectGapMs: { strike: 70, cleave: 260, projectileLanded: 140, elementBurst: 260, elementArc: 120, shattered: 260, chained: 120 }, // 온 부대가 한곳을 때리므로 타격 연출을 솎아 거암의 금이 보이게 한다
+  cameraUp: 1.7, // 심연: 시계가 거암을 가리지 않게 화면을 위로 올리는 칸 수
+  glow: 0xff9a3c, resultDelayMs: 1100, clockRoomPx: 104, // 원정: 시계 아래로 비워 두는 높이
+};

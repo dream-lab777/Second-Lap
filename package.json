@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "assets:build": "node scripts/build-assets.mjs",
-    "items:build": "node scripts/draw-items.mjs",
+    "items:build": "node scripts/draw-items.mjs && node scripts/draw-boulder.mjs",
     "fonts:build": "node scripts/subset-font.mjs"
   },
   "dependencies": {

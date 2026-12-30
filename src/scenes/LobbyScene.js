@@ -10,6 +10,8 @@ import { expeditionFocusOf } from '../core/focus.js';
 import { AudioControl } from '../audio/audioControl.js';
 import { setQuality } from '../view/quality.js';
 import { TitleView } from '../view/TitleView.js';
+import { localDate } from '../core/dpsChallenge.js';
+import { dpsIdentity, loadBoard, renameDps } from './dpsRecords.js';
 import { startLazy, prefetchScenes } from './lazyScenes.js';
 import { getSave } from './sharedSave.js';
 
@@ -28,7 +30,7 @@ export class LobbyScene extends Phaser.Scene {
     super('LobbyScene');
   }
 
-  /** @param data 심연 탐사에서 돌아오면 { tab: 'abyss' } */
+  /** @param data 심연 탐사에서 돌아오면 { tab: 'abyss' }, 딜 측정 순위표를 보려면 { dps: 부문 } */
   create(data) {
     this.save = getSave();
     // 대장간 판정용 난수. 로비에 들어올 때마다 새 시드 (새 판 시드와 같은 예외)
@@ -70,6 +72,11 @@ export class LobbyScene extends Phaser.Scene {
       onForge: (command) => this._forge(command),
       onAbyss: (command) => this._abyss(command),
       onAbyssSortie: () => this._start('AbyssScene'),
+      onDps: {
+        start: (mode) => this._start(mode === 'abyss' ? 'AbyssScene' : 'GameScene', { dps: true }),
+        rename: (name) => renameDps(this.save, name),
+        board: (mode, scope) => loadBoard(this.save, mode, scope),
+      },
       onSfx: (name) => this.sfx.play(name),
       onToggleMute: () => this.audio.toggleMute(),
       onAudio: (patch) => this.audio.change(patch),
@@ -81,6 +88,7 @@ export class LobbyScene extends Phaser.Scene {
       },
     });
     if (data?.tab) this.view.tab = data.tab;
+    if (data?.dps) this.view.openDps(data.dps);
     this.view.open(this._model());
     this.view.setAudio(this.audio.settings);
     this.title = new TitleView({
@@ -140,6 +148,8 @@ export class LobbyScene extends Phaser.Scene {
       graphicsQuality: graphicsQualityOf(this.save.get('settings')),
       pcAimMode: pcAimModeOf(this.save.get('settings')),
       focus: expeditionFocusOf(this.save.get('settings')),
+      dps: dpsIdentity(this.save), // 6Z 딜 측정 기록과 순위표 이름
+      today: localDate(new Date()),
       abyss: withArmor(cleanAbyss(this.save.get('abyss')), heroArmor(forge)), // 6L 영웅 방어구는 계산용으로만 붙인다
     };
   }

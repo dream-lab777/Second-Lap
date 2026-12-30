@@ -26,7 +26,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # 온라인 순위표 키 (docs/leaderboard_setup.sql). 비어 있으면 로컬 기준표로 동작한다
       - run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

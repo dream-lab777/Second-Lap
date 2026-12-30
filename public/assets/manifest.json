@@ -407,6 +407,46 @@
       "url": "icons/perk_secondLife.webp?v=d6419818",
       "width": 48,
       "height": 48
+    },
+    "dps_boulder_0": {
+      "url": "icons/dps_boulder_0.webp?v=52b090a2",
+      "width": 128,
+      "height": 128
+    },
+    "dps_boulder_1": {
+      "url": "icons/dps_boulder_1.webp?v=14e9e606",
+      "width": 128,
+      "height": 128
+    },
+    "dps_boulder_2": {
+      "url": "icons/dps_boulder_2.webp?v=7b5ff79e",
+      "width": 128,
+      "height": 128
+    },
+    "dps_boulder_3": {
+      "url": "icons/dps_boulder_3.webp?v=364f9112",
+      "width": 128,
+      "height": 128
+    },
+    "dps_boulder_4": {
+      "url": "icons/dps_boulder_4.webp?v=36752f4a",
+      "width": 128,
+      "height": 128
+    },
+    "dps_boulder_5": {
+      "url": "icons/dps_boulder_5.webp?v=b72bc6c1",
+      "width": 128,
+      "height": 128
+    },
+    "dps_boulder_6": {
+      "url": "icons/dps_boulder_6.webp?v=09586a06",
+      "width": 128,
+      "height": 128
+    },
+    "dps_trophy": {
+      "url": "icons/dps_trophy.webp?v=49279b64",
+      "width": 48,
+      "height": 48
     }
   },
   "sprites": {

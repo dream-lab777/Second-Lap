@@ -7,10 +7,13 @@ import { buildAbyssHero } from '../core/abyssHero.js';
 import { cleanProgress, cleanRaids, afterRun, afterRaid, chooseStage, addLoot } from '../core/metaProgress.js';
 import { cleanForge, buildEquipment, applyRuneUse, addForgeLoot, heroArmor } from '../core/forgeLogic.js';
 import { unlockedRaids } from '../core/stageProgress.js';
+import { expeditionSetup } from '../core/dpsChallenge.js';
+import { preloadBoulder } from '../view/BoulderView.js';
+import { DpsRun } from './dpsRun.js';
 import { expeditionFocusOf } from '../core/focus.js';
 import { showsDamageNumbers, gameSpeedOf, nextGameSpeed } from '../core/saveStorage.js';
 import { getSave } from './sharedSave.js';
-import { TILE, COLORS, RARITY_VIEW, THEME_VIEW, EXP_TILE_VIEW, CAMERA_VIEW, RAID_VIEW, BOSS_VIEW, MOB_FX, ABYSS_HERO_VIEW, toCell } from '../view/theme.js';
+import { TILE, COLORS, RARITY_VIEW, THEME_VIEW, EXP_TILE_VIEW, CAMERA_VIEW, RAID_VIEW, BOSS_VIEW, MOB_FX, ABYSS_HERO_VIEW, DPS_VIEW, toCell } from '../view/theme.js';
 import { CameraControl } from '../view/CameraControl.js';
 import { createTextures } from '../view/textures.js';
 import { LumpView } from '../view/LumpView.js';
@@ -63,21 +66,22 @@ export class GameScene extends Phaser.Scene {
     preloadSheets(this, ['unit', 'unitBase', 'boss', 'abyssClass', 'abyssBase', 'mob', 'expObject']);
     preloadTiles(this, 'tile_exp_');
     preloadDrops(this);
+    if (this.scene.settings.data?.dps) preloadBoulder(this);
   }
 
-  /** @param data 로비 출격이나 restart로 넘긴 { stage } 또는 보스 토벌전 { raid } */
+  /** @param data 로비 출격이나 restart로 넘긴 { stage } 또는 보스 토벌전 { raid }, 딜 측정 { dps: true } */
   create(data) {
     createTextures(this);
     smoothTiles(this, 'tile_exp_');
     smoothDrops(this);
     this.save = getSave();
     this.runSaved = false;
-    this.skipSave = false;
+    this.skipSave = !!data?.dps; // 6Z 딜 측정은 숙련도·룬 경험치·스테이지 진행을 건드리지 않는다
     const progress = cleanProgress(this.save.get('progress'));
     // 토벌전은 열린 것만 들어갈 수 있다. 스테이지 진행은 바꾸지 않는다
     const raid = data?.raid && unlockedRaids(progress).includes(data.raid) ? data.raid : null;
     const stageNumber = chooseStage(progress, data?.stage ?? progress.current).current;
-    if (!raid) this.save.set('progress', { ...progress, current: stageNumber });
+    if (!raid && !data?.dps) this.save.set('progress', { ...progress, current: stageNumber });
 
     // 5C: 심연에서 포획한 펫의 원정 아티팩트와 심연 영웅 소환 (세이브 전체가 아니라 계산한 결과만 넘긴다)
     const abyss = cleanAbyss(this.save.get('abyss'));
@@ -90,6 +94,7 @@ export class GameScene extends Phaser.Scene {
       summonCharges: abyss.expeditionSummonCharges,
       raids: cleanRaids(this.save.get('raids')), // 6I 토벌전을 깬 보스는 준보스로 숨는다
       focus: expeditionFocusOf(this.save.get('settings')), // 6W 주력 병종
+      ...(data?.dps ? { ...expeditionSetup(), summonCharges: 0 } : {}),
     });
     const look = THEME_VIEW[this.state.stage.theme.id];
     this.cameras.main.setBackgroundColor(look.ground);
@@ -110,7 +115,7 @@ export class GameScene extends Phaser.Scene {
     this.sfx = this.audio.sfx;
     this.damageNumbers = new DamageNumberView(this);
     this.damageNumbers.setEnabled(showsDamageNumbers(this.save.get('settings')));
-    this.speed = gameSpeedOf(this.save.get('settings')); // 배속: core 시간만 빨라진다 (연출 시간은 그대로)
+    this.speed = data?.dps ? 1 : gameSpeedOf(this.save.get('settings')); // 배속: core 시간만 빨라진다 (연출 시간은 그대로)
     this.loot = new LootView(this);
     // 6K 실물 드롭: 바닥에 떨어졌다가 흡수될 때 전리품 칸으로 날아간다
     this.drops = new DropView(this, { vfx: this.vfx, sfx: this.sfx, onAbsorb: (e, x, y) => this.loot.gain({ ...e, x, y }) });
@@ -165,6 +170,10 @@ export class GameScene extends Phaser.Scene {
     this.hud.setAudio(this.audio.settings);
     this.hud.setDamageNumbers(this.damageNumbers.enabled);
     this.hud.setSpeed(this.speed);
+    this.dps = data?.dps ? new DpsRun(this, {
+      mode: 'expedition', meter: this.state.challenge, center: this.state.grid.arenaCenter, meta: { who: this.state.focus.id, level: null },
+      onRetry: () => this.scene.restart({ dps: true }),
+    }) : null;
 
     // 짧게 누르면 그 자리로 한 번 집결, 끌면 맵 이동, 두 손가락·휠은 확대 (view/CameraControl.js)
     this.camera = new CameraControl(this, {
@@ -180,7 +189,7 @@ export class GameScene extends Phaser.Scene {
     this.time.addEvent({ delay: SAVE_GAP_MS, loop: true, callback: saveNow });
     window.addEventListener('pagehide', saveNow);
 
-    if (!this.state.raid && this.state.stage.number <= HINT_STAGES) {
+    if (!this.dps && !this.state.raid && this.state.stage.number <= HINT_STAGES) {
       this.hud.showHint();
       this.time.delayedCall(HINT_MS, () => this.hud.hideHint());
       this.input.once('pointerdown', () => this.hud.hideHint()); // 만지기 시작하면 바로 치운다
@@ -190,6 +199,7 @@ export class GameScene extends Phaser.Scene {
     this.scale.on('resize', this._fitCamera, this);
     this.events.once('shutdown', () => {
       saveNow();
+      this.dps?.destroy();
       this.sfx.destroy();
       this.loot.clear();
       this.rare.destroy();
@@ -201,6 +211,7 @@ export class GameScene extends Phaser.Scene {
   update(time, delta) {
     if (!this.hud.isMasteryOpen) this.state.update(Math.min(delta, MAX_FRAME_MS) * this.speed);
     this._playEvents(this.state.drainEvents());
+    this.dps?.update(time);
     this.audio.play(battleTrack(this.state));
     this.lumpView.shimmer = this.state.coreShimmer && !this.state.isOver;
     this.lumpView.update(time, delta);
@@ -223,6 +234,7 @@ export class GameScene extends Phaser.Scene {
 
   /** 판 도중이면 이번 판 재료는 잃는다 (숙련도는 저장). 확인은 HudView가 받는다 */
   _toLobby() {
+    if (this.dps) return void this.dps.toLobby();
     this._saveMastery();
     this.scene.start('LobbyScene');
   }
@@ -257,6 +269,7 @@ export class GameScene extends Phaser.Scene {
   _playEvents(events) {
     let exposureChanged = false;
     for (const e of events) {
+      if (this.dps?.event(e)) continue;
       switch (e.type) {
         case 'rallyPing':
           this.rallyView.ping(e.x, e.y);
@@ -624,7 +637,7 @@ export class GameScene extends Phaser.Scene {
     const label = document.getElementById('topbar');
     const game = document.getElementById('game');
     const top = label && game ? label.getBoundingClientRect().bottom - game.getBoundingClientRect().top + CAMERA_VIEW.topGapPx : 0;
-    this.camera.fit(Math.max(0, top));
+    this.camera.fit(Math.max(0, top) + (this.state.challenge ? DPS_VIEW.clockRoomPx : 0));
   }
 }
 

@@ -346,6 +346,7 @@ export class AbyssHudView {
   // ── 창 ───────────────────────────────────────────────
 
   toggleModal(name) {
+    if (document.body.classList.contains('dps-mode') && ['map', 'panel'].includes(name)) return; // 6Z 측정 중에는 세팅을 바꾸지 않는다
     if (this.modal === name) return this.closeModal();
     this.closeModal();
     this.modal = name;

@@ -794,6 +794,7 @@ export class AbyssWorldView {
     bars.clear();
     this.auraGfx.clear();
     for (const m of this.state.monsters) {
+      if (m.def.immortal) continue; // 6Z 거암은 BoulderView가 그린다
       seen.add(m.uid);
       let item = this.monsters.get(m.uid);
       if (!item) {

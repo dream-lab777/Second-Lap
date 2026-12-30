@@ -122,4 +122,4 @@ v0.8 코어(MVP 6J단계) 이후의 개발 기준선과 패치 계획. 현재 �
 - 최대 등급을 올릴 때는 `growth.js`의 등급별 배열(이름, 색, 배율)도 같은 길이로 늘린다
 
 ### 세이브는 잃지 않는다
-세이브 구조를 바꾸면 반드시 `SAVE_VERSION`(`src/core/saveStorage.js`, 지금 6)을 올리고, `MIGRATIONS` 변환과 무손실 테스트를 함께 넣는다.
+세이브 구조를 바꾸면 반드시 `SAVE_VERSION`(`src/core/saveStorage.js`, 지금 7)을 올리고, `MIGRATIONS` 변환과 무손실 테스트를 함께 넣는다.

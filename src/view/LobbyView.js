@@ -46,6 +46,7 @@ import { petIcons } from './petArt.js';
 import { dropIcon, pictureIcon } from './dropArt.js';
 import { artifactBonus } from '../core/abyss/abyssPets.js';
 import { ForgeRitualView } from './ForgeRitualView.js';
+import { dpsScreen } from './dpsBoardHtml.js';
 import { dropInfoHtml, mobInfoHtml, raidCard, raidHelpHtml, squadHtml, stageCard, stageHelpHtml } from './sortieHtml.js';
 import { gearCodexHtml, gearEntryHtml, monsterCodexHtml, monsterEntryHtml } from './codexHtml.js';
 import { foldSave } from './saveFold.js';
@@ -78,6 +79,8 @@ const banner = (key, title, sub, extra = '') => `<header class="banner" style="-
  * @param key 스크롤 위치를 기억할 이름. 같은 이름이면 다시 그려도 보던 곳에 머문다
  */
 const pane = ({ key, title = '', body, foot = '', cls = '', style = '' }) => `<section class="card pane ${cls}" ${style ? `style="${style}"` : ''}>${title ? `<h2>${title}</h2>` : ''}<div class="scroll" data-scroll="${key}">${body}</div>${foot ? `<div class="pane-foot">${foot}</div>` : ''}</section>`;
+/** 6Z 심연 거점에서 딜 측정(심연 영웅)으로 가는 단추 */
+const TROPHY = () => `<button type="button" class="trophy-btn" data-action="dps-open" data-mode="abyss" aria-label="딜 측정" title="30초 딜 측정">${iconHtml('dps_trophy', '🏆')}</button>`;
 const segments = (action, entries, current) => `<div class="subtabs" role="group">${entries.map(([id, label]) => `<button type="button" data-action="${action}" data-view="${id}" class="${current === id ? 'on' : ''}" aria-pressed="${current === id}">${label}</button>`).join('')}</div>`;
 
 /**
@@ -87,8 +90,10 @@ const segments = (action, entries, current) => `<div class="subtabs" role="group
  */
 export class LobbyView {
   constructor({
-    onSortie, onRaid, onForge, onSfx, onToggleMute, onAudio, onExportSave, onImportSave, onSlot, onToggleDamage, onAbyss, onAbyssSortie, onQuality, onAimMode, onFocus,
+    onSortie, onRaid, onForge, onSfx, onToggleMute, onAudio, onExportSave, onImportSave, onSlot, onToggleDamage, onAbyss, onAbyssSortie, onQuality, onAimMode, onFocus, onDps,
   }) {
+    this.onDps = onDps; // 6Z 딜 측정 { start(mode), rename(name), board(mode, scope) }
+    this.dps = { mode: 'expedition', scope: 'all', boards: {}, naming: false }; // boards: 받아 온 순위표 '부문:기간'
     this.onAbyss = onAbyss; // 심연 거점 명령 → { ok, reason? }
     this.onAbyssSortie = onAbyssSortie;
     this.onQuality = onQuality;
@@ -319,9 +324,10 @@ export class LobbyView {
   _sortie() {
     const raid = this.sortieView === 'raid';
     const { progress } = this.model;
+    if (this.sortieView === 'dps') this._loadBoard();
     return `${banner('banner_expedition', '원정', `최고 스테이지 ${progress.best}`,
-      segments('sortie-view', [['stage', '스테이지'], ['raid', '토벌전']], this.sortieView))}
-    <div class="split sortie">${raid ? this._raids() : this._stages()}</div>`;
+      segments('sortie-view', [['stage', '스테이지'], ['raid', '토벌전'], ['dps', '딜 측정']], this.sortieView))}
+    <div class="split sortie${this.sortieView === 'dps' ? ' dps' : ''}">${this.sortieView === 'dps' ? dpsScreen(this.model, this.dps) : raid ? this._raids() : this._stages()}</div>`;
   }
 
   /** 병종 네 명의 장비 줄과 원정 아티팩트. 스테이지·토벌전 상세가 같이 쓴다 */
@@ -346,6 +352,27 @@ export class LobbyView {
         key: 'stage-detail', cls: 'detail stage-detail', style: `--accent:${accent}`, title: card.title, body: `${card.body}${this._sortieGear()}`,
         foot: `${focusBar(this.model.focus)}<button type="button" class="primary big" data-action="sortie" data-stage="${chosen}">스테이지 ${chosen} 출격</button>`,
       });
+  }
+
+  /** 순위표를 (처음 한 번) 받아 온다. 오면 다시 그린다 */
+  async _loadBoard() {
+    const { mode, scope, boards } = this.dps;
+    const key = `${mode}:${scope}`;
+    if (key in boards) return;
+    boards[key] = null;
+    boards[key] = await this.onDps.board(mode, scope);
+    if (this.root.hidden || this.tab !== 'sortie' || this.sortieView !== 'dps') return;
+    this.render(this.model);
+    // 내 줄이 보이게 순위표만 굴린다
+    const me = this.root.querySelector('.dps-ranks .me');
+    if (me) me.parentElement.scrollTop += me.getBoundingClientRect().bottom - me.parentElement.getBoundingClientRect().bottom + me.offsetHeight;
+  }
+
+  /** 6Z 딜 측정 화면을 연다 (심연 거점의 트로피 단추, 측정이 끝난 뒤) */
+  openDps(mode) {
+    Object.assign(this.dps, { mode, boards: {}, naming: false });
+    this.sortieView = 'dps';
+    this.tab = 'sortie';
   }
 
   _chosenStage() {
@@ -536,7 +563,7 @@ export class LobbyView {
         title: `${spriteIcon('abyssClass', cls.id, 'big')}<b>Lv ${a.level} ${cls.name}</b><span>${a.classProgress.maxDepth}m · 환생 ${a.rebirthCount}회</span>${helpButton('sortie')}`,
         body: `<span class="bar exp" title="경험치 ${a.exp} / ${need}"><i style="width:${(a.exp / need) * 100}%"></i></span>
           ${this._warpLine(a)}`,
-        foot: '<button type="button" class="primary big" data-action="abyss-sortie">심연 출격</button>',
+        foot: `<div class="go-row"><button type="button" class="primary big" data-action="abyss-sortie">심연 출격</button>${TROPHY()}</div>`,
       }) + pane({ key: 'abyss-grow', cls: 'detail abyss-stats', title: '회차 특성 · 스탯 · 윤회 트리', body: `${perksHtml(a)}<h3>기초 스탯 ${helpButton('stats')}</h3>${statsHtml(a)}<h3>윤회 트리 <small>◈${a.rebirthEssence}</small>${helpButton('tree')}</h3>${this._abyssUpgrades(a)}` }),
       board: () => '<section class="card pane full board-pane"><div class="sb-host"></div></section>',
       equip: () => `<div class="party">${this._heroGear()}</div>`,
@@ -545,6 +572,13 @@ export class LobbyView {
     };
     return `${this.abyssView === 'equip' ? '' : miniStatsHtml(a)}<div class="subtabs abyss-tabs" role="group">${tabs}</div>
       <div class="split abyss-hub" data-view="${this.abyssView}">${views[this.abyssView]()}</div>`;
+  }
+
+  _saveDpsName() {
+    const r = this.onDps.rename($('dps-name').value);
+    if (!r.ok) return this._notice(r.reason, 'error');
+    Object.assign(this.dps, { naming: false, boards: {} });
+    return this.render({ ...this.model, dps: r.saved });
   }
 
   /** 6Y 열린 차원문 한 줄. 이동은 출격한 뒤 0m 캠프의 차원문에서 한다 */
@@ -566,7 +600,7 @@ export class LobbyView {
         key: 'abyss-hero', cls: 'list abyss-hero', style: `--bg:${uiCss('banner_abyss')}`,
         title: `<span class="hero-face">${spriteIcon('abyssClass', cls.id, 'huge')}</span><span class="hero-name"><b>${cls.name}</b><small>Lv.${a.level} · EXP ${a.exp}/${need}</small><span class="bar exp"><i style="width:${(a.exp / need) * 100}%"></i></span></span>`,
         body: `${pendingPerks(a).length ? perksHtml(a) : ''}${statsHtml(a)}${pendingPerks(a).length ? '' : perksHtml(a)}<h3>속성 배율</h3>${elementMulHtml(a)}<h3>동행 펫</h3>${petMiniHtml(a, { icons: petIcons() })}`,
-        foot: `${this._warpLine(a)}<button type="button" class="primary big" data-action="abyss-sortie">심연 출격</button>`,
+        foot: `${this._warpLine(a)}<div class="go-row"><button type="button" class="primary big" data-action="abyss-sortie">심연 출격</button>${TROPHY()}</div>`,
       })}
       <section class="col">${this._heroGear()}</section>
       <section class="card pane board-pane"><div class="sb-host"></div></section></div>`;
@@ -836,6 +870,23 @@ export class LobbyView {
         return this._exportSave();
       case 'save-import':
         return this._importSave();
+      case 'dps-open':
+        this.openDps(d.mode);
+        return this.render(this.model);
+      case 'dps-mode':
+        this.dps.mode = d.view;
+        return this.render(this.model);
+      case 'dps-scope':
+        this.dps.scope = d.view;
+        return this.render(this.model);
+      case 'dps-start':
+        return this.onDps.start(this.dps.mode);
+      case 'dps-name':
+        this.dps.naming = true;
+        this.render(this.model);
+        return $('dps-name')?.select();
+      case 'dps-name-save':
+        return this._saveDpsName();
       case 'abyss-sortie':
         return this.onAbyssSortie();
       case 'abyss-perk': {

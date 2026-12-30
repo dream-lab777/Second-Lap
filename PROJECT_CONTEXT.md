@@ -3,7 +3,7 @@
 Gemini 리뷰와 다음 작업자(집 PC의 Claude) 인계용 요약. 매 단계가 끝날 때마다 갱신한다. 유닛·몬스터·유물·숙련도 수치 전체는 `docs/GDD.md`에 있다.
 
 - 기준일: 2026-12-29
-- 현재 단계: **MVP 6Y단계 구현 완료 (심연 0m 캠프 고정 출발, 고대 차원문 이동, 상자 두 종류와 십자 별, 상자 빈도 하향과 보상 분리, 작은 그림 110종 다듬기). 세이브 v7 그대로 (`abyss.lastWarpDepth` 선택 항목 추가)**
+- 현재 단계: **MVP 6Z단계 구현 완료 (30초 고대 거암 딜 측정 두 부문, 등급과 일일 보상, 순위표 서비스). 세이브 v7 그대로 (`dpsChallenge` 선택 항목 추가). 온라인 순위표는 Supabase 키를 넣으면 켜지고, 지금은 로컬 기준표로 동작한다**
 - 이전 단계: **MVP 6V단계 구현 완료 (출격·도감·설정·심연 스탯을 아이콘 중심 게임 화면으로 개편, 시각 감사 버그 수정, 병종별 장비 비교 무게, 기본 채굴 이득, 코어 7개). 세이브 v7 그대로**
 - 이전 단계: **MVP 6U단계 구현 완료 (어깨·팔꿈치·손목·무기가 관절로 이어져 함께 휘둘리는 팔, 휘두르기 컷 5개). 세이브 v7과 전투 수치 그대로**
 - 이전 단계: **MVP 6T단계 구현 완료 (손잡이를 감싸 쥔 주먹, 전투 중 검은 네모 버그 수정, 마을 대화창 ✕ 잘림 수정). 세이브 v7과 전투 수치 그대로**
@@ -31,9 +31,12 @@ Second-Lap/
 ├─ CLAUDE.md, GEMINI.md, PROJECT_CONTEXT.md, DEVLOG.md, README.md
 ├─ docs/GDD.md               기획서 (로비와 대장간 10장, 4.5A 맵·포탑·합체·토벌전 11장, 4.5B 도트·체험형 대장간 12장, 4.5C 원정 폴리싱 13장, 5단계 심연 탐사 14장(5A 확정·5B·5C 골격), 로드맵 15장)
 ├─ docs/ROADMAP.md           개발 로드맵 (목표 플레이타임, 버전별 계획, 확장성 원칙)
+├─ docs/leaderboard_setup.sql 6Z 온라인 순위표(Supabase) 표·뷰·권한과 켜는 법
 ├─ docs/handoff.md           Claude와 Gemini 연락장
 ├─ scripts/simulate.mjs      난이도 시뮬레이션 (node scripts/simulate.mjs [판 수] [구역] [쉼표 필터]). 구역: target(목표 승률)·abyss(심연 보스)·base·ab·raid·c5·el·mastery·all
 ├─ scripts/simulateAbyss.mjs 6J 심연 보스 벤치마크
+├─ scripts/simulateDps.mjs   6Z 스펙별 30초 누적 피해 (등급 기준을 정할 때)
+├─ scripts/draw-boulder.mjs  6Z 거암 7장과 트로피 (items:build가 함께 부른다)
 ├─ scripts/build-assets.mjs  6C 원본 그림 assets-raw/(커밋 안 함) → public/assets/ (배경 투명화, 6D 갇힌 흰 배경·옅은 테두리 제거와 도트 격자 줄이기, 프레임 자르기, 발 기준점 맞춤, webp, manifest.json). npm run assets:build
 ├─ scripts/subset-font.mjs   6C 갈무리11 서브셋 (KS X 1001 한글 2,350자 + 소스에 쓰인 글자). npm run fonts:build
 ├─ public/assets/            화면 그림 ui/ 5장, 2프레임 시트 sprites/ 44장, 6D 아이콘 icons/ 10장(48×48)과 6K HUD·스킬 아이콘 24장(64×64), 6K 드롭 drops/ 16장(64×64), 6L 빈손 몸통 sprites/{unit,abyss}_base_* 9장·손 무기 weapons/ 20장·방어구 armors/ 8장, 6M 마을 village/ 8장, 6N 룬·젬 runes/ 40장과 부적·인챈트 trinkets/ 16장, 6E 지형 타일 tiles/ 36장(64×64), manifest.json. 6S부터 아이템 그림(weapons·variants·armors·runes·trinkets·drops와 유물·특성 아이콘)은 48×48
@@ -57,6 +60,7 @@ Second-Lap/
 │  │  ├─ growth.js           6H 룬·젬 공통 성장(등급 이름·색, 3합성, 사용 경험치, 룬워드 등급 배율)
 │  │  ├─ crossDrops.js       6I 원정↔심연 양방향 드롭 확률
 │  │  ├─ gearScore.js        6S 종합 비교의 무게 (6V부터 병종마다 다름)
+│  │  ├─ dpsChallenge.js     6Z 딜 측정: 부문, 시간, 경기장, 등급, 일일 보상, 이름, 기준표 15명
 │  │  ├─ abyssCamp.js        6Y 0m 캠프의 크기·놓인 것·돌길, 차원문 거리
 │  │  ├─ resourceInfo.js     6X 자원·재료·룬의 사용처 태그와 주요 획득처
 │  │  ├─ focus.js            6W 주력 병종 5가지와 소환 비율·유물 무게
@@ -117,6 +121,10 @@ Second-Lap/
 │  │     ├─ abyssProfile.js  세이브 abyss 기본값·정리, 경험치·레벨, 최종 스탯(장비 포인트·접사·소모품 포함), 포획 공식, Act 정보, 거점 명령(윤회 트리·회차 특성·젬 합성·소켓·전직·환생·장비 장착·해제·분해·재굴림), v5 → v6 변환, 죽음 페널티와 정산
 │  │     └─ abyssCommands.js 탐사 중 명령 (MOVE, AIM, ATTACK, SKILL, DASH, RETURN, 6H CHOOSE_PERK, 5B INTERACT, ENTER_PORTAL, BUY, CLOSE_SHOP, 장비 장착·해제·분해, 5C 장비 잠금·펫 장착·해제, 핫픽스 소켓 끼우기·빼기·맞바꾸기·6H 젬 합성, 6A HOLD_AUTO_CAST)
 │  ├─ audio/                 6X 소리 장치 하나(첫 터치에 깨우고 숨으면 쉼), 배경음 악보 5곡과 재생기, 장면별 소리 조절
+│  ├─ core/dpsChallenge.js   6Z 측정기(DpsMeter), 등급, 거암 경기장, 기록·일일 보상·주간 기록·이름 검사
+│  ├─ services/leaderboardService.js 6Z 순위표: 로컬 기준표와 Supabase 어댑터, 실패하면 기준표로 되돌아감
+│  ├─ scenes/dpsRun.js, dpsRecords.js 6Z 측정 한 판의 연출 진행 / 저장과 순위 등록
+│  ├─ view/{BoulderView,DpsHudView,dpsBoardHtml}.js 6Z 거암, 시계 HUD와 결과 창, 준비·순위표 화면
 │  ├─ scenes/LobbyScene.js   로비: 출격, 대장간 명령 적용·저장, 심연 거점 명령, 설정
 │  ├─ scenes/AbyssScene.js   심연 탐사: 키보드·마우스·터치 입력을 명령으로([F] 상호작용), 따라가는 카메라, 이벤트 → 연출·효과음, 판 끝 정산·저장(판 시작 재료 기준이라 여러 번 해도 같음), 화면이 가려지면 임시 정산
 │  ├─ scenes/lazyScenes.js   6C 전투·심연 장면을 출격할 때 읽어 시작 (startLazy, prefetchScenes)
@@ -324,6 +332,16 @@ Second-Lap/
 - 심연 화면: 일반 몬스터 8종과 동행 펫, 상자(열면 1번 프레임), 상인(가까이 가면 손 흔들기), 포탈(0↔1)이 정식 그림. 없으면 코드 도트
 - HUD: 원정·심연 모두 남색 판과 2px 계단 테두리, 병종·Q/E·[공격]에 속성 아이콘. 버튼 위치·크기·멀티터치 규칙은 6B 그대로
 
+**6Z단계: 30초 딜 측정 · 순위표**
+- 원정 탭의 `스테이지 | 토벌전 | 딜 측정`, 또는 심연 거점의 트로피 단추로 들어간다. 부문은 `원정 부대`와 `심연 영웅` 둘이다
+- 부서지지 않는 고대 거암을 30초 동안 때린다. 위쪽에 남은 시간, 누적 피해, 등급과 다음 등급까지의 막대가 보인다. 마지막 5초는 붉게 깜빡인다
+- 등급(D·C·B·A·S·SS·SSS)이 오를 때마다 금이 깊어지고 화면이 흔들린다. 배경음은 보스 곡이다
+- 원정은 내 장비·숙련도·주력 병종·아티팩트로 파편 1,500개를 들고 시작해 소환·유물·합체를 직접 한다. 심연은 내 영웅과 펫 그대로다
+- 결과 창: 총 피해, 초당 피해, 최고 한 방, 등급, 이전 최고와의 차이(%), 일일 보상, 예상 순위. [다시 측정] [순위표 보기] [로비로]
+- 측정은 횟수 제한이 없고, 스테이지·숙련도·재료·심연 진행을 바꾸지 않는다. 일일 보상만 부문마다 하루 한 번 받는다
+- 순위표: 온라인 키가 없으면 기준 기록 15명과 견준 예상 순위를 보여 주고 `로컬 기준표 (온라인 랭킹 연동 준비됨)`라고 표시한다. 키가 있으면 상위 50명과 내 순위(전체·이번 주)를 읽고, 연결이 안 되면 기준표로 되돌아간다
+- 이름은 자동으로 정해지고, 첫 결과 창에서 [등록]을 눌러야 온라인에 올라간다. 언제든 순위표에서 바꾼다
+
 **6Y단계: 심연 입구 캠프 · 고대 차원문 · 상자**
 - 심연 거점의 Act 단추를 없앴다. 영웅·최고 깊이·열린 차원문 한 줄과 [심연 출격] 하나만 남고, 언제나 0m 캠프에서 시작한다
 - 캠프는 안전 구역이다 (모닥불, 횃불, 천막, 돌길). 출발점에서 3칸 옆에 고대 차원문이, 그 옆에 안내인이 있다. 그냥 아래로 파면 Act 1부터 이어진다
@@ -456,6 +474,13 @@ Second-Lap/
 - 심연 지진·보스 내려찍기에 둘레 블록 들썩임 (`AbyssWorldView.bounce`)
 - 그래픽 품질 높음/보통/낮음: 로비·타이틀 설정에서 바로 적용
 - 첫 화면은 로비만 읽고, 전투·심연 코드는 타이틀을 지나면 미리 읽는다. 못 읽으면 알림을 띄우고 로비에 남는다
+
+## 6Z단계에서 바뀐 파일
+
+- 새 파일: `src/data/dpsChallenge.js`, `src/core/dpsChallenge.js`, `src/services/leaderboardService.js`, `src/scenes/dpsRun.js`, `src/scenes/dpsRecords.js`, `src/view/{BoulderView,DpsHudView,dpsBoardHtml}.js`, `docs/leaderboard_setup.sql`, `scripts/simulateDps.mjs`, `scripts/draw-boulder.mjs`, `public/assets/icons/dps_*.webp` 8장, `tests/core/stage6z.test.js`
+- `src/core/`: `GameState.js`·`abyss/AbyssState.js`(`challenge` 선택 항목, 거암 피해), `abyss/DimensionArena.js`(가운데 막힌 칸), `saveStorage.js` · `src/data/balance.js`(`boulder` 블록)
+- `src/scenes/`: `GameScene.js`, `AbyssScene.js`, `LobbyScene.js`(`{ dps: true }`) · `src/view/`: `LobbyView.js`, `LumpView.js`, `AbyssWorldView.js`, `AbyssHudView.js`, `theme.js`(`DPS_VIEW`) · `src/audio/bgmPlayer.js` · `src/hud.css`
+- `.github/workflows/deploy.yml`(빌드에 `VITE_SUPABASE_*` 전달, 비어 있어도 된다), `package.json`(`items:build`), `scripts/simulateAbyss.mjs`(함수 내보내기)
 
 ## 6Y단계에서 바뀐 파일
 
@@ -978,6 +1003,30 @@ Second-Lap/
 - 장비 드롭: Act 보스 1개(고급 3 : 에픽 1), 광맥 2%(일반~고급)
 - 벽 우회 BFS: 반경 9칸, 노드 80개, 0.35초마다
 
+## 6Z 수치 (`src/data/dpsChallenge.js`)
+
+| 등급 | 원정 부대 | 심연 영웅 | 일일 보상 (정수 / 재료) |
+|---|---|---|---|
+| D | 0 | 0 | 10 / 암석 파편 4 |
+| C | 10만 | 1만 | 20 / 암석 파편 6, 빙결 수정 1 |
+| B | 20만 | 4만 | 35 / 9, 2, 고대 톱니 1 |
+| A | 35만 | 12만 | 55 / 12, 3, 2, 화산 흑요석 1 |
+| S | 60만 | 35만 | 80 / 16, 4, 3, 2 |
+| SS | 100만 | 100만 | 110 / 20, 5, 4, 4 |
+| SSS | 200만 | 250만 | 150 / 25, 6, 6, 6, 룬 추출석 1 |
+
+시뮬레이션 중앙값 (`node scripts/simulateDps.mjs 25`, 원정 25판·심연 15판, 쉬지 않고 소환·유물·합체 / 평타·Q·E)
+
+| 원정 | 30초 피해 | 심연 | 30초 피해 |
+|---|---|---|---|
+| 맨손 | 9.8만 | 초보 Lv5 | 3.9천 |
+| +3 일반 | 18.7만 | Act 1 / 2 / 3 장비 | 8천 / 2.8만 / 5.5만 |
+| +5 고급 | 30.8만 | Act 3 룬워드 / 대마법사 | 16.9만 / 21.2만 |
+| +8 에픽 (곡괭이·기사·마법사·전사 집중) | 46.9만 (50.6·36.7·74.0·60.7만) | 환생 | 39.8만 |
+| +10 전설 T5 | 70.5만 | 끝까지 키움 | 169만 (최고 260만) |
+
+원정은 유물 운에 따라 같은 스펙도 2~4배까지 벌어진다. 기준표 15명: 원정 5만~400만, 심연 3천~500만.
+
 ## 6Y 수치 (`src/data/abyssCamp.js`, `abyssBalance.js`의 `chests`)
 
 | 항목 | 6X | 6Y |
@@ -1219,6 +1268,16 @@ Second-Lap/
 - 드롭: 40m부터 광맥 2% (× 희귀 드롭 배율)
 
 ## 기획에 없어 임시로 정한 것
+
+6Z에서 정한 것:
+- 기획 예시의 기준표(10만~5,000만)는 실제 피해와 맞지 않아 시뮬레이션으로 부문마다 다시 정했다. 등급 기준도 부문마다 다르다
+- 일일 보상은 부문마다 따로, 그날 첫 측정 뒤 내 최고 등급으로 준다 (낮은 기록이 나와도 손해가 없다). 기기 시계를 되돌리면 받지 못한다
+- 거암은 블록이면서 몬스터다. 피해는 채굴과 공격 중 높은 쪽으로 센다 (어느 병종도 손해 보지 않게). 심연 펫은 공격 피해 그대로다
+- 배속은 언제나 1×. 측정 중에는 심연의 지도와 보드 창을 열지 않는다
+- 원정 측정에는 심연 영웅 소환권을 쓰지 않는다
+- 원정에서는 타격 연출을 솎아 거암의 금이 보이게 한다. 피해 계산은 그대로다
+- 온라인 등록은 이름을 정한 사람만, 그 뒤로는 저절로 한다. 키를 나중에 넣어도 예전 최고 기록이 올라간다
+- 준비 화면의 일일 보상 칸은 내 최고 등급 기준으로 미리 보여 준다
 
 6Y에서 정한 것:
 - 심연 등급 상자는 차원 보상 전용으로 남겼다. 동굴에는 일반과 금색만 나온다
@@ -1592,6 +1651,8 @@ Second-Lap/
 
 ## 남은 이슈
 
+- 6Z: 온라인 순위는 실제 Supabase 서버로는 시험하지 못했다 (키가 없어 가짜 응답과 내장 Postgres로 확인). 점수는 브라우저가 계산해 보내므로 그럴듯하게 꾸민 점수는 막지 못한다
+- 6Z: 원정 부문은 유물 운의 영향이 크다. 실력보다 운으로 느껴지면 측정용 유물 목록을 고정하는 방법이 있다
 - 6Y: 상자에서 나오는 장비 총량은 6X보다 크게 준다 (일반 상자에서 장비를 뺀 결과). 파밍이 답답하면 `chests`의 금색 비중을 올린다
 - 6Y: `npm run assets:build`를 다시 돌리면 옛 상자 그림과 다듬기 전 그림이 돌아온다. 뒤이어 `npm run items:build`를 돌려야 한다
 - 6X: 배경음은 파형과 음량으로만 확인했다. 귀로 들어 보고 곡마다 크기와 느낌을 맞춰야 한다
@@ -1660,6 +1721,7 @@ Second-Lap/
 
 ## 다음 할 일
 
+0. 플레이 테스트: 6Z 등급 기준과 거암의 때리는 맛, 원정 측정의 운 편차
 0. 플레이 테스트: 6Y 캠프에서 차원문까지의 동선, 상자가 너무 드물지 않은지
 0. 플레이 테스트: 6X 배경음의 크기와 어울림, 곡괭이 집중이 빠르게 느껴지는지, 깊은 곳을 찍은 핑이 알맞게 파고드는지
 0. 플레이 테스트: 6W 핑 한 번(3.5초)이 짧거나 길지 않은지, 주력 병종을 골랐을 때 몰아주는 느낌이 나는지

@@ -74,12 +74,14 @@ export class GameState {
    * abyssHero: 5C 원정에 부를 심연 영웅 요약 (core/abyssHero.js buildAbyssHero). summonCharges: 보유 소환권 수
    * focus: 6W 주력 병종 (data/focus.js의 id). 소환 비율과 유물 후보에 쓴다
    * raids: 6I 토벌전 클리어 기록 (세이브 'raids'). 깬 보스가 준보스로 일반 스테이지에 숨는다
+   * challenge: 6Z 딜 측정기 (core/dpsChallenge.js DpsMeter). 거암에 준 피해를 넘기고, 시간이 다 되면 판이 끝난다
    */
   constructor({
     stage, stageNumber = 1, grid, seed = 1, startUnits = START_UNITS, startShards,
-    equipment = EMPTY_EQUIPMENT, mastery = {}, raid = null, artifacts = null, abyssHero = null, summonCharges = 0, raids = null, focus = DEFAULT_FOCUS,
+    equipment = EMPTY_EQUIPMENT, mastery = {}, raid = null, artifacts = null, abyssHero = null, summonCharges = 0, raids = null, focus = DEFAULT_FOCUS, challenge = null,
   }) {
     this.rng = createRng(seed);
+    this.challenge = challenge;
     this.stage = (raid && raidInfo(raid)) || stageInfo(stageNumber);
     const { raid: raidDef } = this.stage;
     if (grid) this.grid = grid;
@@ -274,6 +276,7 @@ export class GameState {
     this.projectiles = this.projectiles.filter((p) => !p.landed);
     this.enemyShots = this.enemyShots.filter((s) => !s.landed);
     this.turrets = this.turrets.filter((t) => t.alive);
+    if (this.challenge?.step(TICK_MS)) this._measured();
     if (this.isOver) return;
 
     this._passiveBank += this.globals.passivePerSec * dtSec;
@@ -642,6 +645,7 @@ export class GameState {
     const target = this.grid.blockAt(x, y);
     if (!target) return;
     const type = BLOCK_TYPES[target.type];
+    if (type.immortal) return this._hitBoulder(target, amount, attacker);
     const { layer } = type;
     let dealt = amount;
     const element = this._elementOf(attacker);
@@ -685,6 +689,21 @@ export class GameState {
       this._events.push({ type: 'coreDestroyed', x: block.x, y: block.y, left: this.coresLeft, total: this.cores.length });
       if (this.coresLeft === 0) this._clear();
     }
+  }
+
+  /** 6Z 거암: 닳지 않고 피해만 잰다. 몬스터에 강한 병종도 제 힘이 재어지도록 블록·몬스터 피해 가운데 높은 쪽을 쓴다 */
+  _hitBoulder(block, amount, attacker) {
+    const { blockDamage, monsterDamage } = attacker.stats;
+    const dealt = amount * Math.max(1, monsterDamage / blockDamage) * rockMineMul(this._elementOf(attacker));
+    this._events.push({ type: 'boulderHit', x: block.x, y: block.y, fromX: attacker.x, fromY: attacker.y });
+    this._damageNumber(block, dealt, attacker, false, `b${block.index}`);
+    const up = this.challenge?.hit(dealt);
+    if (up) this._events.push({ type: 'challengeGrade', grade: up.id, index: up.index });
+  }
+
+  _measured() {
+    this.result = 'measured';
+    this._events.push({ type: 'challengeEnd' });
   }
 
   /** 남은(부서지지 않은) 코어 수 */

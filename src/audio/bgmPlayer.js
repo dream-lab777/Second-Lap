@@ -52,11 +52,11 @@ export function trackSteps(id) {
 }
 
 /** 원정 전투의 곡: 보스가 살아 있으면(토벌전 포함) boss, 쓰러뜨렸거나 판이 끝나면 expedition */
-export const battleTrack = (state) => (!state.isOver && state.bosses.length ? 'boss' : 'expedition');
+export const battleTrack = (state) => (!state.isOver && (state.challenge || state.bosses.length) ? 'boss' : 'expedition');
 
 /** 심연의 곡: 보스와 싸우는 중이면 boss, 숨겨진 마을 안이면 village, 나머지는 abyss */
 export function abyssTrack(state) {
-  if (!state.outcome && state.monsters.some((m) => m.boss && m.hp > 0)) return 'boss';
+  if (!state.outcome && (state.challenge || state.monsters.some((m) => m.boss && m.hp > 0))) return 'boss';
   return state.village ? 'village' : 'abyss';
 }
 

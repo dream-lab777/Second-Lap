@@ -2,6 +2,7 @@ import { migrateMasteryV1 } from './MasteryTracker.js';
 import { cleanProgress, cleanMaterials, cleanRaids, defaultRaids } from './metaProgress.js';
 import { RUNE_IDS } from '../data/runes.js';
 import { defaultForge, cleanForge, addRune, HERO } from './forgeLogic.js';
+import { cleanDpsChallenge } from './dpsChallenge.js';
 import { defaultAbyss, cleanAbyss, migrateAbyssV5 } from './abyss/abyssProfile.js';
 import { SAVE_SLOTS, GAME_SPEEDS, GRAPHICS_QUALITIES, PC_AIM_MODES } from '../data/balance.js';
 
@@ -47,6 +48,7 @@ const RUNE_STACK_LIMIT = 300;
  *
  * 버전을 올리지 않은 선택 항목:
  * - settings.gameSpeed: 전투 배속 (GAME_SPEEDS 중 하나, 없거나 이상하면 1)
+ * - dpsChallenge: 딜 측정 기록·일일 보상을 받은 날·닉네임 (없으면 기본값, core/dpsChallenge.js의 defaultDpsChallenge, MVP 6Z)
  * - settings.graphicsQuality: 그래픽 품질 'high' | 'medium' | 'low' (없거나 이상하면 'high', MVP 6C)
  * - settings.pcAimMode: 심연 PC 조준 'facing' | 'mouse' (없거나 이상하면 'facing', MVP 6F)
  * - settings.bgmOn·bgmVolume·sfxOn·sfxVolume: 배경음·효과음 켬과 음량 0~1 (없거나 이상하면 켬·기본 음량, MVP 6X). muted는 전체 음소거다
@@ -291,6 +293,7 @@ function cleanImported(data) {
   const out = { ...data, forge: cleanForge(data.forge), raids: cleanRaids(data.raids), abyss: cleanAbyss(data.abyss) };
   if (data.progress) out.progress = cleanProgress(data.progress);
   if (data.materials) out.materials = cleanMaterials(data.materials);
+  if (data.dpsChallenge !== undefined) out.dpsChallenge = cleanDpsChallenge(data.dpsChallenge);
   return out;
 }
 

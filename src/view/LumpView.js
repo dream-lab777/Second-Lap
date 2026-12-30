@@ -39,7 +39,7 @@ export class LumpView {
     const mid = toWorld((grid.size - 1) / 2);
     const floor = scene.add.graphics();
     floor.fillStyle(0x000000, 0.2).fillCircle(mid, mid + 10, TILE * grid.size * 0.38);
-    const blocks = grid.blocks.filter(Boolean);
+    const blocks = grid.blocks.filter((b) => b && !BLOCK_TYPES[b.type].immortal); // 6Z 거암은 BoulderView가 한 덩어리로 그린다
     // 바닥 타일이 깔려 있으면 비쳐 보이게 어둡게만 덮는다
     if (this._tile('floor')) floor.fillStyle(EXP_TILE_VIEW.pit.color, EXP_TILE_VIEW.pit.alpha);
     else floor.fillStyle(COLORS.pit);

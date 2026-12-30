@@ -1,4 +1,7 @@
 import Phaser from 'phaser';
+import { DpsMeter } from '../core/dpsChallenge.js';
+import { preloadBoulder } from '../view/BoulderView.js';
+import { DpsRun } from './dpsRun.js';
 import { AbyssState } from '../core/abyss/AbyssState.js';
 import { cleanAbyss, withArmor, settleRun, actInfo, actOfDepth } from '../core/abyss/abyssProfile.js';
 import {
@@ -19,7 +22,7 @@ import { DropView } from '../view/DropView.js';
 import { RareBanner } from '../view/RareBanner.js';
 import { dropTier } from '../view/dropArt.js';
 import { LORE_IDS, PROLOGUE, PROLOGUE_ID } from '../data/abyssStory.js';
-import { TILE, ABYSS_VIEW, VILLAGE_VIEW, CAMP_VIEW, BOSS_VIEW, COLORS, toCell, toWorld } from '../view/theme.js';
+import { DPS_VIEW, TILE, ABYSS_VIEW, VILLAGE_VIEW, CAMP_VIEW, BOSS_VIEW, COLORS, toCell, toWorld } from '../view/theme.js';
 import { createTextures } from '../view/textures.js';
 import { createAbyssTextures } from '../view/abyssTextures.js';
 import { AbyssWorldView } from '../view/AbyssWorldView.js';
@@ -52,16 +55,17 @@ export class AbyssScene extends Phaser.Scene {
     preloadTiles(this, 'tile_abyss_');
     preloadDrops(this);
     preloadVillage(this);
+    if (this.scene.settings.data?.dps) preloadBoulder(this);
   }
 
-  /** 6Y: 언제나 0m 입구 캠프에서 시작한다 */
-  create() {
+  /** 6Y: 언제나 0m 입구 캠프에서 시작한다. @param data 6Z 딜 측정이면 { dps: true } */
+  create(data) {
     createTextures(this);
     createAbyssTextures(this);
     smoothTiles(this, 'tile_abyss_');
     smoothDrops(this);
     this.save = getSave();
-    this.settled = false;
+    this.settled = !!data?.dps; // 6Z 딜 측정은 정산하지 않는다 (_settle·_provisionalSave가 아무것도 저장하지 않는다)
     this.paused = false;
     this.baseForge = cleanForge(this.save.get('forge')); // 심연에서 얻은 원정 룬·장비·방어구를 넣을 대장간
     const profile = withArmor(cleanAbyss(this.save.get('abyss')), heroArmor(this.baseForge)); // 6L 영웅 방어구
@@ -70,7 +74,7 @@ export class AbyssScene extends Phaser.Scene {
     this.baseMaterials = cleanMaterials(this.save.get('materials'));
     this.aimMode = pcAimModeOf(this.save.get('settings')); // 6F PC 조준: 'facing' | 'mouse'
     // 새 판의 지형 시드 (Math.random 예외)
-    this.state = new AbyssState({ profile, seed: Math.floor(Math.random() * 2 ** 32), aimMode: this.aimMode });
+    this.state = new AbyssState({ profile, seed: Math.floor(Math.random() * 2 ** 32), aimMode: this.aimMode, challenge: data?.dps ? new DpsMeter('abyss') : null });
     this._setBackground();
 
     this.world = new AbyssWorldView(this, this.state);
@@ -100,7 +104,7 @@ export class AbyssScene extends Phaser.Scene {
       },
       onSkill: (slot) => !this.paused && this.state.applyCommand(castSkill(slot)),
       onDash: () => !this.paused && this.state.applyCommand(dash()),
-      onReturn: () => this.state.applyCommand(returnToHub()),
+      onReturn: () => (this.dps ? this.dps.toLobby() : this.state.applyCommand(returnToHub())),
       onPerk: (level, perkId) => {
         const r = this.state.applyCommand(choosePerkInRun(level, perkId));
         if (!r.ok) return this.hud.toast(r.reason, 'danger');
@@ -171,10 +175,14 @@ export class AbyssScene extends Phaser.Scene {
     this.hud.setAudio(this.audio.settings);
     this.hud.setDamageNumbers(this.damageNumbers.enabled);
     this.hud.update(this.state);
-    this.hud.toast('심연 입구 캠프 · 안전 구역', 'big');
+    this.dps = data?.dps ? new DpsRun(this, {
+      mode: 'abyss', meter: this.state.challenge, center: { x: this.state.map.cx, y: this.state.map.cy }, meta: { who: profile.currentClass, level: profile.level },
+      onRetry: () => this.scene.restart({ dps: true }),
+    }) : null;
+    if (!this.dps) this.hud.toast('심연 입구 캠프 · 안전 구역', 'big');
 
     // 6M 프롤로그: 심연에 처음 내려간 날 한 번. 건너뛰어도 다시 나오지 않는다
-    if (!profile.storyLogs.includes(PROLOGUE_ID)) {
+    if (!this.dps && !profile.storyLogs.includes(PROLOGUE_ID)) {
       this.hud.openTalk({ kind: 'prologue', name: '프롤로그', pages: PROLOGUE, skip: true, onDone: () => this.state.applyCommand(seePrologue()) });
     }
 
@@ -195,6 +203,7 @@ export class AbyssScene extends Phaser.Scene {
       window.removeEventListener('pagehide', this.onPageHide);
       document.removeEventListener('visibilitychange', this.onVisibility);
       this.scale.off('resize', this._fitCamera, this);
+      this.dps?.destroy();
       this.rare.destroy();
       this.hud.destroy();
       this.sfx.destroy();
@@ -315,6 +324,7 @@ export class AbyssScene extends Phaser.Scene {
       this.state.update(Math.min(delta, MAX_FRAME_MS));
     }
     this._playEvents(this.state.drainEvents());
+    this.dps?.update(time);
     this.audio.play(abyssTrack(this.state));
     this.world.update(time, delta);
     this.vfx.update(delta);
@@ -348,7 +358,7 @@ export class AbyssScene extends Phaser.Scene {
     const x0 = (left - 1) * TILE;
     const x1 = (right + 2) * TILE;
     const cx = viewW >= x1 - x0 ? (x0 + x1) / 2 : Math.min(x1 - viewW / 2, Math.max(x0 + viewW / 2, hx));
-    const cy = Math.max(viewH / 2 - TILE * ABYSS_VIEW.topPad[viewH > viewW ? 'tall' : 'wide'], hy);
+    const cy = this.state.challenge ? hy - DPS_VIEW.cameraUp * TILE : Math.max(viewH / 2 - TILE * ABYSS_VIEW.topPad[viewH > viewW ? 'tall' : 'wide'], hy);
     const cur = cam.midPoint;
     const nx = cur.x + (cx - cur.x) * lerp;
     const ny = cur.y + (cy - cur.y) * lerp;
@@ -387,6 +397,7 @@ export class AbyssScene extends Phaser.Scene {
     const hero = this.state.hero;
     const body = this.state.classDef.body;
     for (const e of events) {
+      if (this.dps?.event(e)) continue;
       switch (e.type) {
         case 'heroAttack':
           this.world.heroSwing(e);
@@ -805,7 +816,7 @@ export class AbyssScene extends Phaser.Scene {
   _skillVfx(e) {
     const color = ABYSS_VIEW.elements[e.element] ?? 0xffffff;
     this.sfx.play(e.sound ?? 'hitHammer');
-    if (e.runeword && !e.echo && !e.auto) this.hud.toast(`✦ ${e.name}`, 'gold');
+    if (e.runeword && !e.echo && !e.auto && !this.dps) this.hud.toast(`✦ ${e.name}`, 'gold');
     if (!e.echo && !e.auto) this.world.heroCast();
     const dir = { x: Math.cos(e.angle), y: Math.sin(e.angle) };
     switch (e.shape) {

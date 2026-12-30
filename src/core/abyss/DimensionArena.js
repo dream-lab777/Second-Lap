@@ -5,8 +5,9 @@ import { ABYSS_PORTAL } from '../../data/abyssBalance.js';
 import { TILE_CODES as T, FOG, tileDef } from './AbyssMap.js';
 
 export class DimensionArena {
-  constructor() {
-    const { size, top, width } = ABYSS_PORTAL.arena;
+  /** @param block 6Z 가운데에 지나갈 수 없는 block×block칸 (거암 자리). 바닥으로 보이지만 막혀 있다 */
+  constructor({ size, top, width } = ABYSS_PORTAL.arena, block = 0) {
+    this.blockR = block / 2;
     this.width = width;
     this.rows = top + size + 2;
     this.left = Math.floor((this.width - size) / 2);
@@ -53,7 +54,7 @@ export class DimensionArena {
   }
 
   isSolid(x, y) {
-    return tileDef(this.get(x, y)).solid;
+    return tileDef(this.get(x, y)).solid || (this.blockR > 0 && Math.abs(Math.round(x) - this.cx) < this.blockR && Math.abs(Math.round(y) - this.cy) < this.blockR);
   }
 
   isBreakable() {

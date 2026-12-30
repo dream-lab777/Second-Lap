@@ -16,6 +16,7 @@ import {
   ACTIVE_6A_IDS, COMMON_SUPPORT_6A_IDS, RARE_SUPPORT_6A_IDS, ALL_ACTIVE_IDS, ALL_COMMON_SUPPORT_IDS, ALL_RARE_SUPPORT_IDS,
 } from '../../data/abyssSkills.js';
 import { ABYSS_CONSUMABLES, ABYSS_EQUIP_SLOT_IDS } from '../../data/abyssEquipment.js';
+import { DPS_ABYSS } from '../../data/dpsChallenge.js';
 import { ABYSS_CAMP, ABYSS_WARP } from '../../data/abyssCamp.js';
 import { AbyssMap, villageAt, campAt, CAMP_GATE, safeZoneAt, TILE_CODES as T, tileDef, isGateRow, arenaOf, FOG } from './AbyssMap.js';
 import { ABYSS_VILLAGES, floorOf, KEEPER_SHOP, LORE_TABLETS, VILLAGE_LAYOUT, SPRING_BLESSINGS } from '../../data/abyssVillages.js';
@@ -70,9 +71,11 @@ export class AbyssState {
    * @param seed 지형 시드
    * @param aimMode PC 조준 방식 'facing'(마지막 이동 방향) | 'mouse'(AIM 명령 방향) (6F)
    */
-  constructor({ profile, seed, aimMode = 'mouse' }) {
+  /** @param challenge 6Z 딜 측정기 (core/dpsChallenge.js DpsMeter). 주면 지도 대신 거암이 있는 석실에서 시작한다 */
+  constructor({ profile, seed, aimMode = 'mouse', challenge = null }) {
     this.profile = structuredClone(profile);
     this.seed = seed >>> 0;
+    this.challenge = challenge;
     this.rng = createRng((this.seed ^ 0x5bd1e995) >>> 0);
     const p = this.profile;
     this.map = new AbyssMap(this.seed, {
@@ -142,8 +145,9 @@ export class AbyssState {
       haste: { stacks: 0, ms: 0, per: 0 }, // 6A 섬광 쇄도 가속 중첩
     };
     this.act = actOfDepth(sy);
+    if (challenge) this._enterChallenge();
     this.pets = buildPets(this);
-    this._spawnNear();
+    if (!challenge) this._spawnNear();
     this.map.updateVision(this.hero.x, this.hero.y, this.stats.vision);
   }
 
@@ -350,6 +354,11 @@ export class AbyssState {
     stepFields(this);
     this._stepWard();
     this._flushGemUse();
+    if (this.challenge?.step(TICK_MS)) {
+      this.outcome = 'measured';
+      this.events.push({ type: 'challengeEnd' });
+      return;
+    }
     if (h.hp <= 0 && !this.outcome) {
       this.outcome = 'dead';
       this.events.push({ type: 'heroDied', x: h.x, y: h.y });
@@ -835,8 +844,13 @@ export class AbyssState {
     // 반사 수정이 살아 있으면 수정 거울 군주가 받는 피해가 줄어든다 (6B 심연은 감소분 35% 관통)
     if (m.hidden && m.def.mirrors && this.monsters.some((o) => o.def.stationary && !o.dead)) amount *= pierceShield(el, m.def.mirrors.shieldMul);
     if (m.boss) amount = resistBurst(m, amount, this.timeMs); // 6J 몰아치기 저항
+    // 6Z 거암은 바위이자 표적이다: 채굴 위주 영웅도 제 힘이 재어지도록 공격·채굴 피해 가운데 높은 쪽을 쓴다
+    if (m.def.immortal && !opts.pet) amount *= Math.max(1, opts.src?.damage ? opts.src.blockDamage / opts.src.damage : this.stats.mining / this.stats.atk);
     const dmg = Math.max(1, Math.round(amount));
-    m.hp -= dmg;
+    if (m.def.immortal) {
+      const up = this.challenge?.hit(dmg);
+      if (up) this.events.push({ type: 'challengeGrade', grade: up.id, index: up.index });
+    } else m.hp -= dmg;
     m.flashMs = 120;
     m.awake = true;
     if (opts.slow) {
@@ -1598,7 +1612,7 @@ export class AbyssState {
       if (m.dead) continue;
       if (Math.abs(m.y - h.y) > ABYSS_SPAWN.restRows || Math.abs(m.x - h.x) > ABYSS_SPAWN.restCols) continue; // 멀리 있는 몬스터는 쉰다
       this._stepMonsterElements(m);
-      if (m.dead) continue;
+      if (m.dead || m.def.immortal) continue;
       m.flashMs -= TICK_MS;
       m.attackCdMs -= TICK_MS;
       if (m.slowMs > 0 && (m.slowMs -= TICK_MS) <= 0) m.slowMul = 1;
@@ -2132,6 +2146,19 @@ export class AbyssState {
     for (const pet of this.pets) warpToHero(this, pet);
     this._spawnHiddenBoss(id, arena, o.depth);
     this.events.push({ type: 'portalEnter', depth: o.depth, bossId: id, name: ABYSS_HIDDEN_BOSSES[id].name, x: h.x, y: h.y });
+  }
+
+  /** 6Z 딜 측정: 거암 하나만 있는 닫힌 석실. 몬스터도 나가는 문도 없다 */
+  _enterChallenge() {
+    const { arena, solid, radius, heroGap, boulder } = DPS_ABYSS;
+    const h = this.hero;
+    this.map = new DimensionArena(arena, solid);
+    this.dimension = { depth: 0, objects: [], challenge: true };
+    h.x = h.prevX = this.map.cx;
+    h.y = h.prevY = this.map.cy + heroGap;
+    this.facingDir = [0, -1];
+    this.input.ay = -1;
+    this._addMonster(boulder, this.map.cx, this.map.cy, { radius });
   }
 
   /** 6A: 차원 이동 때 소환물·장판을 지우고 자동 영창을 잠깐 쉰다 */

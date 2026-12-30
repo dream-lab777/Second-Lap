@@ -385,3 +385,88 @@ html[data-gfx="low"] :is(.card-art, .ab-boss.phase2) { filter: none !important; 
 @media (prefers-reduced-motion: reduce) { #rare-flash.on, #core-gauge i.spark, #abyss-hud .ab-skills button.flash, .ab-boss.phase2 { animation: none; } .ab-bar.hp u { transition: none; } }
 
 #abyss-hud button.ab-depth::after { content: ''; position: absolute; inset: -4px 0; }
+
+/* ── 6Z 30초 딜 측정: 시계 HUD · 결과 창 · 준비 화면이 같이 쓰는 조각 ── */
+.dps-grade { display: inline-grid; place-items: center; min-width: 26px; height: 24px; padding: 0 6px; border: 2px solid var(--g); background: color-mix(in srgb, var(--g) 22%, #10141f); color: var(--g); font: 700 15px/1 Galmuri11, sans-serif; letter-spacing: 0; }
+.dps-grade.big { min-width: 44px; height: 38px; font-size: 24px; }
+.dps-grade.huge { min-width: 84px; height: 76px; border-width: 4px; font-size: 46px; box-shadow: inset 0 0 0 3px #10141f; }
+#dps-hud { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+.dps-panel { position: absolute; left: 50%; top: 58px; translate: -50% 0; display: grid; justify-items: center; gap: 4px; min-width: 210px; padding: 6px 16px 8px; border: 2px solid var(--gold, #c8973f); background: rgb(16 20 31 / 0.88); color: #fff4d8; box-shadow: 0 3px 0 #0b0e17; font-variant-numeric: tabular-nums; }
+.dps-clock { display: flex; align-items: baseline; line-height: 1; }
+.dps-clock b { font-size: 34px; }
+.dps-clock small { margin-left: 2px; color: #9aa6bd; font-size: 16px; }
+.dps-count { display: flex; align-items: center; gap: 8px; }
+.dps-count strong { color: #ffd977; font-size: 20px; }
+.dps-bar { width: 100%; height: 6px; background: #0b0e17; border: 1px solid #3b465e; }
+.dps-bar i { display: block; height: 100%; background: var(--g); }
+.dps-panel.urgent { border-color: #ff5a4a; animation: dps-urgent 0.5s steps(2) infinite; }
+.dps-panel.urgent .dps-clock b { color: #ff6a5a; }
+@keyframes dps-urgent { 50% { background: rgb(84 18 20 / 0.92); } }
+.dps-now.up { animation: dps-up 0.5s steps(5); }
+@keyframes dps-up { 0% { scale: 2.2; filter: brightness(2.4); } 100% { scale: 1; filter: none; } }
+body.dps-mode :is(#core-gauge, #loot-hud, #speed, #stage-label, #summon-hero, #mastery-open, #income) { display: none !important; }
+body.dps-mode #abyss-hud :is([data-ab="map"], [data-ab="panel"], .ab-loot, .ab-depth) { display: none; }
+#dps-hud .dps-result { position: absolute; pointer-events: auto; }
+.dps-result .overlay-box { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 10px; width: min(420px, 100%); padding: 14px; border: 2px solid #c8973f; background: #141926; }
+.dps-final { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.dps-final > div { display: grid; justify-items: start; gap: 2px; }
+.dps-final strong { color: #ffd977; font-size: 32px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.dps-final small { font-size: 15px; font-weight: 700; }
+.dps-final .up { color: #7fe08a; }
+.dps-final .down { color: #ff8a7a; }
+.dps-new { padding: 2px 8px; background: #ffc857; color: #2a1a08; font-weight: 700; font-size: 14px; animation: dps-new 0.7s steps(2) infinite; }
+@keyframes dps-new { 50% { background: #fff0b8; } }
+.dps-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.dps-stats li { display: grid; justify-items: center; gap: 2px; padding: 6px 2px; border: 2px solid #3b465e; background: #1c2334; }
+.dps-stats small { color: #9aa6bd; font-size: 12px; }
+.dps-stats b { color: #fff4d8; font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dps-daily { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; margin: 0; padding: 4px 10px; border: 2px solid #3b465e; background: #1c2334; font-size: 14px; }
+.dps-daily.ready { border-color: #c8973f; }
+.dps-daily > span:first-child { white-space: nowrap; }
+.dps-daily .dps-grade { min-width: 20px; height: 20px; font-size: 12px; }
+.dps-daily > b { color: #7fe08a; }
+.dps-reward { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 8px; }
+.dps-reward i { display: inline-flex; align-items: center; gap: 2px; font-style: normal; }
+.dps-reward :is(.px-icon, .mat-icon, img) { width: 22px; height: 22px; }
+.dps-foot .dps-rank:empty { display: none; }
+.dps-rank { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; min-height: 20px; margin: 0; color: #cfd6e4; font-size: 13px; }
+.dps-rank b { color: #ffd977; }
+.dps-rank small { color: #9aa6bd; }
+.dps-register { display: flex; align-items: center; gap: 6px; margin: 0; }
+.dps-register span { font-size: 13px; }
+.dps-name { flex: 1; min-width: 0; height: 38px; padding: 0 10px; border: 2px solid #4a5670; border-radius: 0; outline: 0; background: #0e1220; color: #fff4d8; font: 15px Galmuri11, sans-serif; }
+.dps-name:focus { border-color: #ffc857; }
+:is(#lobby, #dps-hud) .dps-register button { flex: none; min-height: 38px; padding: 0 14px; border: 2px solid #c8973f; background: #33301f; color: #ffe2a0; white-space: nowrap; }
+#dps-hud .foot .primary { border-color: #ffd977; background: #c8872b; color: #fff8e4; }
+.dps-result .foot { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 6px; }
+.dps-result .foot button { min-height: 44px; padding: 4px; white-space: nowrap; }
+
+/* 준비 화면 */
+.dps-prep .dps-rock { position: relative; display: grid; place-items: center; }
+.dps-prep .dps-rock .px-icon { width: 160px; height: 160px; }
+.dps-prep .dps-rock .dps-grade { position: absolute; right: max(8px, calc(50% - 110px)); bottom: 4px; }
+.dps-board .dps-badge { padding: 2px 8px; border: 1px solid #4a5670; background: #1c2334; color: #9aa6bd; font-size: 11px !important; font-weight: 400; }
+.dps-board .dps-badge.on { border-color: #7fe08a; color: #7fe08a; }
+#lobby .dps-ranks { gap: 3px; margin: 0; padding: 0; list-style: none; }
+#lobby .dps-ranks li { display: grid; grid-template-columns: 30px 26px minmax(0, 1fr) auto; align-items: center; gap: 6px; min-height: 30px; padding: 0 8px; background: #1c2334; font-size: 13px; }
+.dps-ranks li.wait { display: block; padding: 10px; color: #9aa6bd; }
+.dps-ranks em { color: #9aa6bd; font-style: normal; text-align: center; }
+.dps-ranks b { overflow: hidden; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.dps-ranks strong { color: #fff4d8; font-variant-numeric: tabular-nums; }
+.dps-ranks .who { display: grid; place-items: center; height: 26px; }
+.dps-ranks .who > * { width: 24px; height: 24px; }
+.dps-ranks .top1 em { color: #ffd23f; } .dps-ranks .top2 em { color: #d8e2f0; } .dps-ranks .top3 em { color: #e09a5a; }
+#lobby .dps-ranks li.me { background: #4a3a12; box-shadow: inset 0 0 0 2px #ffc857; }
+#lobby .dps-ranks li.me :is(b, strong, em) { color: #ffe9a8; font-weight: 700; }
+#lobby .dps-me { display: flex; align-items: center; justify-content: space-between; min-height: 36px; padding: 0 10px; }
+.dps-me small { color: #9aa6bd; }
+.go-row { display: grid; grid-template-columns: minmax(0, 1fr) 48px; gap: 6px; }
+#lobby .trophy-btn { display: grid; place-items: center; min-height: 46px; padding: 0; }
+.trophy-btn .px-icon { width: 32px; height: 32px; }
+@media (max-width: 760px) {
+  #lobby .split.dps { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+  .dps-prep .dps-rock .px-icon { width: 104px; height: 104px; }
+  .dps-panel { top: 52px; min-width: 190px; }
+  body.in-abyss .dps-panel { top: 76px; right: 8px; left: auto; translate: none; min-width: 170px; padding: 4px 10px 6px; }
+  body.in-abyss .dps-clock b { font-size: 28px; }
+}

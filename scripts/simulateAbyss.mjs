@@ -12,23 +12,23 @@ const LIMIT_MS = 180000;
 const RAD = Math.PI / 180;
 
 /** Q 칼날 폭풍 + E 유성 폭격이 완성되는 보드와, 보조 룬 하나씩을 흔한 것으로 바꿔 룬워드가 꺼진 보드 */
-const BOARDS = {
+export const BOARDS = {
   plain: ['spinSlash', 'heavyPower', 'quickCast', 'fireball', 'widerArea', 'heavyPower'],
   runeword: ['spinSlash', 'echo', 'quickCast', 'fireball', 'multiProjectile', 'blastWave'],
 };
 const PERKS = { 10: 'swiftStep', 20: 'keenEye', 30: 'battleRage', 40: 'giantBane' };
 
 /** 그 깊이에 처음 도전할 때의 적정 스펙. weak은 준비가 모자란 스펙, strong은 환생을 거듭한 스펙 */
-const SPECS = {
+export const SPECS = {
   act1: { level: 14, gear: 2, gearDepth: 30, gemTier: 1, gemLevel: 3, tree: 0, rebirths: 0, cls: 'knight' },
   act2: { level: 26, gear: 3, gearDepth: 75, gemTier: 2, gemLevel: 5, tree: 0, rebirths: 0, cls: 'knight' },
   act3: { level: 38, gear: 3, gearDepth: 125, gemTier: 2, gemLevel: 7, tree: 3, rebirths: 1, cls: 'knight' },
   hidden: { level: 30, gear: 3, gearDepth: 75, gemTier: 2, gemLevel: 5, tree: 2, rebirths: 1, cls: 'knight' },
 };
 const weaker = (s) => ({ ...s, level: Math.round(s.level * 0.65), gear: s.gear - 1, gemTier: 1, gemLevel: Math.max(1, s.gemLevel - 2), tree: 0 });
-const reborn = (s) => ({ ...s, level: Math.min(50, s.level + 8), gear: 4, gemTier: 3, gemLevel: 9, tree: 7, rebirths: s.rebirths + 3 });
+export const reborn = (s) => ({ ...s, level: Math.min(50, s.level + 8), gear: 4, gemTier: 3, gemLevel: 9, tree: 7, rebirths: s.rebirths + 3 });
 
-function buildProfile(spec, board, seed) {
+export function buildProfile(spec, board, seed) {
   const p = defaultAbyss();
   Object.assign(p, {
     level: spec.level, bestLevel: 50, currentClass: spec.cls, unlockedClasses: ['novice', spec.cls], rebirthCount: spec.rebirths, checkpointAct: 3,

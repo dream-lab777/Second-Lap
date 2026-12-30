@@ -57,6 +57,8 @@ export const BLOCK_TYPES = {
   turret: { name: '레이저 포탑', hp: 70 * TURRETS.laser.hpMul, shards: TURRETS.laser.shards, layer: 'mid', buried: true, turret: 'laser' },
   // 보스 토벌전 동력 수정 (MVP 4.5C). 판 도중에 빈칸에 솟아나는 구조물. 체력은 RAID_PHASES.crystalHp × 스테이지 블록 배율
   powerCrystal: { name: '동력 수정', hp: 1, shards: 0, layer: 'crystal' },
+  // 6Z 딜 측정용 거암. immortal: 피해를 재기만 하고 닳지 않는다
+  boulder: { name: '고대 거암', hp: 1, shards: 0, layer: 'boulder', immortal: true },
 };
 
 // 영구 세이브 슬롯 수 (core/saveStorage.js)
