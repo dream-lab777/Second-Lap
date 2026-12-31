@@ -6,6 +6,8 @@ import { createRng } from '../core/rng.js';
 import { cleanForge } from '../core/forgeLogic.js';
 import { buyTrialItem, wearTitle } from '../core/trialShopLogic.js';
 import { DPS_MODE_IDS, DPS_RULES } from '../data/dpsChallenge.js';
+import { withEssenceBonus } from '../core/codexProgress.js';
+import { codexOf, noteDaily } from './missionRecords.js';
 import { leaderboard } from '../services/leaderboardService.js';
 
 const KEY = 'dpsChallenge';
@@ -81,7 +83,9 @@ export function storeResult(save, result, meta) {
   const done = finishChallenge(dpsIdentity(save), result, { date: localDate(new Date()), meta });
   if (!done.ok) return done;
   save.set(KEY, done.saved);
+  noteDaily(save, 'dps');
   if (done.reward) {
+    done.reward = { ...done.reward, essence: withEssenceBonus(done.reward.essence, codexOf(save)) }; // 7E-2 심연의 기록자
     save.set('materials', addLoot(save.get('materials'), done.reward.materials));
     const abyss = cleanAbyss(save.get('abyss'));
     save.set('abyss', { ...abyss, essence: abyss.essence + done.reward.essence });

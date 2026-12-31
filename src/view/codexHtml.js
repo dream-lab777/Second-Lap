@@ -1,9 +1,6 @@
 // 6V 도감. 획득 도감과 몬스터는 [부대·장비] 가방과 같은 정사각 아이콘 격자로 보이고, 누르면 공용 팝업(itemModal)에 자세히 나온다.
 // 아직 못 얻은 칸은 검은 그림자 위에 ?만 보인다. 상태는 읽기만 한다
 import { WEAPONS } from '../data/weapons.js';
-import { WEAPON_RECIPES, CHARM_RECIPES } from '../data/forge.js';
-import { ARMORS } from '../data/armors.js';
-import { RUNES } from '../data/runes.js';
 import { BOSS_BYPRODUCTS } from '../data/gearDrops.js';
 import { MONSTERS, NEST_POOLS } from '../data/monsters.js';
 import { RAIDS, THEMES, THEME_CYCLE } from '../data/stages.js';
@@ -12,7 +9,7 @@ import { ABYSS_BOSSES, ABYSS_MONSTERS } from '../data/abyssMonsters.js';
 import { ABYSS_PETS } from '../data/abyssPets.js';
 import { forgeWeaponElement } from '../core/elementEffects.js';
 import { itemMods } from '../core/forgeLogic.js';
-import { unlockedRaids } from '../core/stageProgress.js';
+import { GEAR_ENTRIES, codexBonus, hasGear, mobStage, mobThemes, monsterFinds } from '../core/codexProgress.js';
 import { elementIcon } from './elementBadge.js';
 import { iconHtml, spriteIcon } from './assetLoader.js';
 import { pictureIcon } from './dropArt.js';
@@ -22,14 +19,9 @@ import { gemPic } from './runeArt.js';
 import { lootName } from './LootView.js';
 import { petIcons } from './petArt.js';
 import { MYTHIC_ABYSS, MYTHIC_DROPS } from '../data/mythic.js';
-import { hasMythic, mythicInfoHtml, mythicPicture } from './mythicHtml.js';
+import { mythicInfoHtml, mythicPicture } from './mythicHtml.js';
 import { MYTHIC_CSS } from './theme.js';
 
-const ENTRIES = [
-  ...[...Object.values(WEAPON_RECIPES), ...Object.values(CHARM_RECIPES), ...Object.values(ARMORS)],
-  ...Object.entries(MYTHIC_ABYSS).map(([id, m]) => ({ ...m, id, kind: m.slot, frame: 'mage' })), // 6Z-1 심연 신화 2종
-  ...Object.values(RUNES).map((r) => ({ ...r, kind: 'rune' })),
-];
 const KIND_COLOR = { charm: '#e2b65a', armor: '#7fb2ff', rune: '#c79bff' };
 const tabOf = (r) => (r.kind === 'weapon' ? r.frame : r.kind);
 const colorOf = (r) => (r.mythic ? MYTHIC_CSS : r.kind === 'weapon' ? weaponColor(r.frame) : KIND_COLOR[r.kind]);
@@ -61,9 +53,9 @@ function filterBar({ kind, element, open }) {
 
 /** [획득 도감] 한 판 */
 export function gearCodexHtml(model, filter) {
-  const has = (r) => (r.mythic ? hasMythic(model, r.id) : !!model.forge.codex[r.id]);
-  const found = ENTRIES.filter(has).length;
-  const list = ENTRIES.filter((r) => (filter.kind === 'all' || tabOf(r) === filter.kind) && (filter.element === 'all' || elementOf(r) === filter.element));
+  const has = (r) => hasGear(model, r.id);
+  const found = GEAR_ENTRIES.filter(has).length;
+  const list = GEAR_ENTRIES.filter((r) => (filter.kind === 'all' || tabOf(r) === filter.kind) && (filter.element === 'all' || elementOf(r) === filter.element));
   const cells = list.map((r) => {
     const got = has(r);
     const el = elementOf(r);
@@ -73,17 +65,17 @@ export function gearCodexHtml(model, filter) {
     });
   });
   return `<section class="card pane list full codex-pane">${filterBar(filter)}
-    <div class="codex-count"><b>${found}/${ENTRIES.length}</b><span class="bar"><i style="width:${(found / ENTRIES.length) * 100}%"></i></span></div>
+    <div class="codex-count"><b>${found}/${GEAR_ENTRIES.length}</b><span class="bar"><i style="width:${(found / GEAR_ENTRIES.length) * 100}%"></i></span></div>
     <div class="scroll bag-scroll" data-scroll="codex-${filter.kind}-${filter.element}">${itemGrid(cells, '조건에 맞는 것이 없습니다')}</div></section>`;
 }
 
 /** 획득 도감 한 칸의 팝업. 못 얻은 것은 얻는 곳만 알려 준다 */
 export function gearEntryHtml(model, id) {
   const { forge } = model;
-  const r = ENTRIES.find((x) => x.id === id);
+  const r = GEAR_ENTRIES.find((x) => x.id === id);
   const [kind, where] = hintOf(r);
   const left = `<span class="im-tag">${kind}</span>`;
-  if (r.mythic && hasMythic(model, id)) return mythicInfoHtml(model, id);
+  if (r.mythic && hasGear(model, id)) return mythicInfoHtml(model, id);
   if (!forge.codex[id]) return itemModalHtml({ name: '미발견', tier: '#4a5670', left, art: `<span class="im-shadow">${pictureOf(r)}</span>`, main: ['단서', where] });
   const el = elementOf(r);
   const [main, ...rest] = r.kind === 'rune' ? [['T1 효과', r.desc]] : modLines(itemMods({ recipe: id, rarity: 1, level: 0, sockets: [], spent: {} }));
@@ -99,14 +91,14 @@ export function gearEntryHtml(model, id) {
  * 몬스터 목록. 나오는 깊이·지역까지 가 봤거나 포획했으면 발견한 것으로 본다 (새 기록은 저장하지 않는다)
  * @returns [{ title, list: [{ id, name, art, found, where, facts: [[이름, 값]], text }] }]
  */
-function monsterGroups({ abyss, progress }) {
-  const depth = Math.max(abyss.classProgress.maxDepth, abyss.bestDepth);
+function monsterGroups(model) {
+  const { abyss } = model;
+  const finds = monsterFinds(model);
   const icons = petIcons();
   const mobs = Object.values(MONSTERS).filter((m) => !m.boss).map((m) => {
-    const themes = THEME_CYCLE.filter((t) => NEST_POOLS.nest[t][m.id] || NEST_POOLS.eliteNest[t][m.id]);
-    const first = Math.min(...themes.map((t) => THEME_CYCLE.indexOf(t) + 1));
+    const themes = mobThemes(m.id);
     return {
-      id: m.id, name: m.name, art: spriteIcon('mob', m.id, 'big'), found: progress.best >= first, hint: `원정 ${first}스테이지`,
+      id: m.id, name: m.name, art: spriteIcon('mob', m.id, 'big'), found: finds.mobs[m.id], hint: `원정 ${mobStage(m.id)}스테이지`,
       facts: [['지역', themes.length === THEME_CYCLE.length ? '모든 지역' : themes.map((t) => THEMES[t].name).join('·')], ['둥지', themes.every((t) => NEST_POOLS.eliteNest[t][m.id]) ? '정예' : '일반'], ['공격', m.shot ? '원거리' : '근접']],
     };
   });
@@ -114,15 +106,14 @@ function monsterGroups({ abyss, progress }) {
     const c = abyss.pets.captured[m.id];
     return {
       id: m.id, name: m.name, art: spriteIcon('abyssMonster', m.id, 'big') || `<img class="pet-icon" src="${icons[m.id]}" alt="" />`,
-      found: !!c || (depth > 0 && depth >= m.depth[0]), hint: `심연 ${m.depth[0]}m 아래`, badge: c ? `Lv${c.level}` : '',
+      found: finds.abyss[m.id], hint: `심연 ${m.depth[0]}m 아래`, badge: c ? `Lv${c.level}` : '',
       facts: [['깊이', `${m.depth[0]}m~${m.depth[1] ? `${m.depth[1]}m` : ''}`], ['공격', `${m.attack === 'ranged' ? '원거리' : '근접'}${m.digs ? ' · 땅파기' : ''}${m.phase ? ' · 벽 통과' : ''}`], ['포획', c ? `${c.count}마리` : `기본 ${pct(m.baseCaptureRate)}`]],
       text: ABYSS_PETS[m.id]?.utilDesc ? `동행: ${ABYSS_PETS[m.id].utilDesc}` : '',
     };
   });
-  const open = unlockedRaids(progress);
   const bosses = [
-    ...Object.values(RAIDS).map((r) => ({ id: r.boss, name: MONSTERS[r.boss].name, art: spriteIcon('boss', r.boss, 'big'), found: open.includes(r.id), hint: `원정 ${r.unlockStage}스테이지`, facts: [['토벌전', r.name]] })),
-    ...Object.values(ABYSS_BOSSES).map((b) => ({ id: b.id, name: b.name, art: spriteIcon('abyssBoss', b.id, 'big'), found: abyss.classProgress.actsCleared >= b.act, hint: `심연 Act ${b.act} 끝`, facts: [['보스', `Act ${b.act}`]] })),
+    ...Object.values(RAIDS).map((r) => ({ id: r.boss, name: MONSTERS[r.boss].name, art: spriteIcon('boss', r.boss, 'big'), found: finds.bosses[r.boss], hint: `원정 ${r.unlockStage}스테이지`, facts: [['토벌전', r.name]] })),
+    ...Object.values(ABYSS_BOSSES).map((b) => ({ id: b.id, name: b.name, art: spriteIcon('abyssBoss', b.id, 'big'), found: finds.bosses[b.id], hint: `심연 Act ${b.act} 끝`, facts: [['보스', `Act ${b.act}`]] })),
   ].map((m) => ({ ...m, boss: true }));
   return [{ title: '원정', list: mobs }, { title: '심연', list: abyssMobs }, { title: '보스', list: bosses }];
 }

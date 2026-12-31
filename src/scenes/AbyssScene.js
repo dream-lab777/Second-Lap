@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { titleDamageBonus } from '../core/trialShopLogic.js';
+import { codexOf, dailyAfter } from './missionRecords.js';
 import { DpsMeter, cleanDpsChallenge } from '../core/dpsChallenge.js';
 import { preloadBoulder } from '../view/BoulderView.js';
 import { clearEntry, dpsEntry, isDpsEntry, lobbyEntry } from '../core/sceneEntry.js';
@@ -9,11 +10,11 @@ import { GuideRun } from './guideRun.js';
 import { abyssStep } from '../core/tutorial.js';
 import { applyFeel, vibrate } from '../view/feel.js';
 import { AbyssState } from '../core/abyss/AbyssState.js';
-import { cleanAbyss, withArmor, withDamageBonus, settleRun, actInfo, actOfDepth } from '../core/abyss/abyssProfile.js';
+import { cleanAbyss, withArmor, withCodexBonus, withDamageBonus, bareProfile, settleRun, actInfo, actOfDepth } from '../core/abyss/abyssProfile.js';
 import {
   moveHero, aimHero, holdAttack, castSkill, dash, returnToHub, choosePerkInRun,
   interact, enterPortal, buyItem, closeShop, equipInRun, unequipInRun, dismantleInRun,
-  toggleLockInRun, equipPetInRun, unequipPetInRun, holdAutoCast, toggleAutoCastInRun, chooseBlessing, warpTo,
+  AbyssCommandType, toggleLockInRun, equipPetInRun, unequipPetInRun, holdAutoCast, toggleAutoCastInRun, chooseBlessing, warpTo,
 } from '../core/abyss/abyssCommands.js';
 import { moveVector, attackKeyHeld, HoldSet, HELD_KEYS, CAPTURED_KEYS } from '../core/abyss/keyInput.js';
 import { ABYSS_ACTION_KEYS } from '../data/abyssControls.js';
@@ -45,6 +46,7 @@ const MAX_FRAME_MS = 250;
 const HIT_SOUND = { pickaxe: 'hitPickaxe', sword: 'hitSword', mage: 'hitMage', hammer: 'hitHammer' };
 const TILE_POP = { [T.goldVein]: 'relic', [T.crystalVein]: 'powerCrystal' };
 const RESULT_DELAY_MS = 900;
+const MERGE_COMMANDS = [AbyssCommandType.MERGE_GEM, AbyssCommandType.BULK_MERGE_GEMS];
 
 /**
  * 심연 탐사 (MVP 5A). 영웅 하나가 끝없는 지하를 파고 내려간다.
@@ -76,10 +78,11 @@ export class AbyssScene extends Phaser.Scene {
     this.settled = dps; // 6Z 딜 측정은 정산하지 않는다 (_settle·_provisionalSave가 아무것도 저장하지 않는다)
     this.paused = false;
     this.baseForge = cleanForge(this.save.get('forge')); // 심연에서 얻은 원정 룬·장비·방어구를 넣을 대장간
-    const profile = withDamageBonus(withArmor(cleanAbyss(this.save.get('abyss')), heroArmor(this.baseForge)), titleDamageBonus(cleanDpsChallenge(this.save.get('dpsChallenge')))); // 6L 영웅 방어구, 6Z-2 칭호
+    const profile = withCodexBonus(withDamageBonus(withArmor(cleanAbyss(this.save.get('abyss')), heroArmor(this.baseForge)), titleDamageBonus(cleanDpsChallenge(this.save.get('dpsChallenge')))), codexOf(this.save)); // 6L 영웅 방어구, 6Z-2 칭호, 7E-2 도감
     this.levelBefore = profile.level;
     // 정산 기준 재료: 판을 시작할 때의 원정 재료. 정산을 몇 번 해도 같은 결과가 나오게 (임시 정산 → 최종 정산 덮어쓰기)
     this.baseMaterials = cleanMaterials(this.save.get('materials'));
+    this.baseMissions = this.save.get('missions');
     this.aimMode = pcAimModeOf(this.save.get('settings')); // 6F PC 조준: 'facing' | 'mouse'
     // 새 판의 지형 시드 (Math.random 예외)
     this.state = new AbyssState({ profile, seed: Math.floor(Math.random() * 2 ** 32), aimMode: this.aimMode, challenge: dps ? new DpsMeter('abyss') : null });
@@ -151,7 +154,11 @@ export class AbyssScene extends Phaser.Scene {
       },
       onCloseShop: () => this.state.applyCommand(closeShop()),
       // 5B 핫픽스: Tab 창 6소켓 보드 (소켓·교체·해제·젬 3합성)
-      onBoard: (command) => this.state.applyCommand(command),
+      onBoard: (command) => {
+        const r = this.state.applyCommand(command);
+        if (r.ok && MERGE_COMMANDS.includes(command.type)) this.baseMissions = dailyAfter(this.baseMissions, 'craft'); // 7E-2 탐사 중 젬 합성도 일일 미션으로 센다
+        return r;
+      },
       onSfx: (name) => this.sfx.play(name),
       onEquipment: (action, d) => {
         const cmd = {
@@ -954,7 +961,8 @@ export class AbyssScene extends Phaser.Scene {
   }
 
   _store(settled) {
-    this.save.set('abyss', withDamageBonus(withArmor(settled.profile, undefined), undefined)); // 방어구는 대장간, 칭호는 딜 측정 기록에만 저장한다
+    this.save.set('abyss', bareProfile(settled.profile)); // 방어구는 대장간, 칭호는 딜 측정 기록에만 저장한다
+    this.save.set('missions', dailyAfter(this.baseMissions, 'abyss', this.state.summary().maxDepth)); // 7E-2 재료처럼 늘 판 시작 때 기록에 더한다
     this.save.set('materials', settled.materials);
     this.save.set('forge', addForgeLoot(this.baseForge, settled.kept).forge);
   }

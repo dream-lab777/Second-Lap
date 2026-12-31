@@ -467,6 +467,11 @@
       "url": "icons/relic_hammer_rally.webp?v=bc960929",
       "width": 48,
       "height": 48
+    },
+    "hud_quest": {
+      "url": "icons/hud_quest.webp?v=67d6678c",
+      "width": 48,
+      "height": 48
     }
   },
   "sprites": {

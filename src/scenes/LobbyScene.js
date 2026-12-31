@@ -5,7 +5,7 @@ import { cleanForge, applyForgeCommand, heroArmor } from '../core/forgeLogic.js'
 import { craftMythic } from '../core/mythicForge.js';
 import { MasteryTracker } from '../core/MasteryTracker.js';
 import { createRng } from '../core/rng.js';
-import { cleanAbyss, withArmor, withDamageBonus, applyAbyssHubCommand, AbyssHubCommandType } from '../core/abyss/abyssProfile.js';
+import { cleanAbyss, withArmor, withCodexBonus, withDamageBonus, applyAbyssHubCommand, AbyssHubCommandType } from '../core/abyss/abyssProfile.js';
 import { LobbyView } from '../view/LobbyView.js';
 import { AudioControl } from '../audio/audioControl.js';
 import { setQuality } from '../view/quality.js';
@@ -15,12 +15,18 @@ import { localDate } from '../core/dpsChallenge.js';
 import { titleDamageBonus } from '../core/trialShopLogic.js';
 import { buyTrial, claimDpsWeekly, dpsIdentity, loadBoard, renameDps, wearDpsTitle } from './dpsRecords.js';
 import { flipSwitch, switchStates } from './playSettings.js';
+import { claimMission, noteDaily } from './missionRecords.js';
+import { codexBonus } from '../core/codexProgress.js';
+import { cleanMissions, readyMissions } from '../core/missionTracker.js';
 import { GuideRun } from './guideRun.js';
 import { lobbyStep } from '../core/tutorial.js';
 import { START_GEMS } from '../data/abyssSkills.js';
 import { applyFeel, vibrate } from '../view/feel.js';
 import { startLazy, prefetchScenes } from './lazyScenes.js';
 import { getSave } from './sharedSave.js';
+
+const CRAFT_EVENTS = ['enhanced', 'runeMerged', 'runesBulkMerged']; // 7E-2 일일 미션 [대장간 손질]
+const GEM_MERGES = [AbyssHubCommandType.MERGE_GEM, AbyssHubCommandType.BULK_MERGE_GEMS];
 
 let titleShown = false; // 타이틀은 접속할 때 한 번. 전투에서 돌아오면 바로 로비
 
@@ -84,6 +90,7 @@ export class LobbyScene extends Phaser.Scene {
         buy: (id, pick) => this._trial(buyTrial(this.save, id, pick, this.rng), pick ? 'dropMythic' : 'legendSummon'),
         title: (id) => this._trial(wearDpsTitle(this.save, id), 'relic'),
       },
+      onMission: (pick) => this._trial(claimMission(this.save, this._model(), pick), 'rareSummon'),
       onSfx: (name) => this.sfx.play(name),
       onToggleMute: () => this.audio.toggleMute(),
       onAudio: (patch) => this.audio.change(patch),
@@ -166,8 +173,12 @@ export class LobbyScene extends Phaser.Scene {
   _model() {
     const forge = cleanForge(this.save.get('forge'));
     const dps = dpsIdentity(this.save);
-    return {
-      progress: cleanProgress(this.save.get('progress')),
+    const progress = cleanProgress(this.save.get('progress'));
+    const abyss = cleanAbyss(this.save.get('abyss'));
+    const codex = codexBonus({ forge, abyss, progress }); // 7E-2 도감 수집 보너스
+    const today = localDate(new Date());
+    const model = {
+      progress,
       materials: cleanMaterials(this.save.get('materials')),
       forge,
       mastery: new MasteryTracker(this.save.get('mastery', {})),
@@ -176,9 +187,12 @@ export class LobbyScene extends Phaser.Scene {
       graphicsQuality: graphicsQualityOf(this.save.get('settings')),
       pcAimMode: pcAimModeOf(this.save.get('settings')),
       dps, // 6Z 딜 측정 기록과 순위표 이름
-      today: localDate(new Date()),
-      abyss: withDamageBonus(withArmor(cleanAbyss(this.save.get('abyss')), heroArmor(forge)), titleDamageBonus(dps)), // 6L 영웅 방어구와 6Z-2 칭호는 계산용으로만 붙인다
+      today,
+      codex,
+      missions: cleanMissions(this.save.get('missions')),
+      abyss: withCodexBonus(withDamageBonus(withArmor(abyss, heroArmor(forge)), titleDamageBonus(dps)), codex), // 6L 영웅 방어구, 6Z-2 칭호, 도감 보너스는 계산용으로만 붙인다
     };
+    return { ...model, ready: readyMissions(model, today) };
   }
 
   /** 심연 거점 명령 (회차 특성·윤회 트리·젬·소켓·장비·전직·환생). 성공하면 저장한다 */
@@ -189,6 +203,7 @@ export class LobbyScene extends Phaser.Scene {
     if (!result.ok) return result;
     this.save.set('abyss', result.profile);
     if (command.type === AbyssHubCommandType.SOCKET) this.guide.done('board');
+    if (GEM_MERGES.includes(command.type)) noteDaily(this.save, 'craft');
     const sound = {
       [AbyssHubCommandType.REBIRTH]: 'legendSummon', [AbyssHubCommandType.CHANGE_CLASS]: 'relic',
       [AbyssHubCommandType.CHOOSE_PERK]: 'relic', [AbyssHubCommandType.REROLL_ABYSS_ITEM]: 'anvil', [AbyssHubCommandType.BUY_UPGRADE]: 'ding',
@@ -211,6 +226,7 @@ export class LobbyScene extends Phaser.Scene {
     this.save.set('materials', result.materials);
     const e = result.event;
     if (['equipped', 'enhanced'].includes(e.type)) this.guide.done('gear');
+    if (CRAFT_EVENTS.includes(e.type)) noteDaily(this.save, 'craft');
     const sound = e.type === 'enhanced'
       ? { great: 'legendSummon', success: 'ding', fail: 'thud' }[e.result]
       : FORGE_SOUNDS[e.type];

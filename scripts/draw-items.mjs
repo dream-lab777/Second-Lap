@@ -395,6 +395,10 @@ const muster = (ramp) => {
   return p;
 };
 Object.assign(ITEMS.icons, {
+  // 7E-2 로비 [미션/업적]: 양피지 두 장이 붙은 나무 게시판
+  hud_quest: () => pic().add(or(box(13, 30, 6, 32), box(45, 30, 6, 32)), C.wood, { bevel: 3 }).add(box(4, 13, 56, 38), C.wood, { bevel: 4 }).add(poly([2, 15], [32, 3], [62, 15], [62, 21], [32, 10], [2, 21]), C.gold, { bevel: 3 })
+    .add(box(10, 21, 22, 25), C.paper, { bevel: 2, lift: 0.2 }).on(or(box(14, 27, 14, 2.6), box(14, 33, 14, 2.6), box(14, 39, 9, 2.6)), C.paper[0])
+    .add(box(36, 22, 18, 21), C.paper, { bevel: 2, lift: 0.2 }).on(or(seg(40, 32, 44, 37, 1.6), seg(44, 37, 50, 27, 1.6)), C.green[2]).add(circle(21, 21, 3.4), C.red, { bevel: 3 }).add(circle(45, 22, 3.4), C.red, { bevel: 3 }),
   relic_pickaxe_muster: () => muster(C.ember).add(seg(21, 46, 38, 27, 2.6), C.wood, { bevel: 3 }).add(cut(circle(28, 36, 21), circle(24, 41, 19.5)), C.steel, { bevel: 4 }).glint(46, 19, 3),
   relic_shield_muster: () => muster(C.blue).add(poly([18, 19], [32, 15], [46, 19], [45, 33], [39, 41], [32, 46], [25, 41], [19, 33]), C.steel, { bevel: 5 }).add(or(box(30, 19, 4, 23), box(22, 26, 20, 4)), C.gold, { bevel: 2 }).glint(24, 20, 3),
   relic_tower_call: () => muster(C.violet).add(seg(23, 47, 36, 28, 2.4), C.wood, { bevel: 3 }).add(cut(circle(39, 24, 10), circle(39, 24, 7)), C.gold, { bevel: 3 }).add(circle(39, 24, 6), C.cyan, { bevel: 5 }).glint(37, 22, 3).glint(20, 24, 3),

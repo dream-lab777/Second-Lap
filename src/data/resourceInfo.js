@@ -18,10 +18,10 @@ export const RESOURCE_INFO = {
   // 재화·기록
   stage: { name: '최고 스테이지', uses: ['다음 스테이지 해금', '토벌전 해금'], from: ['원정 스테이지 클리어'] },
   depth: { name: '심연 최고 깊이', uses: ['전직 조건', '환생 보상', '차원문 해금'], from: ['심연 탐사에서 더 깊이 내려가기'] },
-  essence: { name: '심연의 정수', uses: ['심연 장비 접사 재설정', '심연 상인', '캠프 상점', '신화 제작'], from: ['심연 광맥 · 몬스터 · 보물 상자', '심연 장비 분해'] },
+  essence: { name: '심연의 정수', uses: ['심연 장비 접사 재설정', '심연 상인', '캠프 상점', '신화 제작'], from: ['심연 광맥 · 몬스터 · 보물 상자', '심연 장비 분해 · 일일 미션 · 업적'] },
   rebirthEssence: { name: '윤회의 정수', uses: ['윤회 트리'], from: ['심연 [환생] (깊이와 Act 보스가 많을수록 많이)'] },
   ticket: { name: '심연 영웅 소환권', uses: ['원정 심연 영웅 소환'], from: ['심연 Act 3 이상 보스 · 차원 포탈 보스', '깊이 100m 아래 수정 광맥 (드묾)'] },
-  trialShard: { name: '시련의 조각', uses: ['시련 교환소'], from: ['딜 측정 일일 보상 (부문마다 하루 한 번, 등급을 올리면 차액)', '딜 측정 주간 보상'] },
+  trialShard: { name: '시련의 조각', uses: ['시련 교환소'], from: ['딜 측정 일일 · 주간 보상 (부문마다 하루 한 번)', '일일 미션 · 업적'] },
   materials: { name: '재료 주머니', uses: ['장비 강화', '룬 꺼내기'], from: ['원정 스테이지 · 토벌전 · 심연 상자'] },
   runes: { name: '룬 가방', uses: RUNE_INFO.uses, from: [`원정 ${RUNE_INFO.from}`, RUNE_INFO.extra] },
 

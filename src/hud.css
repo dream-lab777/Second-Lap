@@ -379,7 +379,7 @@ html[data-gfx="low"] :is(.card-art, .ab-boss.phase2) { filter: none !important; 
 @keyframes dps-urgent { 50% { background: rgb(84 18 20 / 0.92); } }
 .dps-now.up { animation: dps-up 0.5s steps(5); }
 @keyframes dps-up { 0% { scale: 2.2; filter: brightness(2.4); } 100% { scale: 1; filter: none; } }
-body.dps-mode :is(#core-gauge, #loot-hud, #speed, #stage-label, #summon-hero, #mastery-open, #income) { display: none !important; }
+body.dps-mode :is(#core-gauge, #loot-hud, #speed, #stage-label, #summon-hero, #income) { display: none !important; }
 body.dps-mode #abyss-hud :is([data-ab="map"], [data-ab="panel"], .ab-loot, .ab-depth) { display: none; }
 #dps-hud .dps-result { position: absolute; pointer-events: auto; }
 .dps-result .overlay-box { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 10px; width: min(420px, 100%); padding: 14px; border: 2px solid #c8973f; background: #141926; }
@@ -621,3 +621,101 @@ body:has(#guide[data-step="relic"]:not([hidden])) #relic-modal { padding-top: 64
 }
 body:has(#relic-modal:not([hidden])) #dps-hud .dps-panel { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .guide-ring { animation: none; } }
+
+/* ── 7E-2 미션/업적 창 · 도감 수집 보너스 · 병종 카드의 등급별 인원 ── */
+#lobby .bar-buttons .dot { position: absolute; right: -3px; top: -3px; width: 11px; height: 11px; border: 2px solid #10141f; background: #ff5a2e; animation: ms-dot 1.2s steps(2) infinite; }
+@keyframes ms-dot { 50% { background: #ffb04a; } }
+@media (prefers-reduced-motion: reduce) { #lobby .bar-buttons .dot { animation: none; } }
+.im:has(.ms) { width: min(560px, 100%); }
+.ms { display: flex; flex-direction: column; min-height: 0; }
+.ms-head { display: flex; flex: none; align-items: center; gap: 8px; margin: 10px 0 6px; }
+:is(#lobby, body) .im .ms-head .subtabs { display: grid; flex: 1; grid-template-columns: auto auto; gap: 6px; min-width: 0; max-width: none; margin: 0; }
+.ms-head button { min-height: 40px; white-space: nowrap; }
+:is(#lobby, body) .im .ms-head > button { flex: none; padding: 0 12px; }
+:is(#lobby, body) .im .ms-head .subtabs button { padding: 0 6px; }
+.ms-n { display: inline-block; min-width: 18px; margin-left: 4px; padding: 0 4px; background: #ff5a2e; color: #fff; font-size: var(--fs-badge); font-style: normal; line-height: 18px; text-shadow: none; }
+.im .ms-note { margin: 0 0 6px; color: #9aa6bd; font-size: var(--fs-badge); text-align: center; }
+.ms-list { display: grid; gap: 6px; margin: 0; padding: 0 2px 2px; list-style: none; }
+.ms-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px 10px; border: 2px solid #2e3850; background: #1a2132; text-align: left; }
+.ms-row.ready { border-color: #e0a545; background: linear-gradient(90deg, #3a2d17, #1f2536); }
+.ms-row.claimed { opacity: 0.6; }
+.ms-row > div { display: grid; gap: 3px; min-width: 0; }
+.ms-row > div > b { color: #fff4d8; font-size: var(--fs-btn); }
+.ms-row small { color: #a9b4c9; font-size: var(--fs-badge); }
+.ms-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.ms-bar .bar { --weapon: #58cf8b; }
+.ms-bar small { font-variant-numeric: tabular-nums; }
+.ms-reward { display: flex; flex-wrap: wrap; gap: 3px 9px; }
+.ms-reward i { display: inline-flex; align-items: center; gap: 3px; font-style: normal; }
+.ms-reward :is(.px-icon, .mat-icon) { width: 20px; height: 20px; }
+.ms-reward b { color: #ffe9b0; font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
+:is(#lobby, body) .im .ms-row > button { min-width: 58px; min-height: 40px; padding: 0 8px; }
+.ms-done { color: #7fe08a; font-size: var(--fs-badge); font-style: normal; white-space: nowrap; }
+
+#lobby .cdx-bonus { display: grid; flex: none; gap: 5px; margin-bottom: 6px; padding: 8px 12px; border: 2px solid #c8973f; background: linear-gradient(90deg, #2d2717, #171d2c 70%); }
+.cdx-bonus p { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px; margin: 0; font-size: var(--fs-body); }
+.cdx-bonus strong { color: #ffe08a; font-variant-numeric: tabular-nums; }
+.cdx-bar { position: relative; display: block; }
+.cdx-bar .bar { --weapon: linear-gradient(90deg, #d98d28, #ffdc7d); height: 8px; }
+.cdx-bar > i { position: absolute; top: -1px; width: 3px; height: 10px; margin-left: -3px; background: #55607a; }
+.cdx-bar > i.on { background: #fff4d8; }
+#lobby .cdx-now { justify-content: flex-start; color: #b9f0c4; font-size: var(--fs-badge); }
+.cdx-now b { color: #7fe08a; }
+#lobby .cdx-next { color: #a9b4c9; font-size: var(--fs-badge); }
+.cdx-next b { color: #ffd57a; }
+
+#hud button.chip { min-width: 0; min-height: 44px; border: 1px solid transparent; background: none; box-shadow: none; color: #eef2fb; text-align: left; text-shadow: none; }
+#hud #mastery-open { --fr: #4a5670; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; padding: 3px; }
+#hud #mastery-open:hover { background: #0d111b; }
+@media (min-width: 900px) { #hud #mastery-open { flex-basis: 500px; } }
+.chip .ranks { display: flex; grid-column: 1 / -1; align-items: center; gap: 3px; min-width: 0; height: 16px; font-size: var(--fs-badge); font-variant-numeric: tabular-nums; }
+.rk { display: inline-flex; flex: none; align-items: center; gap: 2px; padding: 0 2px; color: var(--r); font-weight: 700; line-height: 14px; }
+.rk i { width: 6px; height: 6px; background: var(--r); }
+.ranks.tight .rk i { display: none; } /* 네 등급이 모두 두 자리에 가까우면 점을 빼고 숫자 색으로만 구분한다 */
+.rk.ready { outline: 1px solid var(--r); background: color-mix(in srgb, var(--r) 30%, #0d111b); color: #fff; animation: rk-ready 1s steps(2) infinite; }
+.rk.none { color: #6d788e; }
+@keyframes rk-ready { 50% { background: color-mix(in srgb, var(--r) 55%, #0d111b); } }
+@media (prefers-reduced-motion: reduce) { .rk.ready { animation: none; } }
+html[data-gfx="low"] .rk.ready { animation: none; }
+#rank-pop { top: auto; z-index: 4; translate: none; width: 218px; padding: 6px 8px 8px; }
+#rank-pop header b { color: #fff4d8; }
+.rank-list { display: grid; gap: 3px; margin: 4px 0 8px; padding: 0; list-style: none; }
+.rank-list li { display: grid; grid-template-columns: 8px auto auto 1fr auto; align-items: center; gap: 6px; padding: 3px 6px; border: 1px solid #2e3850; background: #10141f; font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
+.rank-list li.ready { border-color: var(--r); }
+.rank-list li.none { display: block; color: #a9b4c9; }
+.rank-list i { width: 8px; height: 8px; background: var(--r); }
+.rank-list b { color: var(--r); }
+.rank-list :is(small, em) { color: #a9b4c9; font-size: var(--fs-badge); font-style: normal; }
+.rank-list li.ready em { color: #ffe08a; }
+.rank-list span { text-align: right; }
+.rank-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.rank-foot button { min-height: 40px; padding: 0 4px; }
+body.in-lobby #rank-pop, body.in-abyss #rank-pop { display: none; }
+@media (max-width: 560px) {
+  #hud button.chip { padding-inline: 3px; }
+  .chip .ranks { gap: 1px; }
+  .rk { gap: 1px; padding: 0 1px; letter-spacing: -0.06em; }
+  .rk i { width: 4px; height: 8px; }
+}
+/* 폭 320~345px: 단추 6개와 카드 4장이 화면 안에 다 들어오게 똑같이 나눈다 */
+@media (max-width: 345px) {
+  #hud { padding-inline: 5px; }
+  #hud .actions { width: 100%; gap: 4px; }
+  #hud .actions button.slot { flex: 1 1 0; width: auto; min-width: 0; }
+  #hud button.chip { padding-inline: 2px; }
+  .chip b { letter-spacing: -0.08em; }
+  .chip b .px-icon { width: 13px; height: 13px; margin-right: 1px; }
+  #lobby #lobby-res li:has(.res.runes) { display: none !important; } /* 룬은 재료 주머니를 누르면 함께 보인다 */
+  :is(#lobby, body) .im .ms-head > button { padding: 0 7px; }
+  :is(#lobby, body) .im .ms-head .subtabs { gap: 4px; }
+  :is(#lobby, body) .im .ms-head .subtabs button { padding: 0 3px; letter-spacing: -0.08em; }
+  .ms-n { min-width: 15px; margin-left: 2px; padding: 0 3px; }
+}
+/* 가로로 눕힌 휴대폰: 남는 폭을 카드가 쓰게 해서 네 등급 숫자가 잘리지 않게 한다 */
+@media (max-height: 480px) and (min-width: 561px) and (max-width: 899px) {
+  #hud #mastery-open { flex: 1 1 230px; max-width: 420px; }
+  #hud button.chip { padding-inline: 1px; }
+  .chip .ranks { gap: 1px; }
+  .rk { gap: 1px; padding: 0 1px; letter-spacing: -0.06em; }
+  .rk i { width: 4px; height: 8px; }
+}

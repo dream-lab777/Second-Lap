@@ -9,6 +9,9 @@ import { cleanForge, buildEquipment, applyRuneUse, addForgeLoot, heroArmor } fro
 import { unlockedRaids } from '../core/stageProgress.js';
 import { cleanDpsChallenge, expeditionSetup, localDate } from '../core/dpsChallenge.js';
 import { titleMods } from '../core/trialShopLogic.js';
+import { mergeMods } from '../core/statCalculator.js';
+import { codexMods } from '../core/codexProgress.js';
+import { codexOf, noteExpedition } from './missionRecords.js';
 import { preloadBoulder } from '../view/BoulderView.js';
 import { clearEntry, dpsEntry, expeditionEntry, isDpsEntry, lobbyEntry } from '../core/sceneEntry.js';
 import { DpsRun } from './dpsRun.js';
@@ -93,6 +96,8 @@ export class GameScene extends Phaser.Scene {
     // 5C: 심연에서 포획한 펫의 원정 아티팩트와 심연 영웅 소환 (세이브 전체가 아니라 계산한 결과만 넘긴다)
     const abyss = cleanAbyss(this.save.get('abyss'));
     const forge = cleanForge(this.save.get('forge'));
+    this.codex = codexOf(this.save);
+    this.pickaxeBlocks = this.save.get('mastery', {}).pickaxe ?? 0;
     this.state = new GameState({
       stageNumber, raid, seed: Math.floor(Math.random() * 2 ** 32), mastery: this.save.get('mastery', {}),
       equipment: buildEquipment(forge), // 로비에서 장착한 대장간 장비
@@ -100,7 +105,7 @@ export class GameScene extends Phaser.Scene {
       abyssHero: buildAbyssHero(withArmor(abyss, heroArmor(forge))),
       summonCharges: abyss.expeditionSummonCharges,
       raids: cleanRaids(this.save.get('raids')), // 6I 토벌전을 깬 보스는 준보스로 숨는다
-      bonusMods: titleMods(cleanDpsChallenge(this.save.get('dpsChallenge'))), // 6Z-2 칭호의 모든 피해
+      bonusMods: mergeMods([titleMods(cleanDpsChallenge(this.save.get('dpsChallenge'))) ?? {}, codexMods(this.codex) ?? {}]), // 6Z-2 칭호의 모든 피해 + 7E-2 도감 수집 보너스
       ...(dps ? { ...expeditionSetup(localDate(new Date())), summonCharges: 0 } : {}),
     });
     const look = THEME_VIEW[this.state.stage.theme.id];
@@ -640,7 +645,7 @@ export class GameScene extends Phaser.Scene {
     else this.save.set('progress', afterRun(this.save.get('progress'), this.state.stage.number, this.state.result));
     this.save.set('materials', addLoot(this.save.get('materials'), this.state.loot));
     // 6H: 룬 사용 경험치를 먼저 주고(출격 때 낀 장비 기준) 얻은 장비·룬을 넣는다
-    const used = applyRuneUse(cleanForge(this.save.get('forge')), this.state.runeUse);
+    const used = applyRuneUse(cleanForge(this.save.get('forge')), this.state.runeUse, 1 + this.codex.exp);
     const { forge, discovered } = addForgeLoot(used.forge, { gear: this.state.gearLoot, runes: this.state.runeLoot });
     this.save.set('forge', forge);
     // 6I: 원정에서 나온 심연 젬은 심연 젬 가방으로
@@ -650,6 +655,7 @@ export class GameScene extends Phaser.Scene {
       this.save.set('abyss', abyss);
     }
     this.growth = { discovered, levelUps: used.levelUps };
+    noteExpedition(this.save, this.state.blocksDestroyed, this.pickaxeBlocks); // 7E-2 일일 미션과 누적 블록
   }
 
   _showResult() {

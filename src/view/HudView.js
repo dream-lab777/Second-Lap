@@ -13,7 +13,7 @@ import { iconHtml, spriteIcon } from './assetLoader.js';
 import { oddsRow, weaponIcon } from './focusHtml.js';
 import { sharePercents } from '../core/damageShare.js';
 import { mainWeapon, summonShares } from '../core/focus.js';
-import { RARITIES, SUMMON } from '../data/balance.js';
+import { MERGE, RARITIES, SUMMON } from '../data/balance.js';
 import { MONSTERS } from '../data/monsters.js';
 import { EXPEDITION_BOSS, RAID_PHASES } from '../data/stages.js';
 import { relicMods, abilitiesOf } from '../core/statCalculator.js';
@@ -29,6 +29,7 @@ const RESET_CONFIRM_MS = 4000;
 const $ = (id) => document.getElementById(id);
 const weaponColor = (id) => cssColor(WEAPON_COLORS[id]);
 const starColor = (star) => cssColor(STAR_COLORS[star - 1]);
+const rankColor = (rarity) => cssColor(RARITY_VIEW[rarity - 1].color);
 const stars = (star) => '★'.repeat(star);
 
 /** 유물 설명 (등급 수치 반영) */
@@ -98,7 +99,6 @@ export class HudView {
     });
     $('merge-bar').replaceChildren(...this.mergeButtons.map((m) => m.button));
     this.shownMerge = '';
-    $('mastery-open').onclick = () => this._openMastery();
     $('mastery-close').onclick = () => this._closeMastery();
     $('mastery-x').onclick = () => this._closeMastery();
     $('mastery-reset').onclick = () => this._askReset();
@@ -107,14 +107,19 @@ export class HudView {
     $('save-import').onclick = () => this._importSave();
 
     this.chips = Object.values(WEAPONS).map(({ id, name }) => {
-      const chip = document.createElement('span');
+      const chip = document.createElement('button');
+      chip.type = 'button';
       chip.className = 'chip';
+      chip.setAttribute('aria-haspopup', 'dialog');
       chip.style.setProperty('--weapon', weaponColor(id));
-      chip.innerHTML = `<b><span class="el"></span>${name}</b><span class="count"></span><small></small><span class="bar"><i></i></span>`;
+      chip.innerHTML = `<b><span class="el"></span>${name}</b><span class="count"></span><span class="ranks"></span><span class="bar"><i></i></span>`;
+      chip.onclick = () => this._openRanks(id);
       const part = (selector) => chip.querySelector(selector);
-      return { id, chip, el: part('.el'), element: null, count: part('.count'), level: part('small'), fill: part('i') };
+      return { id, name, chip, el: part('.el'), element: null, count: part('.count'), ranks: part('.ranks'), shown: null, fill: part('.bar i') };
     });
     $('mastery-open').replaceChildren(...this.chips.map((c) => c.chip));
+    this.onMerge = onMerge;
+    this.rankPop = null; // 7E-2 등급별 인원 창을 연 병종 id
   }
 
   /** 숙련도 창을 보는 동안에는 게임을 멈춘다 */
@@ -176,7 +181,7 @@ export class HudView {
   }
 
   closePops() {
-    for (const id of ['stage-info', 'relic-pop']) $(id).hidden = true;
+    for (const id of ['stage-info', 'relic-pop', 'rank-pop']) $(id).hidden = true;
     this.relicModal?.close();
   }
 
@@ -202,10 +207,10 @@ export class HudView {
     setText($('relic-cost'), state.relicCost);
     setDisabled($('buy-relic'), !state.canBuyRelic());
 
-    const crowd = {};
-    for (const u of state.units) crowd[u.weapon.id] = (crowd[u.weapon.id] ?? 0) + 1;
+    this.ranks = state.rarityCounts();
+    this.canMerge = !state.isOver && !state.isPaused;
     for (const chip of this.chips) {
-      const { id, count, level, fill } = chip;
+      const { id, count, fill } = chip;
       // 6D: 이 병종이 때리는 속성 (장착 무기에서 온다)
       const element = state.equipment[`${id}:weapon`]?.mods.element ?? 'physical';
       if (chip.element !== element) {
@@ -214,17 +219,74 @@ export class HudView {
         chip.chip.title = `${ELEMENTS[element].name} · ${ELEMENTS[element].desc}`;
       }
       const info = state.mastery.info(id);
-      setText(count, `${crowd[id] ?? 0}명`);
-      setText(level, `숙련 Lv.${info.level}`);
+      setText(count, `${this.ranks[id].reduce((n, r) => n + r.count, 0)}명`);
+      this._showRanks(chip, this.ranks[id]);
       const width = `${Math.floor(info.ratio * 100)}%`;
       if (fill.style.width !== width) fill.style.width = width;
     }
+    this._drawRankPop();
     this._showBuild(state);
     this._showMerge(state);
     this._showAbyssCall(state);
     if (state.relicOffer !== this.shownOffer) this._showOffer(state);
     this._showRelics(state);
     this._showBosses(state.isOver ? [] : state.bosses, state.crystals.length, state.isRaid);
+  }
+
+  /** 7E-2 병종 카드의 등급별 인원 한 줄: 한 명이라도 있는 등급만 등급색 점과 숫자로. 3명 이상이면 합칠 수 있다고 밝게 두른다 */
+  _showRanks(chip, rows) {
+    const key = rows.map((r) => r.count).join();
+    if (chip.shown === key) return;
+    chip.shown = key;
+    const has = rows.filter((r) => r.count);
+    chip.ranks.innerHTML = has.map((r) => `<span class="rk${r.canMerge ? ' ready' : ''}" style="--r:${rankColor(r.rarity)}"><i></i>${r.count}</span>`).join('') || '<span class="rk none">-</span>';
+    chip.ranks.classList.toggle('tight', has.reduce((n, r) => n + String(r.count).length, 0) >= 6);
+    chip.chip.setAttribute('aria-label', `${chip.name} ${has.map((r) => `${RARITIES[r.rarity - 1].name} ${r.count}명${r.canMerge ? ' 합체 가능' : ''}`).join(', ') || '없음'}`);
+  }
+
+  /** 병종 카드를 누르면 카드 바로 위에 뜨는 작은 창. 같은 카드를 다시 누르거나 바깥을 누르면 닫히고, 다른 카드를 누르면 옮겨 간다 */
+  _openRanks(id) {
+    const pop = $('rank-pop');
+    if (!pop.hidden && this.rankPop === id) {
+      pop.hidden = true;
+      return;
+    }
+    this.closePops();
+    this.rankPop = id;
+    this.rankKey = null;
+    pop.hidden = false;
+    this._drawRankPop();
+    const card = this.chips.find((c) => c.id === id).chip.getBoundingClientRect();
+    const left = card.left + card.width / 2 - pop.offsetWidth / 2;
+    const hud = $('hud').getBoundingClientRect(); // 아래 바가 화면 폭과 바닥의 기준이다 (휴대폰의 window.innerWidth는 실제 폭과 다를 때가 있다)
+    pop.style.left = `${Math.round(Math.max(6, Math.min(hud.right - pop.offsetWidth - 6, left)))}px`;
+    pop.style.bottom = `${Math.round(hud.bottom - card.top + 6)}px`;
+    pop.onclick = (e) => {
+      const action = e.target.closest('[data-rank]')?.dataset.rank;
+      if (action === 'close') pop.hidden = true;
+      else if (action === 'merge') this.onMerge(this.rankPop);
+      else if (action === 'mastery') {
+        pop.hidden = true;
+        this._openMastery();
+      }
+    };
+    wirePopoverDismiss(pop, () => { pop.hidden = true; }, { ignore: this.chips.map((c) => c.chip) });
+  }
+
+  /** 열려 있는 동안 소환·합체·사망이 바로 보이게, 수가 바뀔 때만 다시 그린다 */
+  _drawRankPop() {
+    const pop = $('rank-pop');
+    if (pop.hidden || !this.ranks) return;
+    const id = this.rankPop;
+    const rows = this.ranks[id];
+    const level = this.mastery.info(id).level;
+    const key = `${id}:${rows.map((r) => r.count).join()}:${level}:${this.canMerge}`;
+    if (this.rankKey === key) return;
+    this.rankKey = key;
+    const merges = rows.reduce((n, r) => n + r.merges, 0);
+    const list = rows.filter((r) => r.count).map((r) => `<li class="${r.canMerge ? 'ready' : ''}" style="--r:${rankColor(r.rarity)}"><i></i><b>${RARITIES[r.rarity - 1].name}</b><small>${r.rarity}단계</small><span>${r.count}명</span><em>${r.canMerge ? `합체 ${r.merges}회` : r.rarity === RARITIES.length ? '최고 등급' : `${MERGE.count - (r.count % MERGE.count)}명 더`}</em></li>`).join('');
+    pop.innerHTML = `<header><b>${WEAPONS[id].name}</b>${closeButton('data-rank="close"')}</header><ul class="rank-list">${list || '<li class="none">살아 있는 소인이 없습니다</li>'}</ul>
+      <div class="rank-foot"><button type="button" data-rank="mastery">숙련 Lv.${level}</button><button type="button" class="pos" data-rank="merge" ${merges && this.canMerge ? '' : 'disabled'}>합체${merges ? ` ${merges}회` : ''}</button></div>`;
   }
 
   /** 6O 코어 표시: 부순 수 / 전체와 코어마다 점 하나. 드러난 코어는 밝게, 부서지면 반짝이고 어두워진다 (토벌전에는 코어가 없다) */
@@ -457,7 +519,7 @@ export class HudView {
   _closeMastery() {
     this._cancelReset();
     $('mastery-modal').hidden = true;
-    $('mastery-open').focus();
+    this.chips[0].chip.focus({ preventScroll: true });
   }
 
   _renderMastery() {

@@ -38,6 +38,7 @@
     <div id="loot-fly" aria-hidden="true"></div>
     <div id="abyss-call" hidden><span id="artifact-badge" title="심연 탐사에서 포획한 펫의 원정 아티팩트"></span></div>
     <div id="merge-bar" role="group" aria-label="병종별 합체" hidden></div>
+    <div id="rank-pop" class="hud-pop" role="dialog" aria-label="등급별 인원" hidden></div>
     <footer id="hud">
       <div class="actions">
         <button id="summon-one" type="button" class="slot"><span data-hud-icon="hud_summon"></span><b>소환</b><em class="cost"></em></button>
@@ -47,7 +48,7 @@
         <button id="rally-call" type="button" class="slot" title="집결: 보스, 드러난 코어, 화면 가운데 순으로 한 번 불러 모읍니다. 맵을 누르면 그 자리로 모입니다"><span data-hud-icon="hud_rally"></span><b>집결</b></button>
         <button id="summon-hero" type="button" class="slot" title="소환권 1개로 이 스테이지에 심연 영웅을 부릅니다 (스테이지마다 1회)" hidden><span data-hud-icon="hud_hero_summon"></span><b>영웅</b><em class="count"></em></button>
       </div>
-      <button id="mastery-open" type="button" title="무기별 숙련도 자세히 보기"></button>
+      <div id="mastery-open" role="group" aria-label="병종별 인원"></div>
     </footer>
     <section id="relic-modal" class="overlay" role="dialog" aria-modal="true" aria-labelledby="relic-title" tabindex="-1" hidden>
       <h2 id="relic-title">유물 발견! 하나를 고르세요</h2>
@@ -97,6 +98,7 @@
         <h1 class="sr-only">베이스캠프</h1>
         <ul id="lobby-res" aria-label="핵심 자원"></ul>
         <div class="bar-buttons">
+          <button type="button" data-action="missions" title="미션 / 업적" aria-label="미션과 업적" aria-haspopup="dialog">📜</button>
           <button type="button" data-action="settings" title="설정" aria-label="설정">⚙</button>
           <button id="lobby-mute" type="button" aria-pressed="false" title="전체 소리 끄기/켜기">🔊</button>
         </div>

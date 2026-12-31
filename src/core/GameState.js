@@ -1705,17 +1705,25 @@ export class GameState {
 
   // ── 3합체 ────────────────────────────────────────────
 
-  /** 병종별로 지금 할 수 있는 합체 횟수 (연쇄 합체는 세지 않는다). HUD 버튼용 */
-  mergeCounts() {
+  /**
+   * 7E-2 살아 있는 소인(심연 영웅 제외)을 병종 × 등급으로 센다. 부를 때마다 새로 세므로 소환·합체·사망이 바로 보인다
+   * @returns {{ [weaponId]: [{ rarity, count, merges 지금 할 수 있는 합체 횟수, canMerge }] }} 낮은 등급부터, 0명도 들어 있다
+   */
+  rarityCounts() {
     const out = {};
-    for (const id of Object.keys(WEAPONS)) {
-      let n = 0;
-      for (let r = 1; r < RARITIES.length; r++) {
-        n += Math.floor(this.units.filter((u) => u.alive && !u.isAbyssHero && u.weapon.id === id && u.rarity === r).length / MERGE.count);
-      }
-      out[id] = n;
+    for (const id of Object.keys(WEAPONS)) out[id] = RARITIES.map((r) => ({ rarity: r.level, count: 0, merges: 0, canMerge: false }));
+    for (const u of this.units) if (u.alive && !u.isAbyssHero) out[u.weapon.id][u.rarity - 1].count += 1;
+    for (const row of Object.values(out).flat()) {
+      if (row.rarity >= RARITIES.length) continue; // 가장 높은 등급은 더 합칠 수 없다
+      row.merges = Math.floor(row.count / MERGE.count);
+      row.canMerge = row.merges > 0;
     }
     return out;
+  }
+
+  /** 병종별로 지금 할 수 있는 합체 횟수 (연쇄 합체는 세지 않는다). HUD 버튼용 */
+  mergeCounts() {
+    return Object.fromEntries(Object.entries(this.rarityCounts()).map(([id, rows]) => [id, rows.reduce((n, r) => n + r.merges, 0)]));
   }
 
   canMerge(weaponId = null) {

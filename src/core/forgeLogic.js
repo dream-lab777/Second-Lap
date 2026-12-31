@@ -299,14 +299,14 @@ export function addForgeLoot(saved, { gear = [], runes = [] }) {
  * @param use { [병종 id]: 경험치 } GameState.runeUse
  * @returns {{ forge, levelUps: [{ id, tier, from, to }] }}
  */
-export function applyRuneUse(saved, use) {
+export function applyRuneUse(saved, use, expMul = 1) {
   const forge = structuredClone(saved);
   const levelUps = [];
   for (const [classId, exp] of Object.entries(use)) {
     for (const rune of findItem(forge, forge.equipped[classId]?.weapon)?.sockets ?? []) {
       if (!rune) continue;
       const from = rune.level;
-      if (addUseExp(rune, exp, RUNE_GROWTH.expBase)) levelUps.push({ id: rune.id, tier: rune.tier, from, to: rune.level });
+      if (addUseExp(rune, exp * expMul, RUNE_GROWTH.expBase)) levelUps.push({ id: rune.id, tier: rune.tier, from, to: rune.level });
     }
   }
   return { forge, levelUps };

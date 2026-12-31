@@ -52,6 +52,7 @@ import { TITLES, TRIAL_SHOP } from '../data/trialShop.js';
 import { dropInfoHtml, mobInfoHtml, raidCard, raidHelpHtml, squadHtml, stageCard, stageHelpHtml } from './sortieHtml.js';
 import { mythicInfoHtml, mythicPane } from './mythicHtml.js';
 import { MYTHIC_WEAPONS, mythicDef } from '../data/mythic.js';
+import { codexBonusHtml, missionHtml, rewardText } from './missionHtml.js';
 import { gearCodexHtml, gearEntryHtml, monsterCodexHtml, monsterEntryHtml } from './codexHtml.js';
 import { foldSave } from './saveFold.js';
 import { audioPatch, audioSettingsHtml, creditsHtml, replayGuide, switchesHtml } from './settingsHtml.js';
@@ -91,7 +92,7 @@ const segments = (action, entries, current) => `<div class="subtabs" role="group
  */
 export class LobbyView {
   constructor({
-    onSortie, onRaid, onForge, onSfx, onToggleMute, onAudio, onExportSave, onImportSave, onSlot, onSwitch, onGuide, onAbyss, onAbyssSortie, onQuality, onAimMode, onDps, onCraft,
+    onSortie, onRaid, onForge, onSfx, onToggleMute, onAudio, onExportSave, onImportSave, onSlot, onSwitch, onGuide, onAbyss, onAbyssSortie, onQuality, onMission, onAimMode, onDps, onCraft,
   }) {
     this.onDps = onDps; // 6Z 딜 측정 { start(mode), rename(name), board(mode, scope) }
     this.dps = { mode: 'expedition', scope: 'all', boards: {}, naming: false }; // boards: 받아 온 순위표 '부문:기간'
@@ -100,6 +101,7 @@ export class LobbyView {
     this.onAbyssSortie = onAbyssSortie;
     this.onQuality = onQuality;
     this.onAimMode = onAimMode;
+    this.onMission = onMission;
     this.abyssView = 'go'; // 심연 탭 안의 작은 탭
     // 6F PC 한 화면: 넓은 화면이면 대장간·심연을 3단으로 그린다. 폭이 바뀌면 다시 그린다
     this.wideQuery = window.matchMedia(`(min-width: ${UI_VIEW.wideMinPx}px)`);
@@ -119,6 +121,7 @@ export class LobbyView {
     this.item = null;
     this.runePop = null; // 열린 룬 선택 팝업 { item, index }
     this.codexView = 'gear';
+    this.missionTab = 'daily'; // 7E-2 미션/업적 창에서 보던 탭
     this.codexFilter = { kind: 'all', element: 'all', open: '' }; // open: 속성 줄을 펼쳤는지
     this.fx = new AmbientFx($('lobby-fx'));
     // 5B 핫픽스: 끌어 놓는 6소켓 보드 (선택 상태를 다시 그려도 유지한다)
@@ -275,7 +278,11 @@ export class LobbyView {
 
   /** 핵심 자원만 한 줄. 재료·룬 칩을 누르면 종류별 목록이 펼쳐진다 */
   _renderBar() {
-    const { materials, progress, abyss, forge } = this.model;
+    const { materials, progress, abyss, forge, ready } = this.model;
+    const waiting = ready.daily.length + ready.achievement.length;
+    const quest = document.querySelector('#lobby .bar-buttons [data-action=missions]');
+    quest.innerHTML = `${iconHtml('hud_quest', '📜')}${waiting ? '<i class="dot"></i>' : ''}`;
+    quest.setAttribute('aria-label', waiting ? `미션과 업적, 받을 보상 ${waiting}개` : '미션과 업적');
     const all = Object.values(MATERIALS).sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
     const total = all.reduce((n, m) => n + (materials[m.id] ?? 0), 0);
     const depth = Math.max(abyss.classProgress.maxDepth, abyss.bestDepth);
@@ -527,7 +534,7 @@ export class LobbyView {
     const views = {
       gear: () => gearCodexHtml(this.model, this.codexFilter), runeword: () => this._codexRunewords(), monster: () => monsterCodexHtml(this.model), journal: () => this._codexJournal(),
     };
-    return `${tabs}${views[this.codexView]()}`;
+    return `${codexBonusHtml(this.model.codex)}${tabs}${views[this.codexView]()}`;
   }
 
   /** 6H 히든 룬워드 도감 (무기 소켓 8종 + 심연 스킬 보드). 발견하기 전에는 효과명과 추리 문구만, 조합은 ??? */
@@ -598,6 +605,14 @@ export class LobbyView {
   /** 6Z-2 시련 교환소 팝업 */
   openTrialShop() {
     this._openStill(trialShopHtml(this.model));
+  }
+
+  /** 7E-2 [미션/업적] 창. 탭을 바꾸면 목록을 처음부터 보인다 */
+  openMissions(tab = this.missionTab) {
+    const moved = tab !== this.missionTab;
+    this.missionTab = tab;
+    this._openStill(missionHtml(this.model, tab));
+    if (moved) this.itemModal.el.querySelector('.trial-scroll').scrollTop = 0;
   }
 
   /** 신화 상자는 먼저 고르고, 비싼 것은 한 번 묻고 산다 */
@@ -940,6 +955,14 @@ export class LobbyView {
       }
       case 'trial-shop':
         return this.openTrialShop();
+      case 'missions':
+        return this.openMissions(d.view ?? (this.model.ready.daily.length || !this.model.ready.achievement.length ? 'daily' : 'achievement'));
+      case 'mission-claim': {
+        const r = this.onMission(d.id ? { kind: d.kind, id: d.id } : null);
+        if (!r.ok) return this._notice(r.reason, 'error');
+        this.openMissions();
+        return this._notice(rewardText(r.got), 'great');
+      }
       case 'trial-buy':
         return this._askTrial(d.id);
       case 'trial-pick':

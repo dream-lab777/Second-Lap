@@ -27,6 +27,7 @@ import { ABYSS_SHARE_KEYS, DamageTally } from '../damageShare.js';
 import { DimensionArena } from './DimensionArena.js';
 import { bossFields, stepBoss, stepHazards, cooldownMul, resistBurst } from './abyssBosses.js';
 import { buildSkills } from './abyssSkillEngine.js';
+import { withEssenceBonus } from '../codexProgress.js';
 import {
   castClone, castOrbit, stepSummons, castFlicker, castLightning, castMeteor, stepFields, pullAround, shatterAt,
 } from './abyssSkillActions.js';
@@ -1065,6 +1066,11 @@ export class AbyssState {
     if (m.boss || def.stationary || !(def.baseCaptureRate > 0) || !ABYSS_MONSTERS[def.id]) return null;
     if (this.rng() >= calculateCaptureChance(def.baseCaptureRate, this.stats.captureStat)) return null;
     const r = recordCapture(this.profile, def.id);
+    if (r.essence && this.profile.codexBonus?.essence) { // 7E-2 심연의 기록자
+      const more = withEssenceBonus(r.essence, this.profile.codexBonus) - r.essence;
+      this.profile.essence += more;
+      r.essence += more;
+    }
     this.captures.push({ id: def.id, first: r.first, level: r.level, levelUp: r.levelUp });
     this.events.push({ type: 'petCaptured', ...r, name: def.name, x: m.x, y: m.y });
     if (r.essence) this.events.push({ type: 'loot', kind: 'essence', count: r.essence, x: m.x, y: m.y, permanent: true });
@@ -2133,7 +2139,7 @@ export class AbyssState {
     const L = LORE_TABLETS;
     const mul = isNew ? 1 : L.againMul;
     const reward = opened ? {
-      exp: Math.round(L.exp * (1 + o.y * L.expPerMeter) * mul), essence: Math.max(1, Math.round(L.essence * (1 + o.y * L.essencePerMeter) * mul)),
+      exp: Math.round(L.exp * (1 + o.y * L.expPerMeter) * mul), essence: Math.max(1, withEssenceBonus(L.essence * (1 + o.y * L.essencePerMeter) * mul, this.profile.codexBonus)),
     } : null;
     say([log.lines], { title: log.title, logId: o.logId, isNew, reward, collected: LORE_IDS.length - left.length + (isNew ? 1 : 0) });
     if (!opened) return;

@@ -103,3 +103,10 @@ button.bag-cell.mythic { background: linear-gradient(#2a0a12, #16101a); overflow
 @media (max-width: 1023px) and (orientation: portrait) {
   #lobby-body .pane > .pane-foot { border-radius: 0 0 var(--radius-panel) var(--radius-panel); }
 }
+
+/* ── 7E-2 미션·도감 보너스·등급별 인원 ── */
+.ms-row, #lobby .cdx-bonus { border-radius: var(--radius-panel); }
+.ms-n, .rank-list li { border-radius: var(--radius-chip); }
+.rk, .cdx-bar > i, .cdx-bar .bar, .ms-bar .bar { border-radius: 4px; }
+#hud button.chip { border-radius: var(--radius-slot); }
+#lobby .bar-buttons .dot, .rank-list i { border-radius: 50%; }

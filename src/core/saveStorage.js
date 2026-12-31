@@ -3,6 +3,7 @@ import { cleanProgress, cleanMaterials, cleanRaids, defaultRaids } from './metaP
 import { RUNE_IDS } from '../data/runes.js';
 import { defaultForge, cleanForge, addRune, HERO } from './forgeLogic.js';
 import { cleanDpsChallenge } from './dpsChallenge.js';
+import { cleanMissions } from './missionTracker.js';
 import { defaultAbyss, cleanAbyss, migrateAbyssV5 } from './abyss/abyssProfile.js';
 import { SAVE_SLOTS, GAME_SPEEDS, GRAPHICS_QUALITIES, PC_AIM_MODES } from '../data/balance.js';
 
@@ -55,6 +56,8 @@ const RUNE_STACK_LIMIT = 300;
  * - settings.screenShake·haptics: 화면 흔들림·진동 (false일 때만 끔, MVP 7E-1)
  * - abyss.autoCast { q, e }: false면 그 칸의 자동 영창을 끈다. abyss.presets·presetIndex: 6소켓·동행 펫 프리셋 3칸과 지금 번호 (MVP 7E-1, core/abyss/abyssProfile.js)
  * - tutorial { done: [단계 id], replay }: 끝낸 맥락형 안내 (없으면 기록을 보고 정한다, MVP 7E-1, core/tutorial.js)
+ * - missions { day, progress, claimed, achievements, blocks }: 일일 미션 날짜·진행·받은 것, 받은 업적, 원정에서 부순 블록 (MVP 7E-2, core/missionTracker.js)
+ * - abyss.mythicSeen [id]: 얻은 적 있는 심연 신화 (분해해도 도감에 남게, MVP 7E-2)
  */
 export const SAVE_VERSION = 7;
 
@@ -301,6 +304,7 @@ function cleanImported(data) {
   if (data.progress) out.progress = cleanProgress(data.progress);
   if (data.materials) out.materials = cleanMaterials(data.materials);
   if (data.dpsChallenge !== undefined) out.dpsChallenge = cleanDpsChallenge(data.dpsChallenge);
+  if (data.missions !== undefined) out.missions = cleanMissions(data.missions);
   if (data.tutorial !== undefined && !Array.isArray(data.tutorial?.done)) delete out.tutorial;
   return out;
 }

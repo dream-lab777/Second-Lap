@@ -13,6 +13,7 @@ import { ABYSS_CLASSES } from '../data/abyssClasses.js';
 import { ABYSS_EQUIP_RULES, ABYSS_EQUIP_SLOTS } from '../data/abyssEquipment.js';
 import { bagCount } from '../core/abyss/abyssEquipment.js';
 import { titleMods } from '../core/trialShopLogic.js';
+import { codexMods } from '../core/codexProgress.js';
 import { calcUnitStats } from '../core/statCalculator.js';
 import { withArmor, gemMergePlan } from '../core/abyss/abyssProfile.js';
 import { betterGear, weakAbyssGear, weakGear } from '../core/gearScore.js';
@@ -60,7 +61,7 @@ function unitRows(model, who, equipped) {
   const { forge, mastery } = model;
   const s = calcUnitStats({
     weapon: WEAPONS[who], masteryLevel: mastery.info(who).level, equipment: buildEquipment({ ...forge, equipped: { ...forge.equipped, [who]: equipped } }),
-    artifacts: [{ mods: titleMods(model.dps) ?? {} }], // 6Z-2 칭호
+    artifacts: [{ mods: titleMods(model.dps) ?? {} }, { mods: codexMods(model.codex) ?? {} }], // 6Z-2 칭호, 7E-2 도감
   });
   return {
     stats: s,

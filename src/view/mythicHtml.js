@@ -20,8 +20,6 @@ export const mythicPicture = (id) => gearPicture(MYTHIC_SPRITE[id]);
 const whereOf = (id) => (MYTHIC_WEAPONS[id] ? WEAPONS[MYTHIC_WEAPONS[id].frame].name : `심연 ${ABYSS_EQUIP_SLOTS[MYTHIC_ABYSS[id].slot].name}`);
 const elementOf = (id) => (MYTHIC_WEAPONS[id] ? forgeWeaponElement(MYTHIC_WEAPONS[id]) : abyssEquipElement(id));
 
-/** 가진 적이 있는지: 원정 무기는 도감 기록, 심연 장비는 가방 */
-export const hasMythic = ({ forge, abyss }, id) => !!forge.codex[id] || abyss.equipment.inventory.some((it) => it.base === id);
 
 /** 고유 효과 한 줄 */
 export const mythicEffectLine = (id) => {
