@@ -101,6 +101,7 @@ export class AbyssState {
     this.nextUid = 1;
     this.spawnedChunks = new Set();
     this.bossGates = new Set(); // 보스를 이미 부른 관문
+    this.doorHints = new Set(); // 보스방 입구 방향을 알려 준 관문
     this.boss = null;
     this.outcome = null; // 'returned' | 'dead'
     // equipment: 이번 판에 얻은 장비 uid (얻는 순간 영구 가방에 들어가 죽어도 지킨다)
@@ -488,6 +489,7 @@ export class AbyssState {
     this._checkVillage();
     this._checkWarpGate();
     this._checkArena();
+    this._hintArenaDoor();
   }
 
   // ── 충돌 ──────────────────────────────────────────────
@@ -1681,6 +1683,19 @@ export class AbyssState {
     };
     this.monsters.push(m);
     return m;
+  }
+
+  /** 보스방 지붕은 깨지지 않고 가운데만 뚫려 있다. 지붕에 막혀 선 사람에게 입구 쪽을 한 번 알려 준다 */
+  _hintArenaDoor() {
+    const h = this.hero;
+    const roof = Math.floor(h.y) + 1;
+    const gate = this.map.isDimension ? null : arenaOf(roof);
+    if (gate === null || roof !== gate - ABYSS_MAP.arenaRows) return;
+    if (this.doorHints.has(gate) || this.bossGates.has(gate) || this.map.openGates.has(gate)) return;
+    const dx = ABYSS_MAP.startX - Math.round(h.x);
+    if (Math.abs(dx) <= 1) return;
+    this.doorHints.add(gate);
+    this.events.push({ type: 'arenaDoorHint', dir: Math.sign(dx), cells: Math.abs(dx) - 1 });
   }
 
   _checkArena() {

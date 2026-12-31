@@ -281,7 +281,8 @@ body:is(.in-lobby, .in-abyss) :is(#topbar, #relic-open, .hud-pop) { display: non
 .ab-skills .cd { position: absolute; inset: auto 0 0; height: 0; background: rgb(6 8 14 / 0.8); pointer-events: none; }
 #abyss-hud .ab-skills .cooling .cd { border-top: 2px solid var(--el); }
 #abyss-hud .ab-skills button > b { position: absolute; left: -5px; bottom: -6px; padding: 0 4px; border: 1px solid #0b0a0e; background: #2c3650; color: #ffe08a; font-size: var(--fs-badge); line-height: 15px; white-space: nowrap; }
-#abyss-hud.touch .ab-skills button > b::after { font-size: var(--fs-badge); }
+#abyss-hud.touch .ab-skills button > b { display: flex; align-items: center; height: 18px; line-height: 1; } /* 글자 크기 0에 ::after로 쓰는 이름표라 줄 높이로는 가운데가 안 맞는다 */
+#abyss-hud.touch .ab-skills button > b::after { font-size: var(--fs-badge); line-height: 1; }
 #abyss-hud .ab-skills button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #abyss-hud .ab-skills button.empty { border-style: dashed; opacity: 0.6; }
 #abyss-hud .ab-skills .ab-el { top: -7px; right: -7px; }

@@ -393,7 +393,7 @@ export class AbyssScene extends Phaser.Scene {
     const { worldView: v, zoom } = this.cameras.main;
     const box = this.game.canvas.getBoundingClientRect();
     const k = (box.width / this.scale.gameSize.width) * zoom;
-    return this.guide.show(step, { left: box.left + (hero.x * TILE - v.x) * k, top: box.top + ((hero.y + 1) * TILE - v.y) * k, width: TILE * k, height: TILE * k });
+    return this.guide.show(step, { left: box.left + (hero.x * TILE - v.x) * k, top: box.top + ((hero.y + 1) * TILE - v.y) * k, width: TILE * k, height: TILE * k }, { below: true }); // 위에 두면 영웅을 가린다
   }
 
   _fitCamera() {
@@ -650,6 +650,9 @@ export class AbyssScene extends Phaser.Scene {
         case 'actChanged':
           this.hud.toast(`Act ${e.act} · ${e.name}`, 'big');
           this._setBackground();
+          break;
+        case 'arenaDoorHint':
+          this.hud.toast(`보스방 입구: ${e.dir < 0 ? '왼쪽' : '오른쪽'} ${e.cells}칸`, 'gold');
           break;
         case 'bossSpawn':
           this.hud.toast(`보스 출현: ${e.name}`, 'danger');
