@@ -943,7 +943,7 @@ export class GameState {
     return mul;
   }
 
-  /** 보스 체력이 75/50/25% 아래로 처음 내려가면 파편을 쏟고 동력 수정이 솟는다 (한 번에 여러 단계도 하나씩) */
+  /** 보스 체력이 RAID_PHASES.thresholds 아래로 처음 내려가면 파편을 쏟고 동력 수정이 솟는다 (한 번에 여러 단계도 하나씩) */
   _checkRaidPhase(boss) {
     const { thresholds } = RAID_PHASES;
     while (this.raidPhase < thresholds.length && boss.hp / boss.maxHp <= thresholds[this.raidPhase] + READY) {

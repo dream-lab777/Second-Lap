@@ -91,6 +91,15 @@ const AB = {
   },
 };
 
+/** 토벌전: 3합체에 더해 동력 수정이 없을 때는 보스에게 집결을 찍는다 (곡괭이·마법사는 스스로 보스를 쫓지 않는다) */
+const RALLY_BOSS = {
+  name: '3합체 + 보스 집결', every: 1500,
+  act: (s) => {
+    AB.eagerMerge.act(s);
+    if (!s.crystals.length && s.bosses[0]) pingAt(s, { x: Math.round(s.bosses[0].x), y: Math.round(s.bosses[0].y) });
+  },
+};
+
 /** 6J 권장 목표 플레이: 3합체·집결·유물에 더해 예고를 보고 피한다 / 피하지 않는다 */
 const SKILLED = { ...AB.eagerMerge, name: '회피', dodge: true };
 const CARELESS = { ...AB.eagerMerge, name: '회피 안 함' };
@@ -477,19 +486,20 @@ if (PART === 'd7') {
 if (runs('raid')) {
 console.log('\n## 보스 토벌전 (숙련도 0 / 5 / 10)');
 for (const raid of Object.values(RAIDS).filter((x) => picked(x.id))) {
-  for (const strategy of [AB.noMerge, AB.eagerMerge]) {
+  for (const strategy of [AB.noMerge, AB.eagerMerge, RALLY_BOSS]) {
     for (const [name, equipment] of [GEAR[0], GEAR[1]]) {
       const cells = [0, 5, 10].map((level) => {
         let wins = 0;
         let time = 0;
+        const left = []; // 진 판에 남은 보스 체력 %
         for (let seed = 1; seed <= RUNS; seed++) {
           const s = play(raid.stage, seed * 31 + raid.stage, strategy, masteryAt(level), equipment, raid.id);
           if (s.result === 'clear') {
             wins++;
             time += s.elapsedMs;
-          }
+          } else if (s.bosses[0]) left.push((s.bosses[0].hp / s.bosses[0].maxHp) * 100);
         }
-        return `${pct(wins, RUNS)} (${wins ? sec(time / wins) : '-'})`;
+        return `${pct(wins, RUNS)} (${wins ? sec(time / wins) : '-'}, 진 판 보스 ${left.length ? Math.round(left.sort((a, b) => a - b)[left.length >> 1]) : '-'}%)`;
       });
       console.log(`${raid.name} | ${strategy.name} | ${name} | ${cells.join(' | ')}`);
     }

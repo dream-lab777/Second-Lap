@@ -102,7 +102,7 @@ export const RAIDS = {
  * 토벌전마다 다른 값(파편, 수정 체력)은 RAIDS의 phase에 둔다. crystalHp는 스테이지 블록 체력 배율을 곱해 쓴다
  */
 export const RAID_PHASES = {
-  thresholds: [0.75, 0.5, 0.25],
+  thresholds: [0.9, 0.6, 0.3], // 첫 단계는 일찍: 시작 파편만으로 버티는 구간이 길면 보스를 깎기도 전에 전멸한다
   crystals: 2,
   crystalDistance: [2.5, 4.5],
   shieldMul: 0.6,

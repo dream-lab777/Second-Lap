@@ -44,17 +44,17 @@ describe('4.5C 희귀도 개편과 3합체', () => {
 });
 
 describe('4.5C 보스 토벌전 페이즈', () => {
-  it('보스 체력 75% / 50% / 25%에서 한 번씩: 페이즈 파편과 동력 수정 2기', () => {
+  it('보스 체력 90% / 60% / 30%에서 한 번씩: 페이즈 파편과 동력 수정 2기', () => {
     const state = new GameState({ raid: 'golem', seed: 3 });
     const boss = state.bosses[0];
     const unit = hitter(state);
     state.drainEvents();
     const before = state.shards;
-    state._damageMonster(boss, boss.maxHp * 0.2, unit);
+    state._damageMonster(boss, boss.maxHp * 0.08, unit);
     expect(state.raidPhase).toBe(0);
     expect(state.crystals).toHaveLength(0);
 
-    state._damageMonster(boss, boss.maxHp * 0.06, unit); // 74%
+    state._damageMonster(boss, boss.maxHp * 0.04, unit); // 88%
     expect(state.raidPhase).toBe(1);
     expect(state.crystals).toHaveLength(RAID_PHASES.crystals);
     expect(state.shards).toBe(before + RAIDS.golem.phase.phaseShards);
@@ -71,7 +71,7 @@ describe('4.5C 보스 토벌전 페이즈', () => {
     for (const seed of [1, 2, 3, 4, 5]) {
       const state = new GameState({ raid: 'guardian', seed });
       const boss = state.bosses[0];
-      setHp(boss, 0.76);
+      setHp(boss, RAID_PHASES.thresholds[0] + 0.01);
       state._damageMonster(boss, boss.maxHp * 0.02, hitter(state));
       const [near, far] = RAID_PHASES.crystalDistance;
       for (const c of state.crystals) {
