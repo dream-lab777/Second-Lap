@@ -32,7 +32,7 @@ Gemini 리뷰와 다음 작업자(집 PC의 Claude) 인계용 요약. 매 단계
 - 이전 단계: **MVP 6F단계 구현 완료 (대장간·로비 RPG 비주얼, PC 1024px 이상 3단 올인원 화면, 심연 이동 방향 조준과 방향키 단축키, 발밑 방향 화살표). 규칙·밸런스 변화 없음. 세이브는 v5 그대로**
 - 로드맵: [docs/ROADMAP.md](docs/ROADMAP.md) (v0.8 기준선, v0.9~v1.3+ 패치 계획, 확장성 원칙)
 - 작업 브랜치: `tiny-breakers` (이전 게임 "팩션 워즈"는 `archive/faction-wars`에 보관)
-- 테스트: 단위 테스트 1014개, `npm run lint`·`npm test`·`npm run build` 통과 (배포 때도 이 순서로 검사)
+- 테스트: 단위 테스트 1015개, `npm run lint`·`npm test`·`npm run build` 통과 (배포 때도 이 순서로 검사)
 
 ## 폴더 트리
 

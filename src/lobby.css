@@ -375,7 +375,7 @@ body:has(#guide:not([hidden])) #lobby #lobby-notice:has(.news) { top: calc(48px 
 .perk-list li { display: grid; grid-template-columns: 36px auto minmax(0, 1fr); gap: 6px; align-items: baseline; }
 .perk-list b { color: #ffd57a; }
 .perk-list span { color: #c4cde0; }
-.sb-socket.locked { opacity: 0.55; border-style: dotted; cursor: not-allowed; }
+.sb-socket.locked { opacity: 0.8; border-style: dotted; cursor: not-allowed; }
 .sb-tile.mergeable .gem-slot { outline: 2px solid #6fd48a; outline-offset: -1px; }
 .sb-at.count { background: #2f4a38; }
 #abyss-hud .perk-badge { padding: 0 5px; background: #ffd23f; color: #1a1408; font-size: var(--fs-badge); }

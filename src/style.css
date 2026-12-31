@@ -921,6 +921,7 @@ img.gem-pic.tiny { width: 18px; height: 18px; margin: 0 2px 0 0; vertical-align:
 .sb-socket .sb-num { z-index: 1; padding: 0 2px; background: rgb(5 7 12 / 0.7); color: #a9b3c9; line-height: 11px; }
 .sb-socket .sb-gem > b { position: absolute; top: calc(100% + 4px); left: 50%; translate: -50% 0; font-size: var(--fs-badge); line-height: 13px; white-space: nowrap; letter-spacing: -0.04em; }
 .sb-socket .sb-empty { font-size: calc(var(--fs-title) * 1.33); color: #7f8cab; }
+.sb-socket.locked .sb-empty { font-size: var(--fs-body); }
 .sb-socket:not(.locked):hover, .sb-socket.picking { border-color: #ffd57a; }
 .sb-socket.inert .gem-slot, .sb-pick-tile.inert .gem-slot { filter: grayscale(0.6) opacity(0.55); }
 .sb-socket.inert .sb-gem > b { color: #8d879c; }

@@ -170,3 +170,14 @@ describe('드롭 그림 구분', () => {
     expect(new Set(looks).size).toBe(looks.length);
   });
 });
+
+describe('알림 줄 치우기', () => {
+  it('창이 열리면 떠 있던 줄을 모두 빼고, 그 뒤의 알림은 새 줄로 뜬다', () => {
+    const s = new ToastStack({ ttlMs: 1000, max: 3 });
+    s.add('a', 1, 0);
+    s.add('b', 1, 0);
+    expect(s.clear()).toEqual(['a', 'b']);
+    expect(s.nextIn(10)).toBeNull();
+    expect(s.add('a', 1, 20)).toMatchObject({ fresh: true, row: { count: 1 } });
+  });
+});

@@ -19,6 +19,11 @@ export class ToastStack {
     return { row, fresh: !old, dropped };
   }
 
+  /** 모두 비우고 그 id들을 돌려준다 */
+  clear() {
+    return this.rows.splice(0).map((r) => r.id);
+  }
+
   /** 시간이 다 된 줄을 빼고 그 id들을 돌려준다 */
   expire(now) {
     const gone = this.rows.filter((r) => now - r.at >= this.ttlMs).map((r) => r.id);

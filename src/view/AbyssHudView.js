@@ -357,6 +357,7 @@ export class AbyssHudView {
 
   /** 창 뒤를 덮는 막. 바깥을 누르거나 ESC면 닫힌다 (결과 창만 단추로 나간다) */
   _backdrop(name) {
+    this.picks.clear();
     const el = this.q('.ab-backdrop');
     const free = name !== 'result';
     el.hidden = false;

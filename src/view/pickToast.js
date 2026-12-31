@@ -44,6 +44,12 @@ export class PickToast {
     if (this.box.style.top !== top) this.box.style.top = top;
   }
 
+  /** 창이 열릴 때: 떠 있던 칩을 치운다 (창 글자를 가리지 않게. 그 뒤의 알림은 다시 뜬다) */
+  clear() {
+    this.stack.clear().forEach((id) => this._remove(id));
+    this._wait();
+  }
+
   _wait() {
     this.cancel?.();
     const ms = this.stack.nextIn(this.now());
