@@ -43,7 +43,7 @@ export const relicShort = ({ id, star }) => RELICS[id].shortText(relicMods(id, s
 /** 화면 위아래 UI와 모달 (HTML). 상태를 읽어 표시하고, 버튼은 콜백만 호출한다 */
 export class HudView {
   constructor({
-    onSummon, onBuyRelic, onChooseRelic, onNextStage, onRetry, onLobby, onResetMastery, onExportSave, onImportSave,
+    onSummon, onBuyRelic, onChooseRelic, onNextStage, onRetry, onLobby, onGear, onResetMastery, onExportSave, onImportSave,
     onMerge, onPause, onCycleSpeed, onSummonHero, onRally,
   }) {
     this.onChooseRelic = onChooseRelic;
@@ -85,6 +85,7 @@ export class HudView {
     $('restart').onclick = onRetry;
     $('next-stage').onclick = onNextStage;
     $('result-lobby').onclick = onLobby;
+    $('result-gear').onclick = onGear;
     $('speed').onclick = () => this.setSpeed(onCycleSpeed());
 
     // 3합체: 병종별 버튼과 일괄 합체. 합칠 수 있을 때만 보인다
@@ -619,9 +620,10 @@ export class HudView {
 
   /**
    * @param totals 판이 끝난 뒤의 재료 총 보유량
+   * @param canGear 졌을 때 [장비 갖추기]를 보인다 ([부대·장비] 메뉴가 열려 있을 때만)
    * @param growth 6H { discovered: 처음 얻은 장비·룬 id, levelUps: 사용 레벨이 오른 룬 }
    */
-  showResult(state, totals, { discovered = [], levelUps = [] } = {}) {
+  showResult(state, totals, { discovered = [], levelUps = [] } = {}, canGear = false) {
     this.closePops();
     const won = state.result === 'clear';
     const { raid } = state.stage;
@@ -629,18 +631,20 @@ export class HudView {
     $('merge-bar').hidden = true;
     $('abyss-call').hidden = true;
     $('result').classList.toggle('defeat', !won);
+    const [boss] = won ? [] : state.bosses; // 얼마나 남기고 졌는지
     $('result-title').textContent = raid
       ? (won ? `${raid.name} 성공!` : '토벌 실패')
       : (won ? `스테이지 ${state.stage.number} 해체 완료!` : '해체단 전멸');
     $('result-lead').textContent = won
       ? `소인 ${state.units.length}명이 살아남았습니다`
-      : '소인도, 새로 부를 파편도 없습니다. 숙련도와 얻은 재료는 그대로 남아 있습니다. 로비 대장간에서 장비를 갖춰 보세요';
+      : '소인이 모두 쓰러졌습니다';
     const stats = [
       [won ? '걸린 시간' : '생존 시간', formatTime(state.elapsedMs)],
       ['파괴 블록', state.blocksDestroyed],
       ['처치 몬스터', state.monstersKilled],
     ];
-    if (state.stage.bosses.length) stats.push(['처치 보스', `${state.bossesKilled}/${state.stage.bosses.length}`]);
+    if (boss) stats.push(['보스 체력', `${Math.max(1, Math.ceil((boss.hp / boss.maxHp) * 100))}%`]);
+    else if (state.stage.bosses.length) stats.push(['처치 보스', `${state.bossesKilled}/${state.stage.bosses.length}`]);
     $('result-stats').innerHTML = stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
 
     $('result-share').innerHTML = damageShareHtml(state.tally.result());
@@ -650,6 +654,7 @@ export class HudView {
 
     $('next-stage').hidden = !won || !!raid;
     $('next-stage').textContent = `다음 스테이지 (${state.stage.number + 1})`;
+    $('result-gear').hidden = won || !canGear;
     $('restart').textContent = raid ? '토벌전 다시 도전' : won ? '현재 스테이지 재도전' : '다시 도전하기';
     $('result').hidden = false;
     wireOverlayDismiss($('result'), () => {}, { closeOnBackdrop: false, closeOnEsc: false }); // 결과 창은 단추로만 나간다

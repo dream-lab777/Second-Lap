@@ -159,6 +159,7 @@ export class GameScene extends Phaser.Scene {
         return this.speed;
       },
       onLobby: () => this._toLobby(),
+      onGear: () => this._toLobby('party'),
       onResetMastery: () => {
         this.state.applyCommand(resetMastery());
         this._saveMastery();
@@ -295,10 +296,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** 판 도중이면 이번 판 재료는 잃는다 (숙련도는 저장) */
-  _toLobby() {
+  /** @param tab 로비에서 바로 열 탭 */
+  _toLobby(tab = null) {
     if (this.dps) return void this.dps.toLobby();
     this._saveMastery();
-    this.scene.start('LobbyScene', lobbyEntry());
+    this.scene.start('LobbyScene', lobbyEntry({ tab }));
   }
 
   _startStage(stageNumber) {
@@ -711,7 +713,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   _showResult() {
-    this.hud.showResult(this.state, this.save.get('materials', {}), this.growth);
+    // 졌을 때 갈 곳: [부대·장비]는 1스테이지를 깨거나 장비를 얻으면 열린다 (data/unlocks.js)
+    const canGear = this.save.get('progress').best > 1 || this.state.gearLoot.length > 0 || !!this.save.get('menus')?.seen?.includes('party');
+    this.hud.showResult(this.state, this.save.get('materials', {}), this.growth, canGear);
   }
 
   _playClear() {

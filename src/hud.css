@@ -185,6 +185,11 @@
 
 /* 6O 획득 칩: 2.8초 뒤 0.4초에 걸쳐 사라진다 (theme.js LOOT_TOAST) */
 #loot-hud { top: calc(52px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); gap: 3px; }
+/* 좁은 화면에서 보스 체력 바가 떠 있으면 그 아래로 비켜 선다 */
+@media (max-width: 720px) {
+  #top:has(.boss-bar) ~ #loot-hud { top: calc(92px + env(safe-area-inset-top)); }
+  #top:has(.boss-bar + .boss-bar) ~ #loot-hud { top: calc(136px + env(safe-area-inset-top)); }
+}
 #loot-hud li { height: 24px; gap: 3px; padding: 0 6px 0 3px; border: 1px solid #4a5670; background: rgb(13 17 27 / 0.72); clip-path: none; }
 #loot-hud li b { font-size: var(--fs-badge); }
 #loot-hud .mat-icon.art { width: 20px; height: 20px; }
