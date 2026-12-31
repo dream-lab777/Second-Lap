@@ -51,6 +51,7 @@ Second-Lap/
 ├─ scripts/subset-font.mjs   6C 갈무리11 서브셋 (KS X 1001 한글 2,350자 + 소스에 쓰인 글자). npm run fonts:build
 ├─ public/assets/            화면 그림 ui/ 5장, 2프레임 시트 sprites/ 44장, 6D 아이콘 icons/ 10장(48×48)과 6K HUD·스킬 아이콘 24장(64×64), 6K 드롭 drops/ 16장(64×64), 6L 빈손 몸통 sprites/{unit,abyss}_base_* 9장·손 무기 weapons/ 20장·방어구 armors/ 8장, 6M 마을 village/ 8장, 6N 룬·젬 runes/ 40장과 부적·인챈트 trinkets/ 16장, 6E 지형 타일 tiles/ 36장(64×64), manifest.json. 6S부터 아이템 그림(weapons·variants·armors·runes·trinkets·drops와 유물·특성 아이콘)은 48×48
 ├─ public/fonts/             6C 서브셋 글꼴 2종과 라이선스
+├─ eslint.config.js          npm run lint 규칙
 ├─ index.html, vite.config.js(phaser 청크 분리), package.json
 ├─ src/
 │  ├─ main.js                도트 글꼴과 그림 목록을 읽은 뒤 Phaser 시작(pixelArt, 타이틀·로비만), 화면 크기 대응
@@ -89,8 +90,8 @@ Second-Lap/
 │  │  ├─ tutorial.js         7E-1 맥락형 안내 7단계의 글과 조건
 │  │  ├─ unlocks.js          로비 메뉴가 열리는 순서와 조건
 │  │  ├─ abyssStory.js       고대 석판 10편, 마을 사람·이정표 대사 (6M)
-│  │  ├─ abyssVillages.js    숨겨진 마을 3곳 위치·배치·선물, 샘의 축복 3종, 캠프 상인 값, 석판 확률·보상 (6M)
-│  │  ├─ monsterPool.js      7F 원정·심연 공용 목록: 일반·정예 18종, 보스 8종 (이름과 도트 시트 역할)
+│  │  ├─ abyssVillages.js    깨진 틈 너머 마을의 깊이·배치·대보상, 샘 축복, 비밀 상자, 암시장, 석판 확률·보상 (6M)
+│  │  ├─ monsterPool.js      7F 원정·심연 공용 목록: 일반·정예 24종, 보스 8종 (이름과 도트 시트 역할)
 │  │  ├─ abyssMonsters.js    심연에서 쓰는 몬스터 18종(포획 기본 확률, 펫·유물 메타), 청크 배치, Act 보스 3종, 히든 보스 3종과 반사 수정 (5B)
 │  │  ├─ abyssControls.js    6F 심연 PC 단축키 표와 HUD 키 이름
 │  │  └─ abyssStages.js      Act 1~3 (이름, 깊이, 보스, 지역 재료), 끝없는 심연, 차원 석실 이름
