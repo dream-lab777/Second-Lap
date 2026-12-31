@@ -60,6 +60,7 @@ export class AbyssWorldView {
     this.drawnFog = -1;
     this.hpDirty = true;
     this.fog = scene.add.graphics().setDepth(7);
+    this.crackGfx = scene.add.graphics().setDepth(1.2); // 7G 깨진 틈의 실금과 새는 빛
     this.bars = scene.add.graphics().setDepth(7.5);
     this.telegraphs = scene.add.graphics().setDepth(2.5);
     this.warnings = []; // 예고 { shape, leftMs, ms, … } (view/bossShapes.js)
@@ -359,6 +360,20 @@ export class AbyssWorldView {
     }
   }
 
+  /** 7G 미믹이 정체를 드러낸다: 그림을 새로 만들게 지우고 덮치는 동작을 건다 */
+  mimicWoke(uid) {
+    const item = this.monsters.get(uid);
+    if (!item) return;
+    item.sprite.destroy();
+    item.flash.destroy();
+    this.monsters.delete(uid);
+  }
+
+  /** 7G 고대 감시안이 죽으면 그 조준선 예고도 지운다 */
+  dropWarning(uid) {
+    this.warnings = this.warnings.filter((w) => w.uid === undefined || w.uid !== uid);
+  }
+
   /** 보스 예고 추가. shape는 bossShapes.js의 모양 이름 (6G) */
   warn(shape, e) {
     this.warnings.push({ ...e, shape, leftMs: e.ms, ms: e.ms });
@@ -453,6 +468,7 @@ export class AbyssWorldView {
     this._drawSummons(time, deltaMs, alpha);
     this._drawFields(time);
     this._drawFx(time, deltaMs);
+    this._drawCrack(time);
     this._drawPulse(time, deltaMs);
     this._drawMineBracket(time, deltaMs);
     this._drawObjects(time, deltaMs);
@@ -824,9 +840,10 @@ export class AbyssWorldView {
       seen.add(m.uid);
       let item = this.monsters.get(m.uid);
       if (!item) {
-        // 6C 보스, 6D 일반 몬스터(7F 18종): 2프레임 그림 (없으면 코드 도트)
-        const pose = monsterPose(this.scene, m.id, monsterHeight(m.id, m.radius));
-        const sprite = this.scene.add.image(0, 0, pose ? pose.sheet.key : monsterTexture(this.scene, m.id)).setDepth(m.boss ? 4.2 : 4);
+        // 6C 보스, 6D 일반 몬스터(7G 24종): 2프레임 그림 (없으면 코드 도트). 위장한 미믹은 닫힌 상자
+        const shown = m.disguised ? `${m.id}Closed` : m.id;
+        const pose = monsterPose(this.scene, shown, monsterHeight(shown, m.radius));
+        const sprite = this.scene.add.image(0, 0, pose ? pose.sheet.key : monsterTexture(this.scene, shown)).setDepth(m.boss ? 4.2 : 4);
         item = { sprite, pose, boss: !!m.boss, actLeft: 0, flash: new HitFlash(this.scene), lungeLeft: 0, phase: m.uid * 1.3 };
         this.monsters.set(m.uid, item);
       }
@@ -866,7 +883,7 @@ export class AbyssWorldView {
         for (const k of [1, 0.65]) this.auraGfx.fillStyle(BOSS_VIEW.phase2, 0.16 + pulse * 0.14).fillEllipse(x, y + m.radius * TILE * 0.7, m.radius * TILE * (2.6 + pulse * 0.4) * k, m.radius * TILE * (1.2 + pulse * 0.2) * k);
       }
       // 맞은 일반 몬스터만 머리 위 체력 막대 (보스는 HUD 막대)
-      if (!m.boss && m.hp < m.maxHp) {
+      if (!m.boss && !m.disguised && m.hp < m.maxHp) {
         const w = TILE * 0.9;
         bars.fillStyle(0x000000, 0.7).fillRect(x - w / 2 - 1, y - TILE * 0.75 - 1, w + 2, 5);
         bars.fillStyle(0xff5a5a, 1).fillRect(x - w / 2, y - TILE * 0.75, w * Math.max(0, m.hp / m.maxHp), 3);
@@ -976,7 +993,9 @@ export class AbyssWorldView {
     const g = this.bracketGfx;
     g.clear();
     const B = ABYSS_VIEW.mineBracket;
-    const t = this.state.miningTarget;
+    const aim = this.state.miningTarget;
+    const hidden = aim && this.map.crackAt(aim.tx, aim.ty) && this.map.hpAt(aim.tx, aim.ty) >= this.map.maxHpOf(T.secretCrack, aim.ty); // 7G 아직 안 건드린 틈은 조준 표시로 들통나지 않는다
+    const t = hidden ? null : aim;
     // 6B: 화면 위치(px, py)가 대상 칸으로 짧게 보간해 따라가고, 대상이 없어지면 살짝 흐려지며 사라진다
     const br = (this.bracket ??= { x: 0, y: 0, a: 0, on: false });
     if (t) {
@@ -1010,6 +1029,38 @@ export class AbyssWorldView {
     corner(B.color, B.alpha, 0);
   }
 
+  /**
+   * 7G 깨진 틈: 벽과 같은 칸에 아주 옅은 실금을 긋고, 가끔 따뜻한 빛과 티끌이 안쪽으로 샌다.
+   * 지금 시야 안일 때만 그린다 (미니맵·전체 지도에는 벽으로만 나온다)
+   */
+  _drawCrack(time) {
+    const g = this.crackGfx.clear();
+    if (this.map.isDimension) return;
+    const s = this.map.secrets.near(Math.round(this.state.hero.y), 12);
+    if (!s || s.open || this.map.fogAt(s.crackX, s.row) !== FOG.VISIBLE) return;
+    const C = ABYSS_VIEW.secretCrack;
+    const x = s.crackX * TILE;
+    const y = s.row * TILE;
+    const at = (px, py) => [x + (s.side > 0 ? px : TILE - px), y + py]; // 안쪽(지도 쪽)이 0
+    const zig = [[2, 9], [9, 16], [6, 25], [15, 33], [11, 42], [19, 51], [14, 58]];
+    for (const [off, color, alpha] of [[1, C.dark, C.lineAlpha * 1.6], [0, C.line, C.lineAlpha]]) {
+      g.lineStyle(1, color, alpha);
+      zig.slice(1).forEach((p, i) => g.lineBetween(...at(zig[i][0] + off, zig[i][1]), ...at(p[0] + off, p[1])));
+      g.lineBetween(...at(15 + off, 33), ...at(24 + off, 29)).lineBetween(...at(11 + off, 42), ...at(3 + off, 47));
+    }
+    const t = (time % C.everyMs) / C.glowMs;
+    if (t >= 1) return;
+    const k = Math.sin(t * Math.PI);
+    g.lineStyle(2, C.glow, C.glowAlpha * k * 1.6);
+    zig.slice(1).forEach((p, i) => g.lineBetween(...at(...zig[i]), ...at(...p)));
+    g.fillStyle(C.glow, C.glowAlpha * k * 0.5).fillRect(...at(s.side > 0 ? 0 : TILE, 6), TILE * 0.7, TILE * 2 - 12);
+    for (let i = 0; i < C.dust; i++) {
+      const p = (t * 1.3 + i * 0.21) % 1;
+      const [dx, dy] = at(2 - p * C.drift, 10 + ((i * 23) % 46) - p * 5 + Math.sin(time / 170 + i) * 2);
+      g.fillStyle(C.glow, C.dustAlpha * k * (1 - p)).fillRect(Math.round(dx), Math.round(dy), 2, 2);
+    }
+  }
+
   _drawPulse(time, deltaMs) {
     const g = this.pulseGfx;
     g.clear();
@@ -1025,6 +1076,13 @@ export class AbyssWorldView {
       const cx = toWorld(mk.x);
       const cy = toWorld(mk.y);
       const r = TILE * (0.45 + Math.sin(time / 160) * 0.06);
+      if (mk.kind === 'secret') {
+        // 7G 벽 너머의 메아리: 금빛 물음표 도트가 희미하게 떠오른다
+        g.fillStyle(color, 0.8 * a);
+        for (const [qx, qy, w, h] of [[-2, -5, 4, 1], [-3, -4, 1, 2], [2, -4, 1, 2], [1, -2, 1, 1], [0, -1, 1, 2], [0, 3, 1, 1]]) g.fillRect(cx + qx * 3, cy + qy * 3 + Math.round(Math.sin(time / 220) * 2), w * 3, h * 3);
+        g.lineStyle(2, color, 0.4 * a).strokeCircle(cx, cy, r * 1.7);
+        continue;
+      }
       g.lineStyle(2, color, 0.9 * a).strokeCircle(cx, cy, r);
       g.fillStyle(color, 0.35 * a).fillCircle(cx, cy, r * 0.45);
     }
@@ -1050,6 +1108,7 @@ export function tileLook(code, biome, dimension, gateRow) {
     case T.goldVein: return { key: 'tile_abyss_gold' };
     case T.crystalVein: return { key: 'tile_abyss_crystal' };
     case T.gate: return { key: 'tile_abyss_gate_closed' };
+    case T.secretCrack: // 7G 깨진 틈은 벽과 같은 그림. 실금과 빛은 _drawCrack이 얹는다
     case T.wall: return { key: dimension ? 'tile_abyss_arena_wall' : 'tile_abyss_boss_wall' };
     case T.arena: return dimension ? { key: 'tile_abyss_floor_arena', floor: 'dimension' } : { key: `tile_abyss_floor_act${biome}`, floor: biome, boss: true };
     default: return gateRow && !dimension ? { key: 'tile_abyss_gate_open' } : { key: `tile_abyss_floor_act${biome}`, floor: biome };
@@ -1064,6 +1123,7 @@ function tileTexture(code, biome, v) {
     case T.goldVein: return `abyss-gold-${v}`;
     case T.crystalVein: return `abyss-crystal-${v}`;
     case T.gate: return 'abyss-gate';
+    case T.secretCrack:
     case T.wall: return 'abyss-wall';
     case T.arena: return 'abyss-arena';
     default: return `abyss-floor-${biome}`;

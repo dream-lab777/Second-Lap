@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BOSS_VIEW, TILE, toWorld } from './theme.js';
+import { BOSS_VIEW, MOB_FX, TILE, toWorld } from './theme.js';
 import { drawLaser, drawWarning } from './bossShapes.js';
 import { quality } from './quality.js';
 
@@ -14,6 +14,11 @@ export class BossPatternView {
     this.glow = scene.add.graphics().setDepth(6.4).setBlendMode(Phaser.BlendModes.ADD);
     this.sweeps = []; // { x, y, angle, halfRad, range, leftMs, ms }
     this.flash = 0;
+    this.beams = []; // 7G 고대 감시안의 직선 광선 { lines, width, leftMs }
+  }
+
+  beam({ lines, width }) {
+    this.beams.push({ lines, width, leftMs: MOB_FX.laserMs });
   }
 
   /** 레이저가 부채꼴 한쪽 끝에서 다른 끝으로 쓸고 지나간다 */
@@ -34,6 +39,8 @@ export class BossPatternView {
       if (m.cast) drawWarning(ground, { ...m.cast, leftMs: m.cast.left, ms: m.cast.sec });
       if (m.shell > 0) this._shell(m, alpha, time);
     }
+    this.beams = this.beams.filter((b) => (b.leftMs -= deltaMs) > 0);
+    for (const b of this.beams) for (const l of b.lines) drawLaser(glow, l, b.width, b.leftMs / MOB_FX.laserMs);
     this.sweeps = this.sweeps.filter((s) => (s.leftMs -= deltaMs) > 0);
     for (const s of this.sweeps) {
       const t = 1 - s.leftMs / s.ms;

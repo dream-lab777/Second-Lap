@@ -1,13 +1,23 @@
 // 원정 보스 고유 패턴 (MVP 6G). GameState가 부르고, 종류와 수치는 data/monsters.js의 skills·quake·shell·sweep·reinforce.
 // - quake: 자기 둘레 예고 원 → 지진 강타 (넉백 + 짧은 경직) / shell: 최대 체력 비율의 암석 껍질
+// - laser (7G 고대 감시안): 먹잇감 쪽 조준선 예고 → 직선 관통
 // - sweep: 먹잇감 쪽 부채꼴 예고 → 레이저 / reinforce: 진드기 증원
 // 토벌전에서 동력 수정이 서 있거나 그로기인 동안은 쉬고, 평상시에 order 순서로 번갈아 쓴다
 import { pathToRally } from './rally.js';
+import { clearLine } from './monsterTraits.js';
+
+/** 점에서 선분까지 거리 */
+function segmentGap({ x, y, tx, ty }, p) {
+  const [dx, dy] = [tx - x, ty - y];
+  const t = Math.max(0, Math.min(1, ((p.x - x) * dx + (p.y - y) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(p.x - x - dx * t, p.y - y - dy * t);
+}
 
 const angleGap = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
-/** 예고 범위 안인지. cast: { shape: 'circle', x, y, radius } | { shape: 'cone', x, y, angle, halfRad, range } */
+/** 예고 범위 안인지. cast: { shape: 'circle', x, y, radius } | { shape: 'cone', x, y, angle, halfRad, range } | { shape: 'lines', lines: [{ x, y, tx, ty }], width } */
 export function inCast(cast, p) {
+  if (cast.shape === 'lines') return cast.lines.some((l) => segmentGap(l, p) <= cast.width / 2);
   const dx = p.x - cast.x;
   const dy = p.y - cast.y;
   const d = Math.hypot(dx, dy);
@@ -89,6 +99,20 @@ const SKILLS = {
       const { boss, ...area } = cast;
       state._events.push({ type: 'bossSweep', monsterId: m.id, ...area });
       for (const u of state.units) if (u.alive && inCast(cast, u)) state._damageUnit(u, m.damage * m.def.sweep.damageMul, m);
+    },
+  },
+  laser: {
+    start(state, m, L) {
+      const { prey } = m;
+      if (m.distanceTo(prey) > L.range || !clearLine(state.grid, m, prey)) return false;
+      const angle = Math.atan2(prey.y - m.y, prey.x - m.x);
+      const line = { x: m.x, y: m.y, tx: m.x + Math.cos(angle) * L.range, ty: m.y + Math.sin(angle) * L.range };
+      beginCast(state, m, 'laser', L.telegraphSec, { shape: 'lines', lines: [line], width: L.width });
+      return true;
+    },
+    land(state, m, cast) {
+      state._events.push({ type: 'monsterLaser', monsterId: m.id, lines: cast.lines, width: cast.width });
+      for (const u of state.units) if (u.alive && inCast(cast, u)) state._damageUnit(u, m.damage * m.def.laser.damageMul, m);
     },
   },
   reinforce: {

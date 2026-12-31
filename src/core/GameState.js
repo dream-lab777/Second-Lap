@@ -20,6 +20,7 @@ import { stageBand, clampBand, rollGearDrops, rollRuneTier } from './gearDrops.j
 import { rollExpeditionGem } from './crossDrops.js';
 import {
   subBossIds, subBossDef, stepTraits, canShoot, shoot, stepEnemyShot, stepUnitAilments, chillUnit, absorbBarrier, deathBurst,
+  afflict, holdsGround, stepEmbers, wakeMimic,
 } from './monsterTraits.js';
 import { rollRelics, summonWeights } from './focus.js';
 import { endRally, orderRally, stepRally } from './rally.js';
@@ -29,7 +30,7 @@ import {
 } from './elementEffects.js';
 import { DEFAULT_ELEMENT } from '../data/elements.js';
 import { WEAPONS } from '../data/weapons.js';
-import { ELITE_GUARD, MONSTERS, NEST_POOLS } from '../data/monsters.js';
+import { ELITE_GUARD, MONSTERS, NEST_LATE, NEST_POOLS } from '../data/monsters.js';
 import { MASTERY } from '../data/mastery.js';
 import { RELICS, RELIC_SHOP } from '../data/relics.js';
 import { DROPS } from '../data/materials.js';
@@ -100,6 +101,7 @@ export class GameState {
     this.monsters = [];
     this.projectiles = [];
     this.enemyShots = []; // 6I 몬스터가 쏜 탄 (core/monsterTraits.js)
+    this.embers = []; // 7G 불꽃 전갈이 흘린 불씨 { x, y, left, sec, radius, damage, tickSec }
     this.mastery = new MasteryTracker(mastery);
     this.relics = []; // 얻은 유물 { id, star }. 같은 유물을 여러 번 얻으면 그만큼 들어 있다
     this.relicsBought = 0;
@@ -302,6 +304,7 @@ export class GameState {
     this.projectiles.forEach((p) => this._stepProjectile(p, dtSec));
     this.monsters.forEach((m) => this._stepMonster(m, dtSec));
     this.enemyShots.forEach((s) => stepEnemyShot(this, s, dtSec));
+    stepEmbers(this, dtSec);
     this.turrets.forEach((t) => this._stepTurret(t, dtSec));
     if (this.lastPing && (this.lastPing.leftSec -= dtSec) <= 0) this.lastPing = null;
     this._stepGimmick(dtSec);
@@ -877,6 +880,7 @@ export class GameState {
 
   _damageMonster(monster, amount, attacker) {
     if (!monster.alive || this.isOver) return;
+    wakeMimic(this, monster); // 7G 상자를 때리면 바로 깨어난다
     const element = this._elementOf(attacker);
     const bossMul = monster.isBoss ? this.globals.bossDamageMul * (attacker.stats.bossDamageMul ?? 1) * this._raidGuardMul(monster, element, attacker.stats.shieldPierce) : 1;
     // 6B 심연: 보스·정예에게 +12% (상성 배율이 아니라 공격 속성의 특징. 몬스터 종류·테마와 무관)
@@ -904,7 +908,7 @@ export class GameState {
     if (monster.isBoss && !monster.sub) this.bossesKilled++;
     this._events.push({ type: 'monsterDied', monster });
     if (monster.isBoss && !monster.sub) this._rollBossCapture(monster);
-    this._gainShards(monster.def.shards);
+    this._gainShards(monster.def.shards * (monster.def.lootMul ?? 1));
     this._trainBy(attacker, 'kills');
     this._useRunes(attacker, monster.isBoss ? 'boss' : 'kill');
     // 토벌전 보스는 처치 드롭 대신 클리어 보상(RAIDS.drops)을 준다
@@ -1129,7 +1133,9 @@ export class GameState {
   _monsterDrops(monster, attacker) {
     const band = clampBand(this.dropBand + (monster.isBoss ? BOSS_BAND_BONUS : 0));
     const bonus = 1 + (attacker.stats.dropBonus ?? 0);
-    this._rollDrops(monster.sub ? DROPS.subBoss : DROPS.monsters[monster.def.id] ?? [], monster, { bonus, band });
+    const table = monster.sub ? DROPS.subBoss : DROPS.monsters[monster.def.id] ?? [];
+    const { lootMul } = monster.def; // 7G 미믹: 재료(룬 제외)가 배로 나온다
+    this._rollDrops(lootMul ? table.map((d) => (isRuneDrop(d.id) ? d : { ...d, count: (d.count ?? 1) * lootMul })) : table, monster, { bonus, band });
     if (monster.isBoss || monster.elite) this._rollGem(monster.sub ? 'subBoss' : monster.isBoss ? 'boss' : 'elite', monster, bonus);
     if (monster.sub) this._rollGear('subBoss', monster, { bonus, band, bossByproduct: BOSS_BYPRODUCTS[monster.def.id] ?? null });
     else if (monster.isBoss) this._rollGear('boss', monster, { bonus, band, bossByproduct: BOSS_BYPRODUCTS[monster.def.id] ?? null });
@@ -1183,7 +1189,8 @@ export class GameState {
       return;
     }
     // 6I: 테마별 둥지 풀에서 한 마리씩 굴리고, 마릿수는 맵 크기를 따른다
-    const pool = NEST_POOLS[block.type][this.stage.theme.id];
+    const late = this.stage.number >= NEST_LATE.from ? NEST_LATE[block.type] : null; // 7G 깊은 스테이지의 종
+    const pool = { ...late, ...NEST_POOLS[block.type][this.stage.theme.id] };
     const ids = Object.keys(pool);
     const weights = Object.values(pool);
     const [min, max] = (this.stage.map?.pack ?? STAGES[DEFAULT_STAGE].pack)[block.type];
@@ -1248,6 +1255,11 @@ export class GameState {
   _stepMonster(monster, dtSec) {
     if (!monster.alive || this.isOver) return;
     monster.guardLeft = Math.max(0, monster.guardLeft - dtSec);
+    if (monster.disguiseLeft > 0) {
+      if (monster.disguiseLeft > dtSec + READY) monster.disguiseLeft -= dtSec;
+      else wakeMimic(this, monster);
+      return;
+    }
     this._stepBurn(monster, dtSec);
     if (!monster.alive || this.isOver) return;
     monster.chillLeft = Math.max(0, monster.chillLeft - dtSec);
@@ -1292,9 +1304,10 @@ export class GameState {
         } else {
           this._damageUnit(prey, hit, monster);
           if (def.chillTouch && prey.alive) chillUnit(prey, def.chillTouch);
+          if (def.burnTouch) afflict(prey, hit, def.burnTouch, 'burn');
         }
       }
-    } else if (prey) {
+    } else if (prey && !holdsGround(this, monster)) {
       monster.walk(monster.speed * dtSec, this.grid);
     }
     monster.slowLeft = Math.max(0, monster.slowLeft - dtSec);

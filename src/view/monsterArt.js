@@ -4,9 +4,12 @@ import { sheetPose, spriteIcon } from './assetLoader.js';
 import { petIcons } from './petArt.js';
 import { SPRITE_VIEW } from './theme.js';
 
+/** 반사 수정처럼 목록에 없는 소환물은 심연 시트, 7G 위장한 미믹(mimicClosed)은 원정 시트에 있다 */
+const sheetOf = (id) => poolEntry(id)?.sheet ?? (id.endsWith('Closed') ? 'mob' : 'abyssMonster');
+
 /** 화면에 그리는 몸 높이(px). radius: 심연 보스의 몸집 반지름 */
 export function monsterHeight(id, radius = 1) {
-  const { sheet } = poolEntry(id) ?? { sheet: 'abyssMonster' }; // 반사 수정처럼 목록에 없는 소환물
+  const sheet = sheetOf(id);
   return sheet === 'abyssBoss' ? SPRITE_VIEW.abyssBoss * radius : SPRITE_VIEW[sheet][id];
 }
 
@@ -14,7 +17,7 @@ export function monsterHeight(id, radius = 1) {
 export const petHeight = (id, boss = false) => (boss ? SPRITE_VIEW.bossPetBase * SPRITE_VIEW.bossPetMul : monsterHeight(id) * SPRITE_VIEW.petMul);
 
 /** 이 장면에서 쓸 도트 시트 자세. 못 읽었으면 null */
-export const monsterPose = (scene, id, height) => sheetPose(scene, poolEntry(id)?.sheet ?? 'abyssMonster', id, height);
+export const monsterPose = (scene, id, height) => sheetPose(scene, sheetOf(id), id, height);
 
 /** 시트가 없을 때 쓰는 코드 도트의 텍스처 이름. 원정 몬스터는 id 그대로, 심연 것은 abyss- 접두어 */
 export const monsterTexture = (scene, id) => [`abyss-${id}`, `abyss-boss-${id}`, id].find((key) => scene.textures.exists(key)) ?? 'abyss-mirrorCrystal';

@@ -385,6 +385,27 @@ export class GameScene extends Phaser.Scene {
         case 'monsterDash':
           this.effects.shockwave(e.x, e.y, TILE * 1.3, 220, MOB_FX.chill);
           break;
+        // ── 7G 새 몬스터 (불씨·탄·예고선 그림은 상태를 읽어 그린다) ──
+        case 'mimicWoke':
+          this.monsterView.wake(e.monster);
+          this.effects.shockwave(e.monster.x, e.monster.y, TILE * 2.2, 280, MOB_FX.wake);
+          this.sfx.play('mimic');
+          break;
+        case 'monsterHeal':
+          this.effects.shockwave(e.x, e.y, TILE * e.radius * 2, 420, MOB_FX.heal);
+          for (const t of e.targets) this.effects.shockwave(t.x, t.y, TILE * 1.1, 320, MOB_FX.heal);
+          this.sfx.play('mobHeal');
+          break;
+        case 'monsterBlink':
+          this.effects.shockwave(e.fromX, e.fromY, TILE * 1.6, 240, MOB_FX.void);
+          this.effects.shockwave(e.x, e.y, TILE * 2, 300, MOB_FX.void);
+          this.sfx.play('flicker');
+          break;
+        case 'monsterLaser':
+          this.monsterView.strike(e.monsterId);
+          this.bossPatterns.beam(e);
+          this.sfx.play('laser');
+          break;
         case 'monsterBarrier':
           this.effects.shockwave(e.monster.x, e.monster.y, TILE * 1.8, 260, MOB_FX.barrier);
           break;

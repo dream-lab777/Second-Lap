@@ -35,6 +35,14 @@ export class DimensionArena {
     return { left: 0, right: this.width - 1 };
   }
 
+  viewBoundsOf() {
+    return this.boundsOf();
+  }
+
+  crackAt() {
+    return null;
+  }
+
   villageAt() {
     return null;
   }

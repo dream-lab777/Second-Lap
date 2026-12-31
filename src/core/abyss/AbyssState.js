@@ -12,20 +12,21 @@ import {
   ABYSS_MONSTERS, ABYSS_SPAWN, ABYSS_BOSSES, ABYSS_HIDDEN_BOSSES, ABYSS_HIDDEN_BOSS_IDS, ABYSS_HIDDEN_BOSS_RULES,
 } from '../../data/abyssMonsters.js';
 import {
-  ACTIVE_GEM_IDS, COMMON_SUPPORT_IDS, RARE_SUPPORT_IDS, SKILL_BOARD, ABYSS_SKILL_LIMITS,
+  ABYSS_GEMS, ACTIVE_GEM_IDS, COMMON_SUPPORT_IDS, RARE_SUPPORT_IDS, SKILL_BOARD, ABYSS_SKILL_LIMITS,
   ACTIVE_6A_IDS, COMMON_SUPPORT_6A_IDS, RARE_SUPPORT_6A_IDS, ALL_ACTIVE_IDS, ALL_COMMON_SUPPORT_IDS, ALL_RARE_SUPPORT_IDS,
 } from '../../data/abyssSkills.js';
 import { ABYSS_CONSUMABLES, ABYSS_EQUIP_SLOT_IDS } from '../../data/abyssEquipment.js';
 import { DPS_ABYSS, DPS_STACK } from '../../data/dpsChallenge.js';
 import { boulderCells, stackCells } from '../dpsChallenge.js';
 import { ABYSS_CAMP, ABYSS_WARP } from '../../data/abyssCamp.js';
-import { AbyssMap, villageAt, campAt, CAMP_GATE, safeZoneAt, TILE_CODES as T, tileDef, isGateRow, arenaOf, FOG } from './AbyssMap.js';
-import { ABYSS_VILLAGES, floorOf, KEEPER_SHOP, LORE_TABLETS, VILLAGE_LAYOUT, SPRING_BLESSINGS } from '../../data/abyssVillages.js';
-import { LORE_LOGS, LORE_IDS, NPC_NAMES, SCHOLAR_LINES, VILLAGE_STORY, giftId } from '../../data/abyssStory.js';
+import { AbyssMap, campAt, CAMP_GATE, TILE_CODES as T, tileDef, isGateRow, arenaOf, FOG } from './AbyssMap.js';
+import { ABYSS_VILLAGES, CRACK_ECHO, floorOf, KEEPER_SHOP, LORE_TABLETS, SCHOLAR_LESSON, SECRET_CHEST, VILLAGE_LAYOUT, SPRING_BLESSINGS } from '../../data/abyssVillages.js';
+import { CRACK_CLUES, LORE_LOGS, LORE_IDS, NPC_NAMES, SCHOLAR_LINES, VILLAGE_STORY, secretFoundId, secretGiftId } from '../../data/abyssStory.js';
 import { SKILL_RUNEWORDS } from '../../data/abyssSkills.js';
 import { ABYSS_SHARE_KEYS, DamageTally } from '../damageShare.js';
 import { DimensionArena } from './DimensionArena.js';
 import { bossFields, stepBoss, stepHazards, cooldownMul, resistBurst } from './abyssBosses.js';
+import { burnHero, stepDisguise, stepHeroTraits, stepTraits, traitFields, wakeMimic } from './abyssTraits.js';
 import { buildSkills } from './abyssSkillEngine.js';
 import { withEssenceBonus } from '../codexProgress.js';
 import {
@@ -121,7 +122,10 @@ export class AbyssState {
     this.shop = null; // 열린 상점 { id } — 열려 있는 동안 틱이 멈춘다
     this.buffs = { visionAdd: 0, miningMul: 1 };
     this.blessing = null; // 6M 치유의 샘 축복 id (이번 탐사 동안)
-    this.village = null; // 6M 지금 들어와 있는 마을 id (안전 구역)
+    this.village = null; // 6M 지금 들어와 있는 마을 key (7G: 되풀이되는 안식처는 beyond-320처럼)
+    this.trialShards = 0; // 7G 장로에게 받은 시련의 조각 (scene이 딜 측정 기록에 더한다)
+    this.taught = false; // 7G 이번 탐사에서 학자의 가르침을 받았는지
+    this.coreBought = false; // 7G 이번 탐사에서 암시장 적핵을 샀는지
     this.gateArmed = true; // 차원문 창이 저절로 열릴 수 있는지 (한 번 열면 멀어져야 다시)
     this.villagesSeen = new Set(); // 이번 판에 들른 마을
     // 상점 결제 장부: 이번 판 정수(loot.essence)를 먼저 쓰고 모자라면 보유 정수(profile.essence)를 쓴다
@@ -359,6 +363,7 @@ export class AbyssState {
     stepHazards(this);
     stepFields(this);
     this._stepWard();
+    stepHeroTraits(this);
     this._flushGemUse();
     if (this.challenge?.step(TICK_MS)) {
       this.outcome = 'measured';
@@ -523,7 +528,6 @@ export class AbyssState {
 
   /** 채굴 의도 방향: 공격을 누르고 있으면 조준(마우스 커서) 쪽, 아니면 벽에 밀고 있는 이동 쪽 */
   _mineIntent() {
-    const h = this.hero;
     const inp = this.input;
     if (inp.attack) return { dir: this.workDir, aimed: true };
     // 6B: 벽에 밀고 있는지는 '막힘' 대신 정면 칸과 몸 사이 틈(mineContact)으로 본다 (자유 이동이라 살짝 미끄러져도 놓치지 않게)
@@ -600,6 +604,7 @@ export class AbyssState {
     let best = null;
     let bestD = Infinity;
     for (const m of this.monsters) {
+      if (m.disguised) continue; // 7G 상자로 위장한 미믹은 저절로 노리지 않는다
       const d = len(m.x - x, m.y - y) - m.radius;
       if (d > range || d >= bestD) continue;
       if (visibleOnly && this.map.fogAt(Math.round(m.x), Math.round(m.y)) !== FOG.VISIBLE) continue;
@@ -718,6 +723,7 @@ export class AbyssState {
     if (!r.broken) return r;
     const def = tileDef(r.code);
     this._useSocketed('block');
+    if (r.code === T.secretCrack) this._openSecret(x, y);
     this.runStats.blocks += 1;
     this.profile.classProgress.blocks += 1;
     this._gainExp(def.exp * depthScale(ABYSS_SCALING.monsterExpPerMeter, y), x, y);
@@ -841,6 +847,7 @@ export class AbyssState {
    */
   _hitMonster(m, amount, fromX, fromY, opts = {}) {
     if (m.dead) return null;
+    wakeMimic(this, m);
     const full = m.hp >= m.maxHp;
     // 6B 5속성 (영웅 쪽 속성만. 펫 탄처럼 5속성이 아닌 것은 null → 특징 없음)
     const el = opts.pet ? null : normalizeElement(opts.element ?? this.stats.basicElement);
@@ -869,8 +876,8 @@ export class AbyssState {
     }
     if (opts.poison) {
       // 7F 독: 다시 맞으면 시간만 새로 쓰고 피해는 더 센 쪽
-      const { ratio, ms, tickMs } = opts.poison;
-      m.poison = { ms, tickMs, nextMs: m.poison?.nextMs ?? tickMs, damage: Math.max((base * ratio * tickMs) / ms, m.poison?.damage ?? 0) };
+      const { ratio, ms, tickMs, element = 'poison' } = opts.poison;
+      m.poison = { element, ms, tickMs, nextMs: m.poison?.nextMs ?? tickMs, damage: Math.max((base * ratio * tickMs) / ms, m.poison?.damage ?? 0) };
     }
     if (opts.shock) {
       m.shockMs = opts.shock.ms;
@@ -1027,7 +1034,7 @@ export class AbyssState {
       poison.nextMs -= TICK_MS;
       if (poison.nextMs <= 0) {
         poison.nextMs += poison.tickMs;
-        this._hitMonster(m, poison.damage, m.x, m.y, { element: 'poison', dot: true, pet: true });
+        this._hitMonster(m, poison.damage, m.x, m.y, { element: poison.element, dot: true, pet: true });
       }
       if (poison.ms <= 0) m.poison = null;
       if (m.dead) return;
@@ -1068,8 +1075,9 @@ export class AbyssState {
       const D = ABYSS_DROPS.monster;
       const rng = this.rng;
       const loot = this.stats.lootMul ?? 1;
-      if (rng() < D.material * loot) this._dropMaterial(actInfo(actOfDepth(this.depth)).material, 1, m.x, m.y);
-      if (rng() < D.essence.chance * loot) this._dropEssence(D.essence.amount, m.x, m.y);
+      const rich = m.def.lootMul ?? 0; // 7G 미믹: 재료와 정수가 반드시, 배로 나온다
+      if (rng() < D.material * loot || rich) this._dropMaterial(actInfo(actOfDepth(this.depth)).material, rich || 1, m.x, m.y);
+      if (rng() < D.essence.chance * loot || rich) this._dropEssence(D.essence.amount * (rich || 1), m.x, m.y);
       if (rng() < D.supportGem * (this.stats.gemDropMul ?? 1)) this._dropGem(pick(COMMON_SUPPORT_IDS, rng), m.x, m.y);
       this._expeditionDrops('monster', this.depth, m.x, m.y);
       this._tryCapture(m);
@@ -1078,13 +1086,13 @@ export class AbyssState {
   }
 
   /**
-   * 5C 포획 판정: 일반 몬스터 18종을 쓰러뜨리면 min(0.95, 기본 확률 × (1 + 포획 스탯/100))로 잡힌다 (펫이 잡아도 같다).
+   * 5C 포획 판정: 일반 몬스터 24종을 쓰러뜨리면 min(0.95, 기본 확률 × (1 + 포획 스탯/100))로 잡힌다 (펫이 잡아도 같다).
    * 포획 기록은 바로 영구 기록(profile.pets)에 들어간다
    */
   _tryCapture(m) {
     const def = m.def;
     if (m.boss || def.stationary || !(def.baseCaptureRate > 0) || !ABYSS_MONSTERS[def.id]) return null;
-    if (this.rng() >= calculateCaptureChance(def.baseCaptureRate, this.stats.captureStat)) return null;
+    if (this.rng() >= calculateCaptureChance(def.baseCaptureRate * (this.stats.captureMul ?? 1), this.stats.captureStat)) return null;
     return this._noteCapture(recordCapture(this.profile, def.id), m);
   }
 
@@ -1092,7 +1100,7 @@ export class AbyssState {
   _tryBossCapture(m) {
     if (!BOSS_PET_IDS.includes(m.def.id)) return null;
     const pity = bossPity(this.profile.pets, m.def.id);
-    const caught = this.rng() < bossCaptureChance(m.def.id, this.stats.captureStat, pity);
+    const caught = this.rng() < bossCaptureChance(m.def.id, this.stats.captureStat, pity) * (this.stats.captureMul ?? 1);
     const r = recordBossKill(this.profile, m.def.id, caught);
     this.events.push({ type: 'bossCaptureRoll', id: m.def.id, caught, pity: bossPity(this.profile.pets, m.def.id) });
     return r && this._noteCapture(r, m);
@@ -1147,10 +1155,10 @@ export class AbyssState {
     }
   }
 
-  /** 영웅이 맞는다. 무적이면 무시하고 보호막이 먼저 깎인다. harm: 6L 방어구 저항이 듣는 속성 'fire' | 'ice' | 'blast' */
-  _hurtHero(amount, x, y, slow, harm) {
+  /** 영웅이 맞는다. 무적이면 무시하고 보호막이 먼저 깎인다. harm: 6L 방어구 저항이 듣는 속성 'fire' | 'ice' | 'blast', dot: 7G 화상·불씨 (무적과 상관없이 닳고, 무적을 주지도 않는다) */
+  _hurtHero(amount, x, y, slow, harm, dot = false) {
     const h = this.hero;
-    if (h.invulnMs > 0 || this.outcome || this.inSafeZone) return false; // 6M 마을과 6Y 캠프 안은 안전하다
+    if ((h.invulnMs > 0 && !dot) || this.outcome || this.inSafeZone) return false; // 6M 마을과 6Y 캠프 안은 안전하다
     // 장비 접사 '받는 피해 감소'
     // 5C 화석 골렘 동행 '받는 피해 -15%'
     let dmg = Math.max(1, Math.round(amount * (1 - (this.stats.damageReduction ?? 0)) * (this.stats.damageTakenMul ?? 1) * (this.stats.harmMul?.[harm] ?? 1)));
@@ -1158,7 +1166,7 @@ export class AbyssState {
     h.shield -= absorbed;
     dmg -= absorbed;
     h.hp -= dmg;
-    h.invulnMs = this.stats.hitInvulnMs;
+    if (!dot) h.invulnMs = this.stats.hitInvulnMs;
     // 6H 회차 특성 [불굴]: 한 탐사에 한 번 다시 일어선다
     if (h.hp <= 0 && this.stats.revive > 0 && !this.reviveUsed) {
       this.reviveUsed = true;
@@ -1170,7 +1178,7 @@ export class AbyssState {
       h.slowMul = slow.mul;
       h.slowMs = slow.ms * (this.stats.harmMul?.ice ?? 1);
     }
-    this.events.push({ type: 'heroHit', amount: dmg, absorbed, x: h.x, y: h.y, fromX: x, fromY: y });
+    this.events.push({ type: 'heroHit', amount: dmg, absorbed, x: h.x, y: h.y, fromX: x, fromY: y, dot });
     return true;
   }
 
@@ -1577,7 +1585,7 @@ export class AbyssState {
       vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, left: (o.range ?? def.range) + 1.5,
       damage, radius: ABYSS_PET_AI.shotRadius, phase: !!def.phase, splash: def.kind === 'ranged' ? def.splash ?? 0 : 0, slow: def.onHit ?? null,
       poison: def.poison ?? null, pierced: def.pierce ? new Set() : null, angle,
-      element: o.element ?? def.element ?? pet.id, homing: def.phase && (o.homing ?? true) ? pet.target : null, speed,
+      element: o.element ?? def.element ?? pet.id, homing: (def.phase || def.homing) && (o.homing ?? true) ? pet.target : null, speed,
     });
   }
 
@@ -1649,7 +1657,7 @@ export class AbyssState {
     const { left, right } = this.map.boundsOf(Math.floor(mid));
     const count = Math.round(Math.min(ABYSS_SPAWN.max, ABYSS_SPAWN.base + ABYSS_SPAWN.perMeter * mid) * ((right - left + 1) / ABYSS_MAP.baseWidth));
     const cells = this.map.emptyCells(index).filter((p) => p.y >= ABYSS_MAP.surfaceRows + 2
-      && arenaOf(p.y) === null && !isGateRow(p.y) && !villageAt(p.x, p.y, VILLAGE_LAYOUT.spawnGap) && !campAt(p.x, p.y, ABYSS_CAMP.spawnGap)
+      && arenaOf(p.y) === null && !isGateRow(p.y) && !this.map.safeZoneAt(p.x, p.y, VILLAGE_LAYOUT.spawnGap)
       && !this.objects.some((o) => o.kind === 'merchant' && Math.abs(o.x - p.x) <= 2 && Math.abs(o.y - p.y) <= 2)
       && len(p.x - this.hero.x, p.y - this.hero.y) >= ABYSS_SPAWN.minDistanceFromStart);
     for (let n = 0; n < count && cells.length; n++) {
@@ -1669,7 +1677,7 @@ export class AbyssState {
       damage: def.damage * depthScale(ABYSS_SCALING.monsterDamagePerMeter, y),
       exp: def.exp * depthScale(ABYSS_SCALING.monsterExpPerMeter, y),
       attackCdMs: 600 + Math.floor(this.rng() * 600), slowMs: 0, slowMul: 1, awake: false, facing: 1, flashMs: 0, digMs: 0,
-      ...extra,
+      ...traitFields(def), ...extra,
     };
     this.monsters.push(m);
     return m;
@@ -1688,7 +1696,7 @@ export class AbyssState {
     const extraActs = Math.max(0, act - Object.keys(ABYSS_BOSSES).length);
     const mul = ABYSS_SCALING.beyondMul ** extraActs;
     const by = gate - Math.floor(ABYSS_MAP.arenaRows / 2) + 1;
-    this.boss = this._addMonster(def, Math.floor(this.map.width / 2), by, {
+    this.boss = this._addMonster(def, ABYSS_MAP.startX, by, {
       boss: true, act, gateY: gate, radius: def.radius, awake: true,
       hp: Math.round(def.hp * mul), maxHp: Math.round(def.hp * mul), damage: def.damage * mul, exp: def.exp * mul,
       ...bossFields(def),
@@ -1709,13 +1717,15 @@ export class AbyssState {
       const dx = h.x - m.x;
       const dy = h.y - m.y;
       const dist = len(dx, dy);
+      if (stepDisguise(this, m, dist)) continue;
       if (this.inSafeZone) m.awake = false; // 6M 마을(6Y 캠프)에 들어가면 쫓던 것을 잊는다
       else if (!m.awake && dist <= ABYSS_COMBAT.monsterAggro && this.map.fogAt(Math.round(m.x), Math.round(m.y)) === FOG.VISIBLE) m.awake = true;
       if (!m.awake) continue;
       if (m.boss && m.timers) stepBoss(this, m, dist);
       if (m.dead || m.busyMs > 0) continue; // 6G: 예고·도약·포효 중에는 멈춰 선다
+      if (stepTraits(this, m, dist)) continue;
       const def = m.def;
-      const [nx, ny] = norm(dx, dy);
+      const [nx, ny] = norm(h.x - m.x, h.y - m.y);
       if (nx) m.facing = nx > 0 ? 1 : -1;
       const reach = ABYSS_COMBAT.monsterMeleeReach + m.radius + h.radius - 0.36;
       if (def.attack === 'ranged' && dist <= def.range) {
@@ -1725,6 +1735,7 @@ export class AbyssState {
             uid: this.nextUid++, owner: 'monster', id: def.id, x: m.x, y: m.y, prevX: m.x, prevY: m.y,
             vx: nx * def.projSpeed, vy: ny * def.projSpeed, left: def.range + 1, damage: m.damage, radius: 0.25,
             slow: def.slowOnHit ?? null, element: def.id,
+            ...(def.homing ? { turn: (def.homing.turnDegPerSec * Math.PI) / 180, turnMs: def.homing.ms } : {}),
           });
           this.events.push({ type: 'monsterShoot', uid: m.uid, id: def.id, x: m.x, y: m.y });
         }
@@ -1754,7 +1765,7 @@ export class AbyssState {
         if (m.attackCdMs <= 0) {
           m.attackCdMs = this._attackMs(m);
           this.events.push({ type: 'monsterAttack', uid: m.uid, x: m.x, y: m.y, tx: h.x, ty: h.y });
-          this._hurtHero(m.damage, m.x, m.y, def.slowOnHit, HARM_KINDS[def.id]);
+          if (this._hurtHero(m.damage, m.x, m.y, def.slowOnHit, HARM_KINDS[def.id]) && def.burnOnHit) burnHero(this, m.damage, def.burnOnHit);
         }
         continue;
       }
@@ -1775,7 +1786,7 @@ export class AbyssState {
           const ax = Math.abs(nx) >= Math.abs(ny);
           const tx = Math.round(m.x + (ax ? Math.sign(nx) : 0));
           const ty = Math.round(m.y + (ax ? 0 : Math.sign(ny)));
-          if (this.map.isBreakable(tx, ty) && arenaOf(ty) === null) {
+          if (this.map.isBreakable(tx, ty) && arenaOf(ty) === null && !this.map.crackAt(tx, ty)) {
             this.map.set(tx, ty, T.empty);
             this.events.push({ type: 'monsterDig', x: tx, y: ty });
           }
@@ -1788,12 +1799,14 @@ export class AbyssState {
 
   /** 청크의 상자·상인·포탈을 지도에서 받아 온다. 상인 상품은 청크마다 정해진 난수로 만든다 */
   _addObjects(index) {
-    for (const src of this.map.objectsIn(index)) {
-      const o = { ...src, opened: false, used: false };
-      if (o.kind === 'merchant') o.stock = this._rollStock(index, o.y);
-      if (o.kind === 'keeper') o.stock = this._keeperStock(o);
-      this.objects.push(o);
-    }
+    for (const src of this.map.objectsIn(index)) this._placeObject(src, index);
+  }
+
+  _placeObject(src, index = 0) {
+    const o = { ...src, opened: false, used: false };
+    if (o.kind === 'merchant') o.stock = this._rollStock(index, o.y);
+    if (o.kind === 'keeper') o.stock = this._keeperStock(o);
+    this.objects.push(o);
   }
 
   /** 떠돌이 상인 상품 4~6종: 장비 2~3 + 젬 1~2 + 소모품 1~2 */
@@ -1914,6 +1927,11 @@ export class AbyssState {
     o.opened = true;
     this.runStats.chests += 1;
     const C = ABYSS_CHESTS.tiers[o.tier];
+    if (o.tier === 'secret') {
+      this.events.push({ type: 'chestOpened', id: o.id, tier: o.tier, name: C.name, x: o.x, y: o.y });
+      this._openSecretChest(o);
+      return true;
+    }
     const rng = this.rng;
     const depth = o.depth ?? o.y;
     const { x, y } = o;
@@ -2016,6 +2034,10 @@ export class AbyssState {
       addGem(this.profile, entry.id, entry.tier);
     } else if (entry.kind === 'material') {
       this._bank(entry, h.x, h.y); // 6M 캠프 상인: 원정으로 바로 적립
+      if (entry.id === 'mythicCore') {
+        this.coreBought = true; // 7G 적핵은 어느 암시장에서든 한 판에 하나
+        for (const o of this.objects) for (const e of o.kind === 'keeper' ? o.stock : []) if (e.id === 'mythicCore') e.sold = true;
+      }
     } else {
       const def = ABYSS_CONSUMABLES[entry.id];
       if (def.heal) h.hp = Math.min(h.maxHp, h.hp + Math.round(h.maxHp * def.heal));
@@ -2042,21 +2064,22 @@ export class AbyssState {
 
   /** 마을 안전 구역에 들어왔는지. 처음 찾은 마을은 영구 기록에 남는다 */
   _checkVillage() {
-    const v = villageAt(this.hero.x, this.hero.y);
-    const id = v?.id ?? null;
-    if (id === this.village) return;
-    this.village = id;
+    const v = this.dimension ? null : this.map.villageAt(this.hero.x, this.hero.y);
+    const key = v?.key ?? null;
+    if (key === this.village) return;
+    this.village = key;
     if (!v) return;
-    const first = !this.profile.discoveredVillages.includes(id);
-    if (first) this.profile.discoveredVillages.push(id);
-    if (!first && this.villagesSeen.has(id)) return;
-    this.villagesSeen.add(id);
-    this.events.push({ type: 'villageEntered', id, name: v.name, first, x: v.x, y: v.y });
+    const { discoveredVillages } = this.profile;
+    if (ABYSS_VILLAGES[v.id] && !discoveredVillages.includes(v.id)) discoveredVillages.push(v.id); // 탐사 일지
+    const first = this._remember(secretFoundId(key));
+    if (!first && this.villagesSeen.has(key)) return;
+    this.villagesSeen.add(key);
+    this.events.push({ type: 'villageEntered', id: v.id, key, name: v.name, far: v.far, first, x: v.x, y: v.y });
   }
 
   /** 마을이나 캠프 안인지: 피해를 받지 않고 몬스터가 쫓지 않는다 */
   get inSafeZone() {
-    return !!this.village || this.inCamp;
+    return !this.dimension && !!this.map.safeZoneAt(this.hero.x, this.hero.y);
   }
 
   // ── 6Y 0m 캠프와 고대 차원문 ─────────────────────────
@@ -2108,16 +2131,21 @@ export class AbyssState {
   /** 몬스터는 마을과 캠프 안전 구역에 들어오지 못한다 (밀려 들어와도 테두리 밖으로 되돌린다) */
   _guardVillage() {
     if (this.dimension) return;
+    const { map } = this;
     for (const m of this.monsters) {
-      const v = safeZoneAt(m.x, m.y);
+      const v = map.safeZoneAt(m.x, m.y);
       if (!v) continue;
-      if (!safeZoneAt(m.prevX, m.prevY)) {
+      if (!map.safeZoneAt(m.prevX, m.prevY)) {
         [m.x, m.y] = [m.prevX, m.prevY];
+        continue;
+      }
+      if (v.key) {
+        [m.x, m.y] = [v.crackX - v.side, v.row + 0.5]; // 7G 숨은 마을 쪽에서는 틈 앞으로 내보낸다
         continue;
       }
       let [dx, dy] = norm(m.x - v.x, m.y - v.y);
       if (!dx && !dy) dy = 1;
-      while (safeZoneAt(m.x, m.y)) {
+      while (map.safeZoneAt(m.x, m.y)) {
         m.x += dx * 0.25;
         m.y += dy * 0.25;
       }
@@ -2136,30 +2164,111 @@ export class AbyssState {
     }
   }
 
-  /** 캠프 상인 상품: 물약·등불, 강화 재료, 이 구간 방어구 한 벌 */
+  /** 7G 암시장 상인 상품: 에픽~전설 장비 2종, 희귀 보조 룬 1종, 적핵(판당 1개), 물약·등불. 모두 떠돌이 상인 값에서 30% 싸다 */
   _keeperStock(o) {
-    const v = ABYSS_VILLAGES[o.village];
-    const mul = 1 + o.y * ABYSS_MERCHANT.pricePerMeter;
     const K = KEEPER_SHOP;
+    const M = ABYSS_MERCHANT;
+    const rng = createRng((this.seed ^ 0x6d2b79f5 ^ Math.imul(o.y + 1, 0x27d4eb2f)) >>> 0);
+    const mul = 1 + o.y * M.pricePerMeter;
+    const sale = (list) => ({ list: Math.round(list), price: Math.round(list * (1 - K.discount)), sold: false });
+    const slots = [...ABYSS_EQUIP_SLOT_IDS];
+    const equips = Array.from({ length: K.equip.count }, () => {
+      const slot = slots.splice(Math.floor(rng() * slots.length), 1)[0];
+      const item = rollAbyssEquipment(rng, { depth: o.y, tier: K.equip.tiers[pickWeighted(K.equip.weights, rng)], slot });
+      return { kind: 'equip', item, ...sale(dismantleValue(item) * M.equipPriceMul) };
+    });
+    const tier = Math.max(K.gemMinTier, this._rollGemTier(rng, o.y));
     return [
-      ...K.consumables.map((id) => ({ kind: 'consumable', id, price: Math.round(ABYSS_CONSUMABLES[id].price * mul), sold: false })),
-      ...v.materials.map((m) => ({ kind: 'material', ...m, price: Math.round(K.materialPrice[m.id] * m.count * mul), sold: false })),
-      { kind: 'equip', item: rollAbyssEquipment(createRng((this.seed ^ 0x6d2b79f5) >>> 0), { depth: o.y, ...v.armor }), price: Math.round(K.armorPrice[v.armor.tier] * mul), sold: false },
+      ...equips,
+      { kind: 'gem', id: pick(ALL_RARE_SUPPORT_IDS, rng), tier, ...sale(M.rareRunePrice * mul * M.tierPriceMul[tier - 1]) },
+      { kind: 'material', id: 'mythicCore', count: 1, ...sale(K.corePrice * mul), sold: this.coreBought },
+      ...K.consumables.map((id) => ({ kind: 'consumable', id, ...sale(ABYSS_CONSUMABLES[id].price * mul) })),
     ];
+  }
+
+  // ── 7G 깨진 틈과 비밀 보상 ───────────────────────────
+
+  /** 틈이 부서졌다: 통로와 마을이 열리고 사람들이 나타난다 */
+  _openSecret(x, y) {
+    const opened = this.map.openSecret(y);
+    if (!opened) return;
+    const { secret, objects } = opened;
+    for (const src of objects) this._placeObject(src);
+    this.map.updateVision(this.hero.x, this.hero.y, this.stats.vision);
+    this.events.push({ type: 'secretOpened', key: secret.key, name: secret.name, side: secret.side, x, y });
+  }
+
+  /** 젬 상자 하나를 열어 무작위 젬을 영구 가방에 넣는다 */
+  _grantGem(tier, x, y, ids = ALL_GEM_IDS) {
+    const id = pick(ids, this.rng);
+    addGem(this.profile, id, tier);
+    this.events.push({ type: 'loot', kind: 'gem', id, tier, x, y });
+    return { kind: 'gem', id, tier };
+  }
+
+  /** 비밀 보상 하나를 바로 영구 기록에 넣는다 (쓰러져도 지킨다). @returns 실제로 받은 것 (대화창에 적는다) */
+  _grantSecret(item, x, y) {
+    switch (item.kind) {
+      case 'equip': return { ...item, uid: this._gainEquipment(item.tier, y, x, y) };
+      case 'gem': return this._grantGem(item.tier, x, y);
+      case 'essence':
+        this.profile.essence += item.count;
+        this.events.push({ type: 'loot', kind: 'essence', count: item.count, x, y });
+        return item;
+      case 'core':
+        this._bank({ kind: 'material', id: 'mythicCore', count: item.count }, x, y);
+        return item;
+      case 'trial':
+        this.trialShards += item.count;
+        this.events.push({ type: 'trialShards', count: item.count, x, y });
+        return item;
+      default:
+        for (let i = 0; i < item.count; i++) this._gainSummonCharge(x, y, 'secret');
+        return item;
+    }
+  }
+
+  /** 마을 한가운데의 비밀 보물 상자 */
+  _openSecretChest(o) {
+    const C = SECRET_CHEST;
+    const { rng } = this;
+    const { x, y } = o;
+    const deep = Math.min(1, y / C.fullDepth);
+    const got = [
+      { kind: 'equip', tier: C.equip.tiers[pickWeighted(C.equip.weights, rng)] },
+      { kind: 'gem', tier: C.gem.tiers[pickWeighted(C.gem.weights, rng)] },
+      { kind: 'essence', count: Math.round(C.essence[0] + (C.essence[1] - C.essence[0]) * deep) },
+      ...(rng() < C.core.chance ? [{ kind: 'core', count: C.core.count }] : []),
+    ];
+    for (const item of got) this._grantSecret(item, x, y);
+    this.events.push({ type: 'secretBanked' });
+  }
+
+  /** 학자의 가르침: 6소켓에 낀 모든 젬에 사용 경험치 (탐사마다 한 번) */
+  _scholarLesson() {
+    const uids = this.profile.skillBoard.sockets.filter((uid) => uid != null);
+    if (this.taught) return { line: SCHOLAR_LINES.taught };
+    if (!uids.length) return { line: SCHOLAR_LINES.noGem };
+    this.taught = true;
+    for (const uid of uids) this.gemUse[uid] = (this.gemUse[uid] ?? 0) + SCHOLAR_LESSON.exp;
+    this.events.push({ type: 'secretBanked' });
+    return { line: SCHOLAR_LINES.lesson, lesson: { exp: SCHOLAR_LESSON.exp, gems: uids.length } };
   }
 
   /** 이정표·석판·장로·학자·샘에 말을 건다. 할 말은 dialogue 이벤트로 나간다 (창은 view가 연다) */
   _story(o) {
     const S = VILLAGE_STORY[o.village];
     const say = (pages, extra = {}) => this.events.push({ type: 'dialogue', kind: o.kind, name: NPC_NAMES[o.kind], pages, x: o.x, y: o.y, ...extra });
-    if (o.kind === 'signpost') say([[S.sign]]);
+    if (o.kind === 'signpost') say([CRACK_CLUES[o.clue % CRACK_CLUES.length].map((line) => line.replace('{from}', o.rows[0]).replace('{to}', o.rows[1]))]);
     else if (o.kind === 'tablet') this._readTablet(o, say);
-    else if (o.kind === 'scholar') say([S.scholar, this._scholarClue()]);
+    else if (o.kind === 'scholar') {
+      const { line, lesson } = this._scholarLesson();
+      say([S.scholar, this._scholarClue(), [line]], lesson ? { lesson } : {});
+    }
     else if (o.kind === 'elder') {
-      const first = this._remember(giftId(o.village));
-      const { gift } = ABYSS_VILLAGES[o.village];
-      say(first ? S.elder : S.elderAgain, first ? { gift } : {});
-      if (first) this._bank(gift, o.x, o.y);
+      const gift = ABYSS_VILLAGES[o.village]?.gift; // 되풀이되는 안식처의 장로는 이야기만 한다
+      const first = !!gift && this._remember(secretGiftId(o.village));
+      say(first ? S.elder : S.elderAgain, first ? { gift: gift.map((item) => this._grantSecret(item, o.x, o.y)) } : {});
     } else if (o.kind === 'spring') {
       const healed = !o.used;
       if (healed) {
@@ -2463,6 +2572,9 @@ export class AbyssState {
         }
       }
     }
+    // 7G 깨진 틈은 12칸 안에 메아리가 닿을 때만 벽 끝에 희미하게 비친다 (미니맵에는 나오지 않는다)
+    const s = this.dimension ? null : this.map.secrets.near(Math.round(h.y), CRACK_ECHO);
+    if (s && !s.open && len(s.crackX - h.x, s.row + 0.5 - h.y) <= CRACK_ECHO) marks.push({ kind: 'secret', x: s.crackX, y: s.row + 0.5, leftMs: P.showMs });
     this.pulseMarks = marks;
     this.events.push({ type: 'petPulse', x: h.x, y: h.y, radius: P.radius, count: marks.length });
   }
@@ -2482,6 +2594,7 @@ export class AbyssState {
       outcome: this.outcome, loot: this.loot, maxDepth: this.runStats.maxDepth,
       kills: this.runStats.kills, blocks: this.runStats.blocks, levels: this.runStats.levels,
       chests: this.runStats.chests, hiddenBossKills: this.runStats.hiddenBossKills, ledger: this.ledger,
+      trialShards: this.trialShards,
       captures: this.captures, summonChargesGained: this.summonChargesGained,
       share: this.tally.result(),
     };
@@ -2499,5 +2612,6 @@ export class AbyssState {
 }
 
 const pick = (list, rng) => list[Math.floor(rng() * list.length)];
+const ALL_GEM_IDS = Object.keys(ABYSS_GEMS);
 
 export { ABYSS_TILES };

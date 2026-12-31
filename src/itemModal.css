@@ -141,6 +141,9 @@
 .shop-grid li > b { color: #ffd57a; font-size: var(--fs-body); }
 .shop-grid .poor > b { color: #ff8a7a; }
 .shop-grid .sold { opacity: 0.45; }
+/* 7G 암시장: 원래 값에 줄을 긋고 할인율을 붙인다 */
+.shop-grid li > s, .im-cost s { color: #8f9bb5; font-size: var(--fs-badge); }
+.shop-purse .sale { padding: 1px 7px; background: #7f1a30; color: #ffe9a6; font-size: var(--fs-badge); font-style: normal; }
 
 /* 심연 장착 4칸 */
 .worn-row { display: grid; flex: none; grid-template-columns: repeat(4, minmax(0, 72px)); justify-content: center; gap: 10px; margin: 0; padding: 4px; list-style: none; }

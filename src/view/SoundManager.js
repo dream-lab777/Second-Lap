@@ -283,6 +283,24 @@ const RECIPES = {
     for (const [i, n] of [12, 16, 19, 24].entries()) s.tone(t + i * 0.11, { freq: semi(n), slide: semi(n + 5), ms: 240, type: 'sine', gain: 0.09 });
     s.hiss(t, { ms: 700, filter: 'bandpass', freq: 1800, slide: 3600, q: 3, gain: 0.08 });
   } },
+  // 7G 깨진 틈: 쩍! 갈라지는 돌과 와르르 무너지는 소리
+  crackOpen: { ms: 1100, make: (s, t) => {
+    s.hiss(t, { ms: 70, filter: 'highpass', freq: 2600, gain: 0.42 });
+    s.tone(t, { freq: 420, slide: 90, ms: 120, type: 'square', gain: 0.14 });
+    s.tone(t + 0.09, { freq: 88, slide: 34, ms: 620, type: 'sine', gain: 0.34 });
+    for (const [at, freq] of [[0.12, 900], [0.24, 620], [0.4, 760], [0.58, 480]]) s.hiss(t + at, { ms: 170, filter: 'bandpass', freq, slide: freq * 0.5, q: 1.2, gain: 0.2 });
+  } },
+  // 7G 미믹: 덜컹 열리는 뚜껑과 으르렁
+  mimic: { ms: 520, make: (s, t) => {
+    s.tone(t, { freq: 240, slide: 90, ms: 110, type: 'square', gain: 0.1 });
+    s.tone(t + 0.1, { freq: 130, slide: 62, ms: 380, type: 'sawtooth', gain: 0.11 });
+    s.hiss(t + 0.08, { ms: 260, filter: 'bandpass', freq: 900, slide: 300, q: 1.5, gain: 0.14 });
+  } },
+  // 7G 형광 해파리의 회복 파동: 물속 종소리 두 음
+  mobHeal: { ms: 420, make: (s, t) => {
+    s.tone(t, { freq: semi(12), slide: semi(14), ms: 200, type: 'sine', gain: 0.06 });
+    s.tone(t + 0.12, { freq: semi(19), ms: 280, type: 'sine', gain: 0.05 });
+  } },
   // 5C 초음파 박쥐 펄스: 높은 핑이 퍼진다
   pulse: { ms: 500, make: (s, t) => {
     s.tone(t, { freq: 2600, slide: 1800, ms: 120, type: 'sine', gain: 0.05 });

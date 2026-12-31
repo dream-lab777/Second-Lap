@@ -9,7 +9,7 @@ const isRecord = (v) => typeof v === 'object' && v !== null && !Array.isArray(v)
 const R = ABYSS_PET_RULES;
 const PET_LEVEL = ABYSS_MILESTONES.find((m) => m.pet).level;
 
-/** 포획할 수 있는 일반·정예 몬스터 id 목록 (18종) */
+/** 포획할 수 있는 일반·정예 몬스터 id 목록 (24종) */
 export const PET_IDS = Object.keys(ABYSS_PETS).filter((id) => MONSTER_POOL_IDS.includes(id));
 /** 7F 포획할 수 있는 보스 id 목록 (8종) */
 export const BOSS_PET_IDS = BOSS_POOL_IDS.filter((id) => ABYSS_BOSS_PETS[id]);
@@ -128,7 +128,7 @@ export function activePets(profile) {
 
 const addUtil = (out, util) => {
   for (const [key, v] of Object.entries(util)) {
-    if (key === 'pulse') out.pulse = v;
+    if (key === 'pulse' || key === 'regen') out[key] = v;
     else if (key.endsWith('Mul')) out[key] *= v;
     else out[key] += v;
   }
@@ -140,7 +140,7 @@ const addUtil = (out, util) => {
  */
 export function petUtilBonus(profile) {
   const out = {
-    miningMul: 1, atkMul: 1, visionAdd: 0, damageTakenMul: 1, skillCooldownMul: 1, lootMul: 1, gemDropMul: 1, rareDropMul: 1, pulse: null,
+    miningMul: 1, atkMul: 1, visionAdd: 0, damageTakenMul: 1, skillCooldownMul: 1, lootMul: 1, gemDropMul: 1, rareDropMul: 1, pulse: null, regen: null,
     hpMul: 1, moveSpeedMul: 1, attackSpeedMul: 1, bossDamageMul: 1, skillDamageMul: 1, critAdd: 0, damageMul: 1, burnBlastMul: 1, essenceMul: 1,
   };
   if (!profile?.pets) return out;

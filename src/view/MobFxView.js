@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { ELITE_GUARD } from '../data/monsters.js';
+import { drawHazard } from './bossShapes.js';
 import { MOB_FX, PIXEL, TILE, toWorld } from './theme.js';
 
 /**
@@ -11,11 +12,14 @@ export class MobFxView {
     this.scene = scene;
     this.glow = scene.add.graphics().setDepth(6).setBlendMode(Phaser.BlendModes.ADD);
     this.front = scene.add.graphics().setDepth(6.1);
+    this.ground = scene.add.graphics().setDepth(2.3); // 7G 불씨 장판
     this.tags = new Map(); // 준보스 id → 글자
   }
 
-  update({ units, monsters, enemyShots, isOver }, alpha, time) {
-    const { glow, front } = this;
+  update({ units, monsters, enemyShots, embers, isOver }, alpha, time) {
+    const { glow, front, ground } = this;
+    ground.clear();
+    for (const e of isOver ? [] : embers) drawHazard(ground, { ...e, kind: 'ember', leftMs: e.left * 1000 }, time);
     glow.clear();
     front.clear();
     const at = (o) => [toWorld(o.prevX + (o.x - o.prevX) * alpha), toWorld(o.prevY + (o.y - o.prevY) * alpha)];
@@ -55,12 +59,12 @@ export class MobFxView {
     this.front.lineStyle(2, color, a).strokePoints(points, true);
   }
 
-  /** 독: 보라 방울이 떠오른다 / 둔화: 발밑 서리 */
+  /** 독: 보라 방울(화상은 주황 불티)이 떠오른다 / 둔화: 발밑 서리 */
   _ailments(u, [x, y], time) {
     if (u.poison) {
       for (let i = 0; i < 2; i++) {
         const t = (time / 700 + i / 2 + u.id * 0.37) % 1;
-        this.front.fillStyle(MOB_FX.poison, 1 - t).fillRect(Math.round(x + (i ? 6 : -8)), Math.round(y - 6 - t * 16), 3, 3);
+        this.front.fillStyle(u.poison.kind === 'burn' ? MOB_FX.burn : MOB_FX.poison, 1 - t).fillRect(Math.round(x + (i ? 6 : -8)), Math.round(y - 6 - t * 16), 3, 3);
       }
     }
     if (u.chillLeft > 0) this.front.lineStyle(2, MOB_FX.chill, 0.7).strokeEllipse(x, y + 10, 22, 9);

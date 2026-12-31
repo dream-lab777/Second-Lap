@@ -19,8 +19,9 @@ export class MonsterView {
     const { id } = monster.def;
     const look = MONSTER_VIEW[id];
     // 2프레임 그림 (없으면 코드 도트). 7F 심연에서 올라온 종도 같은 길로 찾는다
-    const pose = monsterPose(this.scene, id, monsterHeight(id));
-    const image = this.scene.add.image(0, 0, pose ? pose.sheet.key : monsterTexture(this.scene, id)).setDepth(3.5).setScale(0.1);
+    const shown = monster.disguiseLeft > 0 ? `${id}Closed` : id; // 7G 상자로 위장한 미믹
+    const pose = monsterPose(this.scene, shown, monsterHeight(shown));
+    const image = this.scene.add.image(0, 0, pose ? pose.sheet.key : monsterTexture(this.scene, shown)).setDepth(3.5).setScale(0.1);
     const grow = { k: 0.1 }; // 등장할 때 커지는 정도
     this.scene.tweens.add({ targets: grow, k: 1, duration: monster.isBoss ? 600 : 260, ease: 'Back.Out' });
     // 보스는 발밑에 맥동하는 오라. 6I 준보스는 작게, 붉은 오라로 구분한다
@@ -38,6 +39,15 @@ export class MonsterView {
     if (!item) return;
     item.strikeLeft = 1;
     item.actLeft = SPRITE_VIEW.bossActMs;
+  }
+
+  /** 7G 위장이 풀린다: 본모습 그림으로 바꾸고 덮치는 동작을 잠깐 보인다 */
+  wake({ id: uid, def }) {
+    const item = this.items.get(uid);
+    if (!item) return;
+    item.pose = monsterPose(this.scene, def.id, monsterHeight(def.id));
+    item.image.setTexture(item.pose ? item.pose.sheet.key : monsterTexture(this.scene, def.id));
+    this.strike(uid);
   }
 
   hit(id) {
@@ -73,7 +83,8 @@ export class MonsterView {
       const step = moving ? Math.abs(Math.sin(time / stepMs + m.id * 1.3)) : 1;
       const groundX = toWorld(m.prevX + (m.x - m.prevX) * alpha) + item.lx * lunge;
       const groundY = toWorld(m.prevY + (m.y - m.prevY) * alpha) + item.ly * lunge;
-      const y = groundY - (moving ? step * bouncePx : 0);
+      const float = item.look.hover ? 4 + Math.sin(time / 260 + m.id) * MOB_FX.hoverPx : 0; // 7G 떠다니는 종
+      const y = groundY - (moving && !float ? step * bouncePx : 0) - float;
       const land = moving ? (1 - step) * squash : 0;
       const k = item.grow.k * item.size;
       if (item.pose) {

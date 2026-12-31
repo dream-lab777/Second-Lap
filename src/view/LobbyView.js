@@ -44,7 +44,7 @@ import { gemPic, gemSlot, tierColorOf, RUNEWORD_SPRITE } from './runeArt.js';
 import { CardGuard } from './cardGuard.js';
 import { SkillBoardUI } from './SkillBoardUI.js';
 import { monsterIcon } from './monsterArt.js';
-import { dropIcon, gradeOf, gradeTag, pictureIcon } from './dropArt.js';
+import { dropIcon, gradeOf, gradeTag } from './dropArt.js';
 import { ARTIFACT_TOTAL, artifactBonus } from '../core/abyss/abyssPets.js';
 import { ForgeRitualView } from './ForgeRitualView.js';
 import { tabState } from '../core/sceneEntry.js';
@@ -608,7 +608,7 @@ export class LobbyView {
     });
     const towns = Object.values(ABYSS_VILLAGES).map((v) => {
       const got = discoveredVillages.includes(v.id);
-      return `<li class="${got ? 'found' : 'unknown'}">${thumb('obj_village_campfire', got)}<div><b>${got ? v.name : '???'}</b><small${got ? '' : ' class="muted"'}>${got ? VILLAGE_STORY[v.id].note : '어느 층의 벽 끝까지 파고들면 불빛이 보인다고 한다'}</small></div></li>`;
+      return `<li class="${got ? 'found' : 'unknown'}">${thumb('obj_village_campfire', got)}<div><b>${got ? v.name : '???'}</b><small${got ? '' : ' class="muted"'}>${got ? VILLAGE_STORY[v.id].note : '지도 가장자리 어딘가, 금 간 벽 너머에 있다고 한다'}</small></div></li>`;
     });
     const count = (list, ids) => ids.filter((id) => list.includes(id)).length;
     return pane({

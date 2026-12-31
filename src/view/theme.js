@@ -105,6 +105,8 @@ export const MONSTER_COLORS = { mite: 0xe2557a, beetle: 0x9c3b2e, golem: 0x8a8f9
   // 7F 심연에서 올라온 8종
   oreSlime: 0x8fd16b, sonicBat: 0x8a6bd1, caveMole: 0xa0704a, crystalSpider: 0x6be0ff,
   frostSpirit: 0xc8f2ff, lavaImp: 0xff6a3d, fossilGolem: 0xb8a98a, abyssWraith: 0x9d6bff,
+  // 7G 새 6종
+  mimic: 0x9a5a34, glowJelly: 0x5fe8ff, frostWolf: 0x9fd0f0, ancientEye: 0xd86a4a, flameScorpion: 0xe0562c, voidMoth: 0x9d6bff,
 };
 
 /** 몬스터 크기 배율과 공격할 때 앞으로 튀어나오는 거리(px). 보스는 오라 색도 */
@@ -127,6 +129,12 @@ export const MONSTER_VIEW = {
   lavaImp: { scale: 1.15, lungePx: 4 },
   fossilGolem: { scale: 1.3, lungePx: 9 },
   abyssWraith: { scale: 1.25, lungePx: 10 },
+  mimic: { scale: 1.2, lungePx: 13 },
+  glowJelly: { scale: 1.1, lungePx: 4, hover: true },
+  frostWolf: { scale: 1.2, lungePx: 11 },
+  ancientEye: { scale: 1.2, lungePx: 4, hover: true },
+  flameScorpion: { scale: 1.25, lungePx: 10 },
+  voidMoth: { scale: 1.2, lungePx: 5, hover: true },
   golem: { scale: 1.55, lungePx: 14, aura: 0xffb347 },
   guardian: { scale: 1.75, lungePx: 16, aura: 0xc06bff },
 };
@@ -140,8 +148,11 @@ export const MOB_FX = {
     ember: { core: 0xfff1a8, glow: 0xff7a2d, size: 4, trail: 4 },
     sonic: { core: 0xf0e6ff, glow: 0x8a6bd1, size: 4, trail: 2 }, // 7F 초음파 박쥐
     frost: { core: 0xffffff, glow: 0x8fd8ff, size: 4, trail: 4 }, // 7F 서리 정령
+    spark: { core: 0xffffff, glow: 0x5fe8ff, size: 4, trail: 3 }, // 7G 형광 해파리
+    void: { core: 0xe8d8ff, glow: 0x8a4fe0, size: 5, trail: 5 }, // 7G 공허 나방
   },
-  barrier: 0x7fe8ff, eliteGuard: 0xffc14d, poison: 0xb06be0, chill: 0x8fd8ff, burst: 0xff7a2d,
+  barrier: 0x7fe8ff, eliteGuard: 0xffc14d, poison: 0xb06be0, chill: 0x8fd8ff, burst: 0xff7a2d, burn: 0xff8a3d,
+  heal: 0x7dffb0, void: 0x8a4fe0, wake: 0xffd23f, laserMs: 240, hoverPx: 3, // 7G 회복 파동, 순간이동, 미믹 정체, 감시안 광선
 };
 
 /** 덩어리 테마별 색. tint는 블록에 곱하는 색, ground는 바탕색 (stages.js의 THEMES와 같은 키) */
@@ -403,6 +414,7 @@ export const ABYSS_VIEW = {
     markCells: { base: 1.7, monster: 1.1, boss: 3, hero: 2, heroSmall: 1.6, tick: 0.9 },
   },
   monsters: {
+    mimic: 0x9a5a34, glowJelly: 0x5fe8ff, frostWolf: 0x9fd0f0, ancientEye: 0xd86a4a, flameScorpion: 0xe0562c, voidMoth: 0x9d6bff, // 7G
     oreSlime: 0x8fd16b, sonicBat: 0x8a6bd1, caveMole: 0xa0704a, crystalSpider: 0x6be0ff,
     frostSpirit: 0xc8f2ff, lavaImp: 0xff6a3d, fossilGolem: 0xb8a98a, abyssWraith: 0x9d6bff,
     // 7F 원정에서 내려온 종의 탄과 보스 펫의 탄
@@ -423,8 +435,9 @@ export const ABYSS_VIEW = {
     normal: { wood: 0x45342a, light: 0x5e4838, band: 0x41474d, lock: 0x767f80 },
     golden: { wood: 0x785627, light: 0xc9a564, band: 0x4a3318, lock: 0xc52d38 },
     abyss: { wood: 0x3a1f66, light: 0x9d6bff, band: 0x1c0d38, lock: 0x5fe8ff },
+    secret: { wood: 0x7f1a30, light: 0xe2b04a, band: 0x785627, lock: 0xffe9a6 }, // 7G 숨은 마을
   },
-  chestArt: { normal: 'chest_normal', golden: 'chest_gold', abyss: 'chest-abyss' },
+  chestArt: { normal: 'chest_normal', golden: 'chest_gold', abyss: 'chest-abyss', secret: 'chest_secret' },
   /**
    * 6Y 상자 둘레의 픽셀 십자 별. 빛 번짐은 쓰지 않는다
    * at: 상자 발치에서의 자리(px)와 팔 길이(도트), beat: 별마다 다른 박자(ms), onMs: 켜져 있는 시간
@@ -434,9 +447,10 @@ export const ABYSS_VIEW = {
     normal: { colors: [0xb9c2c4], alpha: 0.5, stars: [{ at: [9, -24], arm: 1, beat: 3100 }] },
     golden: { colors: [0xffe28a, 0xffffff], alpha: 1, stars: [{ at: [-14, -21], arm: 2, beat: 1500 }, { at: [14, -26], arm: 2, beat: 1970 }, { at: [16, -6], arm: 1, beat: 1230 }] },
     abyss: { colors: [0xd9b8ff, 0xffffff], alpha: 1, stars: [{ at: [-14, -21], arm: 2, beat: 1500 }, { at: [14, -26], arm: 2, beat: 1970 }, { at: [16, -6], arm: 1, beat: 1230 }] },
+    secret: { colors: [0xffd23f, 0xffffff], alpha: 1, stars: [{ at: [-15, -22], arm: 2, beat: 1300 }, { at: [15, -27], arm: 2, beat: 1710 }, { at: [17, -6], arm: 1, beat: 1130 }, { at: [-17, -5], arm: 1, beat: 1490 }] },
   },
   /** 상자를 열 때 튀는 파편: 재질(EffectsView 파티클)과 수 */
-  chestBurst: { normal: { key: 'rock', count: 8 }, golden: { key: 'goldShard', count: 34 }, abyss: { key: 'powerCrystal', count: 26 } },
+  chestBurst: { normal: { key: 'rock', count: 8 }, golden: { key: 'goldShard', count: 34 }, abyss: { key: 'powerCrystal', count: 26 }, secret: { key: 'goldShard', count: 54 } },
   merchant: { robe: 0x3f7a5a, robeLight: 0x5fa87a, hood: 0x2a4a3a, skin: 0xf2c79a, pack: 0x8a5a32, lamp: 0xffd23f },
   // 포탈: 들어가는 차원 포탈(보라), 아레나 후퇴(파랑), 처치 뒤 복귀(금)
   portals: { portal: 0xb57bff, retreat: 0x5fb8ff, exit: 0xffd23f, spinMs: 2400, pulseMs: 700, scale: 1.6, sheetTint: { retreat: 0x9fd4ff, exit: 0xffe08a } },
@@ -463,7 +477,9 @@ export const ABYSS_VIEW = {
   stickDeadzone: 0.1,
   actionDedupMs: 180, // 6B: 같은 동작이 다른 입력 경로(키보드·버튼 접근성 click)로 이 시간 안에 또 오면 무시
   board: { dragPx: 6, shakeMs: 420, holdMs: 220, edgePx: 56, edgeStep: 9 }, // 6소켓 보드: 이만큼 끌면 드래그, 거부 흔들기 길이, 손가락은 이만큼 누르면 집힘, 끌다가 가장자리에 닿으면 화면을 미는 폭과 속도
-  pulse: { ring: 0xb9a6ff, marks: { tablet: 0x7fe8ff, signpost: 0xffb347, chest: 0xffd23f, vein: 0x5fe8ff, merchant: 0x7fe3b0, portal: 0xd28cff, exit: 0xffd23f, retreat: 0x5fb8ff } },
+  pulse: { ring: 0xb9a6ff, marks: { tablet: 0x7fe8ff, signpost: 0xffb347, chest: 0xffd23f, vein: 0x5fe8ff, merchant: 0x7fe3b0, portal: 0xd28cff, exit: 0xffd23f, retreat: 0x5fb8ff, secret: 0xffd98a } },
+  /** 7G 깨진 틈: line 늘 보이는 실금, 그 위로 everyMs마다 glowMs 동안 따뜻한 빛과 티끌이 샌다. dust 티끌 수, drift 떠가는 거리(px) */
+  secretCrack: { line: 0x9a8f86, lineAlpha: 0.3, dark: 0x05060a, glow: 0xffb35c, glowAlpha: 0.2, everyMs: 3400, glowMs: 1500, dust: 5, drift: 30, dustAlpha: 0.75 },
   captureBanner: 0x5fffd0,
 };
 
@@ -500,11 +516,12 @@ export const SPRITE_VIEW = {
   abyssMonster: { oreSlime: 26, sonicBat: 26, caveMole: 31, crystalSpider: 27, frostSpirit: 38, lavaImp: 38, fossilGolem: 44, abyssWraith: 42, mirrorCrystal: 44 },
   petMul: 0.74,
   bossPetBase: 44, bossPetMul: 0.86, // 7F 보스 펫: 가장 큰 일반 몬스터 높이 × 0.86
-  abyssObject: { chest_normal: 26, chest_gold: 29, 'chest-abyss': 32, merchant: 46, portal: 58 },
+  abyssObject: { chest_normal: 26, chest_gold: 29, chest_secret: 34, 'chest-abyss': 32, merchant: 46, portal: 58 },
   // 6D 원정 잡몹과 포탑·동력 수정·집결 깃발
   mob: {
     mite: 24, beetle: 31, gravelCrab: 30, caveShroom: 31, icicleHare: 31, frostCrab: 34,
     gearBug: 27, shieldDrone: 30, emberLizard: 27, magmaSnail: 35,
+    mimic: 34, mimicClosed: 26, glowJelly: 32, frostWolf: 31, ancientEye: 33, flameScorpion: 33, voidMoth: 34, // 7G (mimicClosed는 일반 상자와 같은 크기)
   },
   expObject: { turret: 38, powerCrystal: 42, rallyFlag: 44 },
   crystalFrameMs: 520, flagFrameMs: 260, turretFireMs: 220,

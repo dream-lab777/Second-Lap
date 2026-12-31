@@ -26,9 +26,9 @@ const fileOf = (a) => fileURLToPath(new URL(`assets/${a.url.split('?')[0]}`, PUB
 const NAV = ['expedition', 'forge', 'gear', 'codex', 'abyss'];
 
 describe('6D 커밋한 에셋', () => {
-  it('일반 몬스터 18종·상자 3등급·상인·포탈이 게임 id와 이어지고 표시 높이가 있다', () => {
+  it('일반 몬스터 24종·상자 3등급·상인·포탈이 게임 id와 이어지고 표시 높이가 있다', () => {
     const monsters = Object.keys(ABYSS_MONSTERS);
-    expect(monsters).toHaveLength(18); // 7F 원정 10종 + 심연 8종
+    expect(monsters).toHaveLength(24); // 7F 원정 10종 + 심연 8종 + 7G 6종
     for (const id of monsters) {
       expect(findSprite(list, poolEntry(id).sheet, id), id).toMatchObject({ frameWidth: 64, frameHeight: 64 });
       expect(monsterHeight(id), id).toBeGreaterThan(0);

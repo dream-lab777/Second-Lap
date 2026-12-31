@@ -208,7 +208,7 @@ function createAbyss5bArt(bake) {
 }
 
 /**
- * 5C 일반 몬스터 8종 16×16 도트. 몸통 → 음영 → 무늬 → 눈 → 외곽선 순으로 그린다
+ * 5C 일반 몬스터 8종과 7G 6종 16×16 도트. 몸통 → 음영 → 무늬 → 눈 → 외곽선 순으로 그린다
  * (오른쪽을 본다. 화면에서 flipX로 뒤집고, 걸음마다 바운스)
  */
 export function createMonsterArt(bake) {
@@ -304,6 +304,58 @@ export function createMonsterArt(bake) {
     a.rect(8, 6, 1, 2, 0xff4fd8).rect(10, 6, 1, 2, 0xff4fd8).set(8, 6, WHITE);
     a.line(4, 4, 6, 2, shade(c, 1.4));
     a.disc(14, 3, 1.2, 0xe8d8ff, 0.8).set(1, 11, 0xe8d8ff);
+    a.outline(O);
+  });
+  // 7G 미믹: 이빨이 돋은 열린 상자와 혀. 닫힌 모습은 평범한 상자
+  bake('abyss-mimic', 16, 16, (a) => {
+    const c = M.mimic;
+    a.rect(2, 9, 12, 6, c).rect(2, 2, 12, 4, shade(c, 1.2)).rect(2, 6, 12, 3, 0x2a1014);
+    a.rect(2, 11, 12, 1, 0x767f80).rect(2, 3, 12, 1, 0x767f80);
+    for (const x of [3, 6, 9, 12]) a.set(x, 6, WHITE).set(x + 1, 8, WHITE);
+    a.rect(8, 8, 3, 4, 0xe2557a).set(5, 4, 0xffd23f).set(10, 4, 0xffd23f);
+    a.outline(O);
+  });
+  bake('abyss-mimicClosed', 16, 16, (a) => {
+    const c = ABYSS_VIEW.chests.normal;
+    a.rect(2, 4, 12, 11, c.wood).rect(2, 4, 12, 2, c.light).rect(2, 8, 12, 1, c.band).rect(7, 7, 2, 3, c.lock);
+    a.outline(O);
+  });
+  // 형광 해파리: 빛나는 갓과 늘어진 촉수
+  bake('abyss-glowJelly', 16, 16, (a) => {
+    const c = M.glowJelly;
+    for (const x of [4, 7, 10, 12]) a.line(x, 8, x - 1 + (x % 3), 14, shade(c, 0.75));
+    a.ellipse(8, 6, 6, 4.6, c, 0.9).shadeEdge(c, shade(c, 0.6)).ellipse(7, 4.5, 3, 1.6, WHITE, 0.7);
+    a.set(10, 7, O).set(12, 7, O).set(5, 7, 0xffb3f0);
+    a.outline(O);
+  });
+  // 서리 늑대: 낮은 몸, 뾰족 귀, 북슬 꼬리
+  bake('abyss-frostWolf', 16, 16, (a) => {
+    const c = M.frostWolf;
+    a.poly([[0, 5], [4, 8], [2, 11]], shade(c, 1.25)).ellipse(7, 9, 5, 3.2, c).ellipse(12, 7, 3, 2.6, c);
+    a.shadeEdge(c, shade(c, 0.65)).poly([[10, 5], [10, 1], [12, 4]], c).rect(14, 8, 2, 1, WHITE);
+    for (const x of [3, 6, 9, 11]) a.rect(x, 11, 1, 4, shade(c, 0.75));
+    a.set(12, 6, 0x2a6a9a).set(15, 7, O);
+    a.outline(O);
+  });
+  // 고대 감시안: 놋쇠 테를 두른 큰 외눈
+  bake('abyss-ancientEye', 16, 16, (a) => {
+    a.disc(8, 8, 6.4, 0xa87f45).shadeEdge(0xa87f45, shade(0xa87f45, 0.6)).disc(8.5, 8, 4.2, WHITE).disc(9.5, 8, 2.4, M.ancientEye).set(10, 8, O).set(9, 7, WHITE);
+    a.rect(7, 0, 2, 2, 0xe0b060).rect(7, 14, 2, 2, 0xe0b060);
+    a.outline(O);
+  });
+  // 불꽃 전갈: 집게와 말아 올린 꼬리 끝의 불꽃
+  bake('abyss-flameScorpion', 16, 16, (a) => {
+    const c = M.flameScorpion;
+    for (const x of [5, 8, 10]) a.line(x, 11, x - 2, 15, shade(c, 0.5));
+    a.ellipse(8, 10.5, 5, 2.8, c).shadeEdge(c, shade(c, 0.6)).line(4, 9, 1, 5, c, 1, 2).line(1, 5, 4, 2, c, 1, 2);
+    a.disc(5, 2, 1.4, 0xffd23f).disc(14, 8, 1.8, shade(c, 1.2)).disc(14, 12, 1.6, shade(c, 1.2)).set(11, 9, WHITE);
+    a.outline(O);
+  });
+  // 공허 나방: 눈 무늬가 있는 보랏빛 날개
+  bake('abyss-voidMoth', 16, 16, (a) => {
+    const c = M.voidMoth;
+    a.poly([[7, 7], [0, 1], [1, 9]], c).poly([[9, 7], [16, 1], [15, 9]], c).poly([[7, 9], [2, 15], [6, 13]], shade(c, 0.7)).poly([[9, 9], [14, 15], [10, 13]], shade(c, 0.7));
+    a.disc(3.5, 6, 1.4, 0xff4fd8).disc(12.5, 6, 1.4, 0xff4fd8).ellipse(8, 9, 1.6, 4.4, 0x2a1a4a).set(7, 6, WHITE).set(9, 6, WHITE);
     a.outline(O);
   });
 }

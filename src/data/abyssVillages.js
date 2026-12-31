@@ -1,61 +1,75 @@
-// 6M 숨겨진 지하 마을 3곳과 고대 석판·이정표 배치. 1층 = 10m (5층 = 50m 일대). 글은 data/abyssStory.js
-// id는 세이브(abyss.discoveredVillages)에 그대로 저장되므로 바꾸지 않는다
+// 6M 숨겨진 지하 마을과 고대 석판·이정표 배치. 7G부터 마을은 지도 가장자리의 '깨진 틈' 너머에 있다. 글은 data/abyssStory.js
+// id는 세이브(abyss.discoveredVillages, storyLogs)에 그대로 저장되므로 바꾸지 않는다
 
 /** 깊이(m) → 층. 0층은 입구 */
 export const ABYSS_FLOOR_ROWS = 10;
 export const floorOf = (depth) => Math.floor(Math.max(0, depth) / ABYSS_FLOOR_ROWS);
 
 /**
- * side: 마을이 있는 쪽 (1 오른쪽 끝, -1 왼쪽 끝)
- * gift: 장로가 처음 만난 날 주는 선물 (equip 심연 방어구 | rune 룬 | material 강화 재료)
- * armor: 캠프 상인이 파는 이 구간의 심연 방어구, materials: 파는 강화 재료
+ * rows: 깨진 틈이 생길 수 있는 깊이 [첫 줄, 끝 줄] (좌우와 줄은 판 시드로 정한다). 보스방(41~49m, 141~149m…)은 벽이 두 겹이라 비켜 간다
+ * maxRow: 마을이 내려올 수 있는 마지막 줄 (바로 아래가 보스방이다)
+ * gift: 장로의 비밀 대보상. 영구 1회 (equip 심연 장비 | gem 젬 상자 | essence | core 심연의 적핵 | trial 시련의 조각 | ticket 심연 영웅 소환권)
  */
 export const ABYSS_VILLAGES = {
   lanternRest: {
-    id: 'lanternRest', name: '등불 쉼터', floor: 5, side: 1,
-    gift: { kind: 'equip', base: 'rimeCloak', tier: 2 },
-    armor: { base: 'gearMail', tier: 2 }, materials: [{ id: 'iceCrystal', count: 4 }, { id: 'runeExtractor', count: 1 }],
+    id: 'lanternRest', name: '등불 쉼터', rows: [35, 39], maxRow: 40,
+    gift: [{ kind: 'gem', tier: 3 }, { kind: 'essence', count: 150 }, { kind: 'equip', tier: 3 }],
   },
   forgottenArchive: {
-    id: 'forgottenArchive', name: '잊힌 기록소', floor: 15, side: -1,
-    gift: { kind: 'rune', id: 'runeAbyss', tier: 3 },
-    armor: { base: 'magmaPlate', tier: 3 }, materials: [{ id: 'obsidian', count: 5 }, { id: 'runeExtractor', count: 1 }],
+    id: 'forgottenArchive', name: '잊힌 기록소', rows: [120, 139], maxRow: 140,
+    gift: [{ kind: 'core', count: 3 }, { kind: 'gem', tier: 4 }, { kind: 'trial', count: 30 }],
   },
   lastCampfire: {
-    id: 'lastCampfire', name: '마지막 모닥불', floor: 25, side: 1,
-    gift: { kind: 'material', id: 'guardianHeart', count: 2 },
-    armor: { base: 'abyssRobe', tier: 3 }, materials: [{ id: 'obsidian', count: 8 }, { id: 'golemCore', count: 1 }],
+    id: 'lastCampfire', name: '마지막 모닥불', rows: [220, 239], maxRow: 240,
+    gift: [{ kind: 'core', count: 5 }, { kind: 'equip', tier: 4 }, { kind: 'ticket', count: 1 }, { kind: 'trial', count: 50 }],
   },
 };
 export const VILLAGE_IDS = Object.keys(ABYSS_VILLAGES);
 
+/** 320m부터 100m마다 하나씩 되풀이되는 안식처. 장로의 대보상은 없고 상자·샘·상인·학자는 그대로다 */
+export const FAR_VILLAGE = { id: 'beyond', name: '심연 너머의 안식처', far: true, from: 320, every: 100, span: 19, maxRow: 20 };
+
 /**
- * 배치 (칸). 마을 층에서는 side 쪽 벽이 extraWidth칸 더 물러난다 (층 첫 줄 아래 rows줄 동안)
- * inset: 바깥벽에서 마을 한가운데까지, row: 층 첫 줄에서 한가운데까지, rx·ry: 안전 구역 타원 반지름
- * spots: 한가운데에서의 자리 (x는 side 쪽이 +), signposts: 가운데 열에서의 거리와 줄
- * spawnGap: 마을 둘레 이만큼은 몬스터가 태어나지 않는다
+ * 틈과 마을의 크기 (칸). 경계벽 바로 안쪽부터: 틈 1칸 → 통로 length칸 → 마을 cols×rows
+ * crackRows: 틈의 세로 칸 수(통로 폭과 같다), above: 마을 첫 줄이 틈보다 이만큼 위에서 시작한다
+ * spots: 마을 한가운데에서의 자리 (x는 바깥쪽이 +). spawnGap: 둘레 이만큼은 몬스터가 태어나지 않는다
+ * signRow: 단서 이정표는 틈이 생길 수 있는 첫 줄보다 이만큼 위, signSpread: 가운데 열에서 좌우로 흩어지는 폭
  */
 export const VILLAGE_LAYOUT = {
-  extraWidth: 14, rows: 13, inset: 9, row: 7, rx: 7, ry: 4, spawnGap: 3,
+  crackRows: 2, passage: 4, cols: 13, rows: 9, above: 4, spawnGap: 3, signRow: 3, signSpread: 5,
   spots: {
-    campfire: [0, 0], tent: [4, -2], spring: [3, 2], elder: [-2, -1], scholar: [-3, 2], keeper: [1, -3],
+    chest: [0, 0], campfire: [0, -3], elder: [-3, -2], scholar: [-3, 2], keeper: [3, -1], tent: [5, -2], spring: [3, 3],
   },
-  signposts: [{ x: 4, row: 3 }, { x: 15, row: 6 }],
 };
 
-/** 치유의 샘 축복 3택 1. 이번 탐사가 끝날 때까지, 한 번에 하나만 (다른 마을에서 고르면 바뀐다) */
+/** 깨진 틈이 초음파 박쥐 펄스에 드러나는 거리(칸) */
+export const CRACK_ECHO = 12;
+
+/** 치유의 샘 비밀 축복 3택 1. 이번 탐사가 끝날 때까지, 한 번에 하나만 (다른 마을에서 고르면 바뀐다) */
 export const SPRING_BLESSINGS = {
-  swift: { id: 'swift', name: '물결의 걸음', desc: '이동 속도 +12%', mods: { moveSpeedMul: 1.12 } },
-  digger: { id: 'digger', name: '바위의 숨', desc: '채굴력 +15%', mods: { miningMul: 1.15 } },
-  fortune: { id: 'fortune', name: '맑은 눈', desc: '드롭률 +15%', mods: { dropMul: 1.15 } },
+  fury: { id: 'fury', name: '고대의 격노', desc: '모든 피해 +30%', mods: { damageMul: 1.3 } },
+  digger: { id: 'digger', name: '심연의 곡괭이', desc: '채굴력 +40% · 이동 속도 +18%', mods: { miningMul: 1.4, moveSpeedMul: 1.18 } },
+  fortune: { id: 'fortune', name: '비밀의 행운', desc: '드롭률 +40% · 포획 확률 +30%', mods: { dropMul: 1.4, captureMul: 1.3 } },
 };
 
-/** 캠프 상인 값 (심연의 정수). 소모품 값은 abyssEquipment.js. 깊을수록 ABYSS_MERCHANT.pricePerMeter만큼 비싸진다 */
-export const KEEPER_SHOP = {
-  consumables: ['healPotion', 'minerLantern'],
-  materialPrice: { iceCrystal: 4, obsidian: 5, runeExtractor: 30, golemCore: 45 },
-  armorPrice: { 1: 40, 2: 70, 3: 130, 4: 260 },
+/**
+ * 마을 한가운데의 비밀 보물 상자 (탐사·마을마다 한 번, 얻는 즉시 영구 저장)
+ * equip: 희귀도 범위와 가중치, gemTiers: 젬 등급 범위와 가중치, essence: [얕을 때, 깊을 때] fullDepth에서 최대, core: 적핵 확률
+ */
+export const SECRET_CHEST = {
+  equip: { tiers: [3, 4], weights: [2, 1] }, gem: { tiers: [3, 4], weights: [2, 1] }, essence: [60, 140], fullDepth: 320, core: { chance: 0.35, count: 1 },
 };
+
+/**
+ * 암시장 상인: 떠돌이 상인과 같은 값 계산(ABYSS_MERCHANT)에서 discount만큼 깎는다
+ * equip: 장비 수와 희귀도, gemMinTier: 희귀 보조 룬의 최소 등급, corePrice: 적핵 1개의 기본값 (한 판에 1개)
+ */
+export const KEEPER_SHOP = {
+  discount: 0.3, equip: { count: 2, tiers: [3, 4], weights: [2, 1] }, gemMinTier: 3, corePrice: 320, consumables: ['healPotion', 'minerLantern'],
+};
+
+/** 지하 학자의 가르침: 지금 6소켓에 낀 모든 젬에 주는 사용 경험치 (탐사마다 한 번, 무료) */
+export const SCHOLAR_LESSON = { exp: 200 };
 
 /** 고대 석판: 청크(25m)마다 나올 확률과 보상. 이미 다 모았으면 againMul만큼만 준다 */
 export const LORE_TABLETS = { fromDepth: 6, chance: 0.4, exp: 40, expPerMeter: 0.02, essence: 6, essencePerMeter: 0.02, againMul: 0.4 };

@@ -3,6 +3,9 @@
 // hp·damage는 0m 기준이며 깊이에 따라 ABYSS_SCALING으로 커진다. speed는 칸/초
 // attack: melee(몸통 박치기) / ranged(탄을 쏜다: range, projSpeed)
 // digs: 흙을 파며 다가온다, phase: 벽을 통과한다
+// 7G (core/abyss/abyssTraits.js): disguise 닫힌 상자로 위장 { wakeDistance }, lootMul 정수·재료 배율, healAura { everyMs, radius, hpRatio },
+//   laser 조준선 예고 뒤 직선 관통 { range, width, telegraphMs, damageMul, everyMs }, burnOnHit 영웅 화상 { ratio, ms, tickMs },
+//   trail 지나간 자리의 불씨 { everyMs, ms, radius, ratio, tickMs }, blink 영웅 둘레 빈칸으로 순간이동 { everyMs, radius }, homing 유도 탄 { turnDegPerSec, ms }
 // baseCaptureRate: 포획 기본 확률 (최종 = min(0.95, base × (1 + 포획 스탯/100)))
 // 5C 포획한 몬스터의 동행 펫 행동·유틸과 원정 아티팩트는 data/abyssPets.js에 같은 id로 둔다
 // id는 세이브(포획 기록)에 저장되므로 바꾸지 않는다
@@ -83,6 +86,37 @@ export const ABYSS_MONSTERS = {
   beetle: {
     id: 'beetle', name: '바위 딱정벌레', depth: [100, null], weight: 2,
     hp: 90, damage: 17, speed: 1.8, attack: 'melee', attackMs: 1300, exp: 34, baseCaptureRate: 0.07,
+  },
+  // 7G 새로 그린 6종
+  mimic: {
+    id: 'mimic', name: '보물 미믹', depth: [0, null], weight: 0.3,
+    hp: 80, damage: 11, speed: 2.5, attack: 'melee', attackMs: 1000, exp: 60, baseCaptureRate: 0.08,
+    disguise: { wakeDistance: 1.7 }, lootMul: 3,
+  },
+  glowJelly: {
+    id: 'glowJelly', name: '형광 해파리', depth: [0, 100], weight: 2,
+    hp: 24, damage: 5, speed: 1.3, attack: 'ranged', range: 5, projSpeed: 5.5, attackMs: 2100, exp: 18, baseCaptureRate: 0.13, flies: true,
+    healAura: { everyMs: 5000, radius: 3, hpRatio: 0.08 },
+  },
+  frostWolf: {
+    id: 'frostWolf', name: '서리 늑대', depth: [50, 100], weight: 3,
+    hp: 36, damage: 7, speed: 3.2, attack: 'melee', attackMs: 550, exp: 22, baseCaptureRate: 0.11,
+    slowOnHit: { mul: 0.8, ms: 1500 },
+  },
+  ancientEye: {
+    id: 'ancientEye', name: '고대 감시안', depth: [50, 150], weight: 2,
+    hp: 70, damage: 12, speed: 1.5, attack: 'laser', attackMs: 1500, exp: 36, baseCaptureRate: 0.07, flies: true,
+    laser: { range: 4.2, width: 0.7, telegraphMs: 600, damageMul: 1.4, everyMs: 2600 },
+  },
+  flameScorpion: {
+    id: 'flameScorpion', name: '불꽃 전갈', depth: [100, null], weight: 2,
+    hp: 96, damage: 15, speed: 1.8, attack: 'melee', attackMs: 1300, exp: 36, baseCaptureRate: 0.07,
+    burnOnHit: { ratio: 0.6, ms: 2000, tickMs: 500 }, trail: { everyMs: 450, ms: 2000, radius: 0.5, ratio: 0.3, tickMs: 500 },
+  },
+  voidMoth: {
+    id: 'voidMoth', name: '공허 나방', depth: [100, null], weight: 1.5,
+    hp: 62, damage: 14, speed: 2, attack: 'ranged', range: 5.5, projSpeed: 4.6, attackMs: 1900, exp: 44, baseCaptureRate: 0.05, flies: true,
+    blink: { everyMs: 4000, radius: 3 }, homing: { turnDegPerSec: 80, ms: 1600 },
   },
 };
 

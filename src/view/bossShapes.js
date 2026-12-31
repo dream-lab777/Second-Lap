@@ -130,6 +130,20 @@ const HAZARD = {
       g.lineBetween(x, y, p.x, p.y);
     }
   },
+  /** 7G 불꽃 전갈이 흘린 불씨: 그을린 자리와 작은 불꽃 세 개 */
+  ember(g, z, time) {
+    const x = toWorld(z.x);
+    const y = toWorld(z.y);
+    const r = z.radius * TILE;
+    const fade = Math.min(1, z.leftMs / 400);
+    g.fillStyle(ABYSS_VIEW.lava, 0.3 * fade).fillEllipse(x, y + 4, r * 2, r * 1.5);
+    for (let i = 0; i < (detail() ? 3 : 1); i++) {
+      const h = 9 + Math.sin(time / 80 + i * 2.1 + z.x * 7) * 4;
+      const px = x + (i - 1) * r * 0.55;
+      g.fillStyle(ABYSS_VIEW.lava, 0.9 * fade).fillTriangle(px - 4, y + 6, px + 4, y + 6, px, y + 4 - h);
+      g.fillStyle(0xffd23f, 0.95 * fade).fillTriangle(px - 2, y + 6, px + 2, y + 6, px, y + 5 - h * 0.6);
+    }
+  },
   /** 돌진이 지나간 길의 용암 불길 */
   trail(g, z, time) {
     const fade = Math.min(1, z.leftMs / 400);

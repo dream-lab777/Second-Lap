@@ -402,6 +402,7 @@ export function heroStats(profile, buffs = null) {
     gemDropMul: pet.gemDropMul * perk.dropMul,
     rareDropMul: pet.rareDropMul,
     pulse: pet.pulse,
+    regen: pet.regen, // 7G 형광 해파리
     // 6H 회차 특성
     dashCooldownMul: perk.dashCooldownMul,
     useExpMul: perk.useExpMul * (1 + codex.exp),
@@ -419,6 +420,9 @@ export function heroStats(profile, buffs = null) {
     base.moveSpeed *= buffs.moveSpeedMul || 1;
     base.dropMul = buffs.dropMul || 1;
     for (const key of ['lootMul', 'gemDropMul', 'veinDropMul']) base[key] *= base.dropMul;
+    // 7G 비밀 축복: 모든 피해와 포획 확률
+    base.atk *= buffs.damageMul || 1;
+    base.captureMul = buffs.captureMul || 1;
   }
   return base;
 }

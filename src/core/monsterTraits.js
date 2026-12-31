@@ -37,7 +37,10 @@ export function subBossDef(id) {
 
 /** 재사용 대기가 있는 특성(돌진·보호막) 한 틱 */
 export function stepTraits(state, m, dtSec) {
-  const { dash, barrier } = m.def;
+  const { dash, barrier, healAura, trail, blink } = m.def;
+  if (healAura && (m.auraWait -= dtSec) <= READY) stepHealAura(state, m, healAura);
+  if (trail && (m.trailWait -= dtSec) <= READY) dropEmber(state, m, trail);
+  if (blink && (m.blinkWait -= dtSec) <= READY) blinkToPrey(state, m, blink);
   if (barrier) {
     if (m.barrierLeft > 0) {
       m.barrierLeft -= dtSec;
@@ -63,6 +66,78 @@ export function stepTraits(state, m, dtSec) {
     m.cooldown = 0;
     state._events.push({ type: 'monsterDash', monsterId: m.id, x: m.x, y: m.y, tx: m.prey.x, ty: m.prey.y });
   }
+}
+
+// ── 7G 새 특성 ───────────────────────────────────────
+
+/** 닫힌 상자로 위장한 미믹이 깨어난다 (시간이 지나거나 맞으면) */
+export function wakeMimic(state, m) {
+  if (!(m.disguiseLeft > 0)) return;
+  m.disguiseLeft = 0;
+  state._events.push({ type: 'mimicWoke', monster: m });
+}
+
+/** 형광 해파리: 다친 아군이 있을 때만 쓴다. 보스는 회복시키지 않는다 */
+function stepHealAura(state, m, { everySec, radius, hpRatio }) {
+  const hurt = state.monsters.filter((o) => o.alive && !o.isBoss && o.hp < o.maxHp && o.distanceTo(m) <= radius);
+  if (!hurt.length) return;
+  m.auraWait = everySec;
+  for (const o of hurt) o.hp = Math.min(o.maxHp, o.hp + o.maxHp * hpRatio);
+  state._events.push({ type: 'monsterHeal', x: m.x, y: m.y, radius, targets: hurt.map((o) => ({ x: o.x, y: o.y })) });
+}
+
+/** 불꽃 전갈: 걷는 동안 발밑에 불씨를 떨어뜨린다 */
+function dropEmber(state, m, { everySec, sec, radius, ratio, tickSec }) {
+  if (m.attacking || !m.path.length) return;
+  m.trailWait = everySec;
+  state.embers.push({ x: m.x, y: m.y, left: sec, sec, radius, damage: m.damage * ratio, tickSec });
+}
+
+/** 공허 나방: 먹잇감 둘레 radius칸 안 열린 칸 하나로 (너무 붙지 않게 1칸은 띄운다) */
+function blinkToPrey(state, m, { everySec, radius }) {
+  if (!m.prey?.alive) return;
+  const { x: px, y: py } = m.prey.cell;
+  const cells = [];
+  for (let y = py - radius; y <= py + radius; y++) {
+    for (let x = px - radius; x <= px + radius; x++) {
+      const d = Math.hypot(x - px, y - py);
+      if (d >= 1 && d <= radius && state.grid.isOpen(x, y) && clearLine(state.grid, { x, y }, m.prey)) cells.push({ x, y });
+    }
+  }
+  if (!cells.length) return;
+  m.blinkWait = everySec;
+  const to = cells[Math.floor(state.rng() * cells.length)];
+  state._events.push({ type: 'monsterBlink', monster: m, fromX: m.x, fromY: m.y, x: to.x, y: to.y });
+  m.x = m.prevX = to.x;
+  m.y = m.prevY = to.y;
+  m.cell = { ...to };
+  m.path = [];
+  m.repathLeft = 0;
+}
+
+/** 불씨 장판 한 틱. 겹쳐 밟아도 한 소인은 tickSec마다 한 번만 데인다 */
+export function stepEmbers(state, dtSec) {
+  if (!state.embers.length) return;
+  for (const e of state.embers) e.left -= dtSec;
+  state.embers = state.embers.filter((e) => e.left > READY);
+  for (const u of state.units) {
+    if (!u.alive) continue;
+    u.emberWait = Math.max(0, (u.emberWait ?? 0) - dtSec);
+    if (u.emberWait > READY) continue;
+    const e = state.embers.find((z) => Math.hypot(u.x - z.x, u.y - z.y) <= z.radius);
+    if (!e) continue;
+    u.emberWait = e.tickSec;
+    state._damageUnit(u, e.damage, null, 'fire');
+  }
+}
+
+/** 멀찍이 서서 쏘는 몬스터가 지금 멈춰 설 자리인지 (고대 감시안) */
+export const holdsGround = (state, m) => !!m.def.hold && !!m.prey && m.distanceTo(m.prey) <= m.def.hold && clearLine(state.grid, m, m.prey);
+
+/** 독이나 화상을 건다. 겹치지 않고 시간만 새로 쓴다 (피해는 더 센 쪽) */
+export function afflict(unit, damage, { ratio, sec, tickSec }, kind = 'poison') {
+  if (!unit.alive) return;
+  unit.poison = { kind, left: sec, tickSec, tickLeft: unit.poison?.tickLeft ?? tickSec, dps: Math.max((damage * ratio) / sec, unit.poison?.dps ?? 0) };
 }
 
 /** 원거리 공격이 지금 닿는지 */
@@ -102,11 +177,7 @@ export function stepEnemyShot(state, s, dtSec) {
   state._events.push({ type: 'enemyShotLanded', x: s.x, y: s.y, kind: s.kind });
   state._damageUnit(target, s.damage, s.source);
   if (s.chill && target.alive) chillUnit(target, s.chill); // 7F 서리 정령
-  if (s.dot && target.alive) {
-    // 독은 겹치지 않고 시간만 새로 쓴다 (피해는 더 센 쪽)
-    const dps = (s.damage * s.dot.ratio) / s.dot.sec;
-    target.poison = { left: s.dot.sec, tickSec: s.dot.tickSec, tickLeft: target.poison?.tickLeft ?? s.dot.tickSec, dps: Math.max(dps, target.poison?.dps ?? 0) };
-  }
+  if (s.dot) afflict(target, s.damage, s.dot);
 }
 
 /** 소인의 독과 둔화 한 틱 */
@@ -118,7 +189,7 @@ export function stepUnitAilments(state, unit, dtSec) {
   p.tickLeft -= dtSec;
   if (p.tickLeft <= READY) {
     p.tickLeft += p.tickSec;
-    state._damageUnit(unit, p.dps * p.tickSec, null);
+    state._damageUnit(unit, p.dps * p.tickSec, null, p.kind === 'burn' ? 'fire' : undefined);
   }
   if (p.left <= READY) unit.poison = null;
 }

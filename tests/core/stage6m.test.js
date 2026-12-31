@@ -1,18 +1,18 @@
-// MVP 6M: 넓어진 층, 화면 밖 컬링 재료, 숨겨진 마을 3곳(안전 구역·샘·사람들), 석판 10편, 이야기 세이브
+// MVP 6M: 넓어진 층, 화면 밖 컬링 재료, 숨겨진 마을(안전 구역·샘·사람들. 틈과 보상은 stage7g), 석판 10편, 이야기 세이브
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
-import { AbyssMap, TILE_CODES as T, VILLAGE_SPOTS, boundsOfRow, villageAt } from '../../src/core/abyss/AbyssMap.js';
+import { AbyssMap, TILE_CODES as T, boundsOfRow } from '../../src/core/abyss/AbyssMap.js';
 import { DimensionArena } from '../../src/core/abyss/DimensionArena.js';
 import { AbyssState } from '../../src/core/abyss/AbyssState.js';
 import { defaultAbyss, cleanAbyss } from '../../src/core/abyss/abyssProfile.js';
-import { interact, buyItem, chooseBlessing } from '../../src/core/abyss/abyssCommands.js';
+import { interact, chooseBlessing } from '../../src/core/abyss/abyssCommands.js';
 import { SaveStorage, SAVE_VERSION } from '../../src/core/saveStorage.js';
 import { ABYSS_MAP } from '../../src/data/abyssBalance.js';
 import { ABYSS_MONSTERS } from '../../src/data/abyssMonsters.js';
 import { TICK_MS } from '../../src/data/balance.js';
-import { ABYSS_VILLAGES, VILLAGE_IDS, VILLAGE_LAYOUT, SPRING_BLESSINGS, LORE_TABLETS, floorOf } from '../../src/data/abyssVillages.js';
-import { LORE_IDS, LORE_LOGS, VILLAGE_STORY, giftId } from '../../src/data/abyssStory.js';
-import { ABYSS_EQUIPMENT } from '../../src/data/abyssEquipment.js';
+import { SPRING_BLESSINGS, LORE_TABLETS } from '../../src/data/abyssVillages.js';
+import { LORE_IDS, LORE_LOGS, giftId } from '../../src/data/abyssStory.js';
+import { drain, goTo, inVillage } from './secretHelper.js';
 
 const CHUNKS = 12; // 25m × 12 = 300m
 const mapOf = (seed) => {
@@ -21,37 +21,12 @@ const mapOf = (seed) => {
   return map;
 };
 const objectsOf = (map) => Array.from({ length: CHUNKS }, (_, i) => map.chunk(i).objects).flat();
-const drain = (s, type) => s.drainEvents().filter((e) => e.type === type);
-const place = (s, x, y) => Object.assign(s.hero, { x, y, prevX: x, prevY: y });
-/** 마을 한가운데에 선 판. 몬스터는 치운다 */
-const inVillage = (id, profile = defaultAbyss(), seed = 7) => {
-  const s = new AbyssState({ profile, seed });
-  const v = VILLAGE_SPOTS[id];
-  s.map.chunk(Math.floor(v.y / ABYSS_MAP.chunkRows));
-  place(s, v.x, v.y);
-  s.update(TICK_MS);
-  s.monsters = [];
-  return { s, v };
-};
-const goTo = (s, kind, village = s.village) => {
-  const o = s.activeObjects.find((e) => e.kind === kind && (!village || e.village === village));
-  place(s, o.x, o.y);
-  return o;
-};
 
 describe('층별 폭', () => {
-  it('예전(29칸)보다 넓고 깊을수록 넓어지며, 마을 층은 마을 쪽으로 더 넓다', () => {
+  it('예전(29칸)보다 넓고 깊을수록 넓어진다', () => {
     const width = (y) => boundsOfRow(y).right - boundsOfRow(y).left + 1;
     expect([20, 85, 125].map(width)).toEqual(ABYSS_MAP.actWidths);
     expect(width(20) / ABYSS_MAP.baseWidth).toBeGreaterThanOrEqual(1.25);
-    for (const id of VILLAGE_IDS) {
-      const v = VILLAGE_SPOTS[id];
-      const [inside, below] = [boundsOfRow(v.y), boundsOfRow(v.top + VILLAGE_LAYOUT.rows + 2)];
-      const wide = v.side > 0 ? inside.right - below.right : below.left - inside.left;
-      expect(wide, id).toBe(VILLAGE_LAYOUT.extraWidth);
-      expect(inside.left).toBeGreaterThanOrEqual(1);
-      expect(inside.right).toBeLessThanOrEqual(ABYSS_MAP.width - 2);
-    }
   });
 
   it('경계 밖은 모두 부술 수 없는 벽이고, 경계 안에는 팔 수 있는 칸이 있다', () => {
@@ -90,42 +65,6 @@ describe('층별 폭', () => {
 });
 
 describe('숨겨진 마을', () => {
-  it('5층 오른쪽 끝, 15층 왼쪽 끝, 25층 오른쪽 끝에 있다', () => {
-    expect(VILLAGE_IDS.map((id) => [ABYSS_VILLAGES[id].name, floorOf(VILLAGE_SPOTS[id].y), ABYSS_VILLAGES[id].side])).toEqual([
-      ['등불 쉼터', 5, 1], ['잊힌 기록소', 15, -1], ['마지막 모닥불', 25, 1],
-    ]);
-    for (const id of VILLAGE_IDS) {
-      const v = VILLAGE_SPOTS[id];
-      const { left, right } = boundsOfRow(v.y);
-      expect(v.side > 0 ? right - v.x : v.x - left, id).toBeLessThanOrEqual(VILLAGE_LAYOUT.inset);
-    }
-  });
-
-  it('어느 시드에서나 모닥불·천막·샘·사람 셋이 안전 구역 안 빈칸에, 이정표가 마을 쪽을 가리키며 선다', () => {
-    for (let seed = 1; seed <= 25; seed++) {
-      const map = mapOf(seed);
-      const objects = objectsOf(map);
-      for (const id of VILLAGE_IDS) {
-        const mine = objects.filter((o) => o.village === id);
-        const inside = mine.filter((o) => o.kind !== 'signpost');
-        expect(inside.map((o) => o.kind).sort()).toEqual(['campfire', 'elder', 'keeper', 'scholar', 'spring', 'tent']);
-        for (const o of inside) {
-          expect(villageAt(o.x, o.y)?.id).toBe(id);
-          expect(map.isSolid(o.x, o.y)).toBe(false);
-        }
-        const signs = mine.filter((o) => o.kind === 'signpost');
-        expect(signs).toHaveLength(VILLAGE_LAYOUT.signposts.length);
-        for (const o of signs) {
-          expect(o.side).toBe(ABYSS_VILLAGES[id].side);
-          expect(Math.sign(VILLAGE_SPOTS[id].x - o.x)).toBe(o.side);
-          expect(map.isSolid(o.x, o.y)).toBe(false);
-        }
-      }
-      // 상자·상인·포탈·석판은 마을 안에 생기지 않는다
-      for (const o of objects) if (!o.village) expect(villageAt(o.x, o.y), o.kind).toBeNull();
-    }
-  });
-
   it('처음 들어가면 이름을 알리고 기록하며, 두 번째부터는 처음이 아니다', () => {
     const profile = defaultAbyss();
     const { s } = inVillage('lanternRest', profile);
@@ -138,15 +77,14 @@ describe('숨겨진 마을', () => {
 
   it('몬스터는 안전 구역에 들어오지 못하고 영웅을 해치지 못한다', () => {
     const { s, v } = inVillage('lanternRest');
-    const y = v.y;
-    const x = v.x - VILLAGE_LAYOUT.rx - 2;
-    for (let i = x - 3; i <= v.x; i++) for (const r of [-1, 0, 1]) s.map.set(i, y + r, T.empty);
-    for (const id of ['oreSlime', 'sonicBat', 'caveMole', 'lavaImp']) s._addMonster(ABYSS_MONSTERS[id], x, y, { awake: true });
+    const x = v.crackX - v.side * 3;
+    for (let i = 1; i <= 4; i++) for (const r of [-1, 0, 1, 2]) s.map.set(v.crackX - v.side * i, v.row + r, T.empty);
+    for (const id of ['oreSlime', 'sonicBat', 'caveMole', 'lavaImp']) s._addMonster(ABYSS_MONSTERS[id], x, v.row, { awake: true });
     expect(s.monsters.length).toBeGreaterThan(0);
     const hp = s.hero.hp;
     for (let t = 0; t < 20000; t += TICK_MS) {
       s.update(TICK_MS);
-      for (const m of s.monsters) expect(villageAt(m.x, m.y)).toBeNull();
+      for (const m of s.monsters) expect(s.map.safeZoneAt(m.x, m.y)).toBeNull();
     }
     expect(s.hero.hp).toBe(hp);
     expect(s.village).toBe('lanternRest');
@@ -154,28 +92,13 @@ describe('숨겨진 마을', () => {
 });
 
 describe('마을 사람과 샘', () => {
-  it('장로: 첫 대화에서만 선물을 주고 이야기는 다시 들을 수 있다', () => {
-    const profile = defaultAbyss();
-    const { s } = inVillage('forgottenArchive', profile);
-    s.drainEvents();
-    goTo(s, 'elder');
-    expect(s.applyCommand(interact()).ok).toBe(true);
-    const [talk] = drain(s, 'dialogue');
-    expect(talk).toMatchObject({ kind: 'elder', gift: ABYSS_VILLAGES.forgottenArchive.gift, pages: VILLAGE_STORY.forgottenArchive.elder });
-    expect(s.loot.runes).toHaveLength(1);
-    expect(s.profile.storyLogs).toContain(giftId('forgottenArchive'));
-    s.applyCommand(interact());
-    expect(drain(s, 'dialogue')[0].gift).toBeUndefined();
-    expect(s.loot.runes).toHaveLength(1);
-  });
-
   it('학자: 못 찾은 룬워드의 추리 문구를, 다 찾았으면 히든 보스 단서를 준다', () => {
     const { s } = inVillage('lanternRest');
     s.drainEvents();
     goTo(s, 'scholar');
     s.applyCommand(interact());
     const [talk] = drain(s, 'dialogue');
-    expect(talk.pages).toHaveLength(2);
+    expect(talk.pages).toHaveLength(3); // 7G 세 번째는 젬 가르침
     expect(talk.pages[1][1]).toMatch(/^\[.+\] ".+"$/);
   });
 
@@ -194,29 +117,11 @@ describe('마을 사람과 샘', () => {
     s.hero.hp = 1;
     s.applyCommand(interact());
     expect(s.hero.hp).toBe(1);
-    expect(s.applyCommand(chooseBlessing('swift')).ok).toBe(true);
-    expect(s.stats.moveSpeed).toBeCloseTo(speed * SPRING_BLESSINGS.swift.mods.moveSpeedMul);
+    expect(s.applyCommand(chooseBlessing('digger')).ok).toBe(true);
+    expect(s.stats.moveSpeed).toBeCloseTo(speed * SPRING_BLESSINGS.digger.mods.moveSpeedMul);
     expect(s.applyCommand(interact()).ok).toBe(false);
-    expect(s.applyCommand(chooseBlessing('digger')).ok).toBe(false);
-    expect(s.blessing).toBe('swift');
-  });
-
-  it('캠프 상인: 정수로 산 방어구는 심연 가방, 재료는 원정으로 간다', () => {
-    const profile = { ...defaultAbyss(), essence: 5000 };
-    const { s } = inVillage('lanternRest', profile);
-    goTo(s, 'keeper');
-    s.drainEvents();
-    s.applyCommand(interact());
-    expect(drain(s, 'shopOpen')).toHaveLength(1);
-    const o = s.objects.find((e) => e.id === s.shop.id);
-    const gear = o.stock.findIndex((e) => e.kind === 'equip');
-    const mat = o.stock.findIndex((e) => e.kind === 'material');
-    expect(ABYSS_EQUIPMENT[o.stock[gear].item.base].slot).toBe('armor'); // 7E-1 심연 전용 방어구
-    expect(s.applyCommand(buyItem(gear)).ok).toBe(true);
-    expect(s.applyCommand(buyItem(mat)).ok).toBe(true);
-    expect(s.applyCommand(buyItem(mat)).ok).toBe(false); // 다 팔림
-    expect(s.loot.equipment).toHaveLength(1);
-    expect(s.loot.banked[o.stock[mat].id]).toBe(o.stock[mat].count);
+    expect(s.applyCommand(chooseBlessing('fury')).ok).toBe(false);
+    expect(s.blessing).toBe('digger');
   });
 });
 

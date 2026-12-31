@@ -46,9 +46,10 @@ export const ABYSS_PET_AI = {
 };
 
 /**
- * 일반·정예 펫 18종: 동행 전투 방식과 고유 유틸 (뒤 10종은 7F)
+ * 일반·정예 펫 24종: 동행 전투 방식과 고유 유틸 (가운데 10종은 7F, 뒤 6종은 7G)
  * - kind: melee(달려가 문다) / ranged(탄을 쏜다: range, projSpeed, splash 폭발 반경, phase 벽 통과) / miner(채굴 우선)
  * - atkMul·mineMul: 영웅 공격력·채굴력 대비 비율 (Lv.1). attackMs: 공격·채굴 간격
+ * - homing: 탄이 노린 적을 따라간다 (7G)
  * - onHit: 맞힌 적에게 둔화 { mul, ms }, poison: 맞힌 적에게 독 { ratio 한 번 피해 대비 총량, ms, tickMs }
  * - splash: 근접이면 물 때, 원거리면 탄이 터질 때 주변 피해 반경(칸)
  * - tank: 몬스터 근접 공격을 대신 받는다 (hpMul: 영웅 최대 체력 대비, reviveMs: 쓰러진 뒤 다시 일어서는 시간)
@@ -57,6 +58,7 @@ export const ABYSS_PET_AI = {
  *   hpMul 최대 체력, moveSpeedMul 이동 속도, attackSpeedMul 기본 공격 속도, bossDamageMul 보스 피해, skillDamageMul 스킬 피해,
  *   critAdd 치명타 확률, damageMul 모든 피해(공격·채굴), burnBlastMul 화상·폭발 피해,
  *   lootMul 정수·재료 드롭 확률(자석 회수), gemDropMul 몬스터 처치 젬 드롭, rareDropMul 광맥·보스 희귀 드롭(소환권 포함)
+ *   regen: everyMs마다 최대 체력의 hpRatio만큼 회복 (7G)
  *   pulse: everyMs마다 radius칸 안 상자·광맥·상인·포탈 위치를 showMs 동안 표시
  */
 export const ABYSS_PETS = {
@@ -149,6 +151,36 @@ export const ABYSS_PETS = {
     kind: 'melee', atkMul: 0.5, mineMul: 0.45, attackMs: 1500, splash: 0.9, element: 'fire',
     util: { skillDamageMul: 1.05 },
     utilDesc: '느리고 묵직한 용암 몸통 박치기(주변 0.9칸), 스킬 피해 +5%',
+  },
+  mimic: {
+    kind: 'melee', atkMul: 0.4, mineMul: 0.35, attackMs: 1000, leap: { range: 4, everyMs: 2400 },
+    util: { lootMul: 1.18 },
+    utilDesc: '입을 벌리고 돌진해 물기, 정수·재료 드롭 +18%',
+  },
+  glowJelly: {
+    kind: 'ranged', atkMul: 0.3, mineMul: 0.2, attackMs: 1200, range: 4.5, projSpeed: 9,
+    util: { regen: { everyMs: 4000, hpRatio: 0.02 } },
+    utilDesc: '전기탄 지원 사격, 4초마다 영웅 최대 체력 2% 회복',
+  },
+  frostWolf: {
+    kind: 'melee', atkMul: 0.2, mineMul: 0.3, attackMs: 420, onHit: { mul: 0.8, ms: 1500 },
+    util: { moveSpeedMul: 1.08 },
+    utilDesc: '빠른 연속 할퀴기(적 이동 -20%), 영웅 이동 속도 +8%',
+  },
+  ancientEye: {
+    kind: 'ranged', atkMul: 0.38, mineMul: 0.2, attackMs: 1500, range: 5, projSpeed: 13, pierce: true,
+    util: { critAdd: 0.04 },
+    utilDesc: '줄지은 적을 꿰뚫는 광선, 치명타 확률 +4%p',
+  },
+  flameScorpion: {
+    kind: 'melee', atkMul: 0.42, mineMul: 0.35, attackMs: 1200, element: 'fire', poison: { ratio: 0.6, ms: 2000, tickMs: 500, element: 'fire' },
+    util: { burnBlastMul: 1.12 },
+    utilDesc: '독침으로 2초 화상, 화염(화상)·폭발 피해 +12%',
+  },
+  voidMoth: {
+    kind: 'ranged', atkMul: 0.42, mineMul: 0.2, attackMs: 1400, range: 5.5, projSpeed: 7, homing: true, element: 'void',
+    util: { skillCooldownMul: 0.94 },
+    utilDesc: '적을 따라가는 공허탄, 영웅 Q/E 재사용 대기 -6%',
   },
 };
 

@@ -12,7 +12,7 @@ import { petDef } from '../core/abyss/abyssPets.js';
 import { bossCaptureRows, bossHome } from './abyssBoardHtml.js';
 import { forgeWeaponElement } from '../core/elementEffects.js';
 import { itemMods } from '../core/forgeLogic.js';
-import { GEAR_ENTRIES, codexBonus, hasGear, mobStage, mobThemes, monsterFinds } from '../core/codexProgress.js';
+import { GEAR_ENTRIES, hasGear, mobStage, mobThemes, monsterFinds } from '../core/codexProgress.js';
 import { elementIcon } from './elementBadge.js';
 import { iconHtml } from './assetLoader.js';
 import { pictureIcon } from './dropArt.js';

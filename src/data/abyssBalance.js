@@ -3,12 +3,13 @@
 /** 지도: 폭 고정, 아래로 청크 단위 무한 생성. 1행 = 1m */
 export const ABYSS_MAP = {
   // 6M: 배열 폭은 고정이고, 실제로 파 들어갈 수 있는 폭은 Act마다 다르다 (모두 startX를 가운데로). 바깥은 벽
-  width: 79,
+  // 7G: 가장 넓은 구간의 벽 바깥으로 틈 1 + 통로 4 + 마을 13 + 테두리 1칸이 들어간다
+  width: 85,
   actWidths: [37, 41, 47], // Act 1, 2, 3 이후 (6L까지는 29)
   baseWidth: 29, // 굴·광맥·상자·몬스터 수의 기준 폭. 넓어진 만큼 비례해 늘린다
   chunkRows: 25,
   surfaceRows: 3, // 0~2행은 처음부터 뚫린 출발 지점
-  startX: 39,
+  startX: 42,
   // 굴(빈 길) 생성: 청크마다 지렁이 굴 개수와 길이
   worms: { min: 2, max: 4, length: [18, 34], wideChance: 0.25 },
   caveChance: 0.0, // 예비
@@ -36,6 +37,7 @@ export const ABYSS_TILES = {
   gate: { code: 5, solid: true, unbreakable: true },
   arena: { code: 6, solid: false }, // 보스방 바닥 (빈 칸과 같지만 그림과 지도가 다르다)
   wall: { code: 7, solid: true, unbreakable: true }, // 보스방 테두리
+  secretCrack: { code: 8, solid: true, hp: 36, exp: 20, secret: true }, // 7G 경계벽의 깨진 틈 (암석의 1.8배). 부서지기 전까지 벽처럼 보인다
 };
 
 /** 깊이 비례 강화: 타일 hp ×(1 + depth×tileHpPerMeter), 몬스터 hp·피해도 같은 방식 */
@@ -268,6 +270,7 @@ export const ABYSS_CHESTS = {
   tiers: {
     normal: { name: '일반 상자', weight: { base: 1, perMeter: 0 }, equipChance: 0, gemChance: 0, rareRune: 0, amountMul: 1.3, essence: [3, 6], material: [1, 2] },
     golden: { name: '금색 상자', weight: { base: 0.3333, perMeter: 0.00082 }, equip: [2, 3], equipChance: 0.75, gemChance: 1, highGem: { bonus: 1, minTier: 3 }, rareRune: 0.1, essence: [8, 14], material: [2, 3] },
+    secret: { name: '비밀 보물 상자' }, // 7G 내용물은 abyssVillages.js SECRET_CHEST
     abyss: {
       name: '심연 상자', equip: [3, 4], equipChance: 1, gemChance: 0, rareRune: 0.25, essence: [20, 35], material: [2, 4],
       special: { chance: 0.5, ids: ['runeExtractor', 'golemCore', 'guardianHeart'] },

@@ -25,6 +25,7 @@ export function minimapTile(map, x, y) {
     case T.goldVein: return 'gold';
     case T.crystalVein: return 'crystal';
     case T.gate: return 'boss';
+    case T.secretCrack: // 7G 깨진 틈은 부서질 때까지 벽으로만 보인다
     case T.wall: return !map.isDimension && arenaOf(y) !== null ? 'boss' : 'wall';
     default: return map.safeZoneAt(x, y) ? 'safe' : 'empty';
   }
@@ -67,7 +68,7 @@ export function minimapMarks(state, half = MINIMAP_HALF) {
   for (const m of state.pulseMarks) if (MARK_OF[m.kind] && near(m, hero, half)) out.push({ kind: MARK_OF[m.kind], x: m.x, y: m.y, pulse: true });
   for (const m of state.monsters) {
     if (m.dead || !near(m, hero, half) || (m.boss ? !seen(m) : seen(m) !== FOG.VISIBLE)) continue;
-    out.push({ kind: m.boss ? 'boss' : 'monster', x: m.x, y: m.y });
+    out.push({ kind: m.boss ? 'boss' : m.disguised ? 'chest' : 'monster', x: m.x, y: m.y }); // 7G 위장한 미믹은 상자로 보인다
   }
   return out.sort((a, b) => (a.kind === 'boss') - (b.kind === 'boss'));
 }

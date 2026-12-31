@@ -31,7 +31,7 @@ import { DropView } from '../view/DropView.js';
 import { RareBanner } from '../view/RareBanner.js';
 import { dropIcon, dropLabel, dropTier, isTreasure } from '../view/dropArt.js';
 import { LORE_IDS } from '../data/abyssStory.js';
-import { DPS_VIEW, TILE, ABYSS_VIEW, VILLAGE_VIEW, CAMP_VIEW, BOSS_VIEW, COLORS, toCell, toWorld } from '../view/theme.js';
+import { DPS_VIEW, TILE, ABYSS_VIEW, VILLAGE_VIEW, CAMP_VIEW, BOSS_VIEW, MOB_FX, COLORS, toCell, toWorld } from '../view/theme.js';
 import { createTextures } from '../view/textures.js';
 import { createAbyssTextures } from '../view/abyssTextures.js';
 import { AbyssWorldView } from '../view/AbyssWorldView.js';
@@ -86,6 +86,7 @@ export class AbyssScene extends Phaser.Scene {
     this.levelBefore = profile.level;
     // 정산 기준 재료: 판을 시작할 때의 원정 재료. 정산을 몇 번 해도 같은 결과가 나오게 (임시 정산 → 최종 정산 덮어쓰기)
     this.baseMaterials = cleanMaterials(this.save.get('materials'));
+    this.baseDps = this.save.get('dpsChallenge'); // 7G 장로가 주는 시련의 조각을 더할 딜 측정 기록
     this.baseMissions = this.save.get('missions');
     this.aimMode = pcAimModeOf(this.save.get('settings')); // 6F PC 조준: 'facing' | 'mouse'
     // 새 판의 지형 시드 (Math.random 예외)
@@ -425,7 +426,7 @@ export class AbyssScene extends Phaser.Scene {
     const viewW = cam.width / cam.zoom;
     const viewH = cam.height / cam.zoom;
     // 6M: 층마다 폭이 다르므로 지금 줄의 좌우 끝에 맞춘다 (바깥벽 한 칸까지 보인다)
-    const { left, right } = this.state.map.boundsOf(Math.round(h.y));
+    const { left, right } = this.state.map.viewBoundsOf(Math.round(h.y)); // 7G 깨진 틈이 열리면 마을 쪽으로 넓어진다
     const x0 = (left - 1) * TILE;
     const x1 = (right + 2) * TILE;
     const cx = viewW >= x1 - x0 ? (x0 + x1) / 2 : Math.min(x1 - viewW / 2, Math.max(x0 + viewW / 2, hx));
@@ -518,6 +519,7 @@ export class AbyssScene extends Phaser.Scene {
           break;
         case 'monsterDied':
           this.effects.pop(e.boss ? 'core' : 'nest', e.x, e.y, e.boss ? 40 : 12);
+          if (!e.boss) this.world.dropWarning(e.uid);
           break;
         case 'monsterAttack':
           this.world.monsterAttack(e.uid);
@@ -525,6 +527,7 @@ export class AbyssScene extends Phaser.Scene {
         case 'heroHit':
           this.world.heroHit(e);
           if (e.amount) this.damageNumbers.add({ key: 'hero', x: e.x, y: e.y, amount: e.amount, strong: true, heavy: true });
+          if (e.dot) break; // 7G 화상·불씨는 화면을 흔들지 않는다
           this.effects.shake(90, 0.004);
           this.sfx.play('thud');
           break;
@@ -752,11 +755,29 @@ export class AbyssScene extends Phaser.Scene {
           break;
         case 'villageEntered':
           if (e.first) {
-            this.hud.toast(`숨겨진 마을: ${e.name}`, 'gold');
+            this.hud.picks.show({ id: `secret-${e.key}`, text: `비밀 발견! ${e.far ? '' : '맵 너머의 '}${e.name}`, color: '#ffd23f', cls: 'rare' });
+            this.rare.goldEdge();
+            vibrate('mythic');
             this.sfx.play('village');
             this.effects.shockwave(e.x, e.y, TILE * 9, 900, VILLAGE_VIEW.light.color);
             bank = true;
           } else this.hud.toast(`${e.name} · 안전 구역`, 'gold');
+          break;
+        // ── 7G 깨진 틈과 비밀 보상 ──
+        case 'secretOpened':
+          for (const dy of [-0.6, 0, 0.6, 1.2]) this.effects.breakAt(this._rockChips(e.y), e.x, e.y + dy, true);
+          this.effects.shockwave(e.x, e.y, TILE * 5, 520, ABYSS_VIEW.secretCrack.glow);
+          this.effects.shake(280, 0.009);
+          this.sfx.play('crackOpen');
+          this.hud.toast('쩍! 숨은 통로가 열렸다', 'gold');
+          this.world.tileChanged();
+          break;
+        case 'trialShards':
+          this.hud.toast(`시련의 조각 +${e.count}`, 'gold');
+          bank = true;
+          break;
+        case 'secretBanked':
+          bank = true;
           break;
         case 'springHeal':
           this.sfx.play('spring');
@@ -855,6 +876,30 @@ export class AbyssScene extends Phaser.Scene {
           this.effects.shake(160, 0.007);
           this.sfx.play('frost');
           break;
+        // ── 7G 새 몬스터 ──
+        case 'mimicWoke':
+          this.world.mimicWoke(e.uid);
+          this.effects.shockwave(e.x, e.y, TILE * 2.2, 280, MOB_FX.wake);
+          this.sfx.play('mimic');
+          break;
+        case 'monsterHeal':
+          this.effects.shockwave(e.x, e.y, TILE * e.radius * 2, 420, MOB_FX.heal);
+          for (const t of e.targets) this.effects.shockwave(t.x, t.y, TILE * 1.1, 320, MOB_FX.heal);
+          this.sfx.play('mobHeal');
+          break;
+        case 'monsterBlink':
+          this.effects.shockwave(e.fromX, e.fromY, TILE * 1.6, 240, MOB_FX.void);
+          this.effects.shockwave(e.x, e.y, TILE * 2, 300, MOB_FX.void);
+          this.sfx.play('flicker');
+          break;
+        case 'monsterLaser':
+          this.world.bossLaser(e);
+          this.world.monsterAttack(e.uid);
+          this.sfx.play('laser');
+          break;
+        case 'petRegen':
+          this.effects.shockwave(e.x, e.y, TILE * 1.4, 360, MOB_FX.heal);
+          break;
         case 'bossBlink':
           this.effects.shockwave(e.fromX, e.fromY, TILE * 2.4, 260, ABYSS_VIEW.shots.voidDevourer);
           this.effects.shockwave(e.x, e.y, TILE * 3, 320, ABYSS_VIEW.shots.voidDevourer);
@@ -894,10 +939,23 @@ export class AbyssScene extends Phaser.Scene {
   /** 6M 석판·이정표·마을 사람: 할 말은 core가 정하고 여기서는 창만 연다 */
   _talk(e) {
     let note = '';
-    if (e.gift) note = `선물: ${e.gift.base ? dropLabel(e.gift) : lootName(e.gift.id)}${e.gift.count > 1 ? ` ×${e.gift.count}` : ''}`;
+    if (e.gift) note = `비밀 대보상: ${e.gift.map((g) => this._giftName(g)).join(' · ')}`;
+    if (e.lesson) note = `낀 젬 ${e.lesson.gems}개에 사용 경험치 +${e.lesson.exp}`;
     if (e.reward) note = `경험치 +${e.reward.exp} · 정수 +${e.reward.essence}${e.isNew ? ` · 탐사 일지 ${e.collected}/${LORE_IDS.length}` : ' · 이미 읽은 기록'}`;
     this.sfx.play(e.isNew ? 'runeword' : 'click');
     this.hud.openTalk({ kind: e.kind, name: e.name, title: e.title, pages: e.pages, choices: e.choices, note });
+  }
+
+  /** 7G 장로의 대보상 한 줄 */
+  _giftName(g) {
+    switch (g.kind) {
+      case 'equip': return dropLabel(this._equipDrop(g));
+      case 'gem': return `${ABYSS_GEMS[g.id].name} T${g.tier}`;
+      case 'essence': return `정수 +${g.count}`;
+      case 'core': return `심연의 적핵 ×${g.count}`;
+      case 'trial': return `시련의 조각 +${g.count}`;
+      default: return `영웅 소환권 ×${g.count}`;
+    }
   }
 
   _skillVfx(e) {
@@ -1004,6 +1062,11 @@ export class AbyssScene extends Phaser.Scene {
   _store(settled) {
     this.save.set('abyss', bareProfile(settled.profile)); // 칭호는 딜 측정 기록에만 저장한다
     this.save.set('missions', dailyAfter(this.baseMissions, 'abyss', this.state.summary().maxDepth)); // 7E-2 재료처럼 늘 판 시작 때 기록에 더한다
+    const { trialShards } = this.state;
+    if (trialShards) {
+      const dps = cleanDpsChallenge(this.baseDps);
+      this.save.set('dpsChallenge', { ...dps, trialShards: dps.trialShards + trialShards }); // 늘 판 시작 때 기록에 더한다
+    }
     this.save.set('materials', settled.materials);
     this.save.set('forge', addForgeLoot(this.baseForge, settled.kept).forge);
   }

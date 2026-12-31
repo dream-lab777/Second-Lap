@@ -1163,6 +1163,110 @@
         0.9949
       ],
       "bodyHeight": 49.6327
+    },
+    "mob_mimic": {
+      "url": "sprites/mob_mimic.webp?v=9a45f047",
+      "role": "mob",
+      "id": "mimic",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.5,
+        0.984375
+      ],
+      "bodyHeight": 60
+    },
+    "mob_glow_jelly": {
+      "url": "sprites/mob_glow_jelly.webp?v=aa53a308",
+      "role": "mob",
+      "id": "glowJelly",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.484375,
+        0.984375
+      ],
+      "bodyHeight": 56
+    },
+    "mob_frost_wolf": {
+      "url": "sprites/mob_frost_wolf.webp?v=61675f4f",
+      "role": "mob",
+      "id": "frostWolf",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4375,
+        1
+      ],
+      "bodyHeight": 62
+    },
+    "mob_ancient_eye": {
+      "url": "sprites/mob_ancient_eye.webp?v=88995e4c",
+      "role": "mob",
+      "id": "ancientEye",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.484375,
+        0.953125
+      ],
+      "bodyHeight": 61
+    },
+    "mob_flame_scorpion": {
+      "url": "sprites/mob_flame_scorpion.webp?v=88d1856c",
+      "role": "mob",
+      "id": "flameScorpion",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4375,
+        0.984375
+      ],
+      "bodyHeight": 59
+    },
+    "mob_void_moth": {
+      "url": "sprites/mob_void_moth.webp?v=878babe9",
+      "role": "mob",
+      "id": "voidMoth",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.5,
+        0.921875
+      ],
+      "bodyHeight": 50
+    },
+    "mob_mimic_closed": {
+      "url": "sprites/mob_mimic_closed.webp?v=d3ca573c",
+      "role": "mob",
+      "id": "mimicClosed",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4718,
+        0.9949
+      ],
+      "bodyHeight": 49.559
+    },
+    "chest_secret": {
+      "url": "sprites/chest_secret.webp?v=effca66c",
+      "role": "abyssObject",
+      "id": "chest_secret",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 2,
+      "anchor": [
+        0.4796,
+        0.9949
+      ],
+      "bodyHeight": 49.6327
     }
   },
   "tiles": {

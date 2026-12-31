@@ -1,5 +1,5 @@
 // 6소켓 스킬 보드 HTML. 로비 심연 탭과 탐사 중 [정비] 창이 같이 쓴다 (MVP 5A)
-import { emphasize, perkIconName, pictureIcon } from './dropArt.js';
+import { perkIconName, pictureIcon } from './dropArt.js';
 import { ABYSS_GEMS } from '../data/abyssSkills.js';
 import { elementIcon } from './elementBadge.js';
 import { statIcon } from './statArt.js';
@@ -236,7 +236,7 @@ export const bossHome = (id) => ({ raid: '원정 보스 · 토벌전', act: '심
 const oddsList = (rows) => `<ul class="odds-list">${rows.map(([k, v]) => `<li><span>${k}</span><b>${v}</b></li>`).join('')}</ul>`;
 
 /**
- * 동행 칸 3개와 포획 도감 (7F 보스 8종 + 일반·정예 18종)의 그림 격자 (6X). 설명과 동행·해제는 칸을 누르면 petModal에서
+ * 동행 칸 3개와 포획 도감 (7F 보스 8종 + 일반·정예 24종)의 그림 격자 (6X). 설명과 동행·해제는 칸을 누르면 petModal에서
  * @param action 'abyss'(로비) 또는 'run'(탐사 중): data-action 접두어
  */
 export function petsHtml(profile, { action = 'abyss' } = {}) {

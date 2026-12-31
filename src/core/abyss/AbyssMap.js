@@ -3,7 +3,10 @@
 import { createRng, pickWeighted } from '../rng.js';
 import { ABYSS_MAP, ABYSS_TILES, ABYSS_SCALING, ABYSS_CHESTS, ABYSS_MERCHANT, ABYSS_PORTAL } from '../../data/abyssBalance.js';
 import { ABYSS_CAMP } from '../../data/abyssCamp.js';
-import { ABYSS_VILLAGES, ABYSS_FLOOR_ROWS, VILLAGE_LAYOUT, LORE_TABLETS } from '../../data/abyssVillages.js';
+import { LORE_TABLETS, VILLAGE_LAYOUT } from '../../data/abyssVillages.js';
+import { AbyssSecrets, boundsOfRow, secretCells, secretObjects, secretTown, secretZone } from './abyssSecrets.js';
+
+export { boundsOfRow };
 
 const T = Object.fromEntries(Object.entries(ABYSS_TILES).map(([name, def]) => [name, def.code]));
 const BY_CODE = Object.fromEntries(Object.entries(ABYSS_TILES).map(([name, def]) => [def.code, { ...def, name }]));
@@ -21,34 +24,6 @@ export const arenaOf = (y) => {
   return y >= gate - ABYSS_MAP.arenaRows && y < gate ? gate : null;
 };
 
-/** y행에서 파 들어갈 수 있는 좌우 끝 칸 (6M). 마을 층은 마을이 있는 쪽 벽이 더 멀다 */
-export function boundsOfRow(y) {
-  const W = ABYSS_MAP.actWidths;
-  const half = (W[Math.min(W.length - 1, Math.floor(Math.max(0, y) / ABYSS_MAP.bossEvery))] - 1) / 2;
-  const out = { left: ABYSS_MAP.startX - half, right: ABYSS_MAP.startX + half };
-  for (const v of VILLAGES) {
-    if (y <= v.top || y > v.top + VILLAGE_LAYOUT.rows) continue;
-    if (v.side > 0) out.right += VILLAGE_LAYOUT.extraWidth;
-    else out.left -= VILLAGE_LAYOUT.extraWidth;
-  }
-  return out;
-}
-
-/** 숨겨진 마을의 자리: top 층 첫 줄, x·y 한가운데 */
-const VILLAGES = Object.values(ABYSS_VILLAGES).map((v) => ({ ...v, top: v.floor * ABYSS_FLOOR_ROWS }));
-for (const v of VILLAGES) {
-  v.y = v.top + VILLAGE_LAYOUT.row;
-  const { left, right } = boundsOfRow(v.y);
-  v.x = v.side > 0 ? right - VILLAGE_LAYOUT.inset : left + VILLAGE_LAYOUT.inset;
-}
-export const VILLAGE_SPOTS = Object.fromEntries(VILLAGES.map((v) => [v.id, v]));
-
-/** (x, y)가 마을 안전 구역 안이면 그 마을. gap이면 그만큼 넓혀 본다 */
-export function villageAt(x, y, gap = 0) {
-  const L = VILLAGE_LAYOUT;
-  return VILLAGES.find((v) => ((x - v.x) / (L.rx + 0.5 + gap)) ** 2 + ((y - v.y) / (L.ry + 0.5 + gap)) ** 2 <= 1) ?? null;
-}
-
 /** 6Y 0m 입구 캠프. 마을처럼 안전하지만 숨겨진 마을은 아니다 */
 export const CAMP = { ...ABYSS_CAMP, id: 'camp', x: ABYSS_MAP.startX };
 export const campAt = (x, y, gap = 0) => (((x - CAMP.x) / (CAMP.rx + 0.5 + gap)) ** 2 + ((y - CAMP.y) / (CAMP.ry + 0.5 + gap)) ** 2 <= 1 ? CAMP : null);
@@ -56,9 +31,6 @@ export const campAt = (x, y, gap = 0) => (((x - CAMP.x) / (CAMP.rx + 0.5 + gap))
 export const CAMP_GATE = { x: CAMP.x + CAMP.spots.warpgate[0][0], y: CAMP.y + CAMP.spots.warpgate[0][1] };
 /** 캠프의 돌길 칸인지 */
 export const onCampPath = (x, y) => CAMP.path.some(([x0, y0, x1, y1]) => x - CAMP.x >= x0 && x - CAMP.x <= x1 && y - CAMP.y >= y0 && y - CAMP.y <= y1);
-/** 몬스터와 탄이 들어오지 못하는 안전 구역 (마을 또는 캠프) */
-export const safeZoneAt = (x, y, gap = 0) => villageAt(x, y, gap) ?? campAt(x, y, gap);
-
 const nameOf = (code) => BY_CODE[code].name;
 
 /** 깊이에 따른 상자 종류 (깊을수록 금색이 조금 더 나온다). 무게가 없는 심연 상자는 차원 석실 보상으로만 나온다 */
@@ -83,6 +55,7 @@ export class AbyssMap {
     this.version = 0; // 타일이 바뀔 때마다 오른다 (view가 다시 그릴지 판단)
     this.fogVersion = 0;
     this.openGates = new Set(); // 열린 관문 깊이
+    this.secrets = new AbyssSecrets(this.seed); // 7G 깨진 틈 너머 숨은 마을
   }
 
   // ── 조회 ──────────────────────────────────────────────
@@ -91,18 +64,44 @@ export class AbyssMap {
     return x >= 0 && x < this.width && y >= 0;
   }
 
-  /** y행의 좌우 끝 칸 (카메라·몬스터 이동 범위) */
+  /** y행의 좌우 끝 칸 (몬스터 이동·배치 범위) */
   boundsOf(y) {
     return boundsOfRow(y);
   }
 
-  villageAt(x, y) {
-    return villageAt(x, y);
+  /** 카메라가 보여 줄 좌우 끝. 7G: 틈이 뚫린 마을 줄에서는 마을 끝까지 넓어진다 */
+  viewBoundsOf(y) {
+    const out = boundsOfRow(y);
+    const s = this.secrets.near(y);
+    if (!s?.open || y < s.top) return out;
+    return s.side > 0 ? { ...out, right: s.x1 } : { ...out, left: s.x0 };
   }
 
-  /** 6Y 안전 구역 (마을 또는 0m 캠프) */
-  safeZoneAt(x, y) {
-    return safeZoneAt(x, y);
+  /** (x, y)가 뚫린 숨은 마을 안이면 그 마을 (통로는 뺀다) */
+  villageAt(x, y, gap = 0) {
+    const s = this.secrets.near(Math.round(y), Math.ceil(gap));
+    return secretTown(s, x, y, gap) ? s : null;
+  }
+
+  /** 몬스터와 탄이 들어오지 못하는 안전 구역 (뚫린 틈·통로·마을, 또는 0m 캠프) */
+  safeZoneAt(x, y, gap = 0) {
+    const s = this.secrets.near(Math.round(y), Math.ceil(gap));
+    return secretZone(s, x, y, gap) ? s : campAt(x, y, gap);
+  }
+
+  /** 7G 아직 안 뚫린 틈 칸이면 그 비밀. 플레이어 화면에는 벽으로만 보인다 */
+  crackAt(x, y) {
+    if (this.get(x, y) !== T.secretCrack) return null;
+    return this.secrets.near(Math.round(y));
+  }
+
+  /** 틈이 부서졌다: 통로와 마을을 파내고 놓을 사람·물건을 돌려준다. 이미 뚫렸으면 null */
+  openSecret(y) {
+    const s = this.secrets.near(y);
+    if (!s || s.open) return null;
+    s.open = true;
+    for (const c of secretCells(s)) this.set(c.x, c.y, T.empty);
+    return { secret: s, objects: secretObjects(s) };
   }
 
   onCampPath(x, y) {
@@ -196,7 +195,7 @@ export class AbyssMap {
   clearArea(cx, cy, rx, ry) {
     for (let y = cy - ry; y <= cy + ry; y++) {
       for (let x = cx - rx; x <= cx + rx; x++) {
-        if (this.inside(x, y) && this.isBreakable(x, y)) this.set(x, y, T.empty);
+        if (this.inside(x, y) && this.isBreakable(x, y) && this.get(x, y) !== T.secretCrack) this.set(x, y, T.empty);
       }
     }
   }
@@ -322,8 +321,14 @@ export class AbyssMap {
       if (isGateRow(y)) for (let x = left; x <= right; x++) tiles[idx(x, y)] = this.openGates.has(y) ? T.empty : T.gate;
     }
 
+    // 7G 경계벽의 깨진 틈. 어느 쪽 몇 번째 줄인지는 시드로 정해져 있다
+    const secrets = this.secrets.between(top, top + R - 1);
+    for (const s of secrets) {
+      for (let y = s.row; y < s.row + VILLAGE_LAYOUT.crackRows; y++) if (y >= top && y < top + R && !s.open) tiles[idx(s.crackX, y)] = T.secretCrack;
+    }
+
     // 5) 5B 보물 상자·떠돌이 상인·차원 포탈. 지형과 다른 난수를 써서 5A 지형은 그대로다
-    const objects = this._placeObjects(index, tiles, top, idx, inChunk, wider);
+    const objects = this._placeObjects(index, tiles, top, idx, inChunk, wider, secrets);
 
     const hp = new Float32Array(W * R);
     for (let i = 0; i < tiles.length; i++) hp[i] = this.maxHpOf(tiles[i], top + Math.floor(i / W));
@@ -337,29 +342,13 @@ export class AbyssMap {
     return y >= ABYSS_MAP.surfaceRows + 2 && arenaOf(y) === null && !isGateRow(y) && arenaOf(y + 1) === null && arenaOf(y - 1) === null;
   }
 
-  /** 6M 마을 층: 안전 구역 동굴을 파고 모닥불·천막·샘·사람들과 이정표를 놓는다. 마을까지 길은 내지 않는다 */
-  _placeVillage(v, inChunk, tiles, idx, carve) {
-    const L = VILLAGE_LAYOUT;
-    for (let y = v.y - L.ry; y <= v.y + L.ry; y++) {
-      for (let x = v.x - L.rx; x <= v.x + L.rx; x++) if (inChunk(x, y) && villageAt(x, y) === v) tiles[idx(x, y)] = T.empty;
-    }
-    const at = (kind, x, y, extra) => ({ id: `${kind}-${v.id}${extra?.n ?? ''}`, kind, village: v.id, x, y, side: v.side });
-    const objects = Object.entries(L.spots).map(([kind, [dx, dy]]) => at(kind, v.x + dx * v.side, v.y + dy));
-    L.signposts.forEach((s, n) => {
-      const x = ABYSS_MAP.startX + s.x * v.side;
-      carve(x, v.top + s.row);
-      objects.push(at('signpost', x, v.top + s.row, { n }));
-    });
-    return objects;
-  }
-
   /** 6Y 0m 캠프: 모닥불·천막·횃불과 고대 차원문·안내인 */
   _campObjects() {
     return Object.entries(CAMP.spots).flatMap(([kind, list]) => list.map(([dx, dy], n) => (
       { id: `${kind}-camp${n || ''}`, kind, camp: true, x: CAMP.x + dx, y: CAMP.y + dy, side: 1 })));
   }
 
-  _placeObjects(index, tiles, top, idx, inChunk, wider) {
+  _placeObjects(index, tiles, top, idx, inChunk, wider, secrets) {
     const W = this.width;
     const R = this.chunkRows;
     const rng = createRng((this.seed ^ Math.imul(index + 13, 0xc2b2ae35)) >>> 0);
@@ -373,12 +362,17 @@ export class AbyssMap {
         }
       }
     };
-    for (const v of VILLAGES) if (v.top >= top && v.top < top + R) objects.push(...this._placeVillage(v, inChunk, tiles, idx, carve));
+    // 7G 단서 이정표: 틈이 숨은 층대 바로 위, 가운데 가까이. 좌우는 말하지 않는다
+    for (const { sign, key, id, rows } of secrets) {
+      if (sign.y < top || sign.y >= top + R) continue;
+      carve(sign.x, sign.y);
+      objects.push({ id: `signpost-${key}`, kind: 'signpost', village: id, rows, clue: sign.clue, x: sign.x, y: sign.y, side: 1 });
+    }
     if (index === 0) objects.push(...this._campObjects());
     const free = [];
     for (let y = top; y < top + R; y++) {
       if (!this._objectRow(y)) continue;
-      for (let x = 1; x < W - 1; x++) if (tiles[idx(x, y)] === T.empty && !safeZoneAt(x, y, 1)) free.push({ x, y });
+      for (let x = 1; x < W - 1; x++) if (tiles[idx(x, y)] === T.empty && !campAt(x, y, 1)) free.push({ x, y });
     }
     // 보물 상자: 굴 끝(벽 3면 이상)이나 광맥 옆을 먼저 고른다
     // 6Y: 상자끼리 minGap칸 이상 떨어진다. 청크는 서로 모르므로 위아래 가장자리도 반씩 비운다
@@ -439,7 +433,7 @@ export class AbyssMap {
       const x = left + 2 + Math.floor(rng() * (right - left - 3));
       const y = from + 1 + Math.floor(rng() * Math.max(1, top + this.chunkRows - 2 - from - 1));
       if (y < top + 1 || y > top + this.chunkRows - 2) continue;
-      if (![y - 1, y, y + 1].every((r) => this._objectRow(r)) || taken(x, y) || safeZoneAt(x, y, 2)) continue;
+      if (![y - 1, y, y + 1].every((r) => this._objectRow(r)) || taken(x, y) || campAt(x, y, 2)) continue;
       return { x, y };
     }
     return null;

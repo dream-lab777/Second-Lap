@@ -24,9 +24,8 @@ import { poolEntry } from '../data/monsterPool.js';
 import { elementIcon } from './elementBadge.js';
 import { dropUrl, iconHtml, spriteIcon } from './assetLoader.js';
 import { DialogueBox, TALK_ART } from './DialogueBox.js';
-import { ABYSS_VILLAGES, SPRING_BLESSINGS } from '../data/abyssVillages.js';
+import { ABYSS_VILLAGES, FAR_VILLAGE, KEEPER_SHOP, SPRING_BLESSINGS } from '../data/abyssVillages.js';
 import { VILLAGE_STORY } from '../data/abyssStory.js';
-import { VILLAGE_SPOTS } from '../core/abyss/AbyssMap.js';
 import { ABYSS_CONSUMABLES } from '../data/abyssEquipment.js';
 import { closeButton, wireOverlayDismiss } from './overlayDismiss.js';
 import { gemPic, tierColorOf } from './runeArt.js';
@@ -37,7 +36,7 @@ const ACTION_KEYS = ['q', 'e', 'dash', 'interact']; // 누르는 순간 발동�
 const STICK_RADIUS = 46; // 가상 조이스틱이 움직이는 반경(px)
 // [F] 안내 버튼 글자 (가까운 오브젝트 종류별)
 const INTERACT_LABEL = { chest: '상자 열기', merchant: '상인과 거래', portal: '포탈 진입', retreat: '후퇴 포탈', exit: '복귀 포탈',
-  tablet: '석판 읽기', signpost: '이정표 읽기', elder: '장로와 대화', scholar: '학자와 대화', keeper: '보급품 거래', spring: '샘물 마시기', warpgate: '차원문 열기', guide: '차원문 안내' };
+  tablet: '석판 읽기', signpost: '이정표 읽기', elder: '장로와 대화', scholar: '학자와 대화', keeper: '암시장 거래', spring: '샘물 마시기', warpgate: '차원문 열기', guide: '차원문 안내' };
 const CONSUMABLE_ART = { healPotion: 'item_heal_potion', minerLantern: 'item_miner_lantern' }; // 상인 소모품 그림
 const MAP_ART = { ...TALK_ART, village: 'obj_village_campfire' }; // 6M 지도 아이콘
 
@@ -433,13 +432,13 @@ export class AbyssHudView {
     const avail = state.availableEssence;
     const shop = state.objects.find((o) => o.id === state.shop.id);
     const camp = shop.kind === 'keeper';
-    this.q('.ab-shop h2').textContent = camp ? `${ABYSS_VILLAGES[shop.village].name} · 캠프 상인` : '떠돌이 상인';
+    this.q('.ab-shop h2').textContent = camp ? `${(ABYSS_VILLAGES[shop.village] ?? FAR_VILLAGE).name} · 암시장` : '떠돌이 상인';
     this.q('.ab-shop-say').textContent = `"${camp ? VILLAGE_STORY[shop.village].keeper : '깊은 곳에서 건진 물건이라네. 정수만 있으면 뭐든 팔지.'}"`;
     const cells = stock.map((e, i) => {
       const f = this._goods(e);
-      return `<li class="${e.sold ? 'sold' : e.price > avail ? 'poor' : ''}">${gridCell({ data: { action: 'shop-item', index: i }, picture: f.art, label: `${f.name} ◆${e.price}`, tier: f.tier, count: e.count ?? 0 })}<b>${e.sold ? '판매 완료' : `◆${e.price}`}</b></li>`;
+      return `<li class="${e.sold ? 'sold' : e.price > avail ? 'poor' : ''}">${gridCell({ data: { action: 'shop-item', index: i }, picture: f.art, label: `${f.name} ◆${e.price}`, tier: f.tier, count: e.count ?? 0 })}${e.list && !e.sold ? `<s>◆${e.list}</s>` : ''}<b>${e.sold ? '판매 완료' : `◆${e.price}`}</b></li>`;
     }).join('');
-    this.q('.ab-shop-body').innerHTML = `<p class="shop-purse">보유 <b class="gold">◆${avail}</b>${helpButton('shop')}</p><ul class="shop-grid">${cells}</ul>`;
+    this.q('.ab-shop-body').innerHTML = `<p class="shop-purse">보유 <b class="gold">◆${avail}</b>${camp ? `<em class="sale">전 상품 -${KEEPER_SHOP.discount * 100}%</em>` : ''}${helpButton('shop')}</p><ul class="shop-grid">${cells}</ul>`;
     if (this.item?.index !== undefined) this._renderItem();
   }
 
@@ -463,7 +462,7 @@ export class AbyssHudView {
       const e = state.shopStock[item.index];
       const poor = e.price > state.availableEssence;
       this.itemModal.show(itemModalHtml({
-        ...this._goods(e), cost: `<span class="${poor ? 'lack' : 'have'}">값 ◆${e.price}</span><span class="have">보유 ◆${state.availableEssence}</span>`,
+        ...this._goods(e), cost: `<span class="${poor ? 'lack' : 'have'}">값 ${e.list ? `<s>◆${e.list}</s> ` : ''}◆${e.price}</span><span class="have">보유 ◆${state.availableEssence}</span>`,
         buttons: modalButton('shop-buy', e.sold ? '판매 완료' : '구매', { cls: 'primary', data: { index: item.index }, off: e.sold || poor }),
       }));
       return;
@@ -522,7 +521,7 @@ export class AbyssHudView {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const colors = {
       [T.empty]: V.empty, [T.rock]: V.rock, [T.hard]: V.hard, [T.goldVein]: V.gold, [T.crystalVein]: V.crystal,
-      [T.gate]: V.gate, [T.wall]: V.wall, [T.arena]: V.arena,
+      [T.gate]: V.gate, [T.wall]: V.wall, [T.secretCrack]: V.wall, [T.arena]: V.arena,
     };
     for (let y = 0; y < map.generatedRows; y++) {
       for (let x = 0; x < map.width; x++) {
@@ -577,17 +576,17 @@ export class AbyssHudView {
         ctx.lineWidth = 1;
       }
     }
-    // 6M 찾은 숨겨진 마을 (예전 탐사에서 찾은 곳도 보인다)
+    // 7G 이번 탐사에서 틈을 뚫은 숨은 마을만 (뚫기 전에는 아무 표시도 없다)
+    const L = ABYSS_VIEW.minimapVillage;
     if (!map.isDimension) {
       ctx.textAlign = 'center';
-      for (const id of state.profile.discoveredVillages) {
-        const v = VILLAGE_SPOTS[id];
-        if (!v || v.y > rows) continue;
+      for (const v of map.secrets.list) {
+        if (!v?.open) continue;
         this._mapIcon(ctx, 'village', (v.x + 0.5) * px, (v.y + 0.5) * px, 1.5);
-        ctx.fillStyle = ABYSS_VIEW.minimapVillage.shadow;
-        ctx.fillText(v.name, (v.x + 0.5) * px + 1, (v.y - 3) * px + 1);
-        ctx.fillStyle = ABYSS_VIEW.minimapVillage.text;
-        ctx.fillText(v.name, (v.x + 0.5) * px, (v.y - 3) * px);
+        for (const [color, off] of [[L.shadow, 1], [L.text, 0]]) {
+          ctx.fillStyle = color;
+          ctx.fillText(v.name, Math.min(canvas.width - px * 11, Math.max(px * 11, (v.x + 0.5) * px)) + off, (v.y - 5) * px + off);
+        }
       }
       ctx.textAlign = 'left';
     }

@@ -1,6 +1,7 @@
 // 심연 Act 보스·히든 보스의 패턴 선택과 2페이즈 (MVP 6G). AbyssState가 매 틱 stepBoss를 부른다.
 // 패턴 종류와 수치는 data/abyssMonsters.js에만 두고, 여기에는 id → 하는 일(PATTERNS)만 둔다.
 // state.pending(예고 뒤 판정)·hazards(장판)·projectiles(탄)는 AbyssState의 것을 그대로 쓴다
+import { touchEmber } from './abyssTraits.js';
 import { pickWeighted } from '../rng.js';
 import { TICK_MS } from '../../data/balance.js';
 import { ABYSS_BOSS_RULES, ABYSS_MONSTERS, ABYSS_MIRROR_CRYSTAL } from '../../data/abyssMonsters.js';
@@ -441,6 +442,7 @@ export const PATTERNS = {
 // ── 장판 ──────────────────────────────────────────────
 
 const HAZARD_HIT = {
+  ember: (h, z) => len(h.x - z.x, h.y - z.y) <= z.radius, // 7G 불꽃 전갈이 흘린 불씨
   lava: (h, z) => Math.abs(h.x - z.x) <= z.size / 2 && Math.abs(h.y - z.y) <= z.size / 2,
   web: (h, z) => len(h.x - z.x, h.y - z.y) <= z.radius,
   trail: (h, z) => segmentDistance(h.x, h.y, z) <= z.width / 2,
@@ -462,6 +464,10 @@ export function stepHazards(s) {
         h.slowMul = z.slowMul;
         h.slowMs = Math.max(h.slowMs, ABYSS_BOSS_RULES.webLingerMs);
       }
+      continue;
+    }
+    if (z.kind === 'ember') {
+      if (inside) touchEmber(s, z);
       continue;
     }
     z.nextMs -= TICK_MS;

@@ -163,8 +163,8 @@ describe('7F 미니맵', () => {
 describe('7F 몬스터 통합', () => {
   const manifest = parseManifest(JSON.parse(read('public/assets/manifest.json')));
 
-  it('원정과 심연이 같은 18종을 쓰고 어느 쪽에서나 나온다', () => {
-    expect(MONSTER_POOL_IDS).toHaveLength(18);
+  it('원정과 심연이 같은 24종을 쓰고 어느 쪽에서나 나온다', () => {
+    expect(MONSTER_POOL_IDS).toHaveLength(24);
     expect(BOSS_POOL_IDS).toHaveLength(8);
     const nests = new Set([NEST_POOLS.nest, NEST_POOLS.eliteNest].flatMap((byTheme) => Object.values(byTheme).flatMap((pool) => Object.keys(pool))));
     expect([...nests].sort()).toEqual([...MONSTER_POOL_IDS].sort());
@@ -184,7 +184,7 @@ describe('7F 몬스터 통합', () => {
     for (const d of from(['emberLizard', 'magmaSnail', 'shieldDrone', 'beetle'])) expect(d).toBeGreaterThanOrEqual(100);
   });
 
-  it('26종 모두 도트 시트가 있고 두 화면이 그 시트를 읽는다', () => {
+  it('32종 모두 도트 시트가 있고 두 화면이 그 시트를 읽는다', () => {
     for (const id of [...MONSTER_POOL_IDS, ...BOSS_POOL_IDS]) {
       const sheet = findSprite(manifest, poolEntry(id).sheet, id);
       expect(sheet, id).toBeTruthy();
@@ -207,22 +207,22 @@ describe('7F 몬스터 통합', () => {
     }
   });
 
-  it('도감은 [일반 · 정예 몬스터] 18과 [보스 몬스터] 8 두 묶음이다', () => {
+  it('도감은 [일반 · 정예 몬스터] 24와 [보스 몬스터] 8 두 묶음이다', () => {
     const model = { progress: { best: 1, current: 1 }, abyss: profileWith({ bossCapturePity: { crystalMirror: 4 } }), raids: {} };
     const finds = monsterFinds(model);
-    expect(Object.keys(finds.mobs)).toHaveLength(18);
+    expect(Object.keys(finds.mobs)).toHaveLength(24);
     expect(Object.keys(finds.bosses)).toHaveLength(8);
     expect(finds.bosses).toMatchObject({ crystalMirror: true, abyssalSmith: false }); // 쓰러뜨린 적이 있으면 발견
     const html = monsterCodexHtml(model);
     expect(html.match(/<h4 class="bag-head">[^<]*/g)).toEqual(['<h4 class="bag-head">일반 · 정예 몬스터 ', '<h4 class="bag-head">보스 몬스터 ']);
-    expect(html.match(/data-kind="monster"/g)).toHaveLength(26);
+    expect(html.match(/data-kind="monster"/g)).toHaveLength(32);
     const entry = monsterEntryHtml(model, 'crystalMirror');
     expect(entry).toContain('4/15');
     expect(entry).toContain(ABYSS_BOSS_PETS.crystalMirror.utilDesc);
   });
 
   it('원정 출신 10종도 심연에서 잡아 동행할 수 있지만 원정 아티팩트는 주지 않는다', () => {
-    expect(PET_IDS).toHaveLength(18);
+    expect(PET_IDS).toHaveLength(24);
     const s = abyssState(profileWith({}, {}));
     s.rng = () => 0;
     s._killMonster(s._addMonster(ABYSS_MONSTERS.mite, s.hero.x + 1, s.hero.y));

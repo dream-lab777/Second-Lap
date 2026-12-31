@@ -25,7 +25,7 @@ export function nearestMonster(state, x, y, range, skip = null) {
   let best = null;
   let bestD = Infinity;
   for (const m of state.monsters) {
-    if (m.dead || skip?.has(m)) continue;
+    if (m.dead || m.disguised || skip?.has(m)) continue;
     const d = len(m.x - x, m.y - y) - m.radius;
     if (d > range || d >= bestD) continue;
     if (state.map.fogAt(Math.round(m.x), Math.round(m.y)) !== FOG.VISIBLE) continue;
@@ -35,10 +35,10 @@ export function nearestMonster(state, x, y, range, skip = null) {
   return best;
 }
 
-/** 드러난 암반: 부술 수 있고, 네 이웃 중 하나라도 빈칸이며, 지금 시야 안인 타일 */
+/** 드러난 암반: 부술 수 있고, 네 이웃 중 하나라도 빈칸이며, 지금 시야 안인 타일. 7G 깨진 틈은 저절로 노리지 않는다 (들통나지 않게) */
 export function isExposedTile(state, x, y) {
   const map = state.map;
-  if (!map.isBreakable(x, y) || map.fogAt(x, y) !== FOG.VISIBLE) return false;
+  if (!map.isBreakable(x, y) || map.crackAt(x, y) || map.fogAt(x, y) !== FOG.VISIBLE) return false;
   return NEIGHBORS.some(([dx, dy]) => map.inside(x + dx, y + dy) && !map.isSolid(x + dx, y + dy));
 }
 

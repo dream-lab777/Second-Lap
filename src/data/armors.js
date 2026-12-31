@@ -53,8 +53,8 @@ export const ARMOR_IDS = Object.keys(ARMORS);
 
 /** 공격의 속성. 방어구 저항(fire·ice·blast)이 듣는 몬스터 id. 여기 없는 공격은 저항이 없다 */
 export const HARM_KINDS = {
-  emberLizard: 'fire', magmaSnail: 'fire', lavaImp: 'fire',
-  icicleHare: 'ice', frostCrab: 'ice', frostSpirit: 'ice', crystalQueen: 'ice',
+  emberLizard: 'fire', magmaSnail: 'fire', lavaImp: 'fire', flameScorpion: 'fire',
+  icicleHare: 'ice', frostCrab: 'ice', frostSpirit: 'ice', frostWolf: 'ice', crystalQueen: 'ice',
 };
 
 /** 캐릭터 화면의 장비 칸. open이 false인 칸은 자리만 잡아 둔 것이라 화면에 그리지 않고 세이브에도 넣지 않는다 */

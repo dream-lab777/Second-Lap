@@ -34,7 +34,7 @@ export const mobThemes = (id) => THEME_CYCLE.filter((t) => NEST_POOLS.nest[t][id
 export const mobStage = (id) => Math.min(...mobThemes(id).map((t) => THEME_CYCLE.indexOf(t) + 1));
 
 /**
- * 몬스터 발견 여부 { mobs 일반·정예 18종, bosses 보스 8종 } 각각 { id: boolean } (7F 원정과 심연을 하나로 센다)
+ * 몬스터 발견 여부 { mobs 일반·정예 24종, bosses 보스 8종 } 각각 { id: boolean } (7F 원정과 심연을 하나로 센다)
  * 어느 쪽이든 나오는 지역·깊이까지 가 봤거나 포획했으면 발견한 것으로 본다.
  * 히든 보스는 따로 남긴 기록이 없어 포획했거나 천장이 찼으면(쓰러뜨렸으면) 발견이다
  */

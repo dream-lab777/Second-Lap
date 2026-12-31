@@ -37,6 +37,11 @@ export class Monster extends Mover {
     this.barrierMax = 0;
     this.barrierLeft = 0;
     this.barrierWait = def.barrier ? rng() * def.barrier.everySec * 0.5 : 0;
+    // 7G: 위장 남은 시간, 회복·불씨·순간이동 주기
+    this.disguiseLeft = def.disguise?.wakeSec ?? 0;
+    this.auraWait = def.healAura?.everySec ?? 0;
+    this.trailWait = def.trail?.everySec ?? 0;
+    this.blinkWait = def.blink?.everySec ?? 0;
     this._field = null;
   }
 

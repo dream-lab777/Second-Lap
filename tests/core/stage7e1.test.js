@@ -1,7 +1,7 @@
 // 7E-1 자동 영창 켬/끔, 환생 누적 패시브, 일시정지, 6소켓·펫 프리셋, 딜 기여도, 맥락형 안내
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AbyssState } from '../../src/core/abyss/AbyssState.js';
-import { VILLAGE_SPOTS } from '../../src/core/abyss/AbyssMap.js';
+import { breakCrack } from './secretHelper.js';
 import { selectPresetInRun, toggleAutoCastInRun } from '../../src/core/abyss/abyssCommands.js';
 import {
   addGem, applyAbyssHubCommand, autoCastOn, bulkMergeGems, cleanAbyss, defaultAbyss, expGainMul, heroStats, presetIndexOf, presetsOf, rebirthPassive, selectAbyssPreset, toggleAutoCast,
@@ -23,7 +23,6 @@ import { PickToast } from '../../src/view/pickToast.js';
 import { PICK_TOAST } from '../../src/view/theme.js';
 import { gridFrom } from './helpers.js';
 import { readFileSync } from 'node:fs';
-import { ABYSS_MAP } from '../../src/data/abyssBalance.js';
 import { SUMMON, TICK_MS } from '../../src/data/balance.js';
 import { TUTORIAL } from '../../src/data/tutorial.js';
 import { WEAPONS } from '../../src/data/weapons.js';
@@ -94,8 +93,8 @@ describe('7E-1 심연 자동 영창 켬/끔', () => {
     expect(s.inCamp).toBe(true);
     s.update(TICK_MS * 4);
     expect(casts(s)).toBe(0);
-    for (const v of Object.values(VILLAGE_SPOTS)) {
-      s.map.chunk(Math.floor(v.y / ABYSS_MAP.chunkRows));
+    for (const n of [0, 1, 2]) {
+      const v = breakCrack(s, n);
       Object.assign(s.hero, { x: v.x, y: v.y, prevX: v.x, prevY: v.y });
       s.update(TICK_MS * 2);
       expect(s.inSafeZone && s.autoCastPaused).toBe(true);

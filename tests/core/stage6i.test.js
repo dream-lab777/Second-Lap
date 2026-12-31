@@ -46,8 +46,8 @@ describe('6I 원정 전용 몬스터', () => {
       expect(SPRITE_VIEW.mob[id]).toBeGreaterThan(0);
       expect(DROPS.monsters[id].length).toBeGreaterThan(0);
     }
-    // 7F 원정과 심연이 같은 18종을 쓴다
-    expect(Object.keys(MONSTERS).filter((id) => ABYSS_MONSTERS[id])).toHaveLength(18);
+    // 7F 원정과 심연이 같은 24종을 쓴다 (7G)
+    expect(Object.keys(MONSTERS).filter((id) => ABYSS_MONSTERS[id])).toHaveLength(24);
   });
 
   it('테마마다 자기 둥지 풀만 쓰고, 두 스테이지 묶음에서 8종이 모두 나온다', () => {
