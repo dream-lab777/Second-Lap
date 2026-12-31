@@ -20,6 +20,7 @@ export const ABYSS_MAP = {
   // 보스방: 50m마다. 방은 보스 깊이 바로 위 arenaRows행, 바닥 행이 관문
   bossEvery: 50,
   arenaRows: 9,
+  bossWarnRows: 6, // 보스방까지 이만큼 남으면 권장 레벨을 알린다
   arenaHalf: 11, // 방 바닥은 가운데에서 좌우 11칸 (폭 23, 지도가 넓어져도 그대로)
 };
 

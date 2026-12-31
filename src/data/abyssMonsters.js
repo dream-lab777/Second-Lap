@@ -155,7 +155,7 @@ export const ABYSS_BOSS_RULES = {
  */
 export const ABYSS_BOSSES = {
   caveLord: {
-    id: 'caveLord', name: '동굴 군주', act: 1, hp: 7500, damage: 21, speed: 1.4, radius: 0.9, exp: 400, essence: 25,
+    id: 'caveLord', name: '동굴 군주', act: 1, recommendLevel: 14, hp: 7500, damage: 21, speed: 1.4, radius: 0.9, exp: 400, essence: 25,
     attackMs: 2200, patternGapMs: 2600,
     patterns: { slam: { near: 3, far: 1 }, leapSlam: { near: 1, far: 3 }, webField: { near: 1.5, far: 2 }, venomFan: { near: 1, far: 3 } },
     slam: { radius: 2.6, damageMul: 1.6, telegraphMs: 900 },
@@ -167,7 +167,7 @@ export const ABYSS_BOSSES = {
     materials: [{ id: 'rockShard', count: 6 }, { id: 'runeStone', count: 1, chance: 0.4 }, { id: 'runeExtractor', count: 1 }],
   },
   crystalQueen: {
-    id: 'crystalQueen', name: '수정 여왕', act: 2, hp: 18000, damage: 36, speed: 1.6, radius: 0.95, exp: 1100, essence: 60,
+    id: 'crystalQueen', name: '수정 여왕', act: 2, recommendLevel: 26, hp: 18000, damage: 36, speed: 1.6, radius: 0.95, exp: 1100, essence: 60,
     attackMs: 2200, patternGapMs: 2400,
     patterns: { slam: { near: 3, far: 1 }, crystalCross: { near: 1, far: 3 }, homingShards: { near: 1, far: 3 }, frostRing: { near: 3, far: 1 } },
     slam: { radius: 2.9, damageMul: 1.6, telegraphMs: 900 },
@@ -179,7 +179,7 @@ export const ABYSS_BOSSES = {
     materials: [{ id: 'iceCrystal', count: 6 }, { id: 'runeWind', count: 1, chance: 0.4 }, { id: 'runeIron', count: 1, chance: 0.4 }],
   },
   abyssColossus: {
-    id: 'abyssColossus', name: '심연의 거신', act: 3, hp: 39000, damage: 50, speed: 1.2, radius: 1.1, exp: 2600, essence: 120,
+    id: 'abyssColossus', name: '심연의 거신', act: 3, recommendLevel: 38, hp: 39000, damage: 50, speed: 1.2, radius: 1.1, exp: 2600, essence: 120,
     attackMs: 2200, patternGapMs: 2200,
     patterns: { slam: { near: 3, far: 1 }, quakeWave: { near: 1.5, far: 3 }, gravityPull: { near: 3, far: 1.5 }, rockfall: { near: 1, far: 3 } },
     slam: { radius: 3.2, damageMul: 1.7, telegraphMs: 900 },

@@ -651,6 +651,9 @@ export class AbyssScene extends Phaser.Scene {
           this.hud.toast(`Act ${e.act} · ${e.name}`, 'big');
           this._setBackground();
           break;
+        case 'bossAhead':
+          this.hud.toast(`곧 ${e.name} · 권장 Lv ${e.need}`, 'danger');
+          break;
         case 'arenaDoorHint':
           this.hud.toast(`보스방 입구: ${e.dir < 0 ? '왼쪽' : '오른쪽'} ${e.cells}칸`, 'gold');
           break;

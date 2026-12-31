@@ -101,6 +101,7 @@ export class AbyssState {
     this.nextUid = 1;
     this.spawnedChunks = new Set();
     this.bossGates = new Set(); // 보스를 이미 부른 관문
+    this.bossWarned = new Set(); // 권장 레벨을 알려 준 관문
     this.doorHints = new Set(); // 보스방 입구 방향을 알려 준 관문
     this.boss = null;
     this.outcome = null; // 'returned' | 'dead'
@@ -489,6 +490,7 @@ export class AbyssState {
     this._checkVillage();
     this._checkWarpGate();
     this._checkArena();
+    this._warnBossAhead();
     this._hintArenaDoor();
   }
 
@@ -1685,6 +1687,23 @@ export class AbyssState {
     return m;
   }
 
+  /** 살아 있는 Act 보스의 권장 레벨. 데이터에 정해 둔 Act까지만 (그 너머는 null) */
+  _bossAdvice(act) {
+    const def = ABYSS_BOSSES[actInfo(act).boss];
+    return act === def.act ? { name: def.name, need: def.recommendLevel, level: this.profile.level } : null;
+  }
+
+  /** 보스방이 가까워지면 권장 레벨보다 낮은 사람에게 관문마다 한 번 알린다 */
+  _warnBossAhead() {
+    const h = this.hero;
+    if (this.map.isDimension) return;
+    const gate = arenaOf(Math.floor(h.y) + ABYSS_MAP.bossWarnRows);
+    if (gate === null || arenaOf(Math.floor(h.y)) !== null || this.bossWarned.has(gate) || this.bossGates.has(gate) || this.map.openGates.has(gate)) return;
+    this.bossWarned.add(gate);
+    const advice = this._bossAdvice(gate / ABYSS_MAP.bossEvery);
+    if (advice && advice.level < advice.need) this.events.push({ type: 'bossAhead', ...advice });
+  }
+
   /** 보스방 지붕은 깨지지 않고 가운데만 뚫려 있다. 지붕에 막혀 선 사람에게 입구 쪽을 한 번 알려 준다 */
   _hintArenaDoor() {
     const h = this.hero;
@@ -2612,6 +2631,7 @@ export class AbyssState {
       trialShards: this.trialShards,
       captures: this.captures, summonChargesGained: this.summonChargesGained,
       share: this.tally.result(),
+      slainBy: this.outcome === 'dead' && this.boss && !this.boss.dead && this.boss.act ? this._bossAdvice(this.boss.act) : null, // 보스에게 졌으면 권장 레벨
     };
   }
 

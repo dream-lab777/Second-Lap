@@ -639,12 +639,14 @@ export class AbyssHudView {
       ...Object.entries(summary.loot.materials).map(([id, n]) => (n - (kept.materials[id] ?? 0) ? `${lootName(id)} -${n - (kept.materials[id] ?? 0)}` : null)),
       settled.expLost ? `경험치 -${settled.expLost}` : null,
     ].filter(Boolean) : [];
+    const slain = summary.slainBy && summary.slainBy.level < summary.slainBy.need ? summary.slainBy : null;
     const box = this.q('[data-modal="result"]');
     box.querySelector('h2').textContent = dead ? '쓰러졌습니다' : '무사히 귀환했습니다';
     box.querySelector('.ab-result-body').innerHTML = `
       <dl><div><dt>최대 깊이</dt><dd>${summary.maxDepth}m</dd></div><div><dt>처치</dt><dd>${summary.kills}</dd></div>
       <div><dt>부순 타일</dt><dd>${summary.blocks}</dd></div><div><dt>레벨</dt><dd>${levelBefore} → ${settled.profile.level}</dd></div>
       <div><dt>연 상자</dt><dd>${summary.chests ?? 0}</dd></div><div><dt>히든 보스</dt><dd>${summary.hiddenBossKills ?? 0}</dd></div></dl>
+      ${slain ? `<p class="ab-advice"><b>${slain.name}</b> 권장 Lv ${slain.need} · 지금 Lv ${slain.level}<br><span class="small">보스방 위에서 레벨과 장비를 먼저 갖추면 수월합니다</span></p>` : ''}
       ${damageShareHtml(summary.share)}
       <h3>가져온 것</h3>${lootGrid(slots) || '<p>없음</p>'}${spent}
       ${dead ? `<h3 class="danger">잃은 것</h3><p>${lost.length ? lost.join(', ') : '없음'} <span class="muted small">(쌓이는 재료·정수 10%, 경험치 15% · 젬·룬·장비·레벨은 지킴)</span></p>` : ''}`;

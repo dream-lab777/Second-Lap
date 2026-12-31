@@ -594,13 +594,14 @@ body.dps-mode #abyss-hud [data-ab="return"] { display: none; }
 .dmg-share { width: 100%; margin-bottom: 8px; text-align: left; }
 .overlay .dmg-share h3, .dmg-share h3 { margin: 0 0 4px; color: #9aa6bd; font-size: var(--fs-body); }
 .dmg-share ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.dmg-share li { display: grid; grid-template-columns: 128px minmax(0, 1fr) 36px 48px; align-items: center; gap: 8px; min-height: 26px; padding: 1px 8px; background: #1c2334; font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
+.dmg-share li { display: grid; grid-template-columns: 128px minmax(0, 1fr) 42px 48px; align-items: center; gap: 8px; min-height: 26px; padding: 1px 8px; background: #1c2334; font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
 .ds-name { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 .ds-name :is(.sprite-icon, .px-icon) { width: 22px; height: 22px; }
 .ds-name em { padding: 0 5px; background: #ffd23f; color: #2b2110; font-size: var(--fs-badge); font-style: normal; font-weight: 700; line-height: 16px; }
 .dmg-share .bar { height: 10px; background: #0b0e17; }
 .dmg-share .bar i { background: var(--c); }
 .ds-pct { text-align: right; }
+.ab-advice { margin: 6px 0; padding: 6px 10px; border-left: 3px solid #ff7a5a; background: rgb(255 122 90 / 0.12); }
 .dmg-share small { color: #9aa6bd; text-align: right; }
 
 /* ── 7E-1 자동 영창 칩: 스킬 칸 왼쪽 위 모서리. 누르는 면은 위로 넓힌다 ── */
