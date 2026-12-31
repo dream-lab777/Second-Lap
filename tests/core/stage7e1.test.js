@@ -283,6 +283,9 @@ describe('7E-1 맥락형 안내', () => {
     let t = none;
     expect(expeditionStep(t, stage1)).toBe('summon');
     expect(expeditionStep(t, { ...stage1, relicOffer: true })).toBe('relic');
+    // 파편이 모자라면 소환을 시키지 않고 지금 할 수 있는 일을 먼저 알려 준다
+    expect(expeditionStep(t, { ...stage1, units: 5, canSummon: false })).toBe('aim');
+    expect(expeditionStep(t, { ...stage1, units: 5, canSummon: true })).toBe('summon');
     t = completeSteps(t, ['summon']);
     expect(expeditionStep(t, { ...stage1, units: 2 })).toBeNull();
     expect(expeditionStep(t, { ...stage1, units: 3 })).toBe('aim');

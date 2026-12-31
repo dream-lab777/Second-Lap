@@ -35,12 +35,12 @@ export const skipGroup = (tut, id) => completeSteps(tut, ids(Object.keys(TUTORIA
 /** 이 구간에 남은 안내가 있는지 */
 export const groupLeft = (tut, group) => ids(group).some((id) => !tut.done.includes(id));
 
-/** 지금 보일 원정 안내 단계 id (없으면 null). facts: { stage, units, canMerge, relicOffer } */
-export function expeditionStep(tut, { stage, units, canMerge, relicOffer }) {
+/** 지금 보일 원정 안내 단계 id (없으면 null). facts: { stage, units, canMerge, relicOffer, canSummon 소환할 파편이 있는지 }. 지금 할 수 없는 일은 시키지 않는다 */
+export function expeditionStep(tut, { stage, units, canMerge, relicOffer, canSummon = true }) {
   if (stage > TUTORIAL_RULES.maxStage && !tut.replay) return null;
   const left = (id) => !tut.done.includes(id);
   if (relicOffer) return left('relic') ? 'relic' : null;
-  if (left('summon')) return 'summon';
+  if (left('summon') && canSummon) return 'summon';
   if (left('aim') && units >= TUTORIAL_RULES.aimUnits) return 'aim';
   return left('merge') && canMerge ? 'merge' : null;
 }

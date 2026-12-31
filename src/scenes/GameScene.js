@@ -264,7 +264,7 @@ export class GameScene extends Phaser.Scene {
     const { state } = this;
     const quiet = this.dps || state.isRaid || state.isOver || this.hud.isMasteryOpen;
     const step = quiet ? null : expeditionStep(this.guide.tut, {
-      stage: state.stage.number, units: state.units.length, canMerge: state.canMerge(), relicOffer: !!state.relicOffer,
+      stage: state.stage.number, units: state.units.length, canMerge: state.canMerge(), canSummon: state.canSummon(), relicOffer: !!state.relicOffer,
     });
     const el = { summon: 'summon-one', merge: 'merge-all', relic: 'relic-title' }[step];
     this.guide.show(step, el ? document.getElementById(el) : step && this._rockRect(), { ring: step !== 'relic' });

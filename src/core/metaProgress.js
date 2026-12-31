@@ -12,11 +12,11 @@ export function cleanProgress(saved) {
   return { best, current: Math.min(best, toStage(saved?.current)) };
 }
 
-/** 판이 끝난 뒤: 클리어하면 다음 스테이지까지 열린다. current는 플레이어가 고를 때 바꾼다 */
+/** 판이 끝난 뒤: 클리어하면 다음 스테이지까지 열린다. 처음 깼으면 새로 열린 곳을 고른 채로 두고, 깬 곳을 다시 돌았으면 그대로 둔다 */
 export function afterRun(progress, stageNumber, result) {
   const clean = cleanProgress(progress);
   const best = result === 'clear' ? Math.max(clean.best, stageNumber + 1) : clean.best;
-  return { best, current: Math.min(best, stageNumber) };
+  return { best, current: best > clean.best ? best : Math.min(best, stageNumber) };
 }
 
 /** 다음에 시작할 스테이지를 고른다 (열린 스테이지까지만) */

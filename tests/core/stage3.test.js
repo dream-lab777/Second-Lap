@@ -140,7 +140,9 @@ describe('스테이지 진행', () => {
     p = afterRun(p, 1, 'defeat');
     expect(p.best).toBe(1);
     p = afterRun(p, 1, 'clear');
-    expect(p).toEqual({ best: 2, current: 1 });
+    expect(p).toEqual({ best: 2, current: 2 }); // 새로 열린 곳을 고른 채로 로비에 간다
+    expect(afterRun(p, 1, 'clear')).toEqual({ best: 2, current: 1 }); // 깬 곳을 다시 돌면 그대로
+    expect(afterRun(p, 2, 'defeat')).toEqual({ best: 2, current: 2 });
     expect(chooseStage(p, 2).current).toBe(2);
     expect(chooseStage(p, 9).current).toBe(2);
     expect(cleanProgress({ best: 'x', current: -3 })).toEqual({ best: 1, current: 1 });
