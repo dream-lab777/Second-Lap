@@ -72,7 +72,7 @@ export class AbyssHudView {
     bindLootGrid(this.root.querySelector('.ab-result-body'));
     document.body.classList.add('in-abyss');
     this.q = (sel) => this.root.querySelector(sel);
-    this.picks = new PickToast(() => [this.q('.ab-status'), this.q('.ab-boss'), ...this.root.querySelectorAll('.st-badges'), document.querySelector('#dps-hud .dps-panel')]);
+    this.picks = new PickToast(() => [this.q('.ab-status'), this.q('.ab-boss'), ...this.root.querySelectorAll('.fx-badges'), document.querySelector('#dps-hud .dps-panel')]);
     this.minimap = new AbyssMinimapView(this.root, { collapsed: callbacks.minimapCollapsed, onFold: callbacks.onMinimapFold }); // 7F
     this.perkGuard = new CardGuard(); // 7E-3 회차 특성 카드
     this.cache = {};
@@ -698,7 +698,7 @@ export class AbyssHudView {
     this._set('.ab-depth b', 'textContent', `${state.depth}m`);
     this._set('.ab-depth small', 'textContent', state.floor ? `${state.floor}층` : '');
     this._set('.ab-depth', 'title', `${state.dimension ? '차원 석실' : `Act ${state.act} ${act.name}`} · 지도 열기 (M)`);
-    this._set('.ab-status > .st-badges', 'innerHTML', statusBadges(abyssHeroStatuses(state))); // 7H
+    this._set('.ab-status > .fx-badges', 'innerHTML', statusBadges(abyssHeroStatuses(state))); // 7H
     // 6M 샘의 축복
     const bless = SPRING_BLESSINGS[state.blessing];
     this._set('.ab-bless', 'hidden', !bless);
@@ -778,7 +778,7 @@ export class AbyssHudView {
       this._set('.ab-boss', 'className', boss.phase2 ? 'ab-boss phase2' : 'ab-boss');
       this._set('.ab-boss em', 'hidden', !boss.phase2);
       this._set('.ab-boss .face', 'innerHTML', spriteIcon('abyssBoss', boss.def.id));
-      this._set('.ab-boss .st-badges', 'innerHTML', statusBadges(abyssMonsterStatuses(boss, state.timeMs)));
+      this._set('.ab-boss .fx-badges', 'innerHTML', statusBadges(abyssMonsterStatuses(boss, state.timeMs)));
       this._set('.ab-bar.boss i', 'style.width', `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`);
     }
   }
@@ -829,7 +829,7 @@ const TEMPLATE = `
       <p class="ab-bless" hidden></p>
       <p class="ab-bless ab-note" hidden></p>
     </div>
-    <span class="st-badges"></span>
+    <span class="fx-badges"></span>
   </div>
   <nav class="ab-top" aria-label="메뉴">
     <button type="button" class="ico-btn" data-ab="map" title="전체 지도 (M)" aria-label="전체 지도"><span data-hud-icon="hud_map">지도</span><kbd>M</kbd></button>
@@ -839,7 +839,7 @@ const TEMPLATE = `
   </nav>
   <div class="ab-mini"><button type="button" class="ab-mini-map" data-ab="map" title="전체 지도 (M)" aria-label="미니맵, 누르면 전체 지도"><canvas></canvas></button><button type="button" class="ab-mini-fold" data-ab="mini-fold"><span data-hud-icon="hud_map">지도</span></button></div>
   <div class="ab-mid">
-    <div class="ab-boss" hidden><span class="face"></span><div><span class="ab-boss-name"><b></b><em hidden>2페이즈</em></span><div class="ab-bar boss"><i></i><s style="left:${ABYSS_BOSS_RULES.phase2At * 100}%"></s></div></div><span class="st-badges"></span></div>
+    <div class="ab-boss" hidden><span class="face"></span><div><span class="ab-boss-name"><b></b><em hidden>2페이즈</em></span><div class="ab-bar boss"><i></i><s style="left:${ABYSS_BOSS_RULES.phase2At * 100}%"></s></div></div><span class="fx-badges"></span></div>
   </div>
   <ul class="ab-loot" aria-label="이번 탐사 전리품"></ul>
   <div class="ab-skills">

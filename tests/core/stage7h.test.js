@@ -67,3 +67,11 @@ describe('7H 그림과 미믹', () => {
     expect([mimic.bodyHeight, mimic.frameWidth, mimic.anchor]).toEqual([chest.bodyHeight, chest.frameWidth, chest.anchor]);
   });
 });
+
+describe('배지 이름', () => {
+  it('전투 상태 배지와 원정 화면의 스테이지 배지는 서로 다른 클래스를 쓴다 (같으면 스테이지 이름이 겹친다)', () => {
+    const src = (f) => readFileSync(new URL(`../../src/${f}`, import.meta.url), 'utf8');
+    expect(src('view/sortieHtml.js')).toContain('class="st-badge"');
+    for (const f of ['view/statusBadges.js', 'hud.css']) expect(src(f), f).not.toMatch(/st-badge/);
+  });
+});

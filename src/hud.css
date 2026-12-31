@@ -250,14 +250,14 @@ body:is(.in-lobby, .in-abyss) :is(#topbar, #relic-open, .hud-pop) { display: non
 .ab-depth .px-icon { width: 18px; height: 18px; }
 
 /* 7H 상태 이상 배지: 체력 바 상자 바로 밑에 매달아, 생기고 사라져도 다른 자리가 밀리지 않는다 */
-.st-badges { position: absolute; left: 2px; top: calc(100% + 3px); z-index: 1; display: flex; gap: 2px; pointer-events: none; }
-.st-badge { display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid #0b0a0e; background: rgb(13 17 27 / 0.82); font-style: normal; }
-.st-badge .px-icon { width: 18px; height: 18px; }
+.fx-badges { position: absolute; left: 2px; top: calc(100% + 3px); z-index: 1; display: flex; gap: 2px; pointer-events: none; }
+.fx-badge { display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid #0b0a0e; background: rgb(13 17 27 / 0.82); font-style: normal; }
+.fx-badge .px-icon { width: 18px; height: 18px; }
 .st-dot { width: 10px; height: 10px; }
 .boss-bar { position: relative; }
 .seal-line { display: flex; align-items: center; justify-content: center; gap: 8px; text-align: left; }
 .seal-line .pet-icon { flex: none; width: 32px; height: 32px; }
-.boss-bar:has(.st-badge):not(:last-child) { margin-bottom: 20px; }
+.boss-bar:has(.fx-badge):not(:last-child) { margin-bottom: 20px; }
 
 .ab-top .ico-btn { flex: none; }
 #abyss-hud .ico-btn.alert { border-color: #ffd23f; }
@@ -320,9 +320,9 @@ body:is(.in-lobby, .in-abyss) :is(#topbar, #relic-open, .hud-pop) { display: non
 @media (max-width: 720px) {
   .ab-top { flex-direction: row; gap: 7px; }
   /* 7H 바로 밑이 보스 칸이라, 영웅 배지는 초상화 밑 빈자리에 2×2로 */
-  .ab-status > .st-badges { left: 5px; top: auto; bottom: 4px; flex-wrap: wrap; justify-content: center; width: 44px; }
-  .ab-status > .st-badges .st-badge { width: 18px; height: 18px; }
-  .ab-status > .st-badges .px-icon { width: 16px; height: 16px; }
+  .ab-status > .fx-badges { left: 5px; top: auto; bottom: 4px; flex-wrap: wrap; justify-content: center; width: 44px; }
+  .ab-status > .fx-badges .fx-badge { width: 18px; height: 18px; }
+  .ab-status > .fx-badges .px-icon { width: 16px; height: 16px; }
   #abyss-hud { --mini-top: calc(62px + env(safe-area-inset-top)); }
   .ab-loot { width: 124px; }
   .ab-line { flex-wrap: wrap; }

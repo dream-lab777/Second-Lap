@@ -67,7 +67,7 @@ button.x-close, :is(#lobby, #hud, #abyss-hud, .overlay, .sb-picker) button.x-clo
 :is(button.bag-cell, .loot-slot, .sb-tile, .sb-pick-tile, .im-art, .squad button, .party-strip button, .pet-mini button, .hero-face, .ab-face, .face) { box-shadow: var(--slot-shadow); }
 button.bag-cell { background: linear-gradient(#0f1420, #1a2132); }
 button.bag-cell.empty { background: #0e131e; }
-:is(em, kbd, .ab-level, .ab-skills button > b, .dot-switch i::after, .st-badge i, .n-badge):not(.ru-row em) { border-radius: 5px; }
+:is(em, kbd, .ab-level, .ab-skills button > b, .dot-switch i::after, .st-badge i, .fx-badge, .n-badge):not(.ru-row em) { border-radius: 5px; }
 .dot-switch i { border-radius: var(--radius-chip); }
 .sb-gem b { letter-spacing: -0.1em; margin-inline: -4px; }
 :is(.face, .hero-face, .talk-face) { border-color: #c8973f; }
