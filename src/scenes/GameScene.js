@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import { GameState } from '../core/GameState.js';
 import { summon, rallyAt, rallyCall, buyRelic, chooseRelic, resetMastery, mergeUnits, summonAbyssHero } from '../core/commands.js';
-import { cleanAbyss, addGem } from '../core/abyss/abyssProfile.js';
-import { artifactBonus } from '../core/abyss/abyssPets.js';
+import { cleanAbyss, addGem, heroStats } from '../core/abyss/abyssProfile.js';
+import { artifactBonus, recordBossKill } from '../core/abyss/abyssPets.js';
 import { buildAbyssHero } from '../core/abyssHero.js';
 import { cleanProgress, cleanRaids, afterRun, afterRaid, chooseStage, addLoot } from '../core/metaProgress.js';
 import { cleanForge, buildEquipment, applyRuneUse, addForgeLoot } from '../core/forgeLogic.js';
@@ -18,13 +18,16 @@ import { DpsRun } from './dpsRun.js';
 import { PauseControl } from './pauseControl.js';
 import { GuideRun } from './guideRun.js';
 import { expeditionStep } from '../core/tutorial.js';
+import { poolEntry } from '../data/monsterPool.js';
+import { bossCaptureChip } from '../view/bossCaptureChip.js';
 import { applyFeel, vibrate } from '../view/feel.js';
 import { buildTag } from '../core/focus.js';
 import { showsDamageNumbers, gameSpeedOf, nextGameSpeed } from '../core/saveStorage.js';
 import { getSave } from './sharedSave.js';
-import { TILE, COLORS, RARITY_VIEW, THEME_VIEW, EXP_TILE_VIEW, CAMERA_VIEW, RAID_VIEW, BOSS_VIEW, MOB_FX, ABYSS_HERO_VIEW, DPS_VIEW, GUIDE_VIEW, toCell, toWorld } from '../view/theme.js';
+import { TILE, COLORS, RARITY_VIEW, THEME_VIEW, EXP_TILE_VIEW, CAMERA_VIEW, RAID_VIEW, BOSS_VIEW, MOB_FX, ABYSS_HERO_VIEW, DPS_VIEW, GUIDE_VIEW, ABYSS_VIEW, toCell, toWorld } from '../view/theme.js';
 import { CameraControl } from '../view/CameraControl.js';
 import { createTextures } from '../view/textures.js';
+import { createAbyssMobTextures } from '../view/abyssTextures.js';
 import { LumpView } from '../view/LumpView.js';
 import { UnitView } from '../view/UnitView.js';
 import { MonsterView } from '../view/MonsterView.js';
@@ -71,7 +74,7 @@ export class GameScene extends Phaser.Scene {
 
   /** 6C: 목록에 있는 정식 그림만 읽는다. 없으면 코드 도트 */
   preload() {
-    preloadSheets(this, ['unit', 'unitBase', 'boss', 'abyssClass', 'abyssBase', 'mob', 'expObject']);
+    preloadSheets(this, ['unit', 'unitBase', 'boss', 'abyssClass', 'abyssBase', 'mob', 'abyssMonster', 'expObject']);
     preloadTiles(this, 'tile_exp_');
     preloadDrops(this);
     if (isDpsEntry(this.sys.settings.data)) preloadBoulder(this);
@@ -80,6 +83,7 @@ export class GameScene extends Phaser.Scene {
   /** @param data 로비 출격이나 restart로 넘긴 { stage } 또는 보스 토벌전 { raid }, 딜 측정 { dps: true } */
   create(data) {
     createTextures(this);
+    createAbyssMobTextures(this);
     smoothTiles(this, 'tile_exp_');
     smoothDrops(this);
     this.save = getSave();
@@ -104,6 +108,7 @@ export class GameScene extends Phaser.Scene {
       artifacts: artifactBonus(abyss.pets.captured),
       abyssHero: buildAbyssHero(abyss),
       summonCharges: abyss.expeditionSummonCharges,
+      bossCapture: dps ? null : { stat: heroStats(abyss).captureStat, pity: abyss.pets.bossCapturePity }, // 7F
       raids: cleanRaids(this.save.get('raids')), // 6I 토벌전을 깬 보스는 준보스로 숨는다
       bonusMods: mergeMods([titleMods(cleanDpsChallenge(this.save.get('dpsChallenge'))) ?? {}, codexMods(this.codex) ?? {}]), // 6Z-2 칭호의 모든 피해 + 7E-2 도감 수집 보너스
       ...(dps ? { ...expeditionSetup(localDate(new Date())), summonCharges: 0 } : {}),
@@ -308,6 +313,19 @@ export class GameScene extends Phaser.Scene {
     this.save.set('abyss', abyss);
   }
 
+  /** 7F 원정 보스 포획 판정: 잡았든 못 잡았든(천장) 심연 세이브에 바로 남긴다. 이 판이 패배로 끝나도 지킨다 */
+  _bossCaptureRoll({ id, caught, x, y }) {
+    const abyss = cleanAbyss(this.save.get('abyss'));
+    const r = recordBossKill(abyss, id, caught);
+    this.save.set('abyss', abyss);
+    if (!r) return;
+    this.effects.shockwave(x, y, TILE * 6, 620, ABYSS_VIEW.pets.boss.ring);
+    this.effects.shockwave(x, y, TILE * 3.5, 460, ABYSS_VIEW.pets.boss.ring2);
+    this.sfx.play('bossCapture');
+    vibrate('mythic');
+    this.hud.picks.show(bossCaptureChip({ ...r, name: poolEntry(id).name }));
+  }
+
   /** 심연 영웅 도착: 청록 소용돌이가 모였다가 금빛 착지 충격파 */
   _heroArrives(e) {
     const V = ABYSS_HERO_VIEW;
@@ -382,6 +400,9 @@ export class GameScene extends Phaser.Scene {
         case 'monsterHit':
           this.monsterView.hit(e.monster.id);
           this.effects.pop(e.monster.def.id, e.monster.x, e.monster.y, 2);
+          break;
+        case 'bossCaptureRoll':
+          this._bossCaptureRoll(e);
           break;
         case 'monsterDied':
           this.monsterView.remove(e.monster.id);

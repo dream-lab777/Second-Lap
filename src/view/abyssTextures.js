@@ -6,6 +6,16 @@ const O = COLORS.outline;
 const WHITE = 0xffffff;
 export const ABYSS_TILE_VARIANTS = 3;
 
+/** 7F 원정 둥지에서도 나오는 심연 몬스터의 코드 도트 (정식 그림을 못 읽었을 때) */
+export function createAbyssMobTextures(scene) {
+  if (scene.textures.exists('abyss-oreSlime')) return;
+  createMonsterArt((key, w, h, draw) => {
+    const art = new PixelArt(w, h);
+    draw(art);
+    bakeArt(scene, key, art, P);
+  });
+}
+
 /** 심연 타일과 몬스터 도트 그림 (MVP 5A). 원정 텍스처(textures.js)를 만든 뒤 부른다 */
 export function createAbyssTextures(scene) {
   if (scene.textures.exists('abyss-wall')) return;
@@ -50,7 +60,7 @@ export function createAbyssTextures(scene) {
   });
 
   // 몬스터 8종: 오른쪽을 바라보는 16×16 도트 (5C). 펫과 도감 아이콘도 같은 그림을 쓴다
-  createMonsterArt(bake);
+  createAbyssMobTextures(scene);
   // 원거리 탄
   bake('abyss-shot', 6, 6, (a) => a.disc(3, 3, 2.8, WHITE).disc(3, 3, 1.4, WHITE));
   createAbyss5bArt(bake);

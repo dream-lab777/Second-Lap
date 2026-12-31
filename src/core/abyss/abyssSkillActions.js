@@ -532,7 +532,7 @@ export function stepFields(state) {
     if (f.nextMs > 0) continue;
     f.nextMs = f.tickMs;
     for (const m of [...state.monsters]) {
-      if (!m.dead && len(m.x - f.x, m.y - f.y) <= f.radius + m.radius) state._hitMonster(m, f.damage, f.x, f.y, { element: f.element, src: f.src, noShatter: true, dot: true, stack: { x: f.x, y: f.y, radius: f.radius } });
+      if (!m.dead && len(m.x - f.x, m.y - f.y) <= f.radius + m.radius) state._hitMonster(m, f.damage, f.x, f.y, { element: f.element, src: f.src, pet: f.pet, noShatter: true, dot: true, stack: { x: f.x, y: f.y, radius: f.radius } });
     }
   }
   state.fields = state.fields.filter((f) => f.leftMs > 0);

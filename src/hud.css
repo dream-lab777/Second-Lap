@@ -248,13 +248,30 @@ body:is(.in-lobby, .in-abyss) :is(#topbar, #relic-open, .hud-pop) { display: non
 .ab-boss { display: flex; align-items: center; gap: 7px; width: min(420px, 100%); padding: 4px 8px 4px 4px; border: 2px solid #4a5670; background: rgb(20 25 38 / 0.9); }
 .ab-boss[hidden] { display: none; }
 .ab-boss > div { flex: 1; display: grid; gap: 3px; min-width: 0; }
+.ab-boss-name i { font-style: normal; }
 .ab-bar.boss { height: 16px; }
 .ab-bar.boss s { width: 2px; margin-left: -1px; background: #ffe08a; }
 .ab-boss.phase2 { border-color: #ff3b2a; box-shadow: 0 0 12px #ff3b2a, inset 0 0 10px rgb(255 59 42 / 0.5); animation: berserk 0.7s steps(2) infinite; }
 .ab-boss.phase2 .face { border-color: #ff3b2a; background: #3a0d10; }
 @keyframes berserk { 50% { border-color: #ff9b5e; } }
 
-.ab-loot { flex-flow: row wrap; justify-content: flex-end; align-items: center; width: 156px; max-width: none; gap: 4px; }
+/* 7F 미니맵: 오른쪽 위. 전리품은 늘 그 아래에서 시작한다. --mini 지도 크기, --mini-top 자리, .mini-off 접음 */
+#abyss-hud { --mini: 84px; --mini-top: calc(10px + env(safe-area-inset-top)); --loot-top: calc(var(--mini-top) + var(--mini) + 10px); }
+#abyss-hud.mini-off { --mini: 32px; }
+.ab-mini { position: absolute; right: calc(10px + env(safe-area-inset-right)); top: var(--mini-top); width: var(--mini); height: var(--mini); }
+#abyss-hud .ab-mini-map { display: block; width: 100%; height: 100%; min-height: 0; padding: 0; overflow: hidden; }
+.ab-mini canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+#abyss-hud .ab-mini-fold { position: absolute; left: -9px; bottom: -7px; display: grid; place-items: center; width: 24px; height: 24px; min-height: 0; padding: 0; }
+.ab-mini-fold::before { content: ''; width: 10px; height: 2px; background: #ffe08a; }
+.ab-mini-fold::after { content: ''; position: absolute; inset: -9px -4px -9px -12px; } /* 손가락이 닿는 넓이 */
+.ab-mini-fold span { display: none; }
+#abyss-hud.mini-off .ab-mini-map, .mini-off .ab-mini-fold::before { display: none; }
+#abyss-hud.mini-off .ab-mini-fold { inset: 0; width: 100%; height: 100%; }
+.mini-off .ab-mini-fold::after { inset: -4px; }
+.mini-off .ab-mini-fold span { display: block; line-height: 0; }
+.mini-off .ab-mini-fold .px-icon { width: 24px; height: 24px; }
+@media (min-width: 1024px) { #abyss-hud:not(.mini-off) { --mini: 112px; } }
+.ab-loot { top: var(--loot-top); flex-flow: row wrap; justify-content: flex-end; align-items: center; width: 156px; max-width: none; gap: 4px; }
 .ab-loot li { display: flex; align-items: center; gap: 2px; padding: 0 5px 0 2px; line-height: 24px; pointer-events: auto; }
 .ab-loot .mat-icon.art { width: 22px; height: 22px; }
 
@@ -279,16 +296,19 @@ body:is(.in-lobby, .in-abyss) :is(#topbar, #relic-open, .hud-pop) { display: non
 
 @media (max-width: 720px) {
   .ab-top { flex-direction: row; gap: 7px; }
-  .ab-loot { top: calc(58px + env(safe-area-inset-top)); width: 124px; }
+  #abyss-hud { --mini-top: calc(62px + env(safe-area-inset-top)); }
+  .ab-loot { width: 124px; }
   .ab-line { flex-wrap: wrap; }
   #abyss-hud button.ab-depth { flex: 1; justify-content: center; }
-  .ab-mid { top: calc(128px + env(safe-area-inset-top)); }
+  .ab-mid { left: calc(10px + env(safe-area-inset-left)); top: calc(128px + env(safe-area-inset-top)); translate: none; width: calc(100vw - 128px); } /* 7F 보스 체력 바는 미니맵 왼쪽까지 */
   .ab-boss { bottom: auto; }
+  .ab-boss-name b { white-space: nowrap; }
+  .ab-boss-name i { display: none; } /* 7F 미니맵 옆이라 좁다: 이름만 */
   .ab-mid:has(.ab-boss:not([hidden])) ~ .ab-loot { top: calc(188px + env(safe-area-inset-top)); }
 }
 @media (max-height: 480px) and (orientation: landscape) {
   .ab-top { left: auto; right: calc(10px + env(safe-area-inset-right)); translate: none; }
-  .ab-loot { top: calc(56px + env(safe-area-inset-top)); }
+  #abyss-hud { --mini-top: calc(58px + env(safe-area-inset-top)); }
   .ab-mid { top: calc(8px + env(safe-area-inset-top)); width: 300px; }
 }
 
@@ -380,7 +400,7 @@ html[data-gfx="low"] :is(.card-art, .ab-boss.phase2) { filter: none !important; 
 .dps-now.up { animation: dps-up 0.5s steps(5); }
 @keyframes dps-up { 0% { scale: 2.2; filter: brightness(2.4); } 100% { scale: 1; filter: none; } }
 body.dps-mode :is(#core-gauge, #loot-hud, #speed, #stage-label, #summon-hero, #income) { display: none !important; }
-body.dps-mode #abyss-hud :is([data-ab="map"], [data-ab="panel"], .ab-loot, .ab-depth) { display: none; }
+body.dps-mode #abyss-hud :is([data-ab="map"], [data-ab="panel"], .ab-loot, .ab-depth, .ab-mini) { display: none; }
 #dps-hud .dps-result { position: absolute; pointer-events: auto; }
 .dps-result .overlay-box { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 10px; width: min(420px, 100%); padding: 14px; border: 2px solid #c8973f; background: #141926; }
 .dps-final { display: flex; align-items: center; justify-content: center; gap: 16px; }
@@ -543,6 +563,7 @@ body.dps-mode #abyss-hud :is([data-ab="map"], [data-ab="panel"], .ab-loot, .ab-d
 .pick-toasts li > :first-child:not(span) { flex: none; width: 22px; height: 22px; }
 .pick-toasts b { color: color-mix(in srgb, var(--pick) 70%, #fff); }
 .pick-toasts li.rare { background: linear-gradient(90deg, color-mix(in srgb, var(--pick) 34%, #141926), rgb(20 25 38 / 0.94) 75%); box-shadow: 0 0 10px -2px var(--pick); }
+.pick-toasts li.boss-pet { border: 3px double #ffc93f; background: linear-gradient(90deg, #8f1526, #3a1408 70%); box-shadow: 0 0 14px #ffc93f; color: #fff2cf; } /* 7F */
 .pick-toasts li.mythic { border: 3px double #ff2e4c; background: linear-gradient(90deg, #8f0b1e, #2a0710); box-shadow: 0 0 14px #ff2e4c; color: #fff; }
 @keyframes pick-in { 0% { opacity: 0; translate: -16px 0; } 8%, 82% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 0; } }
 body.in-lobby .pick-toasts { display: none; }

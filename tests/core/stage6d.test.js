@@ -12,6 +12,8 @@ import { formatRuneEffect, runeScale } from '../../src/core/forgeLogic.js';
 import { formatGemEffect } from '../../src/core/abyss/abyssSkillEngine.js';
 import { SAVE_VERSION } from '../../src/core/saveStorage.js';
 import { ABYSS_VIEW, SPRITE_VIEW } from '../../src/view/theme.js';
+import { poolEntry } from '../../src/data/monsterPool.js';
+import { monsterHeight } from '../../src/view/monsterArt.js';
 import { findSprite, iconHtml, parseManifest, sheetPose, spriteIcon } from '../../src/view/assetLoader.js';
 import { elementBadge, elementIcon } from '../../src/view/elementBadge.js';
 import { petsHtml } from '../../src/view/abyssBoardHtml.js';
@@ -24,12 +26,12 @@ const fileOf = (a) => fileURLToPath(new URL(`assets/${a.url.split('?')[0]}`, PUB
 const NAV = ['expedition', 'forge', 'gear', 'codex', 'abyss'];
 
 describe('6D 커밋한 에셋', () => {
-  it('일반 몬스터 8종·상자 3등급·상인·포탈이 게임 id와 이어지고 표시 높이가 있다', () => {
+  it('일반 몬스터 18종·상자 3등급·상인·포탈이 게임 id와 이어지고 표시 높이가 있다', () => {
     const monsters = Object.keys(ABYSS_MONSTERS);
-    expect(monsters).toHaveLength(8);
+    expect(monsters).toHaveLength(18); // 7F 원정 10종 + 심연 8종
     for (const id of monsters) {
-      expect(findSprite(list, 'abyssMonster', id), id).toMatchObject({ frameWidth: 64, frameHeight: 64 });
-      expect(SPRITE_VIEW.abyssMonster[id], id).toBeGreaterThan(0);
+      expect(findSprite(list, poolEntry(id).sheet, id), id).toMatchObject({ frameWidth: 64, frameHeight: 64 });
+      expect(monsterHeight(id), id).toBeGreaterThan(0);
     }
     for (const id of [...Object.values(ABYSS_VIEW.chestArt), 'merchant', 'portal']) {
       expect(findSprite(list, 'abyssObject', id), id).not.toBeNull();
@@ -71,10 +73,10 @@ describe('6D 그림이 없을 때', () => {
     for (const id of ['chest_normal', 'merchant', 'portal']) expect(sheetPose(scene, 'abyssObject', id, 30)).toBeNull();
   });
 
-  it('펫 도감은 코드 도트 이미지로 돌아간다', () => {
+  it('펫 도감은 그림이 없으면 이름 첫 글자로 돌아간다', () => {
     const profile = defaultAbyss();
     profile.pets.captured.oreSlime = { count: 1, level: 1 };
-    expect(petsHtml(profile, { icons: { oreSlime: 'data:x' } })).toContain('src="data:x"');
+    expect(petsHtml(profile)).toContain('<i>광</i>');
   });
 
   it('이상한 아이콘 주소는 버린다', () => {

@@ -1,7 +1,7 @@
 // 6P 도움말 [?]: 늘 떠 있던 긴 안내 문구를 모은 곳. 키마다 [제목, 문단들]. 누를 때만 팝업으로 보인다
 import { GROWTH, GEM_GROWTH, RUNEWORD_TIER_POWER } from '../data/growth.js';
 import { ABYSS_LEVEL } from '../data/abyssBalance.js';
-import { ABYSS_PET_RULES as PET, ABYSS_SUMMON_CHARGES as TICKET } from '../data/abyssPets.js';
+import { ABYSS_BOSS_CAPTURE as BOSS, ABYSS_PET_RULES as PET, ABYSS_SUMMON_CHARGES as TICKET } from '../data/abyssPets.js';
 import { ABYSS_EQUIP_RULES } from '../data/abyssEquipment.js';
 import { milestoneLevel } from '../core/abyss/abyssProfile.js';
 
@@ -29,6 +29,7 @@ export const HELP = {
   rebirth: ['환생', ['레벨·회차 특성·깊이·체크포인트는 처음으로 돌아갑니다.', `장비·젬·펫·윤회 트리·심연의 정수와 열린 소켓(Lv.${milestoneLevel('rebirth')}까지의 해금)은 남습니다.`, '환생할 때마다 심연 영웅의 공격·채굴·체력이 10회까지 +6%, 그 뒤로 +2%씩(최대 +100%), 경험치가 +5%씩(최대 +50%) 영원히 늘어납니다.']],
   equip: ['심연 장비', ['초록 ▲는 지금 낀 것보다 좋은 장비입니다. 심연에서 얻은 장비는 심연 영웅만, 원정 장비는 원정 병종만 씁니다. 낀 장비는 가방에 보이지 않고 위쪽 칸을 눌러 다룹니다.', `가방은 ${ABYSS_EQUIP_RULES.bagMax}칸. 넘치면 잠그지 않은 가장 낮은 장비가 정수로 분해됩니다.`, '고급 이상 장비의 특수 접사는 거점에서 정수로 다시 굴릴 수 있습니다.']],
   pets: ['동행 펫', [`심연 몬스터를 쓰러뜨리면 가끔 포획합니다. 누적 ${PET.levels.join('/')}마리마다 Lv이 오릅니다.`,
+    `보스도 쓰러뜨릴 때마다 ${pct(BOSS.rate)}(히든 ${(BOSS.hiddenRate * 100).toFixed(1)}%)로 포획합니다. ${BOSS.pity}번째 처치까지 못 잡았으면 그때는 반드시 잡힙니다. 원정 보스와 토벌전도 셉니다.`,
     `Lv마다 동행 공격·채굴 +${pct(PET.powerPerLevel)}, 원정 아티팩트 +${pct(PET.artifactPerLevel)}. 아티팩트는 동행하지 않아도 모두 적용됩니다.`,
     `소환권: ${TICKET.crystalFromDepth}m 아래 수정 광맥 ${pct(TICKET.crystalVeinChance, 2)} · Act ${TICKET.bossFromAct}+ 보스 ${pct(TICKET.actBossChance)} · 히든 보스 ${pct(TICKET.hiddenBossChance)} (최대 ${TICKET.max}장)`]],
   runewords: ['히든 룬워드', ['조합을 직접 맞추면 바로 발동하고 도감에 남습니다.', `효과는 조합에 쓴 것 중 가장 낮은 등급을 따릅니다 (T1 ×${RUNEWORD_TIER_POWER[0]} ~ T5 ×${RUNEWORD_TIER_POWER.at(-1)})`]],

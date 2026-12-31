@@ -55,6 +55,8 @@ const RUNE_STACK_LIMIT = 300;
  * - settings.graphicsQuality: 그래픽 품질 'high' | 'medium' | 'low' (없거나 이상하면 'high', MVP 6C)
  * - settings.pcAimMode: 심연 PC 조준 'facing' | 'mouse' (없거나 이상하면 'facing', MVP 6F)
  * - settings.bgmOn·bgmVolume·sfxOn·sfxVolume: 배경음·효과음 켬과 음량 0~1 (없거나 이상하면 켬·기본 음량, MVP 6X). muted는 전체 음소거다
+ * - settings.minimapCollapsed: 심연 미니맵을 접어 둠 (true일 때만 접음, MVP 7F, core/abyss/minimap.js)
+ * - abyss.pets.bossCapturePity { 보스 id: 못 잡은 처치 수 }: 보스 포획 천장 (셀 것이 있을 때만, MVP 7F)
  * - settings.gearSort: 가방 정렬 'score' | 'rank' | 'level' | 'recent' (없거나 이상하면 'score', MVP 7E-3)
  * - settings.screenShake·haptics: 화면 흔들림·진동 (false일 때만 끔, MVP 7E-1)
  * - abyss.autoCast { q, e }: false면 그 칸의 자동 영창을 끈다. abyss.presets·presetIndex: 6소켓·동행 펫 프리셋 3칸과 지금 번호 (MVP 7E-1, core/abyss/abyssProfile.js)

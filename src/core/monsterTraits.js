@@ -76,7 +76,7 @@ export function shoot(state, m) {
   const { shot } = m.def;
   state.enemyShots.push({
     id: state._nextId++, source: m, target: m.prey, x: m.x, y: m.y, prevX: m.x, prevY: m.y,
-    speed: shot.speed, kind: shot.kind, damage: m.damage, dot: shot.dot ?? null, landed: false,
+    speed: shot.speed, kind: shot.kind, damage: m.damage, dot: shot.dot ?? null, chill: shot.chill ?? null, landed: false,
   });
   state._events.push({ type: 'monsterStrike', monsterId: m.id, x: m.prey.x, y: m.prey.y, splash: 0, ranged: true });
 }
@@ -101,6 +101,7 @@ export function stepEnemyShot(state, s, dtSec) {
   s.landed = true;
   state._events.push({ type: 'enemyShotLanded', x: s.x, y: s.y, kind: s.kind });
   state._damageUnit(target, s.damage, s.source);
+  if (s.chill && target.alive) chillUnit(target, s.chill); // 7F 서리 정령
   if (s.dot && target.alive) {
     // 독은 겹치지 않고 시간만 새로 쓴다 (피해는 더 센 쪽)
     const dps = (s.damage * s.dot.ratio) / s.dot.sec;

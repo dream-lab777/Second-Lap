@@ -2,13 +2,14 @@ import { ABYSS_VIEW, cssColor, PIXEL } from './theme.js';
 import { lootName } from './LootView.js';
 import { ABYSS_GEMS } from '../data/abyssSkills.js';
 import { ABYSS_KEY_LABELS as KEY } from '../data/abyssControls.js';
-import { ABYSS_MONSTERS, ABYSS_BOSS_RULES } from '../data/abyssMonsters.js';
+import { ABYSS_BOSS_RULES } from '../data/abyssMonsters.js';
 import { ABYSS_MAP } from '../data/abyssBalance.js';
 import { HERO, expRequired, actInfo, actOfDepth, pendingPerks, preferredWarp, warpDepths } from '../core/abyss/abyssProfile.js';
 import { TILE_CODES as T, FOG } from '../core/abyss/AbyssMap.js';
 import { bindLootGrid, dropIcon, lootGrid, lootSlot, perkIconName, pictureIcon, skillIconName, slotColor, stackSlots } from './dropArt.js';
 import { CardGuard } from './cardGuard.js';
 import { PickToast } from './pickToast.js';
+import { AbyssMinimapView } from './AbyssMinimapView.js';
 import { petSlotCount } from '../core/abyss/abyssPets.js';
 import { statsHtml, perksHtml, rebirthChip, gemKindClass, equipmentHtml, equipmentStatsText, petsHtml, petModal, abyssItemFace, abyssItemModal } from './abyssBoardHtml.js';
 import { ItemModal, gridCell, helpButton, itemModalHtml, modalButton } from './itemModal.js';
@@ -18,7 +19,8 @@ import { formatGemEffect } from '../core/abyss/abyssSkillEngine.js';
 import { SkillBoardUI } from './SkillBoardUI.js';
 import { socketInRun, unsocketInRun, swapSocketsInRun, mergeGemInRun, bulkMergeGemsInRun, selectPresetInRun } from '../core/abyss/abyssCommands.js';
 import { autoEquipPlan, navAt, navStep, nextGearSort } from '../core/gearSort.js';
-import { petIcons } from './petArt.js';
+import { monsterIcon } from './monsterArt.js';
+import { poolEntry } from '../data/monsterPool.js';
 import { elementIcon } from './elementBadge.js';
 import { dropUrl, iconHtml, spriteIcon } from './assetLoader.js';
 import { DialogueBox, TALK_ART } from './DialogueBox.js';
@@ -67,6 +69,7 @@ export class AbyssHudView {
     document.body.classList.add('in-abyss');
     this.q = (sel) => this.root.querySelector(sel);
     this.picks = new PickToast(() => [this.q('.ab-status'), this.q('.ab-boss'), document.querySelector('#dps-hud .dps-panel')]);
+    this.minimap = new AbyssMinimapView(this.root, { collapsed: callbacks.minimapCollapsed, onFold: callbacks.onMinimapFold }); // 7F
     this.perkGuard = new CardGuard(); // 7E-3 회차 특성 카드
     this.cache = {};
     this.modal = null;
@@ -183,7 +186,11 @@ export class AbyssHudView {
         return this.talk.choose(el.dataset.id);
       case 'panel':
         return this.toggleModal('panel');
+      case 'mini-fold':
+        el.blur(); // 뒤이어 누르는 Space(공격)가 단추까지 누르지 않게
+        return this.minimap.toggle();
       case 'map':
+        el.blur();
         return this.toggleModal('map');
       case 'return':
         return this.toggleModal('confirm');
@@ -462,7 +469,7 @@ export class AbyssHudView {
       return;
     }
     if (item.pet) {
-      this.itemModal.show(petModal(state.profile, item.pet, { action: 'run', icons: petIcons() }));
+      this.itemModal.show(petModal(state.profile, item.pet, { action: 'run' }));
       return;
     }
     let nav = null;
@@ -493,7 +500,7 @@ export class AbyssHudView {
     this.q('.ab-panel-body').innerHTML = `<section>${perksHtml(p, { action: 'run-perk' })}<h3>스탯 (Lv ${p.level} ${state.classDef.name})${helpButton('stats')}</h3>${rebirthChip(p)}${statsHtml(p)}</section>
       <section class="abyss-equip"><h3>심연 장비 <small>${gear.count}</small>${helpButton('equip')}</h3>${gear.slots}${gear.tools}<div class="bag-scroll">${gear.bag}</div></section>
       <section><h3>스킬 보드</h3><div class="sb-host"></div></section>
-      <section class="abyss-pets"><h3>펫 & 아티팩트</h3>${petsHtml(p, { action: 'run', icons: petIcons() })}</section>`;
+      <section class="abyss-pets"><h3>펫 & 아티팩트</h3>${petsHtml(p, { action: 'run' })}</section>`;
     this.skillBoard.mount(this.q('.ab-panel-body .sb-host'), p, state.stats);
     this.perkGuard.sync(this.modal === 'panel' ? this.q('.perk-cards') : null);
     if (this.item?.uid !== undefined || this.item?.pet) this._renderItem();
@@ -661,6 +668,7 @@ export class AbyssHudView {
 
   update(state) {
     this.state = state;
+    this.minimap.update(state);
     this.picks.place();
     const h = state.hero;
     const p = state.profile;
@@ -748,7 +756,7 @@ export class AbyssHudView {
     const boss = state.boss;
     this._set('.ab-boss', 'hidden', !boss);
     if (boss) {
-      this._set('.ab-boss b', 'textContent', boss.hidden ? `히든 보스 · ${boss.def.name}` : `Act ${boss.act} 보스 · ${boss.def.name}`);
+      this._set('.ab-boss b', 'innerHTML', `<i>${boss.hidden ? '히든 보스' : `Act ${boss.act} 보스`} · </i>${boss.def.name}`);
       this._set('.ab-boss', 'className', boss.phase2 ? 'ab-boss phase2' : 'ab-boss');
       this._set('.ab-boss em', 'hidden', !boss.phase2);
       this._set('.ab-boss .face', 'innerHTML', spriteIcon('abyssBoss', boss.def.id));
@@ -766,7 +774,7 @@ export class AbyssHudView {
     this.q('.ab-pets').innerHTML = activeSlots.map((id, i) => {
       if (i >= open) return '<li class="locked" title="잠긴 동행 칸"></li>';
       if (!id) return '<li title="빈 동행 칸"></li>';
-      return `<li class="on" title="${ABYSS_MONSTERS[id].name} Lv.${captured[id].level}">${spriteIcon('abyssMonster', id) || `<img src="${petIcons()[id] ?? ''}" alt="" />`}</li>`;
+      return `<li class="on" title="${poolEntry(id).name} Lv.${captured[id].level}">${monsterIcon(id)}</li>`;
     }).join('');
   }
 
@@ -808,6 +816,7 @@ const TEMPLATE = `
     <button type="button" class="ico-btn" data-ab="return" title="귀환: 전리품을 모두 들고 거점으로" aria-label="귀환"><span data-hud-icon="hud_portal">귀환</span></button>
     <button type="button" class="ico-btn pause-btn" data-ab="pause" title="일시정지 (Esc)" aria-label="일시정지"></button>
   </nav>
+  <div class="ab-mini"><button type="button" class="ab-mini-map" data-ab="map" title="전체 지도 (M)" aria-label="미니맵, 누르면 전체 지도"><canvas></canvas></button><button type="button" class="ab-mini-fold" data-ab="mini-fold"><span data-hud-icon="hud_map">지도</span></button></div>
   <div class="ab-mid">
     <div class="ab-boss" hidden><span class="face"></span><div><span class="ab-boss-name"><b></b><em hidden>2페이즈</em></span><div class="ab-bar boss"><i></i><s style="left:${ABYSS_BOSS_RULES.phase2At * 100}%"></s></div></div></div>
   </div>

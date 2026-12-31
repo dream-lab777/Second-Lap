@@ -1,6 +1,8 @@
 import { HitFlash } from './hitFlash.js';
 import { TILE, MOTION, COLORS, HIT_FLASH, ABYSS_VIEW, BOSS_VIEW, RARITY_VIEW, SPRITE_VIEW, SWING, VILLAGE_VIEW, CAMP_VIEW, toWorld } from './theme.js';
 import { sheetPose, tileKey } from './assetLoader.js';
+import { monsterHeight, monsterPose, monsterTexture, petHeight } from './monsterArt.js';
+import { ABYSS_MONSTERS } from '../data/abyssMonsters.js';
 import { quality } from './quality.js';
 import { TALK_ART } from './DialogueBox.js';
 import { HeldGear } from './HeldGear.js';
@@ -822,9 +824,9 @@ export class AbyssWorldView {
       seen.add(m.uid);
       let item = this.monsters.get(m.uid);
       if (!item) {
-        // 6C 보스, 6D 일반 몬스터 8종: 2프레임 그림 (없으면 코드 도트)
-        const pose = m.boss ? sheetPose(this.scene, 'abyssBoss', m.id, SPRITE_VIEW.abyssBoss * m.radius) : sheetPose(this.scene, 'abyssMonster', m.id, SPRITE_VIEW.abyssMonster[m.id]);
-        const sprite = this.scene.add.image(0, 0, pose ? pose.sheet.key : m.boss ? `abyss-boss-${m.id}` : `abyss-${m.id}`).setDepth(m.boss ? 4.2 : 4);
+        // 6C 보스, 6D 일반 몬스터(7F 18종): 2프레임 그림 (없으면 코드 도트)
+        const pose = monsterPose(this.scene, m.id, monsterHeight(m.id, m.radius));
+        const sprite = this.scene.add.image(0, 0, pose ? pose.sheet.key : monsterTexture(this.scene, m.id)).setDepth(m.boss ? 4.2 : 4);
         item = { sprite, pose, boss: !!m.boss, actLeft: 0, flash: new HitFlash(this.scene), lungeLeft: 0, phase: m.uid * 1.3 };
         this.monsters.set(m.uid, item);
       }
@@ -886,7 +888,7 @@ export class AbyssWorldView {
       if (!img) {
         const hero = p.owner === 'hero';
         const pet = p.owner === 'pet';
-        const color = pet ? ABYSS_VIEW.monsters[p.petId] ?? ABYSS_VIEW.pets.aura
+        const color = pet ? (p.element === 'poison' ? ABYSS_VIEW.pets.poison : ABYSS_VIEW.monsters[p.petId] ?? ABYSS_VIEW.pets.aura)
           : hero ? (ABYSS_VIEW.elements[p.element] ?? 0xffffff) : (ABYSS_VIEW.monsters[p.id] ?? ABYSS_VIEW.shots[p.id] ?? COLORS.danger);
         if (hero && p.weapon) {
           // 6A [무기] 투사체: 장착 무기 도트가 돌며 날아간다
@@ -898,6 +900,8 @@ export class AbyssWorldView {
             .setScale(pet ? ABYSS_VIEW.pets.shotScale : hero ? (p.gemId === 'meteorBarrage' ? 2.6 : p.gemId === 'basic' ? 1.2 : 1.8) : 1.6)
             .setBlendMode(hero || pet ? 'ADD' : 'NORMAL');
         }
+        // 7F 수호자 펫의 관통 레이저: 가늘고 긴 빛줄기
+        if (p.pierced) img.setTint(ABYSS_VIEW.pets.laser.glow).setScale(ABYSS_VIEW.pets.shotScale * 2.4, ABYSS_VIEW.pets.shotScale * 0.5).setRotation(p.angle);
         this.shots.set(p.uid, img);
       }
       if (p.weapon && p.owner === 'hero') img.rotation += (deltaMs / 1000) * ABYSS_VIEW.skills6a.throwSpinPerSec;
@@ -919,9 +923,9 @@ export class AbyssWorldView {
       seen.add(p.uid);
       let item = this.pets.get(p.uid);
       if (!item) {
-        const pose = sheetPose(this.scene, 'abyssMonster', p.id, SPRITE_VIEW.abyssMonster[p.id] * SPRITE_VIEW.petMul);
-        const aura = this.scene.add.image(0, 0, 'orb').setDepth(3.9).setTint(V.aura).setBlendMode('ADD');
-        const sprite = this.scene.add.image(0, 0, pose ? pose.sheet.key : `abyss-${p.id}`).setDepth(4.6);
+        const pose = monsterPose(this.scene, p.id, petHeight(p.id, p.boss));
+        const aura = this.scene.add.image(0, 0, 'orb').setDepth(3.9).setTint(p.boss ? V.boss.ring : V.aura).setBlendMode('ADD');
+        const sprite = this.scene.add.image(0, 0, pose ? pose.sheet.key : monsterTexture(this.scene, p.id)).setDepth(4.6);
         item = { sprite, pose, aura, flashLeft: 0, lungeLeft: 0, aimX: 1, aimY: 0, phase: p.uid * 0.9 };
         this.pets.set(p.uid, item);
       }
@@ -935,7 +939,7 @@ export class AbyssWorldView {
       item.lungeLeft = Math.max(0, item.lungeLeft - deltaMs / 220);
       const moving = p.x !== p.prevX || p.y !== p.prevY;
       const step = moving ? Math.abs(Math.sin(time / MOTION.monster.stepMs + item.phase)) : 1;
-      const hover = p.def.phase || p.id === 'sonicBat' || p.id === 'frostSpirit' ? Math.sin(time / 240 + item.phase) * 2.5 : 0;
+      const hover = p.def.phase || ABYSS_MONSTERS[p.id]?.flies ? Math.sin(time / 240 + item.phase) * 2.5 : 0;
       const lunge = item.lungeLeft > 0 ? Math.sin(item.lungeLeft * Math.PI) * 5 : 0;
       const squash = moving ? (1 - step) * MOTION.monster.squash : 0;
       const down = p.downMs > 0;
@@ -945,6 +949,13 @@ export class AbyssWorldView {
       else item.sprite.setPosition(px, py).setFlipX(p.facing < 0).setScale(V.scale * (1 + squash), V.scale * (1 - squash));
       item.sprite.setAlpha(down ? V.downAlpha : p.def.phase ? 0.85 : 1);
       item.aura.setPosition(x, y + 4).setScale(V.auraScale + (quality.glow ? Math.sin(time / 300 + item.phase) * 0.12 : 0)).setAlpha(down ? 0.08 : V.auraAlpha);
+      if (p.boss && !down) {
+        // 7F 길들인 보스: 발밑에 금빛과 보라 고리가 엇갈려 숨 쉰다
+        const beat = quality.glow ? Math.sin(time / 260 + item.phase) : 0;
+        const R = V.boss;
+        this.auraGfx.lineStyle(2, R.ring, 0.75).strokeEllipse(x, y + 13, (R.ringPx + beat) * 2, (R.ringPx + beat) * 0.8);
+        this.auraGfx.lineStyle(1, R.ring2, 0.8).strokeEllipse(x, y + 13, (R.ringPx + 3 - beat) * 2, (R.ringPx + 3 - beat) * 0.8);
+      }
       if (p.maxHp > 0 && (p.hp < p.maxHp || down)) {
         const w = TILE * 0.8;
         this.bars.fillStyle(0x000000, 0.7).fillRect(x - w / 2 - 1, y - TILE * 0.7 - 1, w + 2, 5);

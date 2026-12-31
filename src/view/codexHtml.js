@@ -6,18 +6,21 @@ import { MONSTERS, NEST_POOLS } from '../data/monsters.js';
 import { RAIDS, THEMES, THEME_CYCLE } from '../data/stages.js';
 import { ELEMENTS, ELEMENT_IDS } from '../data/elements.js';
 import { ABYSS_BOSSES, ABYSS_MONSTERS } from '../data/abyssMonsters.js';
-import { ABYSS_PETS } from '../data/abyssPets.js';
+import { ABYSS_BOSS_SEALS } from '../data/abyssPets.js';
+import { BOSS_POOL_IDS, MONSTER_POOL_IDS, poolEntry } from '../data/monsterPool.js';
+import { petDef } from '../core/abyss/abyssPets.js';
+import { bossCaptureRows, bossHome } from './abyssBoardHtml.js';
 import { forgeWeaponElement } from '../core/elementEffects.js';
 import { itemMods } from '../core/forgeLogic.js';
 import { GEAR_ENTRIES, codexBonus, hasGear, mobStage, mobThemes, monsterFinds } from '../core/codexProgress.js';
 import { elementIcon } from './elementBadge.js';
-import { iconHtml, spriteIcon } from './assetLoader.js';
+import { iconHtml } from './assetLoader.js';
 import { pictureIcon } from './dropArt.js';
 import { gridCell, itemGrid, itemModalHtml } from './itemModal.js';
 import { itemPicture, modLines, pct, weaponColor } from './forgeHtml.js';
 import { gemPic } from './runeArt.js';
 import { lootName } from './LootView.js';
-import { petIcons } from './petArt.js';
+import { monsterIcon } from './monsterArt.js';
 import { MYTHIC_ABYSS, MYTHIC_DROPS } from '../data/mythic.js';
 import { mythicInfoHtml, mythicPicture } from './mythicHtml.js';
 import { MYTHIC_CSS } from './theme.js';
@@ -93,29 +96,28 @@ export function gearEntryHtml(model, id) {
  */
 function monsterGroups(model) {
   const { abyss } = model;
+  const { captured } = abyss.pets;
   const finds = monsterFinds(model);
-  const icons = petIcons();
-  const mobs = Object.values(MONSTERS).filter((m) => !m.boss).map((m) => {
-    const themes = mobThemes(m.id);
-    return {
-      id: m.id, name: m.name, art: spriteIcon('mob', m.id, 'big'), found: finds.mobs[m.id], hint: `원정 ${mobStage(m.id)}스테이지`,
-      facts: [['지역', themes.length === THEME_CYCLE.length ? '모든 지역' : themes.map((t) => THEMES[t].name).join('·')], ['둥지', themes.every((t) => NEST_POOLS.eliteNest[t][m.id]) ? '정예' : '일반'], ['공격', m.shot ? '원거리' : '근접']],
-    };
+  const entry = (id, found, more) => ({ id, name: poolEntry(id).name, art: monsterIcon(id, 'big'), found, badge: captured[id] ? `Lv${captured[id].level}` : '', text: `동행: ${petDef(id).utilDesc}`, ...more });
+  const mobs = MONSTER_POOL_IDS.map((id) => {
+    const themes = mobThemes(id);
+    const m = ABYSS_MONSTERS[id];
+    const elite = themes.length > 0 && themes.every((t) => NEST_POOLS.eliteNest[t][id]);
+    return entry(id, finds.mobs[id], {
+      hint: [themes.length ? `원정 ${mobStage(id)}스테이지` : '', `심연 ${m.depth[0]}m 아래`].filter(Boolean).join(' · '),
+      facts: [
+        ['원정', themes.length === THEME_CYCLE.length ? '모든 지역' : themes.map((t) => THEMES[t].name).join('·') || '없음'], ['심연', `${m.depth[0]}m~${m.depth[1] ? `${m.depth[1]}m` : ''}`], ['등급', elite ? '정예' : '일반'],
+        ['공격', `${m.attack === 'ranged' ? '원거리' : '근접'}${m.digs ? ' · 땅파기' : ''}${m.phase ? ' · 벽 통과' : ''}`], ['포획', captured[id] ? `${captured[id].count}마리` : `기본 ${pct(m.baseCaptureRate)}`],
+      ],
+    });
   });
-  const abyssMobs = Object.values(ABYSS_MONSTERS).map((m) => {
-    const c = abyss.pets.captured[m.id];
-    return {
-      id: m.id, name: m.name, art: spriteIcon('abyssMonster', m.id, 'big') || `<img class="pet-icon" src="${icons[m.id]}" alt="" />`,
-      found: finds.abyss[m.id], hint: `심연 ${m.depth[0]}m 아래`, badge: c ? `Lv${c.level}` : '',
-      facts: [['깊이', `${m.depth[0]}m~${m.depth[1] ? `${m.depth[1]}m` : ''}`], ['공격', `${m.attack === 'ranged' ? '원거리' : '근접'}${m.digs ? ' · 땅파기' : ''}${m.phase ? ' · 벽 통과' : ''}`], ['포획', c ? `${c.count}마리` : `기본 ${pct(m.baseCaptureRate)}`]],
-      text: ABYSS_PETS[m.id]?.utilDesc ? `동행: ${ABYSS_PETS[m.id].utilDesc}` : '',
-    };
-  });
-  const bosses = [
-    ...Object.values(RAIDS).map((r) => ({ id: r.boss, name: MONSTERS[r.boss].name, art: spriteIcon('boss', r.boss, 'big'), found: finds.bosses[r.boss], hint: `원정 ${r.unlockStage}스테이지`, facts: [['토벌전', r.name]] })),
-    ...Object.values(ABYSS_BOSSES).map((b) => ({ id: b.id, name: b.name, art: spriteIcon('abyssBoss', b.id, 'big'), found: finds.bosses[b.id], hint: `심연 Act ${b.act} 끝`, facts: [['보스', `Act ${b.act}`]] })),
-  ].map((m) => ({ ...m, boss: true }));
-  return [{ title: '원정', list: mobs }, { title: '심연', list: abyssMobs }, { title: '보스', list: bosses }];
+  const raids = Object.fromEntries(Object.values(RAIDS).map((r) => [r.boss, r]));
+  const bosses = BOSS_POOL_IDS.map((id) => entry(id, finds.bosses[id], {
+    boss: true, hint: raids[id] ? `원정 ${raids[id].unlockStage}스테이지` : poolEntry(id).home === 'hidden' ? '심연 차원 석실' : `심연 Act ${ABYSS_BOSSES[id].act} 끝`,
+    facts: [...bossCaptureRows(abyss, id), ['잡은 수', `${captured[id]?.count ?? 0}마리`]],
+    text: `<b>동행</b> ${petDef(id).utilDesc}<br><b>${ABYSS_BOSS_SEALS[id].name}</b> ${ABYSS_BOSS_SEALS[id].desc}<br><span class="muted">${bossHome(id)}</span>`,
+  }));
+  return [{ title: '일반 · 정예 몬스터', list: mobs }, { title: '보스 몬스터', list: bosses }];
 }
 
 export function monsterCodexHtml(model) {

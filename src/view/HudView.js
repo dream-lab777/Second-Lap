@@ -1,4 +1,5 @@
 import { WEAPONS } from '../data/weapons.js';
+import { ARTIFACT_TOTAL } from '../core/abyss/abyssPets.js';
 import { damageShareHtml } from './damageShareHtml.js';
 import { foldSave } from './saveFold.js';
 import { wireOverlayDismiss, wirePopoverDismiss, closeButton } from './overlayDismiss.js';
@@ -328,7 +329,7 @@ export class HudView {
     if (key === this.shownCall) return;
     this.shownCall = key;
     $('abyss-call').hidden = !show;
-    $('artifact-badge').textContent = n ? `◆ 원정 아티팩트 ${n}/8` : '';
+    $('artifact-badge').textContent = n ? `◆ 원정 아티팩트 ${n}/${ARTIFACT_TOTAL}` : '';
     $('artifact-badge').title = state.artifactList.map((a) => `${a.name} Lv.${a.level}: ${a.desc}`).join('\n');
     const button = $('summon-hero');
     button.hidden = !state.abyssHeroDef || (state.summonCharges <= 0 && !state.abyssHeroUsed);

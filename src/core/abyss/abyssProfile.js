@@ -376,18 +376,19 @@ export function heroStats(profile, buffs = null) {
   const base = {
     weaponElement,
     basicElement,
-    atk: (S.atk.base + G.atk * lv + S.atk.per * p.atk) * treeMul(profile, 'mightLevel') * perk.atkMul * pet.atkMul * reborn * allDamage,
-    mining: (S.mining.base + G.mining * lv + S.mining.per * p.mining) * treeMul(profile, 'miningLevel') * perk.miningMul * pet.miningMul * reborn * allDamage * (1 + codex.mining),
-    moveSpeed: S.moveSpeed.base * (1 + S.moveSpeed.per * p.moveSpeed) * perk.moveSpeedMul,
-    attackIntervalMs: Math.round((1000 * S.atkSpeed.base * cls.basic.intervalMul) / (1 + S.atkSpeed.per * p.atkSpeed) / attackSpeedMul(basicElement)),
-    maxHp: Math.round((S.hp.base + G.hp * lv + S.hp.per * p.hp) * treeMul(profile, 'vitalityLevel') * perk.hpMul * reborn * (1 + (armor.hpPctAdd ?? 0) + codex.hp)),
+    atk: (S.atk.base + G.atk * lv + S.atk.per * p.atk) * treeMul(profile, 'mightLevel') * perk.atkMul * pet.atkMul * pet.damageMul * reborn * allDamage,
+    mining: (S.mining.base + G.mining * lv + S.mining.per * p.mining) * treeMul(profile, 'miningLevel') * perk.miningMul * pet.miningMul * pet.damageMul * reborn * allDamage * (1 + codex.mining),
+    moveSpeed: S.moveSpeed.base * (1 + S.moveSpeed.per * p.moveSpeed) * perk.moveSpeedMul * pet.moveSpeedMul,
+    attackIntervalMs: Math.round((1000 * S.atkSpeed.base * cls.basic.intervalMul) / (1 + S.atkSpeed.per * p.atkSpeed) / attackSpeedMul(basicElement) / pet.attackSpeedMul),
+    maxHp: Math.round((S.hp.base + G.hp * lv + S.hp.per * p.hp) * treeMul(profile, 'vitalityLevel') * perk.hpMul * pet.hpMul * reborn * (1 + (armor.hpPctAdd ?? 0) + codex.hp)),
     captureStat: S.captureRate.base + S.captureRate.per * p.captureRate,
     vision: ABYSS_VISION.base + ABYSS_VISION.perLevel * (profile.upgrades.visionLevel || 0) + gear.visionAdd + pet.visionAdd,
     expGainMul: expGainMul(profile) * gear.expGainMul * (1 + codex.exp),
     // 5B 장비 접사
-    skillDamageMul: gear.skillDamageMul * perk.skillDamageMul,
-    bossDamageMul: gear.bossDamageMul * perk.bossDamageMul,
-    essenceGainMul: gear.essenceGainMul * (1 + codex.essence),
+    skillDamageMul: gear.skillDamageMul * perk.skillDamageMul * pet.skillDamageMul,
+    bossDamageMul: gear.bossDamageMul * perk.bossDamageMul * pet.bossDamageMul,
+    burnBlastMul: pet.burnBlastMul, // 7F 화상·폭발 피해
+    essenceGainMul: gear.essenceGainMul * pet.essenceMul * (1 + codex.essence),
     damageReduction: Math.min(ARMOR_RULES.maxReduction, gear.damageReduction + (1 - (armor.damageTakenMul ?? 1))), // 접사 + 방어구, 합산 40%까지
     harmMul: harmMulOf(armor), // 6L 방어구 저항 (화염·빙결·폭발)
     gearPoints: gear.points,
@@ -405,7 +406,7 @@ export function heroStats(profile, buffs = null) {
     dashCooldownMul: perk.dashCooldownMul,
     useExpMul: perk.useExpMul * (1 + codex.exp),
     veinDropMul: perk.dropMul,
-    critChance: perk.critChance,
+    critChance: perk.critChance + pet.critAdd,
     critMul: ABYSS_CRIT.damage + perk.critDamage,
     mineSplash: perk.mineSplash,
     ward: perk.shieldEveryMs ? { everyMs: perk.shieldEveryMs, pct: perk.shieldPct } : null,

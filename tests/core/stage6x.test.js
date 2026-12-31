@@ -17,7 +17,7 @@ import { fistDots, isOldHand } from '../../src/view/handArt.js';
 import { PARTY, UNITS } from '../../src/view/partyHtml.js';
 import { audioPatch } from '../../src/view/settingsHtml.js';
 import { cleanAbyss } from '../../src/core/abyss/abyssProfile.js';
-import { PET_IDS } from '../../src/core/abyss/abyssPets.js';
+import { BOSS_PET_IDS, PET_IDS } from '../../src/core/abyss/abyssPets.js';
 import { gridFrom } from './helpers.js';
 
 const make = (rows, options = {}) => new GameState({ grid: gridFrom(rows), startUnits: [], startShards: 0, ...options });
@@ -159,7 +159,7 @@ describe('6X 화면 정리', () => {
     const [id] = PET_IDS;
     const profile = cleanAbyss({ level: 30, pets: { captured: { [id]: { count: 3, level: 1 } }, activeSlots: [null, null, null] } });
     const html = petsHtml(profile);
-    expect(html.match(/data-action="abyss-pet"/g)).toHaveLength(PET_IDS.length);
+    expect(html.match(/data-action="abyss-pet"/g)).toHaveLength(PET_IDS.length + BOSS_PET_IDS.length);
     expect(html).not.toContain('동행 시');
     expect(petModal(profile, id)).toContain('abyss-pet-equip');
     expect(petModal(profile, PET_IDS[1])).toContain('미포획');

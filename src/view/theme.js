@@ -102,6 +102,9 @@ export const MONSTER_COLORS = { mite: 0xe2557a, beetle: 0x9c3b2e, golem: 0x8a8f9
   // 6I 원정 전용 8종 (그림을 못 읽었을 때 쓰는 코드 도트와 부서지는 파편 색)
   gravelCrab: 0x9a917f, caveShroom: 0x7a4a55, icicleHare: 0xbfe6f7, frostCrab: 0x6fb2dc,
   gearBug: 0xb98a3c, shieldDrone: 0xa87f45, emberLizard: 0xe8572c, magmaSnail: 0x4a3a3c,
+  // 7F 심연에서 올라온 8종
+  oreSlime: 0x8fd16b, sonicBat: 0x8a6bd1, caveMole: 0xa0704a, crystalSpider: 0x6be0ff,
+  frostSpirit: 0xc8f2ff, lavaImp: 0xff6a3d, fossilGolem: 0xb8a98a, abyssWraith: 0x9d6bff,
 };
 
 /** 몬스터 크기 배율과 공격할 때 앞으로 튀어나오는 거리(px). 보스는 오라 색도 */
@@ -116,6 +119,14 @@ export const MONSTER_VIEW = {
   shieldDrone: { scale: 1.15, lungePx: 3 },
   emberLizard: { scale: 1.1, lungePx: 4 },
   magmaSnail: { scale: 1.25, lungePx: 6 },
+  oreSlime: { scale: 1.1, lungePx: 6 },
+  sonicBat: { scale: 1.1, lungePx: 4 },
+  caveMole: { scale: 1.15, lungePx: 8 },
+  crystalSpider: { scale: 1.1, lungePx: 9 },
+  frostSpirit: { scale: 1.15, lungePx: 4 },
+  lavaImp: { scale: 1.15, lungePx: 4 },
+  fossilGolem: { scale: 1.3, lungePx: 9 },
+  abyssWraith: { scale: 1.25, lungePx: 10 },
   golem: { scale: 1.55, lungePx: 14, aura: 0xffb347 },
   guardian: { scale: 1.75, lungePx: 16, aura: 0xc06bff },
 };
@@ -127,6 +138,8 @@ export const MOB_FX = {
     spore: { core: 0xe6b3ff, glow: 0xa35ad6, size: 4, trail: 3 },
     beam: { core: 0xe8ffff, glow: 0x4fe3ff, size: 3, trail: 7 },
     ember: { core: 0xfff1a8, glow: 0xff7a2d, size: 4, trail: 4 },
+    sonic: { core: 0xf0e6ff, glow: 0x8a6bd1, size: 4, trail: 2 }, // 7F 초음파 박쥐
+    frost: { core: 0xffffff, glow: 0x8fd8ff, size: 4, trail: 4 }, // 7F 서리 정령
   },
   barrier: 0x7fe8ff, eliteGuard: 0xffc14d, poison: 0xb06be0, chill: 0x8fd8ff, burst: 0xff7a2d,
 };
@@ -379,9 +392,21 @@ export const ABYSS_VIEW = {
     cellPx: 5, unseen: '#0b0a0e', empty: '#3d3646', rock: '#6b6254', hard: '#45404f', gold: '#ffd23f', crystal: '#5fe8ff',
     gate: '#d28cff', wall: '#16131a', arena: '#7a2840', hero: '#ffffff', explored: 0.55,
   },
+  // 7F 화면 오른쪽 위 미니맵. cellPx 캔버스 한 칸(px), refreshMs 다시 그리는 간격, markCells 점 크기(칸), tickAt 바라보는 눈금 거리(칸)
+  hudMinimap: {
+    cellPx: 6, refreshMs: 170, blinkMs: 340, blinkAlpha: 0.25, exploredAlpha: 0.7, edge: 'rgb(8 10 16 / 0.85)', edgePx: 2, tickAt: 2,
+    tiles: { empty: '#6a6d7c', rock: '#2c3b69', gold: '#ffc93f', crystal: '#4fe0d0', boss: '#d8323f', wall: '#161d35', safe: '#b98a42' },
+    marks: {
+      chest: '#ffd23f', merchant: '#5fe08a', portal: '#c06bff', note: '#7fd4ff', gate: '#3f8bff', vein: '#4fe0d0', boss: '#ff2e3f', monster: '#ff9340',
+      hero: '#ffffff', heroDim: '#5ff0ff', tick: '#5ff0ff',
+    },
+    markCells: { base: 1.7, monster: 1.1, boss: 3, hero: 2, heroSmall: 1.6, tick: 0.9 },
+  },
   monsters: {
     oreSlime: 0x8fd16b, sonicBat: 0x8a6bd1, caveMole: 0xa0704a, crystalSpider: 0x6be0ff,
     frostSpirit: 0xc8f2ff, lavaImp: 0xff6a3d, fossilGolem: 0xb8a98a, abyssWraith: 0x9d6bff,
+    // 7F 원정에서 내려온 종의 탄과 보스 펫의 탄
+    caveShroom: 0xb06be0, emberLizard: 0xff7a2d, shieldDrone: 0x4fe3ff, crystalQueen: 0x8fe8ff, crystalMirror: 0xb8f4ff, voidDevourer: 0x9d6bff,
   },
   // 보스 도트 (5B: 원정 골렘·수호자에 색만 입히던 것을 Act 보스·히든 보스 전용 도트로 바꿈)
   bosses: {
@@ -424,7 +449,11 @@ export const ABYSS_VIEW = {
   minimapVillage: { iconPx: 17, text: '#ffcf8a', shadow: '#0b0a0e' }, // 6M 석판·이정표·마을 아이콘 크기(캔버스 px)
   minimapObjects: { chest: '#ffd23f', chestOpened: '#6b6254', merchant: '#7fe3b0', portal: '#d28cff', portalUsed: '#4a3a5a' },
   // 5C 동행 펫: 몬스터 도트를 작게 쓰고 아군 오라(청록)를 깐다. downAlpha: 골렘이 쓰러져 부활을 기다릴 때
-  pets: { scale: 0.85, aura: 0x5fffd0, auraAlpha: 0.32, auraScale: 1.25, downAlpha: 0.35, shotScale: 1.3, bar: 0x5fffd0 },
+  pets: {
+    boss: { ring: 0xffc93f, ring2: 0xb06bff, ringPx: 13, scale: 0.95 }, // 7F 보스 펫 발밑의 금빛·보라 고리
+    scale: 0.85, aura: 0x5fffd0, auraAlpha: 0.32, auraScale: 1.25, downAlpha: 0.35, shotScale: 1.3, bar: 0x5fffd0,
+    laser: { core: 0xf0e0ff, glow: 0xc06bff, len: 16 }, poison: 0x9be05a, // 7F 수호자의 관통 레이저, 동굴 군주의 독탄
+  },
   // 5C 초음파 박쥐 펄스: 퍼지는 고리와 드러난 위치 표시 색
   // 5B 핫픽스: 채굴 대상 4모서리 조준 브래킷 (맥동), 가상 조이스틱 데드존(반경 비율)
   // 6B: 얇은 반투명 픽셀 코너 가이드. 대상 칸이 바뀌면 followMs 동안 미끄러지듯 따라간다
@@ -470,6 +499,7 @@ export const SPRITE_VIEW = {
   // 6D 심연 일반 몬스터와 오브젝트. 펫은 몬스터 높이 × petMul
   abyssMonster: { oreSlime: 26, sonicBat: 26, caveMole: 31, crystalSpider: 27, frostSpirit: 38, lavaImp: 38, fossilGolem: 44, abyssWraith: 42, mirrorCrystal: 44 },
   petMul: 0.74,
+  bossPetBase: 44, bossPetMul: 0.86, // 7F 보스 펫: 가장 큰 일반 몬스터 높이 × 0.86
   abyssObject: { chest_normal: 26, chest_gold: 29, 'chest-abyss': 32, merchant: 46, portal: 58 },
   // 6D 원정 잡몹과 포탑·동력 수정·집결 깃발
   mob: {

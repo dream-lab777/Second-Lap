@@ -8,6 +8,8 @@ import { DpsRun } from './dpsRun.js';
 import { PauseControl } from './pauseControl.js';
 import { GuideRun } from './guideRun.js';
 import { abyssStep } from '../core/tutorial.js';
+import { minimapCollapsedOf } from '../core/abyss/minimap.js';
+import { bossCaptureChip } from '../view/bossCaptureChip.js';
 import { applyFeel, vibrate } from '../view/feel.js';
 import { AbyssState } from '../core/abyss/AbyssState.js';
 import { cleanAbyss, withCodexBonus, withDamageBonus, bareProfile, settleRun, actInfo, actOfDepth } from '../core/abyss/abyssProfile.js';
@@ -61,7 +63,7 @@ export class AbyssScene extends Phaser.Scene {
 
   /** 6C: 목록에 있는 정식 그림만 읽는다. 없으면 코드 도트 */
   preload() {
-    preloadSheets(this, ['abyssClass', 'abyssBase', 'abyssBoss', 'abyssMonster', 'abyssObject']);
+    preloadSheets(this, ['abyssClass', 'abyssBase', 'abyssBoss', 'abyssMonster', 'abyssObject', 'mob', 'boss']); // 7F 원정 몬스터와 보스 펫
     preloadTiles(this, 'tile_abyss_');
     preloadDrops(this);
     preloadVillage(this);
@@ -123,6 +125,11 @@ export class AbyssScene extends Phaser.Scene {
         if (!r.ok) return this.hud.toast(r.reason, 'danger');
         this.sfx.play('relic');
         return this.hud.pickedPerk(r.perk);
+      },
+      minimapCollapsed: minimapCollapsedOf(this.save.get('settings', {})),
+      onMinimapFold: (minimapCollapsed) => {
+        this.save.set('settings', { ...this.save.get('settings', {}), minimapCollapsed });
+        this.sfx.play('click');
       },
       onPause: (on) => this._setPaused(on),
       onPauseMenu: () => this.pauses.open(),
@@ -695,6 +702,15 @@ export class AbyssScene extends Phaser.Scene {
         case 'petCaptured':
           this._captured(e);
           break;
+        case 'bossCaptureRoll': // 7F 잡았든 못 잡았든(천장) 바로 저장한다
+          bank = true;
+          break;
+        case 'petLeap':
+          this.effects.shockwave(e.x, e.y, TILE * 1.8, 220, ABYSS_VIEW.pets.boss.ring);
+          break;
+        case 'petSlam':
+          this.effects.shockwave(e.x, e.y, TILE * e.radius * 2, 240, e.element === 'fire' ? ABYSS_VIEW.elements.fire : ABYSS_VIEW.pets.boss.ring);
+          break;
         case 'petAttack':
           this.world.petAttack(e);
           if (!e.ranged) this.vfx.strike({ weaponId: 'sword', x: e.tx, y: e.ty, fromX: e.x, fromY: e.y, onMonster: true, vfxTier: 1 });
@@ -911,6 +927,7 @@ export class AbyssScene extends Phaser.Scene {
 
   /** 포획 성공: 첫 포획은 파란 알림, 레벨 업은 금색 알림 */
   _captured(e) {
+    if (e.boss) return this._bossCaptured(e);
     this.sfx.play('capture');
     this.effects.shockwave(e.x, e.y, TILE * (e.first ? 3.5 : 2), 450, ABYSS_VIEW.captureBanner);
     this.effects.pop('powerCrystal', e.x, e.y, e.first ? 22 : 10);
@@ -918,6 +935,17 @@ export class AbyssScene extends Phaser.Scene {
     else if (e.levelUp) this.hud.toast(`${e.name} 포획 · 펫 Lv.${e.level}!`, 'gold');
     else if (e.essence) this.hud.toast(`${e.name} 포획 (최대 레벨: 정수 +${e.essence})`);
     else this.hud.toast(`${e.name} 포획 (${e.count}마리)`);
+    return undefined;
+  }
+
+  /** 7F 보스 포획: 금빛·진홍 칩과 팡파르 */
+  _bossCaptured(e) {
+    this.sfx.play('bossCapture');
+    this.effects.shockwave(e.x, e.y, TILE * 6, 620, ABYSS_VIEW.pets.boss.ring);
+    this.effects.shockwave(e.x, e.y, TILE * 3.5, 460, ABYSS_VIEW.pets.boss.ring2);
+    this.effects.pop('powerCrystal', e.x, e.y, 30);
+    vibrate('mythic');
+    this.hud.picks.show(bossCaptureChip(e));
   }
 
   /** 6K: 실물 드롭을 떨어뜨리고, 에픽 이상이면 보물 알림을 띄운다. 띄웠으면 true */

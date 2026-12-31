@@ -43,7 +43,7 @@ import { rollAbyssEquipment, addEquipment, dismantleValue, rollTier, equipmentNa
 import { AbyssCommandType } from './abyssCommands.js';
 import { calculateCaptureChance } from './abyssProfile.js';
 import { rollAbyssToExpedition } from '../crossDrops.js';
-import { recordCapture, addSummonCharge } from './abyssPets.js';
+import { BOSS_PET_IDS, addSummonCharge, bossCaptureChance, bossPity, recordBossKill, recordCapture } from './abyssPets.js';
 import { buildPets, stepPets, tauntTarget, hurtPet, warpToHero } from './AbyssPet.js';
 import { ABYSS_SUMMON_CHARGES, ABYSS_PET_AI } from '../../data/abyssPets.js';
 import {
@@ -867,6 +867,11 @@ export class AbyssState {
       m.slowMul = opts.slow.mul;
       m.slowMs = opts.slow.ms;
     }
+    if (opts.poison) {
+      // 7F 독: 다시 맞으면 시간만 새로 쓰고 피해는 더 센 쪽
+      const { ratio, ms, tickMs } = opts.poison;
+      m.poison = { ms, tickMs, nextMs: m.poison?.nextMs ?? tickMs, damage: Math.max((base * ratio * tickMs) / ms, m.poison?.damage ?? 0) };
+    }
     if (opts.shock) {
       m.shockMs = opts.shock.ms;
       m.shockUntil = this.timeMs + opts.shock.ms;
@@ -959,7 +964,7 @@ export class AbyssState {
       if (el === 'fire') {
         const b = burnOf(base);
         // 다시 맞으면 시간만 갱신하고 피해는 더 센 쪽 (약한 소폭발이 화상을 깎지 않게)
-        const damage = Math.max(b.dps * b.tickSec, m.burn?.damage ?? 0);
+        const damage = Math.max(b.dps * b.tickSec * (this.stats.burnBlastMul ?? 1), m.burn?.damage ?? 0);
         m.burn = { ms: b.sec * 1000, tickMs: b.tickSec * 1000, nextMs: m.burn?.nextMs ?? b.tickSec * 1000, damage, by };
       } else if (el === 'ice') {
         const c = chillOf(!!(m.boss || m.hidden));
@@ -996,7 +1001,7 @@ export class AbyssState {
       const { radius, ratio } = FIRE_BURST;
       this.events.push({ type: 'elementBurst', element: 'fire', x, y, radius });
       for (const o of [...this.monsters]) {
-        if (!o.dead && len(o.x - x, o.y - y) <= radius + o.radius) this._hitMonster(o, base * ratio, x, y, { element: 'fire', proc: true, by, stack: { x, y, radius } });
+        if (!o.dead && len(o.x - x, o.y - y) <= radius + o.radius) this._hitMonster(o, base * ratio * (this.stats.burnBlastMul ?? 1), x, y, { element: 'fire', proc: true, by, stack: { x, y, radius } });
       }
       const cx = Math.round(x);
       const cy = Math.round(y);
@@ -1016,6 +1021,17 @@ export class AbyssState {
   /** 화상 피해·빙결 감속 시간 (몬스터 틱마다) */
   _stepMonsterElements(m) {
     if (m.chillMs > 0) m.chillMs -= TICK_MS;
+    const { poison } = m;
+    if (poison) {
+      poison.ms -= TICK_MS;
+      poison.nextMs -= TICK_MS;
+      if (poison.nextMs <= 0) {
+        poison.nextMs += poison.tickMs;
+        this._hitMonster(m, poison.damage, m.x, m.y, { element: 'poison', dot: true, pet: true });
+      }
+      if (poison.ms <= 0) m.poison = null;
+      if (m.dead) return;
+    }
     const b = m.burn;
     if (!b) return;
     b.ms -= TICK_MS;
@@ -1045,8 +1061,10 @@ export class AbyssState {
     this._useSocketed(m.boss ? 'boss' : 'kill');
     this.events.push({ type: 'monsterDied', uid: m.uid, id: m.id, x: m.x, y: m.y, boss: !!m.boss });
     this._gainExp(m.exp, m.x, m.y);
-    if (m.boss) this._bossDown(m);
-    else {
+    if (m.boss) {
+      this._bossDown(m);
+      this._tryBossCapture(m);
+    } else {
       const D = ABYSS_DROPS.monster;
       const rng = this.rng;
       const loot = this.stats.lootMul ?? 1;
@@ -1060,23 +1078,38 @@ export class AbyssState {
   }
 
   /**
-   * 5C 포획 판정: 일반 몬스터 8종을 쓰러뜨리면 min(0.95, 기본 확률 × (1 + 포획 스탯/100))로 잡힌다 (펫이 잡아도 같다).
+   * 5C 포획 판정: 일반 몬스터 18종을 쓰러뜨리면 min(0.95, 기본 확률 × (1 + 포획 스탯/100))로 잡힌다 (펫이 잡아도 같다).
    * 포획 기록은 바로 영구 기록(profile.pets)에 들어간다
    */
   _tryCapture(m) {
     const def = m.def;
     if (m.boss || def.stationary || !(def.baseCaptureRate > 0) || !ABYSS_MONSTERS[def.id]) return null;
     if (this.rng() >= calculateCaptureChance(def.baseCaptureRate, this.stats.captureStat)) return null;
-    const r = recordCapture(this.profile, def.id);
+    return this._noteCapture(recordCapture(this.profile, def.id), m);
+  }
+
+  /** 7F 보스 포획: 쓰러뜨릴 때마다 한 번 굴리고, 못 잡으면 천장이 1 찬다. 둘 다 바로 저장하라고 알린다 */
+  _tryBossCapture(m) {
+    if (!BOSS_PET_IDS.includes(m.def.id)) return null;
+    const pity = bossPity(this.profile.pets, m.def.id);
+    const caught = this.rng() < bossCaptureChance(m.def.id, this.stats.captureStat, pity);
+    const r = recordBossKill(this.profile, m.def.id, caught);
+    this.events.push({ type: 'bossCaptureRoll', id: m.def.id, caught, pity: bossPity(this.profile.pets, m.def.id) });
+    return r && this._noteCapture(r, m);
+  }
+
+  /** 포획 결과를 판 기록과 이벤트에 남긴다 */
+  _noteCapture(r, m) {
+    const { def } = m;
     if (r.essence && this.profile.codexBonus?.essence) { // 7E-2 심연의 기록자
       const more = withEssenceBonus(r.essence, this.profile.codexBonus) - r.essence;
       this.profile.essence += more;
       r.essence += more;
     }
     this.captures.push({ id: def.id, first: r.first, level: r.level, levelUp: r.levelUp });
-    this.events.push({ type: 'petCaptured', ...r, name: def.name, x: m.x, y: m.y });
+    this.events.push({ type: 'petCaptured', ...r, boss: !!m.boss, name: def.name, x: m.x, y: m.y });
     if (r.essence) this.events.push({ type: 'loot', kind: 'essence', count: r.essence, x: m.x, y: m.y, permanent: true });
-    if (r.levelUp) this._refreshStats(); // 동행 중인 펫이면 레벨이 올라 더 세진다
+    if (r.levelUp || (m.boss && r.first)) this._refreshStats(); // 동행 중인 펫이면 레벨이 올라 더 세진다. 보스 인장은 잡자마자 듣는다
     return r;
   }
 
@@ -1335,6 +1368,7 @@ export class AbyssState {
   }
 
   _explode(x, y, radius, dmg, mine, element, skip, src = null) {
+    dmg *= this.stats.burnBlastMul ?? 1;
     this.events.push({ type: 'explosion', x, y, radius, element });
     for (const m of [...this.monsters]) {
       if (m === skip) continue;
@@ -1531,14 +1565,19 @@ export class AbyssState {
     }
   }
 
-  /** 5C 펫 탄. 심연 망령 탄은 벽을 통과하고 노린 적을 따라간다. 용암 임프 탄은 맞으면 주변 1칸 폭발 */
-  _spawnPetProjectile(pet, angle, damage) {
+  /**
+   * 5C 펫 탄. 심연 망령 탄은 벽을 통과하고 노린 적을 따라간다. 용암 임프 탄은 맞으면 주변 1칸 폭발
+   * @param o 7F 여러 발·독탄처럼 정의와 다른 값 { range, speed, element, homing }
+   */
+  _spawnPetProjectile(pet, angle, damage, o = {}) {
     const def = pet.def;
+    const speed = o.speed ?? def.projSpeed;
     this.projectiles.push({
       uid: this.nextUid++, owner: 'pet', petId: pet.id, x: pet.x, y: pet.y, prevX: pet.x, prevY: pet.y,
-      vx: Math.cos(angle) * def.projSpeed, vy: Math.sin(angle) * def.projSpeed, left: def.range + 1.5,
-      damage, radius: ABYSS_PET_AI.shotRadius, phase: !!def.phase, splash: def.splash ?? 0, slow: def.onHit ?? null,
-      element: def.element ?? pet.id, homing: def.phase ? pet.target : null, speed: def.projSpeed,
+      vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, left: (o.range ?? def.range) + 1.5,
+      damage, radius: ABYSS_PET_AI.shotRadius, phase: !!def.phase, splash: def.kind === 'ranged' ? def.splash ?? 0 : 0, slow: def.onHit ?? null,
+      poison: def.poison ?? null, pierced: def.pierce ? new Set() : null, angle,
+      element: o.element ?? def.element ?? pet.id, homing: def.phase && (o.homing ?? true) ? pet.target : null, speed,
     });
   }
 
@@ -1549,9 +1588,13 @@ export class AbyssState {
       p.vy = ny * p.speed;
     }
     if (!p.phase && this.map.isSolid(Math.round(p.x), Math.round(p.y))) return false;
-    for (const m of this.monsters) {
-      if (m.dead || len(m.x - p.x, m.y - p.y) > m.radius + p.radius) continue;
-      this._hitMonster(m, p.damage, p.x, p.y, { element: p.element, slow: p.slow, pet: true });
+    for (const m of [...this.monsters]) {
+      if (m.dead || p.pierced?.has(m.uid) || len(m.x - p.x, m.y - p.y) > m.radius + p.radius) continue;
+      this._hitMonster(m, p.damage, p.x, p.y, { element: p.element, slow: p.slow, poison: p.poison, pet: true });
+      if (p.pierced) {
+        p.pierced.add(m.uid);
+        continue;
+      }
       if (p.splash > 0) {
         this.events.push({ type: 'explosion', x: p.x, y: p.y, radius: p.splash, element: p.element, small: true });
         for (const o of [...this.monsters]) {

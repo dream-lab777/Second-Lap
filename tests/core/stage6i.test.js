@@ -36,7 +36,7 @@ function hatchAll(stageNumber, seed, raids = null) {
 describe('6I 원정 전용 몬스터', () => {
   it('세이브 버전은 7 (6L)', () => expect(SAVE_VERSION).toBe(7));
 
-  it('8종 모두 그림 목록·표시 설정·드롭이 있고 심연 몬스터와 겹치지 않는다', () => {
+  it('8종 모두 그림 목록·표시 설정·드롭이 있고 심연과 한 풀을 쓴다', () => {
     const { sprites } = JSON.parse(readFileSync(new URL('../../public/assets/manifest.json', import.meta.url), 'utf8'));
     for (const id of NEW) {
       const sheet = Object.values(sprites).find((x) => x.role === 'mob' && x.id === id);
@@ -46,7 +46,8 @@ describe('6I 원정 전용 몬스터', () => {
       expect(SPRITE_VIEW.mob[id]).toBeGreaterThan(0);
       expect(DROPS.monsters[id].length).toBeGreaterThan(0);
     }
-    expect(Object.keys(MONSTERS).filter((id) => ABYSS_MONSTERS[id])).toEqual([]);
+    // 7F 원정과 심연이 같은 18종을 쓴다
+    expect(Object.keys(MONSTERS).filter((id) => ABYSS_MONSTERS[id])).toHaveLength(18);
   });
 
   it('테마마다 자기 둥지 풀만 쓰고, 두 스테이지 묶음에서 8종이 모두 나온다', () => {

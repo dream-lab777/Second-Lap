@@ -1,4 +1,4 @@
-// MVP 5A 심연 몬스터 8종과 Act 보스 3종.
+// MVP 5A 심연 몬스터와 Act 보스 3종. 7F부터 원정 몬스터 10종도 심연 수치로 함께 나온다 (공용 목록은 data/monsterPool.js).
 // depth: [최소, 최대] 깊이(m)에서 나온다. 최대가 null이면 끝없이
 // hp·damage는 0m 기준이며 깊이에 따라 ABYSS_SCALING으로 커진다. speed는 칸/초
 // attack: melee(몸통 박치기) / ranged(탄을 쏜다: range, projSpeed)
@@ -39,6 +39,50 @@ export const ABYSS_MONSTERS = {
   abyssWraith: {
     id: 'abyssWraith', name: '심연 망령', depth: [70, null], weight: 1,
     hp: 60, damage: 15, speed: 2.2, attack: 'melee', attackMs: 1100, exp: 50, baseCaptureRate: 0.04, phase: true,
+  },
+  // 7F 원정에서 내려온 10종. Act 1
+  mite: {
+    id: 'mite', name: '땅굴 진드기', depth: [0, 50], weight: 3,
+    hp: 16, damage: 5, speed: 2.6, attack: 'melee', attackMs: 800, exp: 10, baseCaptureRate: 0.15,
+  },
+  caveShroom: {
+    id: 'caveShroom', name: '동굴 버섯', depth: [0, 50], weight: 2,
+    hp: 20, damage: 5, speed: 0.9, attack: 'ranged', range: 4.5, projSpeed: 4.5, attackMs: 2200, exp: 14, baseCaptureRate: 0.13,
+  },
+  gravelCrab: {
+    id: 'gravelCrab', name: '자갈 집게', depth: [0, 50], weight: 1,
+    hp: 42, damage: 8, speed: 1.2, attack: 'melee', attackMs: 1300, exp: 18, baseCaptureRate: 0.12,
+  },
+  // Act 2
+  icicleHare: {
+    id: 'icicleHare', name: '고드름 토끼', depth: [50, 100], weight: 3,
+    hp: 28, damage: 9, speed: 3, attack: 'melee', attackMs: 1000, exp: 19, baseCaptureRate: 0.1,
+  },
+  frostCrab: {
+    id: 'frostCrab', name: '서리 집게게', depth: [50, 100], weight: 2,
+    hp: 62, damage: 11, speed: 1.5, attack: 'melee', attackMs: 1400, exp: 26, baseCaptureRate: 0.09,
+    slowOnHit: { mul: 0.75, ms: 1000 },
+  },
+  gearBug: {
+    id: 'gearBug', name: '태엽 톱니벌레', depth: [50, 100], weight: 3,
+    hp: 32, damage: 6, speed: 2.4, attack: 'melee', attackMs: 450, exp: 20, baseCaptureRate: 0.1,
+  },
+  // Act 3부터
+  emberLizard: {
+    id: 'emberLizard', name: '불씨 도마뱀', depth: [100, null], weight: 3,
+    hp: 42, damage: 12, speed: 2.2, attack: 'ranged', range: 5, projSpeed: 6.5, attackMs: 1700, exp: 27, baseCaptureRate: 0.07,
+  },
+  magmaSnail: {
+    id: 'magmaSnail', name: '용암 달팽이', depth: [100, null], weight: 2,
+    hp: 115, damage: 16, speed: 1, attack: 'melee', attackMs: 1500, exp: 36, baseCaptureRate: 0.06,
+  },
+  shieldDrone: {
+    id: 'shieldDrone', name: '방패 소형 드론', depth: [100, null], weight: 2,
+    hp: 72, damage: 12, speed: 1.9, attack: 'ranged', range: 5.5, projSpeed: 8, attackMs: 1900, exp: 32, baseCaptureRate: 0.06, flies: true,
+  },
+  beetle: {
+    id: 'beetle', name: '바위 딱정벌레', depth: [100, null], weight: 2,
+    hp: 90, damage: 17, speed: 1.8, attack: 'melee', attackMs: 1300, exp: 34, baseCaptureRate: 0.07,
   },
 };
 

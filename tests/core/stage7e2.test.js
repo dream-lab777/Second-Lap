@@ -154,6 +154,8 @@ describe('7E-2 도감·석판 보너스', () => {
     for (const id of Object.keys(SKILL_RUNEWORDS)) model.abyss.runewords[id] = true;
     Object.assign(model.abyss, { bestDepth: 400, storyLogs: [...LORE_IDS], discoveredVillages: [...VILLAGE_IDS] });
     model.abyss.classProgress.actsCleared = 9;
+    expect(codexBonus(model).progress.pct).toBeLessThan(100); // 7F 히든 보스가 남았다
+    model.abyss.pets.captured = { voidDevourer: { count: 1, level: 1 }, crystalMirror: { count: 1, level: 1 }, abyssalSmith: { count: 1, level: 1 } };
     const b = codexBonus(model);
     expect(b.progress.pct).toBe(100);
     expect(b).toMatchObject({ archivist: true, essence: 0.1, next: null });

@@ -34,6 +34,7 @@ import { MASTERY } from '../data/mastery.js';
 import { RELICS, RELIC_SHOP } from '../data/relics.js';
 import { DROPS } from '../data/materials.js';
 import { TURRETS } from '../data/turrets.js';
+import { bossCaptureChance } from './abyss/abyssPets.js';
 import { RUNES } from '../data/runes.js';
 import { RUNE_GROWTH } from '../data/growth.js';
 import { BOSS_BAND_BONUS, RAID_BANDS, BOSS_BYPRODUCTS } from '../data/gearDrops.js';
@@ -77,13 +78,14 @@ export class GameState {
    * artifacts: 5C 심연 아티팩트 (core/abyss/abyssPets.js artifactBonus(captured)의 결과). 없으면 없음
    * abyssHero: 5C 원정에 부를 심연 영웅 요약 (core/abyssHero.js buildAbyssHero). summonCharges: 보유 소환권 수
    * raids: 6I 토벌전 클리어 기록 (세이브 'raids'). 깬 보스가 준보스로 일반 스테이지에 숨는다
+   * bossCapture: 7F 보스 포획 { stat 심연 영웅의 포획 스탯, pity { 보스 id: 못 잡은 처치 수 } }. 주지 않으면 굴리지 않는다
    * openingRelics: 6Z-2 시작하기 전에 고르는 무료 유물 { picks, skip, seed 후보를 고정하는 시드 }. 다 고를 때까지 시간이 흐르지 않는다. bonusMods: 칭호처럼 모든 소인에 더하는 mods
    * challenge: 6Z 딜 측정기 (core/dpsChallenge.js DpsMeter). 거암에 준 피해를 넘기고, 시간이 다 되면 판이 끝난다
    */
   constructor({
     stage, stageNumber = 1, grid, seed = 1, startUnits = START_UNITS, startShards,
     equipment = EMPTY_EQUIPMENT, mastery = {}, raid = null, artifacts = null, abyssHero = null, summonCharges = 0, raids = null, challenge = null,
-    openingRelics = null, bonusMods = null,
+    openingRelics = null, bonusMods = null, bossCapture = null,
   }) {
     this.rng = createRng(seed);
     this.challenge = challenge;
@@ -111,6 +113,7 @@ export class GameState {
     this.fieldMods = gimmick?.type === 'chill' ? [{ appliesTo: gimmick.appliesTo, mods: relieve(gimmick.mods, this.artifactField.chillRelief) }] : [];
     // 5C 원정 [심연 영웅 소환]: 스테이지당 1회
     this.abyssHeroDef = abyssHero;
+    this.bossCapture = bossCapture && { stat: bossCapture.stat ?? 0, pity: { ...bossCapture.pity } };
     this.summonCharges = Number.isInteger(summonCharges) && summonCharges > 0 ? summonCharges : 0;
     this.abyssHeroUsed = false;
     this.abyssHero = null; // 소환된 영웅 소인
@@ -900,6 +903,7 @@ export class GameState {
     this.monstersKilled++;
     if (monster.isBoss && !monster.sub) this.bossesKilled++;
     this._events.push({ type: 'monsterDied', monster });
+    if (monster.isBoss && !monster.sub) this._rollBossCapture(monster);
     this._gainShards(monster.def.shards);
     this._trainBy(attacker, 'kills');
     this._useRunes(attacker, monster.isBoss ? 'boss' : 'kill');
@@ -912,6 +916,16 @@ export class GameState {
     const free = Math.floor(chance) + (this.rng() < chance % 1 ? 1 : 0);
     for (let i = 0; i < free; i++) this._spawn(this._rollWeapon(), this._rollRarity(), monster.cell.x, monster.cell.y);
     if (this.isRaid && monster.isBoss && this.bosses.length === 0) this._clear();
+  }
+
+  /** 7F 원정 보스·토벌전 보스 포획 (준보스는 빼고). 기록은 장면이 심연 세이브에 바로 남긴다 */
+  _rollBossCapture(monster) {
+    if (!this.bossCapture) return;
+    const { id } = monster.def;
+    const { stat, pity } = this.bossCapture;
+    const caught = this.rng() < bossCaptureChance(id, stat, pity[id] ?? 0);
+    pity[id] = caught ? 0 : (pity[id] ?? 0) + 1;
+    this._events.push({ type: 'bossCaptureRoll', id, caught, x: monster.x, y: monster.y });
   }
 
   // ── 보스 토벌전 페이즈 (MVP 4.5C) ───────────────────────

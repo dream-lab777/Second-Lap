@@ -266,6 +266,13 @@ const RECIPES = {
     s.tone(t + 0.3, { freq: semi(24), ms: 450, type: 'triangle', gain: 0.12 });
     s.tone(t + 0.36, { freq: semi(28), ms: 380, type: 'sine', gain: 0.07 });
   } },
+  // 7F 보스 포획: 낮은 북 두 번 뒤 올라가는 금관 팡파르와 긴 화음
+  bossCapture: { ms: 1900, make: (s, t) => {
+    for (const at of [0, 0.14]) s.tone(t + at, { freq: 110, slide: 55, ms: 200, type: 'sine', gain: 0.22 });
+    s.notes(t + 0.26, [semi(0), semi(4), semi(7), semi(12)], { stepMs: 95, ms: 200, type: 'sawtooth', gain: 0.05 });
+    for (const n of [12, 16, 19, 24]) s.tone(t + 0.68, { freq: semi(n), ms: 1100, type: 'triangle', gain: 0.07 });
+    s.tone(t + 0.72, { freq: semi(31), ms: 700, type: 'sine', gain: 0.05 });
+  } },
   // 6M 숨겨진 마을 발견: 멀리서 울리는 작은 종
   village: { ms: 2200, make: (s, t) => {
     s.notes(t, [semi(7), semi(12), semi(16), semi(19)], { stepMs: 190, ms: 1100, type: 'sine', gain: 0.09 });

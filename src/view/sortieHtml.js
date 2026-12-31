@@ -12,6 +12,7 @@ import { gemBand } from '../core/crossDrops.js';
 import { subBossIds } from '../core/monsterTraits.js';
 import { recipeOf } from '../core/forgeLogic.js';
 import { spriteIcon } from './assetLoader.js';
+import { monsterIcon } from './monsterArt.js';
 import { dropIcon, pictureIcon, slotColor } from './dropArt.js';
 import { gridCell, itemModalHtml, statChips } from './itemModal.js';
 import { lootName } from './LootView.js';
@@ -44,7 +45,7 @@ export function stageMobs(info, raids) {
 const MOB_KIND = { boss: ['보스', '#ff6a5a'], sub: ['준보스', '#ff9a4a'], elite: ['정예', '#c58bff'], mob: ['둥지', '#6f7d98'] };
 
 const mobCell = ({ id, kind }) => gridCell({
-  data: { action: 'mob-info', id, kind }, picture: spriteIcon(kind === 'boss' || kind === 'sub' ? 'boss' : 'mob', id), label: `${MOB_KIND[kind][0]} ${MONSTERS[id].name}`,
+  data: { action: 'mob-info', id, kind }, picture: monsterIcon(id), label: `${MOB_KIND[kind][0]} ${MONSTERS[id].name}`,
   tier: MOB_KIND[kind][1], tag: kind === 'mob' ? '' : MOB_KIND[kind][0],
 });
 
@@ -101,11 +102,10 @@ export function stageHelpHtml(info) {
 /** 몬스터 칸 팝업 */
 export function mobInfoHtml(id, kind, info) {
   const m = MONSTERS[id];
-  const boss = kind === 'boss' || kind === 'sub';
   const mul = (key, stage) => stage * (kind === 'sub' ? SUB_BOSSES[id][key] : 1);
   const drops = kind === 'sub' ? DROPS.subBoss : DROPS.monsters[id] ?? [];
   return itemModalHtml({
-    rank: MOB_KIND[kind][0], name: m.name, tier: MOB_KIND[kind][1], art: spriteIcon(boss ? 'boss' : 'mob', id, 'huge'),
+    rank: MOB_KIND[kind][0], name: m.name, tier: MOB_KIND[kind][1], art: monsterIcon(id, 'huge'),
     chips: statChips({ rows: [['체력', Math.round(m.hp * mul('hpMul', info.monsterHpMul)), 0, ''], ['공격력', m.damage * mul('damageMul', info.monsterDamageMul), 1, ''], ['이동 속도', m.speed, 1, '']] }),
     effects: [m.shot ? '멀리서 쏘는 원거리 몬스터' : '', drops.length ? oddsRows(drops.map((d) => [`${d.id.startsWith('theme.') ? (d.id === 'theme.rune' ? '지역 룬' : '지역 재료') : lootName(d.id)}${d.count > 1 ? ` ×${d.count}` : ''}`, d.chance])) : ''],
   });

@@ -15,7 +15,7 @@ const isRecord = (v) => typeof v === 'object' && v !== null && !Array.isArray(v)
 /**
  * 장비 하나를 굴린다 (uid는 가방에 넣을 때 붙는다)
  * @param rng core/rng.js 난수
- * @param opts depth: 깊이(m), tier: 1~4(신화 베이스는 늘 5), slot: 칸(없으면 무작위), base: 템플릿 id(없으면 그 칸에서 무작위)
+ * @param opts depth: 깊이(m), tier: 1~4(신화 베이스는 늘 5), slot: 칸(없으면 네 칸 가운데 같은 확률로, 7F), base: 템플릿 id(없으면 그 칸에서 무작위)
  * @returns {{ base, slot, tier, depth, stats: {}, affixes: {} }}
  */
 export function rollAbyssEquipment(rng, { depth = 0, tier = 1, slot = null, base = null } = {}) {
@@ -23,8 +23,9 @@ export function rollAbyssEquipment(rng, { depth = 0, tier = 1, slot = null, base
   const t = mythic ? MYTHIC_RARITY : Math.min(MYTHIC_RARITY - 1, Math.max(1, Math.floor(tier)));
   const T = ABYSS_EQUIP_TIERS[t];
   const d = Math.max(0, Math.floor(depth));
-  const pool = ABYSS_EQUIPMENT_IDS.filter((id) => !slot || ABYSS_EQUIPMENT[id].slot === slot);
-  const id = base && ABYSS_EQUIPMENT[base] ? base : pick(pool, rng);
+  const inSlot = (s) => ABYSS_EQUIPMENT_IDS.filter((id) => ABYSS_EQUIPMENT[id].slot === s);
+  // 7F 칸마다 종류 수가 달라도(방어구가 더 많다) 네 칸이 25%씩 나온다
+  const id = base && ABYSS_EQUIPMENT[base] ? base : pick(inSlot(slot ?? pick(ABYSS_EQUIP_SLOT_IDS, rng)), rng);
   const def = ABYSS_EQUIPMENT[id];
   const depthMul = 1 + d * ABYSS_EQUIP_RULES.statPerMeter;
   const stats = {};

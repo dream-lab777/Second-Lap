@@ -53,11 +53,17 @@ button small { font-size: var(--fs-badge); }
 .loot-slot u { border-radius: 4px; letter-spacing: -0.06em; }
 #lobby .abyss-tabs button { padding-inline: 1px; letter-spacing: -0.06em; }
 
+/* 7F 미니맵: 단추지만 입체 없이 반투명한 어두운 남색 판. 탐사하지 않은 곳은 그대로 어둡다 */
+#abyss-hud .ab-mini-map { border: 2px solid rgb(127 212 255 / 0.3); background: rgb(6 8 16 / 0.82); box-shadow: none; }
+#abyss-hud .ab-mini-map:active { transform: none; }
+.pet-slots li { border-radius: var(--radius-slot); }
+.pet-slots li.boss { border-color: #ffc93f; }
+
 /* 닫기 ✕ */
 button.x-close, :is(#lobby, #hud, #abyss-hud, .overlay, .sb-picker) button.x-close { --b1: #d9685c; --b2: #8d302f; border-radius: var(--radius-btn); font-size: 0; }
 
 /* ── 슬롯: 안으로 살짝 파인 칸 ── */
-:is(button.bag-cell, .loot-slot, .sb-tile, .sb-pick-tile, .gem-slot, .rune-tile, .im-art, .squad button, .party-strip button, .pet-mini button, .hero-face, .ab-face, .talk-face, .face, .thumb, .sb-socket, .sb-gem, .ab-pets li, #focus-badge) { border-radius: var(--radius-slot); }
+:is(button.bag-cell, .loot-slot, .sb-tile, .sb-pick-tile, .gem-slot, .rune-tile, .im-art, .squad button, .party-strip button, .pet-mini button, .hero-face, .ab-face, .talk-face, .face, .thumb, .sb-socket, .sb-gem, .ab-pets li, .ab-mini-map, #focus-badge) { border-radius: var(--radius-slot); }
 :is(button.bag-cell, .loot-slot, .sb-tile, .sb-pick-tile, .im-art, .squad button, .party-strip button, .pet-mini button, .hero-face, .ab-face, .face) { box-shadow: var(--slot-shadow); }
 button.bag-cell { background: linear-gradient(#0f1420, #1a2132); }
 button.bag-cell.empty { background: #0e131e; }

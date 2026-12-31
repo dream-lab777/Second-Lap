@@ -1,16 +1,18 @@
 // 7E-2 전체 도감(획득·룬워드·몬스터·탐사 일지) 달성률과 수집 보너스. 순수 로직
 // 새로 저장하는 것은 없다. 이미 있는 기록(대장간 codex, 심연 기록, 스테이지)에서 센다
 import { ABYSS_BOSSES, ABYSS_MONSTERS } from '../data/abyssMonsters.js';
+import { BOSS_POOL_IDS, MONSTER_POOL_IDS } from '../data/monsterPool.js';
 import { SKILL_RUNEWORDS } from '../data/abyssSkills.js';
 import { LORE_IDS } from '../data/abyssStory.js';
 import { VILLAGE_IDS } from '../data/abyssVillages.js';
 import { ARMORS } from '../data/armors.js';
 import { ARCHIVIST, CODEX_STEPS } from '../data/codexBonus.js';
 import { CHARM_RECIPES, WEAPON_RECIPES } from '../data/forge.js';
-import { MONSTERS, NEST_POOLS } from '../data/monsters.js';
+import { NEST_POOLS } from '../data/monsters.js';
 import { MYTHIC_ABYSS } from '../data/mythic.js';
 import { FORGE_RUNEWORDS, RUNES } from '../data/runes.js';
 import { RAIDS, THEME_CYCLE } from '../data/stages.js';
+import { bossPity } from './abyss/abyssPets.js';
 import { unlockedRaids } from './stageProgress.js';
 
 /** 획득 도감의 모든 칸 */
@@ -31,17 +33,20 @@ export const mobThemes = (id) => THEME_CYCLE.filter((t) => NEST_POOLS.nest[t][id
 /** 처음 만나는 스테이지 */
 export const mobStage = (id) => Math.min(...mobThemes(id).map((t) => THEME_CYCLE.indexOf(t) + 1));
 
-/** 몬스터 발견 여부. 나오는 깊이·지역까지 가 봤거나 포획했으면 발견한 것으로 본다. { 원정, 심연, 보스 } 각각 { id: boolean } */
+/**
+ * 몬스터 발견 여부 { mobs 일반·정예 18종, bosses 보스 8종 } 각각 { id: boolean } (7F 원정과 심연을 하나로 센다)
+ * 어느 쪽이든 나오는 지역·깊이까지 가 봤거나 포획했으면 발견한 것으로 본다.
+ * 히든 보스는 따로 남긴 기록이 없어 포획했거나 천장이 찼으면(쓰러뜨렸으면) 발견이다
+ */
 export function monsterFinds({ abyss, progress }) {
   const depth = deepest(abyss);
   const open = unlockedRaids(progress);
+  const { captured } = abyss.pets;
+  const raid = Object.fromEntries(Object.values(RAIDS).map((r) => [r.boss, r.id]));
+  const seenBoss = (id) => (raid[id] ? open.includes(raid[id]) : ABYSS_BOSSES[id] ? abyss.classProgress.actsCleared >= ABYSS_BOSSES[id].act : false);
   return {
-    mobs: Object.fromEntries(Object.values(MONSTERS).filter((m) => !m.boss).map((m) => [m.id, progress.best >= mobStage(m.id)])),
-    abyss: Object.fromEntries(Object.values(ABYSS_MONSTERS).map((m) => [m.id, !!abyss.pets.captured[m.id] || (depth > 0 && depth >= m.depth[0])])),
-    bosses: Object.fromEntries([
-      ...Object.values(RAIDS).map((r) => [r.boss, open.includes(r.id)]),
-      ...Object.values(ABYSS_BOSSES).map((b) => [b.id, abyss.classProgress.actsCleared >= b.act]),
-    ]),
+    mobs: Object.fromEntries(MONSTER_POOL_IDS.map((id) => [id, !!captured[id] || progress.best >= mobStage(id) || (depth > 0 && depth >= ABYSS_MONSTERS[id].depth[0])])),
+    bosses: Object.fromEntries(BOSS_POOL_IDS.map((id) => [id, !!captured[id] || bossPity(abyss.pets, id) > 0 || seenBoss(id)])),
   };
 }
 

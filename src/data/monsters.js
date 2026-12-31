@@ -1,9 +1,10 @@
 // 몬스터. 체력과 피해는 스테이지 보정(stages.js의 STAGE_SCALING)을 곱해 쓴다.
 // boss: 'mid' 중간 보스, 'final' 최종 보스. bodyRadius: 몸집 반지름(칸). 근접 공격이 닿는 거리에 더한다
 // splash: 공격이 노린 소인 주변 몇 칸까지 함께 맞히는지 (0 = 한 명)
-// 6I 원정 전용 몬스터 8종. 심연 몬스터(data/abyssMonsters.js)와 섞지 않는다. 새 몬스터는 여기 한 줄 + NEST_POOLS + 시트 + theme.js로 추가한다
+// 7F부터 원정과 심연이 같은 일반·정예 몬스터 18종을 쓴다 (목록과 그림은 data/monsterPool.js).
+// 여기는 원정에서 쓰는 수치이고, 같은 id의 심연 수치는 data/abyssMonsters.js에 있다
 // 특성(종류 이름이 아니라 데이터로):
-// - damageTakenMul 받는 피해 배율(단단한 껍질), shot 원거리 공격 { range, speed, kind(그림), dot: { ratio, sec, tickSec } 독 }
+// - damageTakenMul 받는 피해 배율(단단한 껍질), shot 원거리 공격 { range, speed, kind(그림), dot: { ratio, sec, tickSec } 독, chill: 맞은 소인 둔화 { moveMul, attackSpeedMul, sec } }
 // - dash 돌진 { min, max 거리, speedMul, sec, everySec, damageMul }, chillTouch 때린·근접으로 때린 소인 둔화 { moveMul, attackSpeedMul, sec, reach }
 // - barrier 짧은 보호막 { hpRatio, everySec, sec }, deathBurst 죽을 때 폭발 { radius, damageMul }
 export const MONSTERS = {
@@ -39,6 +40,27 @@ export const MONSTERS = {
     id: 'magmaSnail', name: '용암 달팽이', hp: 190, damage: 12, attackIntervalSec: 1.5, speed: 1.3, shards: 15,
     deathBurst: { radius: 1.3, damageMul: 1.2 },
   },
+  // 7F 심연에서 올라온 8종. 같은 둥지에서 나오는 원정 몬스터와 체력·피해를 맞춘다
+  oreSlime: { id: 'oreSlime', name: '광석 슬라임', hp: 44, damage: 6, attackIntervalSec: 1.1, speed: 2.1, shards: 5 },
+  sonicBat: {
+    id: 'sonicBat', name: '초음파 박쥐', hp: 28, damage: 5, attackIntervalSec: 1.7, speed: 3.0, shards: 4,
+    shot: { range: 3.3, speed: 7, kind: 'sonic' },
+  },
+  caveMole: { id: 'caveMole', name: '동굴 두더지', hp: 48, damage: 7, attackIntervalSec: 1.2, speed: 2.0, shards: 5 },
+  crystalSpider: { id: 'crystalSpider', name: '수정 거미', hp: 34, damage: 6, attackIntervalSec: 0.9, speed: 3.0, shards: 5 },
+  frostSpirit: {
+    id: 'frostSpirit', name: '서리 정령', hp: 32, damage: 5, attackIntervalSec: 1.9, speed: 2.1, shards: 5,
+    shot: { range: 3.4, speed: 5, kind: 'frost', chill: { moveMul: 0.8, attackSpeedMul: 0.9, sec: 1.5 } },
+  },
+  lavaImp: {
+    id: 'lavaImp', name: '용암 임프', hp: 42, damage: 8, attackIntervalSec: 1.7, speed: 2.5, shards: 5,
+    shot: { range: 3.5, speed: 6.5, kind: 'ember' },
+  },
+  fossilGolem: { id: 'fossilGolem', name: '화석 골렘', hp: 150, damage: 14, attackIntervalSec: 1.6, speed: 1.4, shards: 14, damageTakenMul: 0.85 },
+  abyssWraith: {
+    id: 'abyssWraith', name: '심연 망령', hp: 95, damage: 11, attackIntervalSec: 1.2, speed: 2.4, shards: 12,
+    dash: { min: 1.4, max: 4, speedMul: 2.2, sec: 0.7, everySec: 5, damageMul: 1.4 },
+  },
   golem: {
     id: 'golem', name: '암반 파수꾼 골렘', boss: 'mid', hp: 1200, damage: 24, attackIntervalSec: 2.2, speed: 1.5,
     shards: 60, splash: 1.3, bodyRadius: 0.45,
@@ -61,15 +83,15 @@ export const MONSTERS = {
  */
 export const NEST_POOLS = {
   nest: {
-    rock: { mite: 3, caveShroom: 2 },
-    ice: { icicleHare: 3, mite: 2 },
-    machine: { gearBug: 3, mite: 2 },
-    volcano: { emberLizard: 3, mite: 2 },
+    rock: { mite: 3, caveShroom: 2, oreSlime: 2, caveMole: 1 },
+    ice: { icicleHare: 3, mite: 2, crystalSpider: 2, frostSpirit: 1 },
+    machine: { gearBug: 3, mite: 2, sonicBat: 2 },
+    volcano: { emberLizard: 3, mite: 2, lavaImp: 2 },
   },
   eliteNest: {
-    rock: { gravelCrab: 3, beetle: 2 },
+    rock: { gravelCrab: 3, beetle: 2, fossilGolem: 1 },
     ice: { frostCrab: 3, beetle: 2 },
-    machine: { shieldDrone: 3, beetle: 2 },
+    machine: { shieldDrone: 3, beetle: 2, abyssWraith: 1 },
     volcano: { magmaSnail: 3, beetle: 2 },
   },
 };

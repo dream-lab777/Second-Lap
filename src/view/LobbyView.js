@@ -43,9 +43,9 @@ import { wireOverlayDismiss, wirePopoverDismiss } from './overlayDismiss.js';
 import { gemPic, gemSlot, tierColorOf, RUNEWORD_SPRITE } from './runeArt.js';
 import { CardGuard } from './cardGuard.js';
 import { SkillBoardUI } from './SkillBoardUI.js';
-import { petIcons } from './petArt.js';
+import { monsterIcon } from './monsterArt.js';
 import { dropIcon, gradeOf, gradeTag, pictureIcon } from './dropArt.js';
-import { artifactBonus } from '../core/abyss/abyssPets.js';
+import { ARTIFACT_TOTAL, artifactBonus } from '../core/abyss/abyssPets.js';
 import { ForgeRitualView } from './ForgeRitualView.js';
 import { tabState } from '../core/sceneEntry.js';
 import { dpsScreen } from './dpsBoardHtml.js';
@@ -337,15 +337,14 @@ export class LobbyView {
   /** 원정 아티팩트 목록 팝업. 칸을 누르면 하나씩 자세히 */
   _artifactsHtml() {
     const { list } = artifactBonus(this.model.abyss.pets.captured);
-    const icons = petIcons();
-    const cells = list.map((x) => gridCell({ data: { action: 'artifact', id: x.id }, picture: `<img class="pet-icon" src="${icons[x.id]}" alt="" />`, label: `${x.name} Lv.${x.level}`, lv: `Lv${x.level}` }));
-    return `<div class="im-ribbon"><em>${list.length}/8</em><b>원정 아티팩트</b></div><div class="im-body">${itemGrid(cells, '심연에서 몬스터를 포획하면 생깁니다')}${HELP.ticket[1].map((t) => `<p class="im-help">${t}</p>`).join('')}</div>`;
+    const cells = list.map((x) => gridCell({ data: { action: 'artifact', id: x.id }, picture: monsterIcon(x.id, 'pet'), label: `${x.name} Lv.${x.level}`, lv: `Lv${x.level}` }));
+    return `<div class="im-ribbon"><em>${list.length}/${ARTIFACT_TOTAL}</em><b>원정 아티팩트</b></div><div class="im-body">${itemGrid(cells, '심연 몬스터나 보스를 포획하면 생깁니다')}${HELP.ticket[1].map((t) => `<p class="im-help">${t}</p>`).join('')}</div>`;
   }
 
   /** 아티팩트 하나의 팝업 */
   _artifactHtml(id) {
     const x = artifactBonus(this.model.abyss.pets.captured).list.find((v) => v.id === id);
-    return itemModalHtml({ rank: `Lv.${x.level}`, name: x.name, tier: '#5fffd0', art: `<img class="pet-icon" src="${petIcons()[id]}" alt="" />`, left: '<span class="im-tag">원정</span>', main: ['효과', x.desc] });
+    return itemModalHtml({ rank: `Lv.${x.level}`, name: x.name, tier: x.seal ? '#ffc93f' : '#5fffd0', art: monsterIcon(id, 'pet'), left: `<span class="im-tag">${x.seal ? '보스 인장' : '원정'}</span>`, main: ['효과', x.desc] });
   }
 
   _sortie() {
@@ -360,7 +359,7 @@ export class LobbyView {
   /** 병종 네 명의 장비 줄과 원정 아티팩트. 스테이지·토벌전 상세가 같이 쓴다 */
   _sortieGear() {
     const list = artifactBonus(this.model.abyss.pets.captured).list;
-    return `${squadHtml(this.model)}<button type="button" class="art-chip" data-action="artifacts">${list.length ? list.slice(0, 5).map((x) => `<img class="pet-icon" src="${petIcons()[x.id]}" alt="" />`).join('') : ''}<b>아티팩트 ${list.length}/8</b><span>${dropIcon({ kind: 'ticket' })}${this.model.abyss.expeditionSummonCharges}</span></button>`;
+    return `${squadHtml(this.model)}<button type="button" class="art-chip" data-action="artifacts">${list.length ? list.slice(0, 5).map((x) => monsterIcon(x.id, 'pet')).join('') : ''}<b>아티팩트 ${list.length}/${ARTIFACT_TOTAL}</b><span>${dropIcon({ kind: 'ticket' })}${this.model.abyss.expeditionSummonCharges}</span></button>`;
   }
 
   _stages() {
@@ -491,7 +490,7 @@ export class LobbyView {
       const stack = this._runeStacks().find((s) => s.key === key);
       return stack && runeModal(stack, model.forge.runes);
     }
-    if (kind === 'pet') return petModal(model.abyss, key, { icons: petIcons() });
+    if (kind === 'pet') return petModal(model.abyss, key);
     const { who, slot } = this.wearer;
     const worn = wornItem(model, who, slot);
     const it = worn && keyOf(who, slot, worn) === key ? worn : slotItems(model, who, slot).find((x) => keyOf(who, slot, x) === key);
@@ -636,7 +635,7 @@ export class LobbyView {
       }) + pane({ key: 'abyss-grow', cls: 'detail abyss-stats', title: '회차 특성 · 스탯 · 윤회 트리', body: `${perksHtml(a)}<h3>기초 스탯 ${helpButton('stats')}</h3>${statsHtml(a)}<h3>윤회 트리 <small>◈${a.rebirthEssence}</small>${helpButton('tree')}</h3>${this._abyssUpgrades(a)}` }),
       board: () => '<section class="card pane full board-pane"><div class="sb-host"></div></section>',
       equip: () => `<div class="party">${this._heroGear()}</div>`,
-      pets: () => pane({ key: 'abyss-pets', cls: 'full abyss-pets', body: petsHtml(a, { icons: petIcons() }) }),
+      pets: () => pane({ key: 'abyss-pets', cls: 'full abyss-pets', body: petsHtml(a) }),
       class: () => `${this._abyssClasses(a)}${this._abyssRebirth(a)}`,
     };
     return `${this.abyssView === 'equip' ? '' : miniStatsHtml(a)}<div class="subtabs abyss-tabs" role="group">${tabs}</div>
@@ -703,7 +702,7 @@ export class LobbyView {
       ${pane({
         key: 'abyss-hero', cls: 'list abyss-hero', style: `--bg:${uiCss('banner_abyss')}`,
         title: `<span class="hero-face">${spriteIcon('abyssClass', cls.id, 'huge')}</span><span class="hero-name"><b>${cls.name}</b><small>Lv.${a.level} · EXP ${a.exp}/${need}</small><span class="bar exp"><i style="width:${(a.exp / need) * 100}%"></i></span></span>`,
-        body: `${rebirthChip(a)}${pendingPerks(a).length ? perksHtml(a) : ''}${statsHtml(a)}${pendingPerks(a).length ? '' : perksHtml(a)}<h3>속성 배율</h3>${elementMulHtml(a)}<h3>동행 펫</h3>${petMiniHtml(a, { icons: petIcons() })}`,
+        body: `${rebirthChip(a)}${pendingPerks(a).length ? perksHtml(a) : ''}${statsHtml(a)}${pendingPerks(a).length ? '' : perksHtml(a)}<h3>속성 배율</h3>${elementMulHtml(a)}<h3>동행 펫</h3>${petMiniHtml(a)}`,
         foot: `${this._warpLine(a)}<div class="go-row"><button type="button" class="primary big" data-action="abyss-sortie">심연 출격</button>${TROPHY()}</div>`,
       })}
       <section class="col">${this._heroGear()}</section>
@@ -725,7 +724,7 @@ export class LobbyView {
     $('lobby-modal-body').className = runeItem ? 'modal-rune' : `split modal-${this.abyssModal}`;
     const views = {
       class: () => `${this._abyssClasses(a)}${this._abyssRebirth(a)}`,
-      grow: () => `${pane({ key: 'modal-up', cls: 'list', title: `<b>윤회 트리</b><span>◈${a.rebirthEssence}</span>${helpButton('tree')}`, body: this._abyssUpgrades(a) })}${pane({ key: 'modal-pets', cls: 'detail abyss-pets', title: '펫 · 유물', body: petsHtml(a, { icons: petIcons() }) })}`,
+      grow: () => `${pane({ key: 'modal-up', cls: 'list', title: `<b>윤회 트리</b><span>◈${a.rebirthEssence}</span>${helpButton('tree')}`, body: this._abyssUpgrades(a) })}${pane({ key: 'modal-pets', cls: 'detail abyss-pets', title: '펫 · 유물', body: petsHtml(a) })}`,
     };
     $('lobby-modal-body').innerHTML = runeItem ? runePopup(this.model, runeItem, this.runePop.index) : views[this.abyssModal]();
     if (box.hidden) {

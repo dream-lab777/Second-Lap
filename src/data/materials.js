@@ -65,6 +65,9 @@ export const DROPS = {
     shieldDrone: [{ id: 'beetleShell', chance: 0.4 }, { id: 'theme.rune', chance: 0.03 }],
     emberLizard: [{ id: 'miteJaw', chance: 0.22 }, { id: 'theme.rune', chance: 0.006 }],
     magmaSnail: [{ id: 'beetleShell', chance: 0.4 }, { id: 'theme.rune', chance: 0.03 }],
+    // 7F 심연에서 올라온 8종: 같은 둥지 몬스터와 같은 표
+    ...Object.fromEntries(['oreSlime', 'sonicBat', 'caveMole', 'crystalSpider', 'frostSpirit', 'lavaImp'].map((id) => [id, [{ id: 'miteJaw', chance: 0.22 }, { id: 'theme.rune', chance: 0.006 }]])),
+    ...Object.fromEntries(['fossilGolem', 'abyssWraith'].map((id) => [id, [{ id: 'beetleShell', chance: 0.4 }, { id: 'theme.rune', chance: 0.03 }]])),
     golem: [{ id: 'golemCore', chance: 1 }, { id: 'runeAbyss', chance: 0.4 }, { id: 'runeFang', chance: 0.4 }, { id: 'runeExtractor', chance: 1 }],
     guardian: [{ id: 'guardianHeart', chance: 1 }, { id: 'runeAbyss', chance: 0.4, count: 2 }, { id: 'runeExtractor', chance: 1 }],
   },
