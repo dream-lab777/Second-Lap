@@ -264,12 +264,12 @@
       "height": 48
     },
     "relic_golden_blood": {
-      "url": "icons/relic_golden_blood.webp?v=2790ec30",
+      "url": "icons/relic_golden_blood.webp?v=59dc2128",
       "width": 48,
       "height": 48
     },
     "relic_wind_boots": {
-      "url": "icons/relic_wind_boots.webp?v=4adf8680",
+      "url": "icons/relic_wind_boots.webp?v=fbe17ce7",
       "width": 48,
       "height": 48
     },
@@ -279,7 +279,7 @@
       "height": 48
     },
     "relic_core_drill": {
-      "url": "icons/relic_core_drill.webp?v=271a4d5c",
+      "url": "icons/relic_core_drill.webp?v=acf4bca9",
       "width": 48,
       "height": 48
     },
@@ -294,7 +294,7 @@
       "height": 48
     },
     "relic_giant_slayer": {
-      "url": "icons/relic_giant_slayer.webp?v=94f154bd",
+      "url": "icons/relic_giant_slayer.webp?v=ed3c4315",
       "width": 48,
       "height": 48
     },
@@ -449,27 +449,147 @@
       "height": 48
     },
     "relic_pickaxe_muster": {
-      "url": "icons/relic_pickaxe_muster.webp?v=67ed5b78",
+      "url": "icons/relic_pickaxe_muster.webp?v=0faf95c9",
       "width": 48,
       "height": 48
     },
     "relic_shield_muster": {
-      "url": "icons/relic_shield_muster.webp?v=fd5e34e3",
+      "url": "icons/relic_shield_muster.webp?v=a8e3ac8b",
       "width": 48,
       "height": 48
     },
     "relic_tower_call": {
-      "url": "icons/relic_tower_call.webp?v=b246f868",
+      "url": "icons/relic_tower_call.webp?v=30dba826",
       "width": 48,
       "height": 48
     },
     "relic_hammer_rally": {
-      "url": "icons/relic_hammer_rally.webp?v=bc960929",
+      "url": "icons/relic_hammer_rally.webp?v=ff98b316",
       "width": 48,
       "height": 48
     },
     "hud_quest": {
       "url": "icons/hud_quest.webp?v=67d6678c",
+      "width": 48,
+      "height": 48
+    },
+    "status_burn": {
+      "url": "icons/status_burn.webp?v=7d349a6d",
+      "width": 48,
+      "height": 48
+    },
+    "status_ice": {
+      "url": "icons/status_ice.webp?v=3143d9d2",
+      "width": 48,
+      "height": 48
+    },
+    "status_shock": {
+      "url": "icons/status_shock.webp?v=05244267",
+      "width": 48,
+      "height": 48
+    },
+    "status_void": {
+      "url": "icons/status_void.webp?v=8d176fc1",
+      "width": 48,
+      "height": 48
+    },
+    "status_poison": {
+      "url": "icons/status_poison.webp?v=e8c8ed0d",
+      "width": 48,
+      "height": 48
+    },
+    "status_shield": {
+      "url": "icons/status_shield.webp?v=b09241b9",
+      "width": 48,
+      "height": 48
+    },
+    "status_stagger": {
+      "url": "icons/status_stagger.webp?v=a549d170",
+      "width": 48,
+      "height": 48
+    },
+    "status_heal": {
+      "url": "icons/status_heal.webp?v=8ca8f841",
+      "width": 48,
+      "height": 48
+    },
+    "pet_golem": {
+      "url": "icons/pet_golem.webp?v=f8da0e01",
+      "width": 48,
+      "height": 48
+    },
+    "pet_guardian": {
+      "url": "icons/pet_guardian.webp?v=e9f9eac4",
+      "width": 48,
+      "height": 48
+    },
+    "pet_caveLord": {
+      "url": "icons/pet_caveLord.webp?v=0bbae6a6",
+      "width": 48,
+      "height": 48
+    },
+    "pet_crystalQueen": {
+      "url": "icons/pet_crystalQueen.webp?v=ced57d8b",
+      "width": 48,
+      "height": 48
+    },
+    "pet_abyssColossus": {
+      "url": "icons/pet_abyssColossus.webp?v=8ee65837",
+      "width": 48,
+      "height": 48
+    },
+    "pet_voidDevourer": {
+      "url": "icons/pet_voidDevourer.webp?v=3187ae24",
+      "width": 48,
+      "height": 48
+    },
+    "pet_crystalMirror": {
+      "url": "icons/pet_crystalMirror.webp?v=ec1d9b1f",
+      "width": 48,
+      "height": 48
+    },
+    "pet_abyssalSmith": {
+      "url": "icons/pet_abyssalSmith.webp?v=d2186e1d",
+      "width": 48,
+      "height": 48
+    },
+    "seal_golem": {
+      "url": "icons/seal_golem.webp?v=4e0191df",
+      "width": 48,
+      "height": 48
+    },
+    "seal_guardian": {
+      "url": "icons/seal_guardian.webp?v=32e8d683",
+      "width": 48,
+      "height": 48
+    },
+    "seal_caveLord": {
+      "url": "icons/seal_caveLord.webp?v=f588cc5d",
+      "width": 48,
+      "height": 48
+    },
+    "seal_crystalQueen": {
+      "url": "icons/seal_crystalQueen.webp?v=ef2bd701",
+      "width": 48,
+      "height": 48
+    },
+    "seal_abyssColossus": {
+      "url": "icons/seal_abyssColossus.webp?v=9c3f6a27",
+      "width": 48,
+      "height": 48
+    },
+    "seal_voidDevourer": {
+      "url": "icons/seal_voidDevourer.webp?v=349acbad",
+      "width": 48,
+      "height": 48
+    },
+    "seal_crystalMirror": {
+      "url": "icons/seal_crystalMirror.webp?v=d8d0faba",
+      "width": 48,
+      "height": 48
+    },
+    "seal_abyssalSmith": {
+      "url": "icons/seal_abyssalSmith.webp?v=0f61d448",
       "width": 48,
       "height": 48
     }
@@ -1165,82 +1285,82 @@
       "bodyHeight": 49.6327
     },
     "mob_mimic": {
-      "url": "sprites/mob_mimic.webp?v=9a45f047",
+      "url": "sprites/mob_mimic.webp?v=39245790",
       "role": "mob",
       "id": "mimic",
       "frameWidth": 64,
       "frameHeight": 64,
       "frames": 2,
       "anchor": [
-        0.5,
-        0.984375
+        0.5508,
+        0.9958
       ],
-      "bodyHeight": 60
+      "bodyHeight": 46.3729
     },
     "mob_glow_jelly": {
-      "url": "sprites/mob_glow_jelly.webp?v=aa53a308",
+      "url": "sprites/mob_glow_jelly.webp?v=22307248",
       "role": "mob",
       "id": "glowJelly",
       "frameWidth": 64,
       "frameHeight": 64,
       "frames": 2,
       "anchor": [
-        0.484375,
-        0.984375
+        0.3123,
+        0.996
       ],
-      "bodyHeight": 56
+      "bodyHeight": 50.3399
     },
     "mob_frost_wolf": {
-      "url": "sprites/mob_frost_wolf.webp?v=61675f4f",
+      "url": "sprites/mob_frost_wolf.webp?v=cf22a8d7",
       "role": "mob",
       "id": "frostWolf",
       "frameWidth": 64,
       "frameHeight": 64,
       "frames": 2,
       "anchor": [
-        0.4375,
-        1
+        0.5874,
+        0.9965
       ],
-      "bodyHeight": 62
+      "bodyHeight": 40.951
     },
     "mob_ancient_eye": {
-      "url": "sprites/mob_ancient_eye.webp?v=88995e4c",
+      "url": "sprites/mob_ancient_eye.webp?v=9749ff22",
       "role": "mob",
       "id": "ancientEye",
       "frameWidth": 64,
       "frameHeight": 64,
       "frames": 2,
       "anchor": [
-        0.484375,
-        0.953125
+        0.3184,
+        0.9551
       ],
-      "bodyHeight": 61
+      "bodyHeight": 39.9673
     },
     "mob_flame_scorpion": {
-      "url": "sprites/mob_flame_scorpion.webp?v=88d1856c",
+      "url": "sprites/mob_flame_scorpion.webp?v=a4033931",
       "role": "mob",
       "id": "flameScorpion",
       "frameWidth": 64,
       "frameHeight": 64,
       "frames": 2,
       "anchor": [
-        0.4375,
-        0.984375
+        0.3872,
+        0.9966
       ],
-      "bodyHeight": 59
+      "bodyHeight": 41.1582
     },
     "mob_void_moth": {
-      "url": "sprites/mob_void_moth.webp?v=878babe9",
+      "url": "sprites/mob_void_moth.webp?v=c669e612",
       "role": "mob",
       "id": "voidMoth",
       "frameWidth": 64,
       "frameHeight": 64,
       "frames": 2,
       "anchor": [
-        0.5,
-        0.921875
+        0.4039,
+        0.9967
       ],
-      "bodyHeight": 50
+      "bodyHeight": 34.3974
     },
     "mob_mimic_closed": {
       "url": "sprites/mob_mimic_closed.webp?v=d3ca573c",
@@ -1256,17 +1376,17 @@
       "bodyHeight": 49.559
     },
     "chest_secret": {
-      "url": "sprites/chest_secret.webp?v=effca66c",
+      "url": "sprites/chest_secret.webp?v=cfd5bc67",
       "role": "abyssObject",
       "id": "chest_secret",
       "frameWidth": 64,
       "frameHeight": 64,
       "frames": 2,
       "anchor": [
-        0.4796,
-        0.9949
+        0.4566,
+        0.9962
       ],
-      "bodyHeight": 49.6327
+      "bodyHeight": 48.7849
     }
   },
   "tiles": {
@@ -1573,42 +1693,42 @@
       "height": 48
     },
     "mat_mythic_core": {
-      "url": "drops/mat_mythic_core.webp?v=6692e10a",
+      "url": "drops/mat_mythic_core.webp?v=5d86955b",
       "width": 48,
       "height": 48
     },
     "mat_trial_shard": {
-      "url": "drops/mat_trial_shard.webp?v=05e4b523",
+      "url": "drops/mat_trial_shard.webp?v=f447bc31",
       "width": 48,
       "height": 48
     },
     "trial_box_rune": {
-      "url": "drops/trial_box_rune.webp?v=ce0ae967",
+      "url": "drops/trial_box_rune.webp?v=28552bd2",
       "width": 48,
       "height": 48
     },
     "trial_box_gem": {
-      "url": "drops/trial_box_gem.webp?v=eb031197",
+      "url": "drops/trial_box_gem.webp?v=ace87efe",
       "width": 48,
       "height": 48
     },
     "trial_box_mythic": {
-      "url": "drops/trial_box_mythic.webp?v=682d2f8f",
+      "url": "drops/trial_box_mythic.webp?v=98cb9275",
       "width": 48,
       "height": 48
     },
     "trial_catalyst": {
-      "url": "drops/trial_catalyst.webp?v=aa2ea242",
+      "url": "drops/trial_catalyst.webp?v=eefb7e4a",
       "width": 48,
       "height": 48
     },
     "title_boulder_crusher": {
-      "url": "drops/title_boulder_crusher.webp?v=1103a543",
+      "url": "drops/title_boulder_crusher.webp?v=f9d5c8be",
       "width": 48,
       "height": 48
     },
     "title_abyss_overlord": {
-      "url": "drops/title_abyss_overlord.webp?v=f28bd4cd",
+      "url": "drops/title_abyss_overlord.webp?v=0e4b5ee0",
       "width": 48,
       "height": 48
     }
@@ -1795,48 +1915,48 @@
       ]
     },
     "myth_pickaxe": {
-      "url": "weapons/myth_pickaxe.webp?v=0cb19f39",
+      "url": "weapons/myth_pickaxe.webp?v=00be507f",
       "width": 48,
       "height": 48,
       "grip": [
-        0.24,
-        0.76
+        0.2396,
+        0.7396
       ]
     },
     "myth_sword": {
-      "url": "weapons/myth_sword.webp?v=5c9e7640",
+      "url": "weapons/myth_sword.webp?v=082c0d94",
       "width": 48,
       "height": 48,
       "grip": [
-        0.24,
-        0.76
+        0.2,
+        0.8
       ]
     },
     "myth_hammer": {
-      "url": "weapons/myth_hammer.webp?v=77871a9c",
+      "url": "weapons/myth_hammer.webp?v=af8ae086",
       "width": 48,
       "height": 48,
       "grip": [
-        0.24,
-        0.76
+        0.23,
+        0.77
       ]
     },
     "myth_staff": {
-      "url": "weapons/myth_staff.webp?v=fa5b43d5",
+      "url": "weapons/myth_staff.webp?v=fe84ea4a",
       "width": 48,
       "height": 48,
       "grip": [
-        0.24,
-        0.76
+        0.2396,
+        0.7396
       ]
     },
     "myth_moonstaff": {
-      "url": "weapons/myth_moonstaff.webp?v=e54c2a87",
+      "url": "weapons/myth_moonstaff.webp?v=faeb6e1b",
       "width": 48,
       "height": 48,
       "grip": [
-        0.24,
-        0.76
+        0.2396,
+        0.7396
       ]
     }
   },
@@ -1899,27 +2019,27 @@
       "height": 64
     },
     "obj_healing_spring": {
-      "url": "village/obj_healing_spring.webp?v=948e9ba8",
+      "url": "village/obj_healing_spring.webp?v=c6e82265",
       "width": 64,
       "height": 64
     },
     "npc_village_elder": {
-      "url": "village/npc_village_elder.webp?v=28277915",
+      "url": "village/npc_village_elder.webp?v=3bf566a5",
       "width": 64,
       "height": 64
     },
     "npc_lore_scholar": {
-      "url": "village/npc_lore_scholar.webp?v=a920abb9",
+      "url": "village/npc_lore_scholar.webp?v=dee9a353",
       "width": 64,
       "height": 64
     },
     "npc_camp_keeper": {
-      "url": "village/npc_camp_keeper.webp?v=6316eb39",
+      "url": "village/npc_camp_keeper.webp?v=840e517a",
       "width": 64,
       "height": 64
     },
     "obj_village_signpost": {
-      "url": "village/obj_village_signpost.webp?v=6b36e98d",
+      "url": "village/obj_village_signpost.webp?v=4dfb5969",
       "width": 64,
       "height": 64
     }
@@ -2228,7 +2348,7 @@
       "height": 48
     },
     "myth_titan_heart": {
-      "url": "trinkets/myth_titan_heart.webp?v=742700e2",
+      "url": "trinkets/myth_titan_heart.webp?v=7cb38f9b",
       "width": 48,
       "height": 48
     }

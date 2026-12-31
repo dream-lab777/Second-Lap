@@ -44,7 +44,7 @@ import { wireOverlayDismiss, wirePopoverDismiss } from './overlayDismiss.js';
 import { gemPic, gemSlot, tierColorOf, RUNEWORD_SPRITE } from './runeArt.js';
 import { CardGuard } from './cardGuard.js';
 import { SkillBoardUI } from './SkillBoardUI.js';
-import { monsterIcon } from './monsterArt.js';
+import { artifactIcon } from './monsterArt.js';
 import { dropIcon, gradeOf, gradeTag } from './dropArt.js';
 import { ARTIFACT_TOTAL, artifactBonus } from '../core/abyss/abyssPets.js';
 import { ForgeRitualView } from './ForgeRitualView.js';
@@ -372,14 +372,14 @@ export class LobbyView {
   /** 원정 아티팩트 목록 팝업. 칸을 누르면 하나씩 자세히 */
   _artifactsHtml() {
     const { list } = artifactBonus(this.model.abyss.pets.captured);
-    const cells = list.map((x) => gridCell({ data: { action: 'artifact', id: x.id }, picture: monsterIcon(x.id, 'pet'), label: `${x.name} Lv.${x.level}`, lv: `Lv${x.level}` }));
+    const cells = list.map((x) => gridCell({ data: { action: 'artifact', id: x.id }, picture: artifactIcon(x.id), label: `${x.name} Lv.${x.level}`, lv: `Lv${x.level}` }));
     return `<div class="im-ribbon"><em>${list.length}/${ARTIFACT_TOTAL}</em><b>원정 아티팩트</b></div><div class="im-body">${itemGrid(cells, '심연 몬스터나 보스를 포획하면 생깁니다')}${HELP.ticket[1].map((t) => `<p class="im-help">${t}</p>`).join('')}</div>`;
   }
 
   /** 아티팩트 하나의 팝업 */
   _artifactHtml(id) {
     const x = artifactBonus(this.model.abyss.pets.captured).list.find((v) => v.id === id);
-    return itemModalHtml({ rank: `Lv.${x.level}`, name: x.name, tier: x.seal ? '#ffc93f' : '#5fffd0', art: monsterIcon(id, 'pet'), left: `<span class="im-tag">${x.seal ? '보스 인장' : '원정'}</span>`, main: ['효과', x.desc] });
+    return itemModalHtml({ rank: `Lv.${x.level}`, name: x.name, tier: x.seal ? '#ffc93f' : '#5fffd0', art: artifactIcon(id), left: `<span class="im-tag">${x.seal ? '보스 인장' : '원정'}</span>`, main: ['효과', x.desc] });
   }
 
   _sortie() {
@@ -398,7 +398,7 @@ export class LobbyView {
     if (!this._menuOpen('party')) return '';
     if (!this._menuOpen('abyss')) return squadHtml(this.model);
     const list = artifactBonus(this.model.abyss.pets.captured).list;
-    return `${squadHtml(this.model)}<button type="button" class="art-chip" data-action="artifacts">${list.length ? list.slice(0, 5).map((x) => monsterIcon(x.id, 'pet')).join('') : ''}<b>아티팩트 ${list.length}/${ARTIFACT_TOTAL}</b><span>${dropIcon({ kind: 'ticket' })}${this.model.abyss.expeditionSummonCharges}</span></button>`;
+    return `${squadHtml(this.model)}<button type="button" class="art-chip" data-action="artifacts">${list.length ? list.slice(0, 5).map((x) => artifactIcon(x.id)).join('') : ''}<b>아티팩트 ${list.length}/${ARTIFACT_TOTAL}</b><span>${dropIcon({ kind: 'ticket' })}${this.model.abyss.expeditionSummonCharges}</span></button>`;
   }
 
   _stages() {

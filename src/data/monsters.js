@@ -7,7 +7,7 @@
 // - damageTakenMul 받는 피해 배율(단단한 껍질), shot 원거리 공격 { range, speed, kind(그림), dot: { ratio, sec, tickSec } 독, chill: 맞은 소인 둔화 { moveMul, attackSpeedMul, sec } }
 // - dash 돌진 { min, max 거리, speedMul, sec, everySec, damageMul }, chillTouch 때린·근접으로 때린 소인 둔화 { moveMul, attackSpeedMul, sec, reach }
 // - barrier 짧은 보호막 { hpRatio, everySec, sec }, deathBurst 죽을 때 폭발 { radius, damageMul }
-// 7G: disguise 닫힌 상자로 위장 { wakeSec } (맞으면 바로 깨어난다), lootMul 처치 파편·재료 배율, hold 이 거리(칸)에서 멈춰 선다
+// 7G: disguise 닫힌 상자로 위장 { wakeSec, wakeDistance 소인이 이만큼(칸) 다가오면 } (맞으면 바로 깨어난다), lootMul 처치 파편·재료 배율, hold 이 거리(칸)에서 멈춰 선다
 // - healAura 주변 아군 회복 { everySec, radius, hpRatio } (보스 제외), burnTouch 때린 소인 화상 { ratio 한 번 피해 대비 총량, sec, tickSec }
 // - trail 지나간 자리의 불씨 { everySec, sec, radius, ratio, tickSec }, blink 먹잇감 둘레 빈칸으로 순간이동 { everySec, radius }
 export const MONSTERS = {
@@ -67,7 +67,7 @@ export const MONSTERS = {
   // 7G 새로 그린 6종
   mimic: {
     id: 'mimic', name: '보물 미믹', hp: 130, damage: 15, attackIntervalSec: 1.1, speed: 2.4, shards: 14,
-    disguise: { wakeSec: 1.4 }, lootMul: 3,
+    disguise: { wakeSec: 1.4, wakeDistance: 1.5 }, lootMul: 3,
   },
   glowJelly: {
     id: 'glowJelly', name: '형광 해파리', hp: 36, damage: 4, attackIntervalSec: 1.9, speed: 1.8, shards: 5,

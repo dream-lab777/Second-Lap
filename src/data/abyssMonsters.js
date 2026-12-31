@@ -91,7 +91,7 @@ export const ABYSS_MONSTERS = {
   mimic: {
     id: 'mimic', name: '보물 미믹', depth: [0, null], weight: 0.3,
     hp: 80, damage: 11, speed: 2.5, attack: 'melee', attackMs: 1000, exp: 60, baseCaptureRate: 0.08,
-    disguise: { wakeDistance: 1.7 }, lootMul: 3,
+    disguise: { wakeDistance: 1.5 }, lootMul: 3,
   },
   glowJelly: {
     id: 'glowJelly', name: '형광 해파리', depth: [0, 100], weight: 2,

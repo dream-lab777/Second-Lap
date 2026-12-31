@@ -1,6 +1,7 @@
 // 7F 원정·심연 공용 몬스터 그림: 어느 화면이든 id만으로 도트 시트, 코드 도트, HTML 아이콘을 찾는다 (data/monsterPool.js의 sheet)
 import { poolEntry } from '../data/monsterPool.js';
-import { sheetPose, spriteIcon } from './assetLoader.js';
+import { isBossPet } from '../core/abyss/abyssPets.js';
+import { iconUrl, sheetPose, spriteIcon } from './assetLoader.js';
 import { petIcons } from './petArt.js';
 import { SPRITE_VIEW } from './theme.js';
 
@@ -21,6 +22,16 @@ export const monsterPose = (scene, id, height) => sheetPose(scene, sheetOf(id), 
 
 /** 시트가 없을 때 쓰는 코드 도트의 텍스처 이름. 원정 몬스터는 id 그대로, 심연 것은 abyss- 접두어 */
 export const monsterTexture = (scene, id) => [`abyss-${id}`, `abyss-boss-${id}`, id].find((key) => scene.textures.exists(key)) ?? 'abyss-mirrorCrystal';
+
+/** 7H 보스 펫 초상화와 원정 인장 그림. 없으면 '' */
+const bossArt = (kind, id) => {
+  const url = isBossPet(id) ? iconUrl(`${kind}_${id}`) : null;
+  return url ? `<img class="pet-icon" src="${url}" alt="" draggable="false" />` : '';
+};
+/** 동행 펫 아이콘: 보스는 초상화, 나머지는 몬스터 그림 */
+export const petIcon = (id, cls = 'pet') => bossArt('pet', id) || monsterIcon(id, cls);
+/** 원정 아티팩트 아이콘: 보스는 인장, 나머지는 몬스터 그림 */
+export const artifactIcon = (id) => bossArt('seal', id) || monsterIcon(id, 'pet');
 
 /** HTML 아이콘. 시트가 없으면 코드 도트, 그것도 없으면 이름 첫 글자 */
 export function monsterIcon(id, cls = '') {

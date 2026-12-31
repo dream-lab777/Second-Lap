@@ -11,6 +11,8 @@ import { CardGuard } from './cardGuard.js';
 import { PickToast } from './pickToast.js';
 import { bindLootGrid, emphasize, lootGrid, lootSlot, pictureIcon, relicIconName, stackSlots } from './dropArt.js';
 import { formatDamage } from './numberFormat.js';
+import { statusBadges } from './statusBadges.js';
+import { expeditionStatuses } from '../core/statusList.js';
 import { iconHtml, spriteIcon } from './assetLoader.js';
 import { monsterIcon } from './monsterArt.js';
 import { oddsRow, weaponIcon } from './focusHtml.js';
@@ -58,7 +60,7 @@ export class HudView {
     this.closePops();
     this.run = null;
     this.relicTab = 'relics';
-    this.picks = new PickToast(() => [$('relic-open'), $('boss-bars').firstElementChild, document.querySelector('#dps-hud .dps-panel')]); // 가방 단추 바로 아래
+    this.picks = new PickToast(() => [$('relic-open'), $('boss-bars').firstElementChild, $('boss-bars').querySelector('.st-badges'), document.querySelector('#dps-hud .dps-panel')]); // 가방 단추 바로 아래
     this.cards = new CardGuard();
     this.lootKey = '';
     setText($('relic-open').querySelector('b'), 0);
@@ -394,7 +396,7 @@ export class HudView {
         bar.dataset.id = b.id;
         // 6K: 왼쪽 도트 얼굴, 토벌전은 페이즈가 바뀌는 자리에 눈금
         const ticks = raid ? RAID_PHASES.thresholds.map((at) => `<s style="left:${at * 100}%"></s>`).join('') : '';
-        bar.innerHTML = `<span class="face">${spriteIcon('boss', b.def.id) || monsterIcon(b.def.id)}</span><b>${b.def.name} <em class="tag"></em></b><span class="hp"><i></i>${ticks}</span>`;
+        bar.innerHTML = `<span class="face">${spriteIcon('boss', b.def.id) || monsterIcon(b.def.id)}</span><b>${b.def.name} <em class="tag"></em></b><span class="hp"><i></i>${ticks}</span><span class="st-badges"></span>`;
         return bar;
       }));
     }
@@ -414,6 +416,11 @@ export class HudView {
       bar.dataset.state = mode;
       const tag = bar.querySelector('.tag');
       if (tag.textContent !== text) tag.textContent = text;
+      const statuses = expeditionStatuses(b, crystals); // 7H 체력 바 밑 상태 이상 배지
+      if (bar.dataset.status !== statuses.join()) {
+        bar.dataset.status = statuses.join();
+        bar.querySelector('.st-badges').innerHTML = statusBadges(statuses);
+      }
     }
   }
 

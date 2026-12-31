@@ -1,5 +1,5 @@
 import { HitFlash } from './hitFlash.js';
-import { toWorld, MOB_FX, MONSTER_VIEW, MOTION, SPRITE_VIEW } from './theme.js';
+import { toWorld, MOB_FX, MONSTER_VIEW, MOTION, SPRITE_VIEW, MIMIC_WAKE } from './theme.js';
 import { monsterHeight, monsterPose, monsterTexture } from './monsterArt.js';
 
 const STRIKE_MS = 220;
@@ -29,7 +29,7 @@ export class MonsterView {
     const auraColor = monster.def.sizeMul ? MOB_FX.subAura : look.aura;
     const aura = look.aura ? this.scene.add.image(0, 0, 'aura').setTint(auraColor).setDepth(3.4).setScale(look.scale * 1.8 * size) : null;
     this.items.set(monster.id, {
-      image, pose, grow, aura, look, size, baseScale: look.scale, actLeft: 0, motion: monster.isBoss ? MOTION.boss : MOTION.monster,
+      image, pose, grow, aura, look, size, baseScale: look.scale, actLeft: 0, wakeLeft: 0, motion: monster.isBoss ? MOTION.boss : MOTION.monster,
       facing: 1, lx: 1, ly: 0, strikeLeft: 0, flash: new HitFlash(this.scene),
     });
   }
@@ -41,13 +41,15 @@ export class MonsterView {
     item.actLeft = SPRITE_VIEW.bossActMs;
   }
 
-  /** 7G 위장이 풀린다: 본모습 그림으로 바꾸고 덮치는 동작을 잠깐 보인다 */
+  /** 7G 위장이 풀린다: 이빨을 드러낸 그림을 거쳐 덮치는 그림으로 (7H MIMIC_WAKE) */
   wake({ id: uid, def }) {
     const item = this.items.get(uid);
     if (!item) return;
     item.pose = monsterPose(this.scene, def.id, monsterHeight(def.id));
     item.image.setTexture(item.pose ? item.pose.sheet.key : monsterTexture(this.scene, def.id));
-    this.strike(uid);
+    item.strikeLeft = 1;
+    item.wakeLeft = MIMIC_WAKE.bareMs;
+    item.actLeft = MIMIC_WAKE.bareMs + MIMIC_WAKE.actMs;
   }
 
   hit(id) {
@@ -77,6 +79,7 @@ export class MonsterView {
       }
       item.strikeLeft = Math.max(0, item.strikeLeft - deltaMs / STRIKE_MS);
       item.actLeft = Math.max(0, item.actLeft - deltaMs);
+      item.wakeLeft = Math.max(0, item.wakeLeft - deltaMs);
 
       const lunge = Math.sin(item.strikeLeft * Math.PI) * item.look.lungePx;
       const { bouncePx, stepMs, squash } = item.motion;
@@ -89,7 +92,7 @@ export class MonsterView {
       const k = item.grow.k * item.size;
       if (item.pose) {
         const breath = moving ? 0 : Math.sin(time / SPRITE_VIEW.breatheMs + m.id) * SPRITE_VIEW.breathe;
-        item.pose.apply(item.image, groundX, y, item.facing, item.actLeft > 0, k * (1 + land), k * (1 - land + breath));
+        item.pose.apply(item.image, groundX, y, item.facing, item.actLeft > 0 && !item.wakeLeft, k * (1 + land), k * (1 - land + breath));
       } else {
         item.image.setPosition(groundX, y).setFlipX(item.facing < 0).setScale(item.baseScale * k * (1 + land), item.baseScale * k * (1 - land));
       }

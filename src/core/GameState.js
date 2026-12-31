@@ -1256,7 +1256,8 @@ export class GameState {
     if (!monster.alive || this.isOver) return;
     monster.guardLeft = Math.max(0, monster.guardLeft - dtSec);
     if (monster.disguiseLeft > 0) {
-      if (monster.disguiseLeft > dtSec + READY) monster.disguiseLeft -= dtSec;
+      const near = this.units.some((u) => u.alive && u.distanceTo(monster) <= monster.def.disguise.wakeDistance); // 7H 다가가도 깨어난다
+      if (!near && monster.disguiseLeft > dtSec + READY) monster.disguiseLeft -= dtSec;
       else wakeMimic(this, monster);
       return;
     }

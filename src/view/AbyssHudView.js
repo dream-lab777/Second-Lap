@@ -19,9 +19,11 @@ import { formatGemEffect } from '../core/abyss/abyssSkillEngine.js';
 import { SkillBoardUI } from './SkillBoardUI.js';
 import { socketInRun, unsocketInRun, swapSocketsInRun, mergeGemInRun, bulkMergeGemsInRun, selectPresetInRun } from '../core/abyss/abyssCommands.js';
 import { autoEquipPlan, navAt, navStep, navWorn, nextGearSort } from '../core/gearSort.js';
-import { monsterIcon } from './monsterArt.js';
+import { petIcon } from './monsterArt.js';
 import { poolEntry } from '../data/monsterPool.js';
 import { elementIcon } from './elementBadge.js';
+import { statusBadges } from './statusBadges.js';
+import { abyssHeroStatuses, abyssMonsterStatuses } from '../core/statusList.js';
 import { dropUrl, iconHtml, spriteIcon } from './assetLoader.js';
 import { DialogueBox, TALK_ART } from './DialogueBox.js';
 import { ABYSS_VILLAGES, FAR_VILLAGE, KEEPER_SHOP, SPRING_BLESSINGS } from '../data/abyssVillages.js';
@@ -67,7 +69,7 @@ export class AbyssHudView {
     bindLootGrid(this.root.querySelector('.ab-result-body'));
     document.body.classList.add('in-abyss');
     this.q = (sel) => this.root.querySelector(sel);
-    this.picks = new PickToast(() => [this.q('.ab-status'), this.q('.ab-boss'), document.querySelector('#dps-hud .dps-panel')]);
+    this.picks = new PickToast(() => [this.q('.ab-status'), this.q('.ab-boss'), ...this.root.querySelectorAll('.st-badges'), document.querySelector('#dps-hud .dps-panel')]);
     this.minimap = new AbyssMinimapView(this.root, { collapsed: callbacks.minimapCollapsed, onFold: callbacks.onMinimapFold }); // 7F
     this.perkGuard = new CardGuard(); // 7E-3 회차 특성 카드
     this.cache = {};
@@ -690,6 +692,7 @@ export class AbyssHudView {
     this._set('.ab-depth b', 'textContent', `${state.depth}m`);
     this._set('.ab-depth small', 'textContent', state.floor ? `${state.floor}층` : '');
     this._set('.ab-depth', 'title', `${state.dimension ? '차원 석실' : `Act ${state.act} ${act.name}`} · 지도 열기 (M)`);
+    this._set('.ab-status > .st-badges', 'innerHTML', statusBadges(abyssHeroStatuses(state))); // 7H
     // 6M 샘의 축복
     const bless = SPRING_BLESSINGS[state.blessing];
     this._set('.ab-bless', 'hidden', !bless);
@@ -763,6 +766,7 @@ export class AbyssHudView {
       this._set('.ab-boss', 'className', boss.phase2 ? 'ab-boss phase2' : 'ab-boss');
       this._set('.ab-boss em', 'hidden', !boss.phase2);
       this._set('.ab-boss .face', 'innerHTML', spriteIcon('abyssBoss', boss.def.id));
+      this._set('.ab-boss .st-badges', 'innerHTML', statusBadges(abyssMonsterStatuses(boss, state.timeMs)));
       this._set('.ab-bar.boss i', 'style.width', `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`);
     }
   }
@@ -777,7 +781,7 @@ export class AbyssHudView {
     this.q('.ab-pets').innerHTML = activeSlots.map((id, i) => {
       if (i >= open) return '<li class="locked" title="잠긴 동행 칸"></li>';
       if (!id) return '<li title="빈 동행 칸"></li>';
-      return `<li class="on" title="${poolEntry(id).name} Lv.${captured[id].level}">${monsterIcon(id)}</li>`;
+      return `<li class="on" title="${poolEntry(id).name} Lv.${captured[id].level}">${petIcon(id, '')}</li>`;
     }).join('');
   }
 
@@ -812,6 +816,7 @@ const TEMPLATE = `
       <div class="ab-line"><ul class="ab-pets" aria-label="동행 펫"></ul><button type="button" class="ab-depth" data-ab="map" aria-label="지도 열기"><span data-hud-icon="hud_map">깊이</span><small></small><b></b></button></div>
       <p class="ab-bless" hidden></p>
     </div>
+    <span class="st-badges"></span>
   </div>
   <nav class="ab-top" aria-label="메뉴">
     <button type="button" class="ico-btn" data-ab="map" title="전체 지도 (M)" aria-label="전체 지도"><span data-hud-icon="hud_map">지도</span><kbd>M</kbd></button>
@@ -821,7 +826,7 @@ const TEMPLATE = `
   </nav>
   <div class="ab-mini"><button type="button" class="ab-mini-map" data-ab="map" title="전체 지도 (M)" aria-label="미니맵, 누르면 전체 지도"><canvas></canvas></button><button type="button" class="ab-mini-fold" data-ab="mini-fold"><span data-hud-icon="hud_map">지도</span></button></div>
   <div class="ab-mid">
-    <div class="ab-boss" hidden><span class="face"></span><div><span class="ab-boss-name"><b></b><em hidden>2페이즈</em></span><div class="ab-bar boss"><i></i><s style="left:${ABYSS_BOSS_RULES.phase2At * 100}%"></s></div></div></div>
+    <div class="ab-boss" hidden><span class="face"></span><div><span class="ab-boss-name"><b></b><em hidden>2페이즈</em></span><div class="ab-bar boss"><i></i><s style="left:${ABYSS_BOSS_RULES.phase2At * 100}%"></s></div></div><span class="st-badges"></span></div>
   </div>
   <ul class="ab-loot" aria-label="이번 탐사 전리품"></ul>
   <div class="ab-skills">

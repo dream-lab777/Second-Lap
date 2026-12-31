@@ -1,5 +1,5 @@
 import { HitFlash } from './hitFlash.js';
-import { TILE, MOTION, COLORS, HIT_FLASH, ABYSS_VIEW, BOSS_VIEW, RARITY_VIEW, SPRITE_VIEW, SWING, VILLAGE_VIEW, CAMP_VIEW, toWorld } from './theme.js';
+import { TILE, MOTION, COLORS, HIT_FLASH, ABYSS_VIEW, BOSS_VIEW, RARITY_VIEW, SPRITE_VIEW, MIMIC_WAKE, SWING, VILLAGE_VIEW, CAMP_VIEW, toWorld } from './theme.js';
 import { sheetPose, tileKey } from './assetLoader.js';
 import { monsterHeight, monsterPose, monsterTexture, petHeight } from './monsterArt.js';
 import { ABYSS_MONSTERS } from '../data/abyssMonsters.js';
@@ -63,6 +63,7 @@ export class AbyssWorldView {
     this.crackGfx = scene.add.graphics().setDepth(1.2); // 7G 깨진 틈의 실금과 새는 빛
     this.bars = scene.add.graphics().setDepth(7.5);
     this.telegraphs = scene.add.graphics().setDepth(2.5);
+    this.woken = new Set(); // 7H 방금 깨어난 미믹 uid (새 그림을 만들 때 한 번 읽는다)
     this.warnings = []; // 예고 { shape, leftMs, ms, … } (view/bossShapes.js)
     this.hazardGfx = scene.add.graphics().setDepth(1.5);
     this.auraGfx = scene.add.graphics().setDepth(1.4); // 6G 2페이즈 보스 발밑 기운
@@ -360,13 +361,14 @@ export class AbyssWorldView {
     }
   }
 
-  /** 7G 미믹이 정체를 드러낸다: 그림을 새로 만들게 지우고 덮치는 동작을 건다 */
+  /** 7G 미믹이 정체를 드러낸다: 그림을 새로 만들게 지운다. 7H 새 그림은 이빨을 드러냈다가(MIMIC_WAKE.bareMs) 덮친다 */
   mimicWoke(uid) {
     const item = this.monsters.get(uid);
     if (!item) return;
     item.sprite.destroy();
     item.flash.destroy();
     this.monsters.delete(uid);
+    this.woken.add(uid);
   }
 
   /** 7G 고대 감시안이 죽으면 그 조준선 예고도 지운다 */
@@ -844,7 +846,8 @@ export class AbyssWorldView {
         const shown = m.disguised ? `${m.id}Closed` : m.id;
         const pose = monsterPose(this.scene, shown, monsterHeight(shown, m.radius));
         const sprite = this.scene.add.image(0, 0, pose ? pose.sheet.key : monsterTexture(this.scene, shown)).setDepth(m.boss ? 4.2 : 4);
-        item = { sprite, pose, boss: !!m.boss, actLeft: 0, flash: new HitFlash(this.scene), lungeLeft: 0, phase: m.uid * 1.3 };
+        const wakeLeft = this.woken.delete(m.uid) ? MIMIC_WAKE.bareMs : 0;
+        item = { sprite, pose, boss: !!m.boss, actLeft: wakeLeft && wakeLeft + MIMIC_WAKE.actMs, wakeLeft, flash: new HitFlash(this.scene), lungeLeft: 0, phase: m.uid * 1.3 };
         this.monsters.set(m.uid, item);
       }
       const x = toWorld(m.prevX + (m.x - m.prevX) * alpha);
@@ -857,6 +860,7 @@ export class AbyssWorldView {
       }
       item.lungeLeft = Math.max(0, item.lungeLeft - deltaMs / 200);
       item.actLeft = Math.max(0, item.actLeft - deltaMs);
+      item.wakeLeft = Math.max(0, item.wakeLeft - deltaMs);
       const motion = m.boss ? MOTION.boss : MOTION.monster;
       const jump = m.leap?.t > 0 ? Math.sin(m.leap.t * Math.PI) * BOSS_VIEW.leapPx : 0; // 6G 도약 강타
       const moving = !m.def.stationary && !jump && (m.x !== m.prevX || m.y !== m.prevY);
@@ -873,7 +877,7 @@ export class AbyssWorldView {
       item.sprite.setAlpha(m.def.phase ? 0.8 : 1);
       if (item.pose) {
         const breath = moving ? 0 : Math.sin(time / SPRITE_VIEW.breatheMs + item.phase) * SPRITE_VIEW.breathe;
-        item.pose.apply(item.sprite, sx, sy, m.facing < 0 ? -1 : 1, item.actLeft > 0, 1 + land, 1 - land + breath);
+        item.pose.apply(item.sprite, sx, sy, m.facing < 0 ? -1 : 1, item.actLeft > 0 && !item.wakeLeft, 1 + land, 1 - land + breath);
       } else item.sprite.setPosition(sx, sy).setFlipX(m.facing < 0).setScale(scale * (1 + land), scale * (1 - land));
       item.flash.update(item.sprite, deltaMs);
       if (m.phase2) {

@@ -1,4 +1,4 @@
-// 6R 원본 시트가 없는 아이템 그림을 코드로 그린다 (48×48): 재료 5종 · 부적 4종 · 유물 24종 · 영웅 특성 15종 · 소모품 2종 · 화면 아이콘 · 무기 장식 변형 64장
+// 6R 원본 시트가 없는 아이템 그림을 코드로 그린다 (48×48): 재료 · 부적 4종 · 유물 16종 · 영웅 특성 15종 · 소모품 2종 · 화면 아이콘 · 무기 장식 (7H 신화 장비·교환소·유물 8종은 시트로 바뀌었다) 변형 64장
 // 사용법: npm run items:build. 결과는 public/assets/에 저장하고 manifest.json에 더한다. 나중에 Gemini 시트가 오면 같은 이름으로 덮으면 된다
 // 도형마다 거리 함수로 볼록한 높이를 구해 왼쪽 위 빛으로 명암 5단을 나누고 어두운 외곽선을 두른다 (다른 아이템 그림과 같은 빛 방향)
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -19,93 +19,8 @@ const cord = (p, ramp) => p.add(curve(arcPts(32, 8, 15, 170, 10, 12, 12), 1.6), 
 const bolt = (x, y, s) => poly(...[[2, -9], [-6, 2], [-1, 2], [-3, 9], [6, -2], [1, -2]].map(([a, b]) => [x + a * s, y + b * s]));
 const heart = (cx, cy, s) => or(circle(cx - 6.5 * s, cy - 4 * s, 7.6 * s), circle(cx + 6.5 * s, cy - 4 * s, 7.6 * s), poly([cx - 13 * s, cy], [cx - 6 * s, cy - 4 * s], [cx + 6 * s, cy - 4 * s], [cx + 13 * s, cy], [cx, cy + 15 * s]));
 
-/** 6Z-1 신화 무기 공통: 흑요석 자루에 진홍 띠와 금 고리 (그림 왼쪽 아래 → 오른쪽 위) */
-const haft = (p, x1, y1, r = 3.4) => p.add(seg(9, 55, x1, y1, r), C.obs, { bevel: 4 })
-  .on(or(...[0.2, 0.36, 0.52].map((t) => { const x = 9 + (x1 - 9) * t; const y = 55 + (y1 - 55) * t; return seg(x - 4, y - 1, x + 4, y + 2, 1.1); })), C.crim[3])
-  .add(circle(8, 56, 4.6), C.gold, { bevel: 4 }).on(circle(8, 56, 1.6), C.crim[3]);
-const ruby = (p, x, y, r) => p.add(poly([x, y - r], [x + r, y], [x, y + r], [x - r, y]), C.gold, { bevel: 3 }).add(poly([x, y - r + 2.6], [x + r - 2.6, y], [x, y + r - 2.6], [x - r + 2.6, y]), C.crim, { bevel: 4, line: null, lift: 0.15 });
-
-/** 6Z-2 교환소 상자: 몸통, 금 테, 가운데 보석 */
-const trialBox = (body, trim, gem) => {
-  const p = pic().add(poly([9, 24], [14, 10], [50, 10], [55, 24], [55, 56], [9, 56]), body, { bevel: 8 });
-  p.add(box(6, 23, 52, 6), trim, { bevel: 3 }).add(box(11, 10, 5, 47), trim, { bevel: 2 }).add(box(48, 10, 5, 47), trim, { bevel: 2 }).add(box(8, 52, 48, 5), trim, { bevel: 2 });
-  return p.add(poly([32, 18], [43, 31], [32, 45], [21, 31]), trim, { bevel: 4 }).add(poly([32, 23], [39, 31], [32, 40], [25, 31]), gem, { bevel: 5, lift: 0.1 }).glint(30, 28, 3);
-};
 const ITEMS = {
-  weapons: { // 6Z-1 신화 무기 5종 (손에 드는 그림 겸 아이콘). 쥐는 자리는 아래 MYTHIC_GRIP
-    myth_pickaxe: () => {
-      const p = haft(pic(), 43, 21);
-      p.add(curve([[40, 24], [30, 13], [18, 8], [6, 9]], 6.4, 0.8), C.obs, { bevel: 6 }).add(curve([[40, 24], [51, 34], [56, 46], [55, 58]], 6.4, 0.8), C.obs, { bevel: 6 });
-      p.add(curve([[34, 12.5], [22, 6.5], [7, 8]], 2.6, 0.7), C.crim, { bevel: 3, line: null }).add(curve([[51.5, 30], [57.5, 42], [56, 57]], 2.6, 0.7), C.crim, { bevel: 3, line: null });
-      p.add(turn(box(34, 14, 16, 16), 45, 42, 22), C.gold, { bevel: 4 });
-      return ruby(p.add(poly([50, 14], [59, 5], [56, 18]), C.crim, { bevel: 3 }), 42, 22, 8).glint(27, 9, 2.4);
-    },
-    myth_sword: () => {
-      const p = haft(pic(), 24, 40, 3.2);
-      p.add(poly([20, 36], [46, 8], [60, 4], [56, 18], [28, 44]), C.obs, { bevel: 7 });
-      p.add(poly([24, 37], [48, 11.5], [57, 7], [52.5, 16], [27, 40]), C.crim, { bevel: 4, line: null }).on(seg(26, 38, 54, 10, 0.9), C.crim[4]);
-      p.add(poly([10, 26], [16, 25], [39, 48], [38, 54], [32, 53], [11, 32]), C.gold, { bevel: 5 });
-      for (const [x, y] of [[12, 27], [37, 52]]) p.add(circle(x, y, 4), C.gold, { bevel: 4 });
-      return ruby(p, 24.5, 39.5, 6.6).glint(50, 13, 2.6);
-    },
-    myth_hammer: () => {
-      const p = haft(pic(), 36, 28, 3.8);
-      const head = (f) => turn(f, 45, 39, 26);
-      p.add(head(box(21, 16, 36, 20)), C.obs, { bevel: 8 }).add(head(box(17, 13, 7, 26)), C.gold, { bevel: 4 }).add(head(box(54, 13, 7, 26)), C.gold, { bevel: 4 });
-      p.on(head(or(curve([[27, 18], [31, 23], [28, 29], [32, 35]], 0.9), curve([[51, 18], [47, 23], [50, 29], [46, 35]], 0.9))), C.crim[3]);
-      p.on(head(or(box(18.5, 24, 4, 4), box(55.5, 24, 4, 4))), C.crim[2]);
-      return ruby(p, 39, 26, 7).glint(33, 14, 2.4);
-    },
-    myth_staff: () => { // 별부수기: 갈라진 별을 문 지팡이
-      const p = haft(pic(), 40, 24);
-      p.add(curve([[37, 27], [31, 18], [34, 8]], 3.2, 1), C.gold, { bevel: 3 }).add(curve([[37, 27], [47, 33], [57, 29]], 3.2, 1), C.gold, { bevel: 3 });
-      p.add(star(46, 18, 15, 5, 0.46, -60), C.crim, { bevel: 8, lift: 0.1 }).add(circle(46, 18, 5), C.ember, { bevel: 5, line: null, lift: 0.3 });
-      return p.on(curve([[46, 18], [50, 12], [52, 5]], 0.8), C.crim[4]).glint(42, 13, 2.6);
-    },
-    myth_moonstaff: () => { // 적월: 초승달을 얹은 대지팡이
-      const p = haft(pic(), 40, 24);
-      p.add(poly([33, 25], [39, 31], [44, 26], [38, 20]), C.gold, { bevel: 3 });
-      p.add(cut(circle(45, 19, 16), circle(50, 13, 11.5)), C.crim, { bevel: 6, lift: 0.1 });
-      p.add(circle(50.5, 13, 5.4), C.obs, { bevel: 5 }).on(circle(49.5, 12, 1.8), C.crim[4]);
-      for (const [x, y] of [[33, 9], [55, 31]]) p.add(circle(x, y, 2), C.gold, { bevel: 2 });
-      return p.glint(35, 22, 2.4);
-    },
-  },
   drops: {
-    mat_mythic_core: () => { // 심연의 적핵: 흑요석 껍질이 갈라진 붉은 핵
-      const p = pic().add(poly([32, 4], [52, 14], [59, 34], [49, 54], [32, 60], [15, 54], [5, 34], [12, 14]), C.obs, { bevel: 9 });
-      p.add(circle(32, 32, 16), C.crim, { bevel: 14, lift: 0.1 }).add(circle(30, 30, 6), C.ember, { bevel: 6, line: null, lift: 0.4 });
-      p.on(or(curve([[32, 16], [35, 10], [32, 5]], 1), curve([[47, 36], [53, 35], [58, 38]], 1), curve([[21, 44], [16, 49], [16, 54]], 1), curve([[19, 25], [12, 23], [9, 18]], 1)), C.crim[3]);
-      for (const [x, y] of [[32, 58], [8, 34], [56, 24]]) p.add(circle(x, y, 2.6), C.gold, { bevel: 3 });
-      return p.glint(26, 25, 3);
-    },
-    mat_trial_shard: () => { // 6Z-2 시련의 조각: 보랏빛 거암 조각에 박힌 금 눈금
-      const p = pic().add(poly([20, 8], [40, 4], [54, 20], [50, 44], [32, 60], [13, 48], [9, 24]), C.violet, { bevel: 10 });
-      p.on(or(seg(20, 8, 31, 27, 0.7), seg(31, 27, 54, 20, 0.7), seg(31, 27, 32, 60, 0.7), seg(31, 27, 9, 24, 0.7)), C.violet[4]);
-      p.add(ring(31, 30, 10, 1.9), C.gold, { bevel: 2 }).add(seg(31, 30, 37, 22, 1.7, 0.7), C.gold, { bevel: 2 });
-      return p.glint(41, 14, 3);
-    },
-    // 6Z-2 시련 교환소: 거암 문양 상자 3종, 강화 촉매, 칭호 배지 2종
-    trial_box_rune: () => trialBox(C.wood, C.gold, C.cyan),
-    trial_box_gem: () => trialBox(C.violet, C.gold, C.pink),
-    trial_box_mythic: () => trialBox(C.obs, C.gold, C.crim),
-    trial_catalyst: () => {
-      const p = pic().add(or(poly([26, 14], [38, 14], [38, 28], [54, 54], [48, 60], [16, 60], [10, 54], [26, 28])), C.glass, { bevel: 5 });
-      p.add(poly([20, 42], [44, 42], [51, 54], [47, 57], [17, 57], [13, 54]), C.ember, { bevel: 7, line: null, lift: 0.1 });
-      for (const [x, y, r] of [[24, 50, 2.4], [36, 46, 1.8], [41, 53, 2], [31, 36, 1.6]]) p.on(circle(x, y, r), C.ember[4]);
-      return p.add(box(23, 10, 18, 6), C.gold, { bevel: 3 }).add(box(27, 2, 10, 9), C.wood, { bevel: 4 }).glint(22, 40, 3);
-    },
-    title_boulder_crusher: () => {
-      const p = pic().add(poly([32, 4], [56, 13], [54, 40], [32, 60], [10, 40], [8, 13]), C.gold, { bevel: 5 }).add(poly([32, 11], [50, 18], [48, 38], [32, 52], [16, 38], [14, 18]), C.violet, { bevel: 6 });
-      p.add(poly([24, 22], [39, 19], [46, 30], [40, 42], [25, 42], [18, 31]), C.rock, { bevel: 7 });
-      return p.on(or(seg(33, 20, 29, 29, 1), seg(29, 29, 35, 34, 1), seg(35, 34, 31, 42, 1)), C.dark[0]).glint(23, 27, 3);
-    },
-    title_abyss_overlord: () => {
-      const p = pic().add(poly([32, 4], [56, 13], [54, 40], [32, 60], [10, 40], [8, 13]), C.gold, { bevel: 5 }).add(poly([32, 11], [50, 18], [48, 38], [32, 52], [16, 38], [14, 18]), C.obs, { bevel: 6 });
-      p.add(poly([17, 39], [15, 21], [24, 30], [32, 17], [40, 30], [49, 21], [47, 39]), C.gold, { bevel: 5 });
-      for (const [x, y] of [[32, 34], [22, 36], [42, 36]]) p.add(circle(x, y, 2.8), C.crim, { bevel: 3 });
-      return p.glint(28, 26, 3);
-    },
     mat_mite_jaw: () => {
       const L = curve([[26, 55], [15, 48], [9, 36], [11, 22], [21, 10]], 7, 1);
       const p = pic();
@@ -153,13 +68,6 @@ const ITEMS = {
     },
   },
   trinkets: {
-    myth_titan_heart: () => {
-      const p = cord(pic(), C.gold).add(heart(32, 40, 1.55), C.obs, { bevel: 9 });
-      p.add(heart(32, 39, 1.02), C.crim, { bevel: 9, lift: 0.1 });
-      for (const f of [curve([[14, 34], [21, 38], [19, 44]], 1.1), curve([[50, 34], [43, 38], [45, 45]], 1.1), curve([[32, 60], [31, 54], [33, 50]], 1.1)]) p.on(f, C.crim[3]);
-      for (const [x, y] of [[13, 30], [51, 30], [32, 27]]) p.add(circle(x, y, 2.6), C.gold, { bevel: 3 });
-      return p.glint(25, 34, 3);
-    },
     charm_gale_feather: () => {
       const p = cord(pic(), C.leather);
       const vane = turn(oval(32, 42, 9, 20), 18, 32, 42);
@@ -232,26 +140,10 @@ const ITEMS = {
       const m = cut(or(circle(32, 37, 23), box(9, 12, 46, 25)), or(circle(32, 37, 10), box(22, 6, 20, 31)));
       return pic().add(m, C.red, { bevel: 7 }).add(and(m, box(0, 0, 64, 22)), C.steel, { bevel: 5 }).add(poly([32, 3], [37, 11], [32, 24], [27, 11]), C.violet, { bevel: 4 }).add(poly([32, 27], [35, 31], [32, 37], [29, 31]), C.violet, { bevel: 3 }).glint(14, 32, 3);
     },
-    relic_golden_blood: () => {
-      const p = pic().add(poly([7, 47], [3, 16], [18, 29], [32, 6], [46, 29], [61, 16], [57, 47]), C.gold, { bevel: 7 }).add(box(7, 45, 50, 12), C.gold, { bevel: 5 });
-      for (const [x, y] of [[4, 15], [32, 6], [60, 15]]) p.add(circle(x, y, 3.8), C.red, { bevel: 3 });
-      return p.add(or(circle(32, 36, 6), poly([26.8, 33], [32, 22], [37.2, 33])), C.red, { bevel: 6 }).add(circle(19, 51, 3), C.cyan, { bevel: 3 }).add(circle(45, 51, 3), C.cyan, { bevel: 3 }).add(circle(32, 51, 3), C.violet, { bevel: 3 }).glint(14, 34, 3);
-    },
-    relic_wind_boots: () => {
-      const p = pic();
-      for (const [x, y, a, b] of [[23, 23, 2, 8], [22, 29, 1, 19], [23, 35, 5, 29]]) p.add(seg(x, y, a, b, 5.2, 1), C.glass, { bevel: 4 });
-      return p.add(or(box(22, 12, 20, 36), seg(32, 48, 51, 49, 8.5, 7)), C.leather, { bevel: 8 }).add(or(box(20, 54, 40, 5)), C.wood, { bevel: 3 }).add(box(19, 6, 26, 10), C.paper, { bevel: 5 }).add(box(21, 33, 22, 5), C.gold, { bevel: 2 }).add(circle(32, 35.5, 4), C.green, { bevel: 4 });
-    },
     relic_loot_call: () => {
       const pts = [[8, 18], [14, 33], [26, 42], [40, 38], [50, 22]];
       return pic().add(curve(pts, 3, 12), C.bone, { bevel: 9 }).add(turn(oval(51, 19, 14, 6.5), 28, 51, 19), C.gold, { bevel: 4 }).add(turn(oval(51, 18.5, 10, 3.8), 28, 51, 19), C.dark, { bevel: 4 })
         .add(turn(box(21, 32, 5, 18), 25, 24, 41), C.gold, { bevel: 3 }).add(seg(6, 13, 9, 20, 3.6), C.gold, { bevel: 3 }).add(curve(arcPts(29, 40, 15, 175, 5, 12, 19), 1.5), C.red, { bevel: 2 });
-    },
-    relic_core_drill: () => {
-      const t = (f) => turn(f, 45, 32, 32); const cone = t(poly([20, 34], [44, 34], [32, -6]));
-      const p = pic().add(cone, C.steel, { bevel: 11 });
-      for (const y of [28, 19, 10, 2]) p.on(and(cone, t(seg(16, y + 5, 48, y - 3, 1.4))), C.steel[0]);
-      return p.add(t(box(17, 33, 30, 9)), C.gold, { bevel: 4 }).add(t(box(21, 42, 22, 17)), C.red, { bevel: 7 }).add(t(box(25, 58, 14, 8)), C.iron, { bevel: 4 }).glint(41, 18, 3);
     },
     relic_supply_line: () => {
       const p = pic().add(box(7, 20, 50, 40), C.wood, { bevel: 4, lift: 0.05 });
@@ -261,14 +153,6 @@ const ITEMS = {
     },
     relic_recruit_banner: () => pic().add(seg(12, 6, 12, 61, 2.6), C.wood, { bevel: 3 }).add(poly([14, 9], [58, 9], [50, 25], [58, 42], [14, 42]), C.blue, { bevel: 5, lift: 0.05 }).on(or(box(14, 12, 40, 1.8), box(14, 37.5, 40, 1.8)), C.gold[3])
       .add(circle(12, 5, 4.4), C.gold, { bevel: 4 }).add(circle(32, 21, 5), C.paper, { bevel: 5 }).add(and(oval(32, 36, 9, 9), box(20, 25, 24, 11)), C.paper, { bevel: 5 }),
-    relic_giant_slayer: () => {
-      const horn = curve([[17, 24], [6, 20], [4, 6]], 5.5, 0.8);
-      const p = pic().add(horn, C.leather, { bevel: 5 }).add(flip(horn), C.leather, { bevel: 5 }).add(or(oval(32, 27, 20, 19), box(21, 38, 22, 17)), C.bone, { bevel: 10 });
-      for (const x of [24, 40]) p.add(circle(x, 30, 5.6), C.dark, { flat: 0 }).on(circle(x, 31, 2.4), C.red[3]);
-      p.add(poly([32, 36], [35, 43], [29, 43]), C.dark, { flat: 0 });
-      for (const x of [26, 31.4, 37]) p.on(box(x, 47, 1.4, 8), C.bone[0]);
-      return p.on(or(seg(32, 9, 35, 16, 0.9), seg(35, 16, 31, 21, 0.9)), C.bone[0]);
-    },
     ui_sound_on: () => pic().add(or(box(6, 23, 14, 19), poly([18, 23], [34, 8], [34, 57], [18, 42])), C.steel, { bevel: 5 }).add(curve(arcPts(32, 32, 11, -48, 48), 2.4), C.gold, { bevel: 2 }).add(curve(arcPts(32, 32, 21, -48, 48), 2.6), C.gold, { bevel: 2 }),
     ui_sound_off: () => pic().add(or(box(6, 23, 14, 19), poly([18, 23], [34, 8], [34, 57], [18, 42])), C.iron, { bevel: 5 }).add(or(seg(42, 24, 57, 40, 2.8), seg(57, 24, 42, 40, 2.8)), C.red, { bevel: 3 }),
     ui_lock: () => pic().add(curve([[20, 32], ...arcPts(32, 20, 12, 180, 360), [44, 32]], 3.6), C.steel, { bevel: 4 }).add(box(12, 29, 40, 30), C.gold, { bevel: 6 }).add(or(circle(32, 41, 4.4), box(30, 42, 4, 10)), C.dark, { flat: 0 }),
@@ -279,23 +163,11 @@ const ITEMS = {
   },
 };
 
-/** 7D 소집 유물 4종: 가로대에 걸린 병종 색 깃발 위의 무기 문양 */
-const muster = (ramp) => {
-  const cloth = poly([10, 11], [54, 11], [54, 50], [43, 61], [32, 51], [21, 61], [10, 50]);
-  const p = pic().add(cloth, ramp, { bevel: 5, lift: -0.05 }).on(cut(cloth, poly([13.5, 11], [50.5, 11], [50.5, 48.6], [43, 56], [32, 46], [21, 56], [13.5, 48.6])), C.gold[3]);
-  p.add(seg(5, 9, 59, 9, 3.2), C.wood, { bevel: 3 });
-  for (const x of [5, 59]) p.add(circle(x, 9, 4.6), C.gold, { bevel: 4 });
-  return p;
-};
 Object.assign(ITEMS.icons, {
   // 7E-2 로비 [미션/업적]: 양피지 두 장이 붙은 나무 게시판
   hud_quest: () => pic().add(or(box(13, 30, 6, 32), box(45, 30, 6, 32)), C.wood, { bevel: 3 }).add(box(4, 13, 56, 38), C.wood, { bevel: 4 }).add(poly([2, 15], [32, 3], [62, 15], [62, 21], [32, 10], [2, 21]), C.gold, { bevel: 3 })
     .add(box(10, 21, 22, 25), C.paper, { bevel: 2, lift: 0.2 }).on(or(box(14, 27, 14, 2.6), box(14, 33, 14, 2.6), box(14, 39, 9, 2.6)), C.paper[0])
     .add(box(36, 22, 18, 21), C.paper, { bevel: 2, lift: 0.2 }).on(or(seg(40, 32, 44, 37, 1.6), seg(44, 37, 50, 27, 1.6)), C.green[2]).add(circle(21, 21, 3.4), C.red, { bevel: 3 }).add(circle(45, 22, 3.4), C.red, { bevel: 3 }),
-  relic_pickaxe_muster: () => muster(C.ember).add(seg(21, 46, 38, 27, 2.6), C.wood, { bevel: 3 }).add(cut(circle(28, 36, 21), circle(24, 41, 19.5)), C.steel, { bevel: 4 }).glint(46, 19, 3),
-  relic_shield_muster: () => muster(C.blue).add(poly([18, 19], [32, 15], [46, 19], [45, 33], [39, 41], [32, 46], [25, 41], [19, 33]), C.steel, { bevel: 5 }).add(or(box(30, 19, 4, 23), box(22, 26, 20, 4)), C.gold, { bevel: 2 }).glint(24, 20, 3),
-  relic_tower_call: () => muster(C.violet).add(seg(23, 47, 36, 28, 2.4), C.wood, { bevel: 3 }).add(cut(circle(39, 24, 10), circle(39, 24, 7)), C.gold, { bevel: 3 }).add(circle(39, 24, 6), C.cyan, { bevel: 5 }).glint(37, 22, 3).glint(20, 24, 3),
-  relic_hammer_rally: () => muster(C.cyan).add(seg(21, 47, 35, 29, 2.8), C.wood, { bevel: 3 }).add(turn(box(25, 17, 24, 15), 45, 37, 25), C.iron, { bevel: 5 }).add(or(turn(box(23, 15, 5, 19), 45, 37, 25), turn(box(46, 15, 5, 19), 45, 37, 25)), C.gold, { bevel: 3 }).glint(33, 18, 3),
 });
 
 /** 영웅 특성 15종: 육각 판 위의 문양. 같은 레벨에서 고르는 셋은 판 색이 같다 */
@@ -333,8 +205,6 @@ const ORNAMENT = {
   },
 };
 /** 장식 자리: 손잡이에서 머리 쪽으로 (그림은 왼쪽 아래 → 오른쪽 위 45도) */
-/** 6Z-1 신화 무기에서 손이 쥐는 자리 (비율) */
-const MYTHIC_GRIP = [0.24, 0.76];
 const MOUNT = { pickaxe: [38, 26], hammer: [27, 37], sword: [20, 44], mage: [32, 32] };
 /** 보스 무기는 모두 심연 그림이라, 지역 색 보석을 하나 더 달아 구분한다 */
 const REGION_GEM = { rockShard: C.steel, iceCrystal: C.cyan, ancientGear: C.gold, obsidian: C.ember };
@@ -359,13 +229,6 @@ const CHEST = {
     from: 'object_chest_golden', gain: 0.86, anchor: [0.4796, 0.9949], bodyHeight: 49.6327,
     body: ['#1f160d', '#4a3318', '#785627', '#a37c3c', '#c9a564', '#e6d09a'], // 앤티크 골드
     metal: ['#1f160d', '#4a3318', '#785627', '#a37c3c', '#c9a564', '#e6d09a'],
-    gem: true,
-  },
-  // 7G 숨은 마을의 비밀 보물 상자: 진홍 몸에 금빛 테
-  chest_secret: {
-    from: 'object_chest_golden', gain: 0.9, anchor: [0.4796, 0.9949], bodyHeight: 49.6327,
-    body: ['#1d0810', '#4d0f20', '#7f1a30', '#a8283c', '#e2b04a', '#ffe9a6'],
-    metal: ['#1f160d', '#785627', '#c9a564', '#ffe9a6'],
     gem: true,
   },
 };
@@ -416,7 +279,7 @@ function drawChest(src, { body, metal, gain, gem }) {
 }
 
 // ── 6Y 작은 그림 다듬기: 시트에서 잘라 온 48×48 그림의 부스러기 점을 걷고 1도트 어두운 외곽선을 두른다 (여러 번 돌려도 같다) ──
-const REFINE = { groups: ['drops', 'runes', 'trinkets', 'armors', 'weapons'], icons: /^(hud_|icon_|skill_)/, speck: 2 };
+const REFINE = { groups: ['drops', 'runes', 'trinkets', 'armors', 'weapons'], icons: /^(hud_|icon_|skill_|relic_|status_|pet_|seal_)/, speck: 2 };
 /** 어두운 배경에 묻히던 그림은 조금 밝힌다 */
 const LIFT = { rune_abyss: 1.45, sup_shatter: 1.25, charm_magma_heart: 1.25, charm_miner_stone: 1.15, icon_nav_forge: 1.35, icon_elem_abyss: 1.25, armor_abyss_robe: 1.2, mat_golem_core: 1.1 };
 
@@ -464,7 +327,6 @@ async function main() {
   };
   const toImage = (p) => sharp(p.raw(), { raw: { width: N, height: N, channels: 4 } });
   for (const [group, list] of Object.entries(ITEMS)) for (const [name, draw] of Object.entries(list)) await save(group, name, toImage(draw().edge()));
-  for (const name of Object.keys(ITEMS.weapons)) manifest.weapons[name].grip = MYTHIC_GRIP;
   const drawn = new Set(Object.values(ITEMS).flatMap((l) => Object.keys(l)));
   let refined = 0;
   for (const group of [...REFINE.groups, 'icons']) for (const [name, info] of Object.entries(manifest[group])) {
@@ -500,6 +362,13 @@ async function main() {
       role: 'abyssObject', id: name, frameWidth: 64, frameHeight: 64, frames: 2, anchor: look.anchor, bodyHeight: look.bodyHeight,
     };
   }
+  // 7G 위장한 미믹: 일반 상자의 닫힌 그림이라 진짜 상자와 구별되지 않는다. 두 번째 프레임은 한 도트 들썩인다
+  const closed = await sharp(path.join(OUT, 'sprites/chest_normal.webp')).extract({ left: 0, top: 0, width: 64, height: 64 }).png().toBuffer();
+  const hop = await sharp(closed).extract({ left: 0, top: 1, width: 64, height: 63 }).png().toBuffer();
+  const mimic = await sharp({ create: { width: 128, height: 64, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .composite([{ input: closed, left: 0, top: 0 }, { input: hop, left: 64, top: 0 }]).webp({ lossless: true, effort: 6 }).toBuffer();
+  await writeFile(path.join(OUT, 'sprites/mob_mimic_closed.webp'), mimic);
+  manifest.sprites.mob_mimic_closed = { ...manifest.sprites.chest_normal, url: `sprites/mob_mimic_closed.webp?v=${createHash('sha256').update(mimic).digest('hex').slice(0, 8)}`, role: 'mob', id: 'mimicClosed' };
   await writeFile(file, `${JSON.stringify(manifest, null, 2)}\n`);
   console.log(`다듬은 그림 ${refined}종`);
   console.log(`그린 그림 ${Object.values(ITEMS).reduce((n, l) => n + Object.keys(l).length, 0)}종 + 무기 변형 ${Object.keys(manifest.variants).length}종, ${(total / 1024).toFixed(0)} KB`);

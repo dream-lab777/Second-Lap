@@ -23,7 +23,7 @@ import { RARITY_VIEW } from './theme.js';
 import { mythicEffectLine } from './mythicHtml.js';
 import { ABYSS_ARTIFACTS, ABYSS_BOSS_CAPTURE, ABYSS_BOSS_SEALS, ABYSS_PET_RULES } from '../data/abyssPets.js';
 import { BOSS_POOL, poolEntry } from '../data/monsterPool.js';
-import { monsterIcon } from './monsterArt.js';
+import { artifactIcon, petIcon } from './monsterArt.js';
 import { ABYSS_MONSTERS } from '../data/abyssMonsters.js';
 import {
   BOSS_PET_IDS, PET_IDS, artifactScale, bossCaptureChance, bossPity, captureRules, isBossPet, petDef, petPower, petSlotCount,
@@ -214,7 +214,7 @@ export function petMiniHtml(profile) {
   const open = petSlotCount(profile);
   return `<div class="pet-mini" role="group" aria-label="동행 펫">${activeSlots.map((id, i) => {
     const locked = i >= open;
-    const face = locked ? '<i>잠김</i>' : id ? monsterIcon(id, 'pet') : '<i>+</i>';
+    const face = locked ? '<i>잠김</i>' : id ? petIcon(id) : '<i>+</i>';
     return `<button type="button" data-action="abyss-modal" data-id="grow" class="${locked ? 'locked' : id ? 'filled' : 'empty'}" title="${locked ? lockText(profile) : id ? `${poolEntry(id).name} Lv.${captured[id].level}: ${petDef(id).utilDesc}` : '비어 있음'}">${face}${!locked && id ? `<small>Lv.${captured[id].level}</small>` : ''}</button>`;
   }).join('')}</div>`;
 }
@@ -244,7 +244,7 @@ export function petsHtml(profile, { action = 'abyss' } = {}) {
   const open = petSlotCount(profile);
   const slots = activeSlots.map((id, i) => {
     if (i >= open || !id) return `<li class="${i >= open ? 'locked' : 'empty'}"><i>${i >= open ? '잠김' : '+'}</i><small>${i >= open ? (open ? '윤회 트리에서 해금' : lockText(profile)) : '빈 동행 칸'}</small></li>`;
-    return `<li class="on${isBossPet(id) ? ' boss' : ''}"><button type="button" data-action="${action}-pet" data-id="${id}">${monsterIcon(id, 'pet')}<span><b>${poolEntry(id).name}</b><small>×${petPower(captured[id].level).toFixed(2)}</small></span></button></li>`;
+    return `<li class="on${isBossPet(id) ? ' boss' : ''}"><button type="button" data-action="${action}-pet" data-id="${id}">${petIcon(id)}<span><b>${poolEntry(id).name}</b><small>×${petPower(captured[id].level).toFixed(2)}</small></span></button></li>`;
   }).join('');
   const cell = (id) => {
     const c = captured[id];
@@ -252,12 +252,12 @@ export function petsHtml(profile, { action = 'abyss' } = {}) {
     const data = { action: `${action}-pet`, id };
     if (!c) {
       return boss
-        ? gridCell({ data, picture: monsterIcon(id, 'pet'), label: `미포획 ${poolEntry(id).name}`, lv: `${bossPity(profile.pets, id)}/${ABYSS_BOSS_CAPTURE.pity}`, cls: 'unknown' })
+        ? gridCell({ data, picture: petIcon(id), label: `미포획 ${poolEntry(id).name}`, lv: `${bossPity(profile.pets, id)}/${ABYSS_BOSS_CAPTURE.pity}`, cls: 'unknown' })
         : gridCell({ data, picture: '<i class="slot-plus">?</i>', label: '미포획 펫', cls: 'empty' });
     }
     const at = activeSlots.indexOf(id);
     const going = at >= 0 && at < open;
-    return gridCell({ data, picture: monsterIcon(id, 'pet'), label: `${poolEntry(id).name} Lv.${c.level}`, lv: `Lv${c.level}`, tier: boss ? BOSS_TIER : going ? PET_TIER : '', tag: going ? '동행' : '' });
+    return gridCell({ data, picture: petIcon(id), label: `${poolEntry(id).name} Lv.${c.level}`, lv: `Lv${c.level}`, tier: boss ? BOSS_TIER : going ? PET_TIER : '', tag: going ? '동행' : '' });
   };
   const group = (title, ids) => [`<h4 class="bag-head">${title} <small>${ids.filter((id) => captured[id]).length}/${ids.length}</small></h4>`, ...ids.map(cell)];
   return `<p class="pet-top"><b class="gold">소환권 ${profile.expeditionSummonCharges ?? 0}</b>
@@ -281,15 +281,15 @@ export function petModal(profile, id, { action = 'abyss' } = {}) {
   const seal = ABYSS_BOSS_SEALS[id];
   const scale = c?.level > 1 ? ` (효과 ×${artifactScale(c.level).toFixed(1)})` : '';
   const effects = [`<b>동행</b> ${def.utilDesc}`];
-  if (boss) effects.push(`<b>${seal.name}</b> ${seal.desc}${scale}`, oddsList(bossCaptureRows(profile, id)), `<span class="muted">${bossHome(id)}</span>`);
+  if (boss) effects.push(`<span class="seal-line">${artifactIcon(id)}<span><b>${seal.name}</b> ${seal.desc}${scale}</span></span>`, oddsList(bossCaptureRows(profile, id)), `<span class="muted">${bossHome(id)}</span>`);
   else if (ABYSS_ARTIFACTS[id]) effects.push(`<b>원정 ${ABYSS_ARTIFACTS[id].name}</b> ${ABYSS_ARTIFACTS[id].desc}${scale}`);
-  if (!c) return itemModalHtml({ rank: '미포획', name, tier: '#4a5670', art: `<span class="im-shadow">${monsterIcon(id, 'pet')}</span>`, effects });
+  if (!c) return itemModalHtml({ rank: '미포획', name, tier: '#4a5670', art: `<span class="im-shadow">${petIcon(id)}</span>`, effects });
   const open = petSlotCount(profile);
   const next = captureRules(id).levels[c.level];
   const going = activeSlots.findIndex((x, i) => x === id && i < open);
   const free = activeSlots.findIndex((x, i) => i < open && !x);
   return itemModalHtml({
-    rank: `Lv.${c.level}`, name, tier: boss ? BOSS_TIER : PET_TIER, art: monsterIcon(id, 'pet'),
+    rank: `Lv.${c.level}`, name, tier: boss ? BOSS_TIER : PET_TIER, art: petIcon(id),
     left: `<span class="im-tag">포획 ${c.count}</span>`, right: `<span class="im-tag">${next ? `다음 ${next}` : '최대'}</span>`,
     main: ['공격 · 채굴', `×${petPower(c.level).toFixed(2)}`],
     effects,

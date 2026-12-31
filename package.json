@@ -11,7 +11,6 @@
     "lint": "eslint .",
     "assets:build": "node scripts/build-assets.mjs",
     "items:build": "node scripts/draw-items.mjs && node scripts/draw-boulder.mjs",
-    "mobs:build": "node scripts/draw-monsters.mjs",
     "fonts:build": "node scripts/subset-font.mjs"
   },
   "dependencies": {

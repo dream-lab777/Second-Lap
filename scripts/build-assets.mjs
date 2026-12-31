@@ -23,6 +23,7 @@ const UI = [
 /**
  * 2프레임 시트. 행 = 개체, 왼쪽 칸 = 대기(0), 오른쪽 칸 = 행동(1)
  * rows: [출력 이름, 게임 id, 좌우 반전할 프레임, 역할(시트와 다르면), 몸이 여러 조각인지(떠 있는 수정과 받침)]. 게임은 오른쪽을 보는 그림이 기준이라 왼쪽을 보는 그림은 뒤집는다
+ * pairs: 한 줄에 놓인 개체 수 (없으면 1). area: 시트에서 이 부분만 쓴다 [x0, x1, y0, y1] (비율)
  * dot: 원본에서 도트 한 칸의 크기(px). 있으면 한 칸을 픽셀 하나로 되돌려 원래 도트 그대로 담는다. 격자가 고르지 않은 시트는 뺀다
  */
 const SHEETS = [
@@ -70,6 +71,14 @@ const SHEETS = [
     file: 'sheet_monsters_expedition_2', role: 'mob', size: 64, dot: 5.76,
     rows: [['mob_gear_bug', 'gearBug'], ['mob_shield_drone', 'shieldDrone'], ['mob_ember_lizard', 'emberLizard'], ['mob_magma_snail', 'magmaSnail']],
   },
+  // 7H 한 줄에 두 종씩 [대기, 행동, 대기, 행동]
+  {
+    file: 'sheet_monsters_7g_v2', role: 'mob', size: 64, pairs: 2, rimLight: 170,
+    // 늑대의 흰 입김은 배경과 함께 지워져 테두리만 남으므로 빈 자리로 덮는다
+    marks: [{ box: [272 / 1344, 358 / 756, 318 / 1344, 404 / 756], from: [272 / 1344, 244 / 756] }, { box: [612 / 1344, 375 / 756, 658 / 1344, 420 / 756], from: [612 / 1344, 244 / 756] }],
+    rows: [['mob_mimic', 'mimic'], ['mob_glow_jelly', 'glowJelly'], ['mob_frost_wolf', 'frostWolf'], ['mob_ancient_eye', 'ancientEye'], ['mob_flame_scorpion', 'flameScorpion'], ['mob_void_moth', 'voidMoth']],
+  },
+  { file: 'sheet_hidden_village_7g', role: 'abyssObject', size: 64, rimLight: 150, area: [0, 0.5, 0.5, 1], rows: [['chest_secret', 'chest_secret']] }, // 아래 줄 왼쪽 두 칸 [닫힘, 열림]
   // 6L 방식 A: 빈손 몸통. 무기는 sheet_weapons_equip의 그림을 손 위치(theme.js HAND_ANCHORS)에 겹쳐 그린다
   {
     file: 'sheet_units_empty_hand', role: 'unitBase', size: 64, hole: { area: 20, from: 0.75 }, rimLight: 150,
@@ -109,7 +118,7 @@ const TILES = [
 ];
 
 /**
- * 아이콘 시트: 칸마다 따로 48×48·64×64 그림으로 나눈다
+ * 아이콘 시트: 칸마다 따로 48×48·64×64 그림으로 나눈다. 이름이 null인 칸은 게임에서 쓰지 않아 건너뛴다
  * fill: 그림의 긴 변을 이 도트 수로 맞춘다 (없으면 칸보다 클 때만 줄인다). solid: 그림 안쪽 흰빛을 구멍으로 보지 않는다. glow: 흰 배경과 섞인 색 있는 빛무리도 가장자리에서 지울 그림, colors: 색 수를 이만큼으로 모은다(6S). tiny: 톱니 사이처럼 작은 구멍까지 지울 그림 이름
  * cuts: 칸이 고르지 않은 시트는 빈 줄을 찾아 자르고, 경계에 걸친 옆 칸 조각을 버린다. corner: 왼쪽 아래에 붙인다 (손잡이 위치가 모두 같아진다)
  */
@@ -165,8 +174,8 @@ export const ICONS = [
   {
     file: 'sheet_abyss_village', group: 'village', size: 64, keepCorner: true, rim: 1,
     rows: [
-      ['obj_village_campfire', 'obj_village_tent', 'obj_lore_tablet', 'obj_healing_spring'],
-      ['npc_village_elder', 'npc_lore_scholar', 'npc_camp_keeper', 'obj_village_signpost'],
+      ['obj_village_campfire', 'obj_village_tent', 'obj_lore_tablet', null],
+      [null, null, null, null], // 마을 사람·이정표·샘은 7H 시트로 바뀌었다
     ],
   },
   // 6N: 원정 룬 12 · 심연 보조 룬 16 · 액티브 젬 10(+룬워드 코어, 예비) · 부적과 인챈트 16. 긴 변을 모두 54도트로 맞춘다
@@ -207,9 +216,40 @@ export const ICONS = [
     ],
     marks: [{ box: [897 / 1024, 865 / 1024, 940 / 1024, 940 / 1024], about: 896 / 1024 }],
   },
+  // 7H: 숨겨진 마을 사람 셋·이정표·샘 (비밀 상자 두 칸은 SHEETS, 깨진 틈은 일부러 희미하게 그리므로 쓰지 않는다)
+  {
+    file: 'sheet_hidden_village_7g', group: 'village', size: 64, keepCorner: true, cuts: true, rim: 2, rimLight: 130,
+    rows: [['npc_village_elder', 'npc_lore_scholar', 'npc_camp_keeper', 'obj_village_signpost'], [null, null, 'obj_healing_spring', null]],
+  },
+  {
+    file: 'sheet_status_effects_7g', group: 'icons', size: ITEM_DOTS, fill: 46, dot: 5.25, keepCorner: true, solid: true, rim: 1, cuts: true, colors: 24,
+    rows: [['status_burn', 'status_ice', 'status_shock', 'status_void'], ['status_poison', 'status_shield', 'status_stagger', 'status_heal']],
+  },
+  // 거미줄 사이의 흰 배경은 지우고(동굴 군주), 나머지는 흰 눈동자·광택이 뚫리지 않게 solid
+  ...[true, false].map((solid) => ({
+    file: 'sheet_boss_pet_icons_7f', group: 'icons', size: ITEM_DOTS, fill: 46, keepCorner: true, solid, rim: 2, cuts: true, colors: 24,
+    rows: ['pet', 'seal'].map((kind) => ['golem', 'guardian', 'caveLord', 'crystalQueen', 'abyssColossus', 'voidDevourer', 'crystalMirror', 'abyssalSmith']
+      .map((id) => ((id === 'caveLord') === solid ? null : `${kind}_${id}`))),
+  })),
+  {
+    file: 'sheet_mythic_weapons_6z1', group: 'weapons', size: ITEM_DOTS, fill: 47, keepCorner: true, rim: 2, cuts: true, corner: true, colors: 24,
+    rows: [['myth_pickaxe', 'myth_sword', 'myth_staff'], ['myth_hammer', 'myth_moonstaff', null]],
+  },
+  {
+    file: 'sheet_mythic_weapons_6z1', group: 'trinkets', size: ITEM_DOTS, fill: 46, keepCorner: true, rim: 2, cuts: true, colors: 24,
+    rows: [[null, null, null], [null, null, 'myth_titan_heart']],
+  },
+  {
+    file: 'sheet_trial_shop_6z2', group: 'drops', size: ITEM_DOTS, fill: 46, keepCorner: true, rim: 2, cuts: true, colors: 24, glow: ['trial_box_mythic'],
+    rows: [['mat_trial_shard', 'mat_mythic_core', 'trial_box_rune', 'trial_box_gem'], ['trial_catalyst', 'trial_box_mythic', 'title_boulder_crusher', 'title_abyss_overlord']],
+  },
+  {
+    file: 'sheet_expedition_relics_7d', group: 'icons', size: ITEM_DOTS, fill: 46, keepCorner: true, rim: 2, cuts: true, colors: 24,
+    rows: [['relic_pickaxe_muster', 'relic_shield_muster', 'relic_tower_call', 'relic_hammer_rally'], ['relic_core_drill', 'relic_golden_blood', 'relic_wind_boots', 'relic_giant_slayer']],
+  },
 ];
 
-const GRIP_KIND = { pickaxe: 'pickaxe', sword: 'sword', staff: 'mage', hammer: 'hammer' }; // eq_ 이름 → 무기 종류(theme.js HELD)
+const GRIP_KIND = { pickaxe: 'pickaxe', sword: 'sword', staff: 'mage', hammer: 'hammer', moonstaff: 'mage' }; // eq_·myth_ 이름 → 무기 종류(theme.js HELD)
 const SEE = 24; // 이보다 옅은 픽셀은 빈 칸으로 본다 (알파)
 const SOLID = 128; // 몸통 판정 (글로우·연기 제외)
 const WHITE = 236; // 불투명 흰 배경 판정
@@ -622,12 +662,16 @@ async function main() {
   for (const s of SHEETS) {
     const file = path.join(RAW, `${s.file}.png`);
     if (!(await exists(file))) { missing.push(`${s.file}.png`); continue; }
-    const img = await readSheet(file, s.dot, s.hole);
-    const xs = findCuts(weightsOf(img, 'x', [0, img.w, 0, img.h]), 2);
+    const sheet = await readSheet(file, s.dot, s.hole, { marks: s.marks });
+    const img = s.area ? crop(sheet, s.area.map((v, i) => Math.round(v * (i < 2 ? sheet.w : sheet.h)))) : sheet;
+    const { pairs = 1 } = s;
+    const xs = findCuts(weightsOf(img, 'x', [0, img.w, 0, img.h]), pairs * 2);
     // 행 경계는 칸마다 따로 찾는다 (두 프레임의 높이가 다르다)
-    const ys = [0, 1].map((c) => findCuts(weightsOf(img, 'y', [xs[c], xs[c + 1], 0, img.h]), s.rows.length));
-    for (const [r, [name, id, flips = [], role = s.role, whole = false]] of s.rows.entries()) {
-      const frames = [0, 1].map((c) => crop(img, [xs[c], xs[c + 1], ys[c][r], ys[c][r + 1]], flips.includes(c)));
+    const ys = xs.slice(1).map((x1, c) => findCuts(weightsOf(img, 'y', [xs[c], x1, 0, img.h]), s.rows.length / pairs));
+    for (const [n, [name, id, flips = [], role = s.role, whole = false]] of s.rows.entries()) {
+      const r = Math.floor(n / pairs);
+      const left = (n % pairs) * 2;
+      const frames = [0, 1].map((f) => crop(img, [xs[left + f], xs[left + f + 1], ys[left + f][r], ys[left + f][r + 1]], flips.includes(f)));
       const { cells, anchor, bodyRatio } = alignFrames(frames, s.dot ? s.size : 0, whole);
       const dots = cells.map((c) => (c.w === s.size ? c : shrinkDots(c, s.size, s.size)));
       if (!s.dot) dots.forEach((d) => clearPaleRim(d, 2, s.rimLight));
@@ -641,7 +685,7 @@ async function main() {
     }
   }
 
-  for (const { file, group, size, dot, rows, fill = 0, rim = 0, cuts = false, corner = false, tiny = [], glow = [], colors = 0, ...opts } of ICONS) {
+  for (const { file, group, size, dot, rows, fill = 0, rim = 0, cuts = false, corner = false, tiny = [], glow = [], colors = 0, rimLight, ...opts } of ICONS) {
     const iconFile = path.join(RAW, `${file}.png`);
     if (!(await exists(iconFile))) { missing.push(`${file}.png`); continue; }
     const img = await readSheet(iconFile, dot, null, opts);
@@ -649,13 +693,14 @@ async function main() {
     const ys = cuts ? findCuts(weightsOf(img, 'y', [0, img.w, 0, img.h]), rows.length) : even(img.h, rows.length);
     const xs = rows.map((names, r) => (cuts ? findCuts(weightsOf(img, 'x', [0, img.w, ys[r], ys[r + 1]]), names.length) : even(img.w, names.length)));
     for (const [r, names] of rows.entries()) for (const [c, name] of names.entries()) {
+      if (!name) continue;
       const cell = crop(img, [xs[r][c], xs[r][c + 1], ys[r], ys[r + 1]]);
       if (cuts) clearEdgeScraps(cell);
       if (tiny.includes(name)) clearEnclosedWhite(cell, dot ? 2 : 8);
       const icon = crop(cell, boxOf(cell, (i) => cell.data[i * 4 + 3] > SEE));
       const fit = Math.max(icon.w, icon.h) / (fill || size);
       const dots = fit > 1 ? shrinkDots(icon, Math.round(icon.w / fit), Math.round(icon.h / fit)) : icon;
-      if (rim) clearPaleRim(dots, rim); // 흰 배경과 섞인 가장자리 도트
+      if (rim) clearPaleRim(dots, rim, rimLight); // 흰 배경과 섞인 가장자리 도트
       if (glow.includes(name)) clearPaleRim(dots, 2, 150, 255);
       if (colors) {
         limitColors(dots, colors);

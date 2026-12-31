@@ -147,6 +147,13 @@ export const MONSTER_VIEW = {
 };
 
 /** 6I 준보스 오라·이름표, 몬스터 탄(kind별 색·크기), 보호막·독·폭발 색 */
+/** 7H 상태 이상 배지: 이름(눌러 보는 설명·화면 읽기)과 그림이 없을 때의 색 */
+export const STATUS_VIEW = {
+  shield: { name: '보호막', color: '#ffd23f' }, stagger: { name: '기절', color: '#ffe08a' }, burn: { name: '화상', color: '#ff7a2d' }, poison: { name: '중독', color: '#7bdc4a' },
+  ice: { name: '빙결', color: '#8fd8ff' }, shock: { name: '감전', color: '#ffe14d' }, void: { name: '둔화', color: '#a35ad6' }, heal: { name: '재생', color: '#7dffb0' },
+};
+/** 7H 미믹이 깨어날 때: 이빨을 드러낸 첫 그림을 bareMs 보인 뒤 덮치는 두 번째 그림을 actMs */
+export const MIMIC_WAKE = { bareMs: 260, actMs: 520 };
 export const MOB_FX = {
   subAura: 0xff5d5d, subLabel: '준보스',
   shots: {
