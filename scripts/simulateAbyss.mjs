@@ -2,7 +2,7 @@
 // 봇은 보스 쪽을 조준해 기본 공격과 Q/E를 쉬지 않고 쓰고, 예고가 뜬 뒤 reactMs가 지나면 안전한 쪽으로 비켜선다
 import { AbyssState } from '../src/core/abyss/AbyssState.js';
 import { castSkill, moveHero, aimHero, holdAttack, dash } from '../src/core/abyss/abyssCommands.js';
-import { defaultAbyss, cleanAbyss, heroStats } from '../src/core/abyss/abyssProfile.js';
+import { defaultAbyss, cleanAbyss, heroStats, settleRun } from '../src/core/abyss/abyssProfile.js';
 import { rollAbyssEquipment } from '../src/core/abyss/abyssEquipment.js';
 import { createRng } from '../src/core/rng.js';
 import { ABYSS_BOSSES, ABYSS_HIDDEN_BOSSES } from '../src/data/abyssMonsters.js';
@@ -190,4 +190,64 @@ export function benchAbyss(runs, picked = () => true) {
         + `${avg(a, (r) => r.patterns).toFixed(1)} | ${avg(a, (r) => r.hits).toFixed(1)} | ${Math.round(avg(a, (r) => r.hpLeft) * 100)}% | ${Math.round((won(b).length / runs) * 100)}% (${time(b)})`);
     }
   }
+}
+
+/**
+ * 첫 보스 전까지의 성장 속도: 새 프로필로 보스방 위(8~38m)를 좌우로 훑으며 캐고 싸운다. 체력이 30% 아래면 귀환해 다시 들어간다
+ * (simulate.mjs grow가 부른다). 귀환·재출격에 드는 시간은 판마다 20초로 친다
+ */
+export function benchGrowth(runs, maxMin = 25) {
+  console.log('\n## 심연 레벨 성장 속도 (새 프로필, 보스방 위만 도는 자동 플레이)');
+  const marks = [3, 5, 8, 10, 12, 14, 16];
+  const all = [];
+  for (let seed = 1; seed <= runs; seed++) {
+    let profile = defaultAbyss();
+    let total = 0;
+    let trips = 0;
+    let deaths = 0;
+    const at = {};
+    while (total < maxMin * 60000 && !at[marks.at(-1)]) {
+      const s = new AbyssState({ profile, seed: seed * 1000 + trips, aimMode: 'mouse' });
+      trips++;
+      const b = { dir: seed % 2 ? 1 : -1, row: 8, stuck: 0, x: 0, y: 0 };
+      while (!s.outcome) {
+        const h = s.hero;
+        const foe = s.monsters.filter((m) => !m.dead && Math.hypot(m.x - h.x, m.y - h.y) < 4.5).sort((p, q) => Math.hypot(p.x - h.x, p.y - h.y) - Math.hypot(q.x - h.x, q.y - h.y))[0];
+        let [dx, dy] = [0, 0];
+        if (foe) {
+          [dx, dy] = [foe.x - h.x, foe.y - h.y];
+          if (Math.hypot(dx, dy) < 1.2) s.applyCommand(moveHero(0, 0));
+          else s.applyCommand(moveHero(Math.sign(Math.round(dx)), Math.sign(Math.round(dy))));
+        } else {
+          if (h.y < b.row - 0.1) [dx, dy] = [0, 1];
+          else [dx, dy] = [b.dir, 0];
+          if (Math.hypot(h.x - b.x, h.y - b.y) < 0.02) b.stuck++; else b.stuck = 0;
+          if (b.stuck > 60) { // 벽 끝: 두 칸 내려가 되돌아간다
+            b.dir *= -1;
+            b.row = Math.floor(h.y) + 3;
+            b.stuck = 0;
+          }
+          s.applyCommand(moveHero(dx, dy));
+        }
+        [b.x, b.y] = [h.x, h.y];
+        s.applyCommand(aimHero(dx, dy));
+        s.applyCommand(holdAttack(true));
+        for (const k of ['q', 'e']) if (s.skills[k] && h.skillCd[k] <= 0) s.applyCommand(castSkill(k));
+        s.tick();
+        s.drainEvents();
+        for (const m of marks) if (!at[m] && s.profile.level >= m) at[m] = total + s.timeMs;
+        if (h.hp < h.maxHp * 0.3 || h.y > 38.5 || total + s.timeMs > maxMin * 60000) break;
+      }
+      deaths += s.outcome === 'dead';
+      total += s.timeMs + 20000;
+      profile = settleRun(s.profile, {}, { ...s.summary(), outcome: s.outcome ?? 'return' }).profile;
+    }
+    all.push({ at, trips, deaths });
+  }
+  const mid = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
+  for (const m of marks) {
+    const t = all.map((r) => r.at[m]).filter(Boolean);
+    console.log(`Lv.${m} | ${t.length}/${runs}판 도달 | 중앙값 ${t.length ? (mid(t) / 60000).toFixed(1) : '-'}분`);
+  }
+  console.log(`탐사 횟수 중앙값 ${mid(all.map((r) => r.trips))}, 쓰러진 횟수 중앙값 ${mid(all.map((r) => r.deaths))}`);
 }

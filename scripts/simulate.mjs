@@ -6,6 +6,7 @@
 //         | build(7D 인게임 빌드: 한 병종 유물만 고를 때 vs 등급만 볼 때, 세 번째 자리는 `5,pickaxe`처럼 스테이지·병종)
 //         | d7(7D 목표: 1·5·10·14·15·20·25·30과 토벌전 × 장비 4단계. 승률·시간·최대 인원·몬스터 생존 시간, 세 번째 자리는 `14,g5`처럼 대상·장비. STYLE=spam이면 합체 없이 ×5 연타)
 //         | abyss(6J 심연 보스 벤치마크: 스펙별 처치 시간·패턴 노출·생존, 룬워드 T1/T3)
+//         | grow(심연 레벨 성장 속도: 첫 보스 전까지)
 // 코어 비교(6O): 환경 변수 CORES=개수 CORE_HP=체력 CORE_DEPTH=깊이 비율로 원정 코어 수치를 바꿔 돌린다
 // 결과는 PROJECT_CONTEXT.md의 "난이도 시뮬레이션"에 옮겨 적는다
 import { GameState } from '../src/core/GameState.js';
@@ -17,7 +18,7 @@ import { defaultAbyss, cleanAbyss } from '../src/core/abyss/abyssProfile.js';
 import { rollAbyssEquipment } from '../src/core/abyss/abyssEquipment.js';
 import { createRng } from '../src/core/rng.js';
 import { inCast } from '../src/core/bossSkills.js';
-import { benchAbyss } from './simulateAbyss.mjs';
+import { benchAbyss, benchGrowth } from './simulateAbyss.mjs';
 import { MAP_SIZES, NEST_SCALING, RAIDS, STAGES } from '../src/data/stages.js';
 import { BLOCK_TYPES } from '../src/data/balance.js';
 import { MASTERY } from '../src/data/mastery.js';
@@ -634,3 +635,6 @@ if (runs('target')) {
 
 // 9) MVP 6J 심연 보스 벤치마크
 if (runs('abyss')) benchAbyss(RUNS, picked);
+
+// 10) 심연 첫 보스 전까지의 성장 속도
+if (PART === 'grow') benchGrowth(RUNS);

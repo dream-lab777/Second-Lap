@@ -38,6 +38,13 @@
 .loot-tip { position: absolute; z-index: 2; translate: -50% -100%; width: max-content; max-width: min(250px, 80vw); padding: 4px 8px; border: 2px solid #c8973f; background: #0b0e17; color: #fff; font-size: var(--fs-badge); line-height: 1.4; text-align: center; pointer-events: none; }
 .loot-tip[hidden] { display: none; }
 #result { justify-content: safe center; overflow-y: auto; }
+/* 휴대폰: 제목 한 줄, 기록 한 줄. 전리품이 많아도 다음 행동 단추는 늘 아래에 보인다 */
+@media (max-width: 480px) {
+  #result h1 { font-size: 7vw; }
+  #result-stats { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; width: 100%; text-align: center; }
+  #result-stats dd { font-size: calc(var(--fs-title) * 1.15); white-space: nowrap; }
+  #result .result-buttons { position: sticky; bottom: 0; z-index: 1; padding-top: 8px; background: linear-gradient(transparent, #0b0e17 14px); }
+}
 
 /* ── 3택 1 카드 ── */
 :is(#lobby, #abyss-hud) .perk-card { border: 2px solid var(--rar); background: linear-gradient(color-mix(in srgb, var(--rar) 18%, #1c2334), #141926 70%); box-shadow: 0 0 10px -3px var(--rar); }

@@ -112,7 +112,7 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 #loot-hud { position: absolute; top: 210px; right: 10px; z-index: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin: 0; padding: 0; list-style: none; pointer-events: none; }
 #loot-hud li { display: flex; align-items: center; gap: 5px; padding: 3px 8px 3px 4px; background: rgb(23 41 42 / 0.85); font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
 #loot-hud li b { font-size: var(--fs-body); }
-#loot-hud li.bump { animation: bump 0.35s ease; }
+#loot-hud li.bump { transform-origin: right center; animation: bump 0.35s ease; }
 @keyframes bump { 0% { scale: 1; } 35% { scale: 1.25; } 100% { scale: 1; } }
 .mat-icon { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 2px solid #1b1418; background: var(--mat); color: #1b1418; font-style: normal; font-size: var(--fs-badge); font-weight: 700; box-shadow: inset 0 -3px rgb(0 0 0 / 0.25); }
 .mat-icon.special { transform: rotate(45deg); }
