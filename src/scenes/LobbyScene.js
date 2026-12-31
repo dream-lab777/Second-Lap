@@ -20,8 +20,7 @@ import { claimMission, noteDaily } from './missionRecords.js';
 import { codexBonus } from '../core/codexProgress.js';
 import { cleanMissions, readyMissions } from '../core/missionTracker.js';
 import { GuideRun } from './guideRun.js';
-import { isFreshSave, menuState, readMenus } from '../core/unlocks.js';
-import { MENU_UNLOCKS } from '../data/unlocks.js';
+import { isFreshSave, menuNews, menuState, readMenus } from '../core/unlocks.js';
 import { lobbyStep } from '../core/tutorial.js';
 import { START_GEMS } from '../data/abyssSkills.js';
 import { applyFeel, vibrate } from '../view/feel.js';
@@ -167,8 +166,8 @@ export class LobbyScene extends Phaser.Scene {
 
   /** 새로 열린 메뉴를 한 번 알린다 */
   _announceMenus() {
-    const names = MENU_UNLOCKS.filter((m) => this.freshMenus.includes(m.id)).map((m) => m.name);
-    if (names.length) this.view.notify(names.length > 2 ? `새 메뉴 ${names.length}개가 열렸습니다` : `새 메뉴: ${names.join(', ')}`, 'great');
+    const news = menuNews(this.freshMenus);
+    if (news) this.view.notify(news, 'great news');
   }
 
   _applyQuality() {

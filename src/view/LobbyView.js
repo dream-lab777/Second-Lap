@@ -49,6 +49,7 @@ import { dropIcon, gradeOf, gradeTag } from './dropArt.js';
 import { ARTIFACT_TOTAL, artifactBonus } from '../core/abyss/abyssPets.js';
 import { ForgeRitualView } from './ForgeRitualView.js';
 import { tabState } from '../core/sceneEntry.js';
+import { tabHasNews } from '../core/unlocks.js';
 import { dpsScreen } from './dpsBoardHtml.js';
 import { mythicPickHtml, shardIcon, trialGotHtml, trialShopHtml } from './trialShopHtml.js';
 import { TITLES, TRIAL_SHOP } from '../data/trialShop.js';
@@ -118,6 +119,7 @@ export class LobbyView {
     };
     this.abyssModal = null; // 열린 심연 창: 'grow' | 'class'
     this.scrolls = {}; // 판 안쪽 스크롤 위치 (data-scroll 이름 → [위, 왼쪽])
+    this.seenTabs = new Set(); // 이번 로비에서 들어가 본 탭 (새 메뉴 점을 뗀다)
     this.sortieView = 'stage';
     this.selectedRaid = null;
     this.party = { who: UNITS[0], slot: 'weapon' }; // 부대·장비 탭: 캐릭터, 칸 (가방은 이 칸의 장비만 보인다)
@@ -273,7 +275,8 @@ export class LobbyView {
       const { clear } = MENU_UNLOCKS.find((m) => m.id === button.dataset.tab) ?? {};
       button.classList.toggle('locked', !open);
       button.querySelector('b').dataset.lock = open ? '' : `${clear}스테이지 클리어`;
-      button.classList.toggle('fresh', !on && model.menus.fresh.includes(button.dataset.tab));
+      if (on) this.seenTabs.add(button.dataset.tab);
+      button.classList.toggle('fresh', !this.seenTabs.has(button.dataset.tab) && tabHasNews(button.dataset.tab, model.menus.fresh));
     }
     for (const panel of this.root.querySelectorAll('[data-panel]')) panel.hidden = panel.dataset.panel !== this.tab;
     const panel = this.root.querySelector(`[data-panel="${this.tab}"]`);
@@ -385,7 +388,7 @@ export class LobbyView {
     if (this.sortieView === 'dps') this._loadBoard();
     const { next } = this.model.menus;
     const tabs = this._openTabs([['stage', '스테이지'], ['raid', '토벌전'], ['dps', '딜 측정']]);
-    return `${banner('banner_expedition', '원정', next ? `${next.clear}스테이지 클리어 → ${next.name}` : `최고 스테이지 ${progress.best}`,
+    return `${banner('banner_expedition', '원정', next ? `${next.clear}스테이지 → ${next.name}` : `최고 스테이지 ${progress.best}`,
       tabs.length ? segments('sortie-view', tabs, this.sortieView) : '')}
     <div class="split sortie${this.sortieView === 'dps' ? ' dps' : ''}">${this.sortieView === 'dps' ? dpsScreen(this.model, this.dps) : raid ? this._raids() : this._stages()}</div>`;
   }

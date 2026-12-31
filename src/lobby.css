@@ -186,6 +186,8 @@
 #lobby #lobby-tabs button.fresh::after, #lobby .subtabs .dot { content: ''; position: absolute; right: 4px; top: 4px; width: 10px; height: 10px; border: 2px solid #10141f; background: #ff5a2e; }
 /* 알림은 위에 띄운다: 아래쪽 장착·강화·출격 버튼을 가리지 않게 */
 #lobby #lobby-notice { top: calc(48px + env(safe-area-inset-top)); bottom: auto; }
+/* 새 메뉴 안내는 새로 생긴 작은 탭을 가리지 않게 아래 탭 바로 위에 뜬다 */
+#lobby #lobby-notice:has(.news) { top: auto; bottom: calc(72px + env(safe-area-inset-bottom)); }
 
 /* 휴대폰: 한 줄 구성. 목록과 상세가 위아래로 나눠 갖고 각자 안에서만 스크롤된다 */
 @media (max-width: 899px) {
@@ -342,7 +344,7 @@
 }
 /* 알림이 아래쪽 강화·출격 버튼을 가리지 않게 넓은 화면에서는 위에 띄운다 */
 @media (min-width: 1024px) {
-  #lobby #lobby-notice { top: 1px; bottom: auto; }
+  #lobby #lobby-notice, #lobby #lobby-notice:has(.news) { top: 1px; bottom: auto; }
 }
 
 /* ── 6H 룬 가방·합성, 희귀도·등급 딱지, 회차 특성, 환생 ── */

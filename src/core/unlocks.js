@@ -2,7 +2,7 @@
 // 한 번 열린 메뉴는 기록이 줄어도(환생, 장비 분해) 다시 잠기지 않는다
 import { GROWTH } from '../data/growth.js';
 import { START_GEMS } from '../data/abyssSkills.js';
-import { CLASS_MENU_LEAD, MENU_UNLOCKS } from '../data/unlocks.js';
+import { CLASS_MENU_LEAD, LOBBY_TABS, MENU_UNLOCKS } from '../data/unlocks.js';
 import { milestoneLevel } from './abyss/abyssProfile.js';
 
 const ALL = MENU_UNLOCKS.map((m) => m.id);
@@ -46,3 +46,14 @@ export function menuState(menus, model) {
     menus: { seen: open },
   };
 }
+
+/** 새 메뉴 안내 문구. 탭 안에 생긴 메뉴는 어느 탭인지도 알린다. 없으면 null */
+export function menuNews(fresh) {
+  const list = MENU_UNLOCKS.filter((m) => fresh.includes(m.id));
+  if (!list.length) return null;
+  if (list.length > 2) return `새 메뉴 ${list.length}개가 열렸습니다`;
+  return `새 메뉴: ${list.map((m) => (m.tab ? `${LOBBY_TABS[m.tab]} → ${m.name}` : m.name)).join(', ')}`;
+}
+
+/** 새 메뉴 점을 달 아래쪽 탭인지: 탭 자신이 새로 열렸거나, 그 안에 새 메뉴가 있다 */
+export const tabHasNews = (tab, fresh) => MENU_UNLOCKS.some((m) => fresh.includes(m.id) && (m.id === tab || m.tab === tab));

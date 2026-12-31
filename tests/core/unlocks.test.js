@@ -2,9 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { cleanAbyss } from '../../src/core/abyss/abyssProfile.js';
 import { cleanForge } from '../../src/core/forgeLogic.js';
-import { isFreshSave, menuState, readMenus } from '../../src/core/unlocks.js';
+import { isFreshSave, menuNews, menuState, readMenus, tabHasNews } from '../../src/core/unlocks.js';
 import { SaveStorage } from '../../src/core/saveStorage.js';
-import { MENU_UNLOCKS } from '../../src/data/unlocks.js';
+import { LOBBY_TABS, MENU_UNLOCKS } from '../../src/data/unlocks.js';
 
 const ALL = MENU_UNLOCKS.map((m) => m.id);
 const model = ({ best = 1, abyss = {}, forge = {}, counts = {} } = {}) => ({
@@ -66,5 +66,21 @@ describe('메뉴 단계별 열림', () => {
     save.set('menus', { seen: 'x' });
     save.importText(save.exportText());
     expect(save.get('menus')).toBeNull();
+  });
+});
+
+describe('새 메뉴 안내', () => {
+  it('탭 안에 생긴 메뉴는 어느 탭인지 알린다', () => {
+    expect(menuNews([])).toBeNull();
+    expect(menuNews(['party', 'missions'])).toBe('새 메뉴: 부대 · 장비, 미션 / 업적');
+    expect(menuNews(['codex'])).toBe('새 메뉴: 부대 · 장비 → 도감');
+    expect(menuNews(['codex', 'dps', 'raid'])).toBe('새 메뉴 3개가 열렸습니다');
+  });
+
+  it('메뉴가 들어 있는 탭에 점을 단다', () => {
+    expect(tabHasNews('party', ['codex'])).toBe(true);
+    expect(tabHasNews('abyss', ['abyss'])).toBe(true);
+    expect(tabHasNews('sortie', ['codex'])).toBe(false);
+    for (const m of MENU_UNLOCKS) if (m.tab) expect(LOBBY_TABS[m.tab]).toBeTruthy();
   });
 });
