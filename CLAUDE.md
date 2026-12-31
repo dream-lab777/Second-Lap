@@ -53,4 +53,4 @@ node scripts/simulate.mjs 10   # 난이도·숙련도 시뮬레이션 (조건마
 3. 매 단계가 끝나면 기획 판단이 필요한 항목과 Gemini에게 넘길 질문을 `docs/handoff.md` 맨 위 `[Gemini 확인 요청]`에 짧게 남긴다. 답을 받은 항목은 지운다.
 
 ## 배포
-`main`에 push하면 테스트와 빌드를 거쳐 https://dream-lab777.github.io/Second-Lap/ 에 공개된다. 시험해 볼 수 있는 버전일 때만 올린다.
+`main`에 push하면 테스트와 빌드를 거쳐 https://dream-lab777.github.io/Second-Lap/ 에 공개된다. 시험해 볼 수 있는 버전일 때만 올린다. 테스트·린트·빌드를 모두 통과했으면 묻지 않고 `main`까지 올린다 (2027-01-01 사용자 지시).
