@@ -22,7 +22,7 @@ export const EXPEDITION_GEMS = {
 /**
  * 심연 → 원정 장비·룬·강화 재료. 얻는 순간 원정 가방에 적립되고 쓰러져도 잃지 않는다
  * bands: from 깊이(m) 이상이면 그 구간. band는 gearDrops.js DROP_BANDS 번호(희귀도·소켓·룬 등급), mul은 확률 배율
- * places: rune·gear·armor(6L 방어구)·material 확률, bandBonus: 더 높은 구간으로 굴리는 단계 수 (황금·심연 상자, 보스)
+ * places: rune·gear·armor(7E-1 심연 전용 방어구: 심연 가방으로)·material 확률, bandBonus: 더 높은 구간으로 굴리는 단계 수 (황금·심연 상자, 보스)
  */
 export const ABYSS_TO_EXPEDITION = {
   bands: [
@@ -43,6 +43,8 @@ export const ABYSS_TO_EXPEDITION = {
   },
   charmShare: 0.25, // 나온 장비가 부적일 비율
   bossShare: 0.3, // 보스·심연 상자에서 나온 장비가 원정 보스 부산물 장비일 비율 (bandBonus가 있는 자리만)
+  armorBossShare: 0.18, // 보스·황금 상자의 방어구가 보스 방어구일 비율 (아래 둘 가운데 하나)
+  armorDeepShare: 0.35, // 나머지 가운데 심연의 로브일 비율
   bossByproducts: ['golemCore', 'guardianHeart'],
   // 강화 재료: 구간이 높을수록 많이, special은 이 구간부터 보스 부산물·룬 추출석도
   material: { count: [2, 3, 4, 5, 6], specialFrom: 2, specialChance: 0.25, special: ['runeExtractor', 'golemCore', 'guardianHeart'] },

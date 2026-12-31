@@ -23,15 +23,6 @@
 #rare-flash { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 56%, color-mix(in srgb, var(--rar, #ffd23f) 42%, transparent) 100%); }
 #rare-flash.on { animation: rare-flash var(--ms, 620ms) ease-out; }
 @keyframes rare-flash { 0% { opacity: 0; } 18% { opacity: 1; } 100% { opacity: 0; } }
-#rare-slot:empty, .ab-rare:empty { display: none; }
-#top .rare-banner, #abyss-hud .rare-banner {
-  display: flex; align-items: center; justify-content: center; gap: 8px; width: max-content; max-width: min(360px, 86vw); margin: 0 auto; padding: 5px 14px 5px 8px;
-  border: 2px solid var(--rar); background: linear-gradient(90deg, color-mix(in srgb, var(--rar) 26%, #141926), #141926 70%); box-shadow: 0 0 14px -2px var(--rar);
-  font-size: var(--fs-body); animation: rare-banner var(--ms, 2200ms) steps(24) forwards;
-}
-.rare-banner b { color: var(--rar); text-shadow: 1px 1px 0 #000; }
-.rare-banner .mat-icon.art { width: 34px; height: 34px; }
-@keyframes rare-banner { 0% { opacity: 0; transform: translateY(-10px) scale(0.9); } 9% { opacity: 1; transform: none; } 86% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-6px); } }
 
 /* ── 결과 창 인벤토리 칸 ── */
 .loot-grid { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
@@ -49,14 +40,33 @@
 #result { justify-content: safe center; overflow-y: auto; }
 
 /* ── 3택 1 카드 ── */
-#relic-cards button { position: relative; background: linear-gradient(color-mix(in srgb, var(--star) 16%, #1c2334), #141926 60%); box-shadow: 0 0 14px -4px var(--star); }
-#relic-cards button:hover { background: linear-gradient(color-mix(in srgb, var(--star) 30%, #28324a), #1c2334 60%); }
-#relic-cards .star-4, #relic-cards .star-5 { box-shadow: 0 0 22px 0 var(--star); }
-#relic-cards .card-art { align-self: center; width: 64px; height: 64px; filter: drop-shadow(0 0 8px var(--star)); }
-#relic-cards strong { color: #ffe08a; font-size: var(--fs-btn); }
 :is(#lobby, #abyss-hud) .perk-card { border: 2px solid var(--rar); background: linear-gradient(color-mix(in srgb, var(--rar) 18%, #1c2334), #141926 70%); box-shadow: 0 0 10px -3px var(--rar); }
 .perk-card .mat-icon.art { justify-self: center; width: 40px; height: 40px; }
 .perk-card strong { color: #ffe08a; }
+/* 7E-3 셋 중 하나 고르기: 휴대폰·PC 모두 가로 3열. 위에서부터 등급·병종, 그림과 이름, 핵심 수치, 보유 수 */
+#relic-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(5px, 2vw, 8px); width: min(560px, 100%); }
+#relic-cards button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 5px; min-width: 0; padding: 7px 0 9px; border: 3px solid var(--star); background: linear-gradient(color-mix(in srgb, var(--star) 16%, #1c2334), #141926 60%); text-align: center; white-space: normal; }
+#relic-cards button:hover { background: linear-gradient(color-mix(in srgb, var(--star) 30%, #28324a), #1c2334 60%); }
+#relic-cards .card-art { width: 48px; height: 48px; filter: drop-shadow(0 0 8px var(--star)); }
+#relic-cards b { display: grid; place-items: center; min-height: 2.5em; color: #fff4d8; font-size: var(--fs-body); line-height: 1.25; word-break: keep-all; }
+.rc-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%; padding: 0 3px; }
+.rc-top em { color: var(--star); font-size: var(--fs-body); font-style: normal; font-weight: 700; }
+.rc-top small { padding: 0 4px; border: 1px solid var(--weapon, #5b6a8a); background: #0d111b; color: var(--weapon, #b9c8e8); font-size: var(--fs-badge); line-height: 16px; white-space: nowrap; letter-spacing: -0.06em; }
+.rc-fx { display: grid; align-content: center; gap: 2px; width: 100%; min-height: 42px; padding: 3px 0; background: rgb(5 7 12 / 0.55); color: #ffd57a; font-size: var(--fs-badge); font-weight: 700; line-height: 1.3; letter-spacing: -0.06em; }
+.rc-fx i { font-style: normal; white-space: nowrap; }
+.rc-own { color: #8df0a0; font-size: var(--fs-badge); }
+@media (max-width: 379px) { .rc-fx { letter-spacing: -0.09em; } }
+/* 450ms 동안은 흐리게 솟아오르고, 고를 수 있게 되는 순간 테두리가 빛난다 (view/cardGuard.js) */
+:is(#relic-cards, .perk-cards).guard button { animation: card-rise 0.45s ease-out both; cursor: default; }
+:is(#relic-cards, .perk-cards).ready button { animation: card-glow 1.6s ease-in-out infinite; }
+@keyframes card-rise { from { opacity: 0.35; transform: translateY(10px) scale(0.96); } to { opacity: 0.62; transform: none; } }
+@keyframes card-glow { 0%, 100% { box-shadow: 0 0 6px -1px var(--glow); } 50% { box-shadow: 0 0 18px 1px var(--glow); } }
+#relic-cards button { --glow: var(--star); }
+.perk-card { --glow: var(--rar); }
+@media (prefers-reduced-motion: reduce) { :is(#relic-cards, .perk-cards).guard button { animation: none; opacity: 0.6; } :is(#relic-cards, .perk-cards).ready button { animation: none; box-shadow: 0 0 12px 0 var(--glow); } }
+/* 7E-1 소인이 많아 비싸진 소환 비용 */
+#hud .actions button:not(:disabled) .cost.crowded { color: #ff9f3d; text-shadow: 0 0 7px rgb(255 159 61 / 0.75); }
+#hud .actions button:disabled .cost.crowded { color: #c98a4a; }
 .perk-list li { grid-template-columns: 36px 20px auto minmax(0, 1fr); align-items: center; }
 .perk-list .mat-icon.art { width: 20px; height: 20px; }
 
@@ -137,7 +147,7 @@
 #topbar #speed.fast { border-color: #2f8a5a; }
 #topbar #speed.fastest { border-color: #ff9b5e; }
 
-/* 바 바로 아래: 왼쪽 유물 단추, 가운데 보스 막대·배너·알림(#top), 오른쪽 획득 칩 */
+/* 바 바로 아래: 왼쪽 유물 단추, 가운데 보스 막대(#top), 오른쪽 획득 칩 */
 #top { top: calc(52px + env(safe-area-inset-top)); left: calc(74px + env(safe-area-inset-left)); right: calc(74px + env(safe-area-inset-right)); }
 #relic-open {
   position: absolute; z-index: 1; left: calc(8px + env(safe-area-inset-left)); top: calc(52px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 3px;
@@ -198,8 +208,6 @@ body:is(.in-lobby, .in-abyss) :is(#topbar, #relic-open, .hud-pop) { display: non
   #hud .actions { width: auto; gap: 6px; }
   #hud .actions button.slot { width: 56px; height: 58px; }
   #hud .actions .slot .px-icon { width: 30px; height: 30px; }
-  #relic-cards button { display: grid; grid-template-columns: 56px 1fr; column-gap: 12px; }
-  #relic-cards .card-art { grid-row: 1 / 5; width: 56px; height: 56px; }
 }
 @media (max-height: 480px) and (orientation: landscape) {
   #hud .actions button.slot { width: 50px; height: 50px; }
@@ -236,7 +244,7 @@ body:is(.in-lobby, .in-abyss) :is(#topbar, #relic-open, .hud-pop) { display: non
 #abyss-hud .perk-badge[hidden] { display: none; }
 
 .ab-mid { position: absolute; left: 50%; top: calc(56px + env(safe-area-inset-top)); translate: -50% 0; display: grid; justify-items: center; gap: 6px; width: min(520px, 92vw); }
-.ab-mid > :is(.ab-boss, .ab-toasts) { position: static; translate: none; }
+.ab-mid > .ab-boss { position: static; translate: none; }
 .ab-boss { display: flex; align-items: center; gap: 7px; width: min(420px, 100%); padding: 4px 8px 4px 4px; border: 2px solid #4a5670; background: rgb(20 25 38 / 0.9); }
 .ab-boss[hidden] { display: none; }
 .ab-boss > div { flex: 1; display: grid; gap: 3px; min-width: 0; }
@@ -277,7 +285,6 @@ body:is(.in-lobby, .in-abyss) :is(#topbar, #relic-open, .hud-pop) { display: non
   .ab-mid { top: calc(128px + env(safe-area-inset-top)); }
   .ab-boss { bottom: auto; }
   .ab-mid:has(.ab-boss:not([hidden])) ~ .ab-loot { top: calc(188px + env(safe-area-inset-top)); }
-  .ab-mid:has(.ab-boss:not([hidden])) .ab-toasts { justify-self: start; width: calc(100vw - 160px); }
 }
 @media (max-height: 480px) and (orientation: landscape) {
   .ab-top { left: auto; right: calc(10px + env(safe-area-inset-right)); translate: none; }
@@ -310,11 +317,6 @@ body:is(.in-lobby, .in-abyss) :is(#topbar, #relic-open, .hud-pop) { display: non
 #abyss-hud .talk-choices button { display: grid; gap: 2px; padding: 8px 4px; border: 2px solid #5fb8e0; background: linear-gradient(#1d3a52, #12202f); }
 .talk-choices b { color: #d8f6ff; font-size: var(--fs-body); }
 .talk-choices small { color: #ffe08a; font-size: var(--fs-badge); }
-.ab-place:empty { display: none; }
-.ab-place p { display: grid; justify-items: center; gap: 2px; width: max-content; max-width: 92vw; margin: 0; padding: 8px 34px; background: linear-gradient(90deg, transparent, rgb(20 14 8 / 0.88) 18% 82%, transparent); animation: place-in var(--ms, 3400ms) ease-out forwards; }
-.ab-place b { color: #ffcf8a; font-size: var(--fs-title); letter-spacing: 1px; text-shadow: 2px 2px 0 #2b1408, 0 0 14px rgb(255 154 61 / 0.6); }
-.ab-place small { color: #d8c7ae; font-size: var(--fs-badge); }
-@keyframes place-in { 0% { opacity: 0; transform: translateY(-8px); } 14%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 @media (max-width: 720px) {
   #abyss-hud .ab-talk { bottom: calc(14px + env(safe-area-inset-bottom)); gap: 10px; padding: 12px; }
   .talk-face { width: 72px; height: 72px; }
@@ -323,8 +325,6 @@ body:is(.in-lobby, .in-abyss) :is(#topbar, #relic-open, .hud-pop) { display: non
   .talk-choices :is(b, small) { font-size: var(--fs-badge); word-break: keep-all; }
   .ab-talk:has(.talk-choices) .talk-face { display: none; }
   #abyss-hud .ab-talk:has(.talk-choices) { grid-template-columns: minmax(0, 1fr); }
-  .ab-place b { font-size: var(--fs-title); }
-  .ab-place p { padding: 6px 18px; }
 }
 @media (max-height: 480px) and (orientation: landscape) {
   #abyss-hud .ab-talk { gap: 8px; padding: 10px; bottom: 8px; }
@@ -355,7 +355,7 @@ body:is(.in-lobby, .in-abyss) :is(#topbar, #relic-open, .hud-pop) { display: non
 }
 
 /* 품질·움직임 줄이기 */
-html[data-gfx="low"] :is(.rare-banner, .loot-slot, .perk-card, #relic-cards button, .ab-boss.phase2, #core-gauge i) { box-shadow: none !important; }
+html[data-gfx="low"] :is(.loot-slot, .perk-card, #relic-cards button, .ab-boss.phase2, #core-gauge i) { box-shadow: none !important; }
 html[data-gfx="low"] :is(.card-art, .ab-boss.phase2) { filter: none !important; animation: none !important; }
 @media (prefers-reduced-motion: reduce) { #rare-flash.on, #core-gauge i.spark, #abyss-hud .ab-skills button.flash, .ab-boss.phase2 { animation: none; } .ab-bar.hp u { transition: none; } }
 
@@ -507,10 +507,6 @@ body.dps-mode #abyss-hud :is([data-ab="map"], [data-ab="panel"], .ab-loot, .ab-d
 @keyframes myth-pulse { 0%, 100% { box-shadow: 0 0 0 2px #8f0b1e, 0 0 5px 1px rgb(255 46 76 / 0.45), inset 0 0 12px rgb(255 46 76 / 0.35); } 50% { box-shadow: 0 0 0 2px #8f0b1e, 0 0 13px 3px rgb(255 46 76 / 0.8), inset 0 0 18px rgb(255 46 76 / 0.55); } }
 .im-in.mythic .im-art::before, .loot-slot.mythic::before { content: '✦'; position: absolute; left: 1px; bottom: 0; color: #ff6a80; font-size: var(--fs-badge); line-height: 1; pointer-events: none; animation: spark-tw 1.8s steps(6) 0.8s infinite; }
 .bag-cell.mythic::after, .loot-slot.mythic::after { top: -4px; right: -3px; }
-.rare-banner.mythic { flex-wrap: wrap; }
-#top .rare-banner.mythic, #abyss-hud .rare-banner.mythic { border: 3px double #ff2e4c; background: linear-gradient(90deg, #8f0b1e, #2a0710 55%, #8f0b1e); box-shadow: 0 0 22px #ff2e4c; }
-.rare-banner.mythic em { flex: 1 0 100%; order: -1; color: #ffd57a; font-size: var(--fs-badge); font-style: normal; font-weight: 700; text-align: center; }
-.rare-banner.mythic b { color: #fff; font-size: var(--fs-btn); }
 
 .myth-fx { color: #ff6a80; }
 .myth-title { color: #ff8a9a; }
@@ -540,19 +536,20 @@ body.dps-mode #abyss-hud :is([data-ab="map"], [data-ab="panel"], .ab-loot, .ab-d
 #stat-tip::after { content: ''; position: absolute; left: var(--arrow); bottom: -8px; width: 10px; height: 10px; margin-left: -5px; border: solid #c8973f; border-width: 0 2px 2px 0; background: #10141f; transform: rotate(45deg); }
 #stat-tip.below::after { top: -8px; bottom: auto; border-width: 2px 0 0 2px; }
 
-/* 7B 고른 것 알림: 상단 줄 바로 아래 왼쪽 작은 칩 (view/pickToast.js가 top을 맞춘다) */
-.pick-toasts { position: fixed; left: calc(8px + env(safe-area-inset-left)); z-index: 6; display: grid; justify-items: start; gap: 4px; max-width: 195px; margin: 0; padding: 0; list-style: none; pointer-events: none; }
-.pick-toasts li { display: flex; align-items: center; gap: 5px; max-width: 195px; padding: 3px 8px 3px 4px; border: 2px solid var(--pick); background: rgb(13 17 27 / 0.86); color: #efe6d2; font-size: var(--fs-badge); line-height: 1.3; pointer-events: none; animation: pick-in 1.95s ease both; }
+/* 모든 전투 알림 (7E-1): 상단 줄 바로 아래 왼쪽 작은 칩 (view/pickToast.js가 top을 맞춘다). 정비 창 위에도 보인다 */
+.pick-toasts { position: fixed; left: calc(8px + env(safe-area-inset-left)); z-index: 62; display: grid; justify-items: start; gap: 4px; max-width: 190px; margin: 0; padding: 0; list-style: none; pointer-events: none; }
+.pick-toasts li { display: flex; align-items: center; gap: 5px; max-width: 190px; padding: 3px 8px 3px 4px; border: 2px solid var(--pick); background: rgb(13 17 27 / 0.86); color: #efe6d2; font-size: var(--fs-badge); line-height: 1.3; pointer-events: none; animation: pick-in 1.95s ease both; }
 .pick-toasts li span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .pick-toasts li > :first-child:not(span) { flex: none; width: 22px; height: 22px; }
+.pick-toasts b { color: color-mix(in srgb, var(--pick) 70%, #fff); }
+.pick-toasts li.rare { background: linear-gradient(90deg, color-mix(in srgb, var(--pick) 34%, #141926), rgb(20 25 38 / 0.94) 75%); box-shadow: 0 0 10px -2px var(--pick); }
+.pick-toasts li.mythic { border: 3px double #ff2e4c; background: linear-gradient(90deg, #8f0b1e, #2a0710); box-shadow: 0 0 14px #ff2e4c; color: #fff; }
 @keyframes pick-in { 0% { opacity: 0; translate: -16px 0; } 8%, 82% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 0; } }
 body.in-lobby .pick-toasts { display: none; }
 body:has(:is(#relic-modal, #relic-pop):not([hidden])) .pick-toasts { visibility: hidden; } /* 7D 유물 카드와 확률 줄을 가리지 않는다 */
 @media (max-width: 760px) and (max-height: 610px) { /* 7D 낮은 화면에서도 확률 줄까지 한 번에 보인다 */
   #relic-modal { gap: 8px; padding-block: 8px; }
   #relic-title { font-size: var(--fs-title); }
-  #relic-cards { gap: 8px; }
-  #relic-cards button { padding: 8px 12px; gap: 1px 12px; }
 }
 
 /* ── 7E-1 일시정지 ── */

@@ -4,6 +4,8 @@ import { iconHtml } from './assetLoader.js';
 import { closeButton, wireOverlayDismiss } from './overlayDismiss.js';
 import { statIcon } from './statArt.js';
 import { statAttrs } from './statTooltip.js';
+import { GEAR_SORTS } from '../data/gearScore.js';
+import { swipeDir } from '../core/inputGate.js';
 import { MYTHIC_CSS } from './theme.js';
 
 const attrs = (data) => Object.entries(data).map(([k, v]) => `data-${k}="${v}"`).join(' ');
@@ -72,16 +74,26 @@ export const helpButton = (key) => `<button type="button" class="q-btn" data-act
 export const mergeResultHtml = (what, { used, merges, made }, slot) => `<div class="im-ribbon"><em>${merges}번 합성</em><b>${what} 일괄 합성</b></div>
   <div class="im-body"><div class="im-made">${made.map((g) => `<span>${slot(g)}<b>×${g.count}</b></span>`).join('')}</div><p class="im-fx">재료 ${what} ${used}개 → 새 ${what} ${made.reduce((n, g) => n + g.count, 0)}개</p></div>`;
 
+/** 7E-3 정렬 단추: 한 번 누를 때마다 추천 → 등급 → 강화 → 최신 */
+export const sortButton = (sort, action = 'gear-sort') => `<button type="button" class="sort-btn" data-action="${action}" title="누를 때마다 정렬이 바뀝니다" aria-label="정렬: ${GEAR_SORTS[sort]}">⇅ ${GEAR_SORTS[sort]}</button>`;
+/** 7E-3 [자동 장착]: 미장착 가방에서 칸마다 가장 좋은 것으로 */
+export const autoButton = (action) => `<button type="button" class="auto-btn" data-action="${action}" title="가방에서 칸마다 가장 좋은 장비로 바꿉니다">자동 장착</button>`;
+
+/** 7E-3 팝업 좌우의 ◀ ▶와 '3 / 14' */
+const navHtml = ({ index, count }) => `<em class="im-pos">${index + 1} / ${count}</em><button type="button" class="im-nav prev" data-im-nav="-1" aria-label="이전 (←)" title="이전 (←)">◀</button><button type="button" class="im-nav next" data-im-nav="1" aria-label="다음 (→)" title="다음 (→)">▶</button>`;
+
 /**
  * 팝업 창 하나. 배경·바깥 클릭·ESC·아래 가운데 ✕를 갖는다. 단추(data-action)는 host의 위임 클릭이 그대로 받는다
  */
 export class ItemModal {
-  /** @param host 붙일 곳, before: 이 요소 앞에 끼운다 (확인 창이 위에 오게. 함수면 열 때마다 묻는다), onClose 닫힌 뒤 */
-  constructor(host, { before = null, onClose = null, onClick = null } = {}) {
+  /** @param host 붙일 곳, before: 이 요소 앞에 끼운다 (확인 창이 위에 오게. 함수면 열 때마다 묻는다), onClose 닫힌 뒤, onNav(dir) ◀ ▶·좌우로 밀기·화살표 키 (7E-3) */
+  constructor(host, { before = null, onClose = null, onClick = null, onNav = null } = {}) {
     this.host = host;
     this.before = before;
     this.onClose = onClose;
     this.onClick = onClick;
+    this.onNav = onNav;
+    this.many = false; // 넘길 것이 둘 이상인지
     this.el = null;
   }
 
@@ -89,38 +101,83 @@ export class ItemModal {
     return !!this.el?.isConnected;
   }
 
-  /** 열거나, 열려 있으면 내용만 바꾼다 (스크롤·펼친 설명은 그대로) */
-  show(html, { cls = '' } = {}) {
+  /** 넘기는 팝업의 입력: 좌우로 밀기와 화살표 키. 확인 창·강화 창이 위에 덮여 있으면 받지 않는다 */
+  _wireNav() {
+    let from = null;
+    let eat = false;
+    this.el.addEventListener('pointerdown', (e) => {
+      from = this.many && e.isPrimary ? [e.clientX, e.clientY] : null;
+      eat = false;
+    });
+    this.el.addEventListener('pointerup', (e) => {
+      const dir = from ? swipeDir(e.clientX - from[0], e.clientY - from[1]) : 0;
+      from = null;
+      if (!dir) return;
+      eat = true; // 밀다가 뗀 자리의 단추는 눌리지 않게
+      setTimeout(() => { eat = false; }, 60);
+      this.onNav(dir);
+    });
+    this.el.addEventListener('click', (e) => {
+      if (!eat) return;
+      eat = false;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    }, true);
+    this.keys?.abort();
+    this.keys = new AbortController();
+    window.addEventListener('keydown', (e) => {
+      if (!this.isOpen) return void this.keys.abort();
+      const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (!dir || !this.many) return;
+      const box = this.el.firstChild.getBoundingClientRect();
+      if (!this.el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      this.onNav(dir);
+    }, { capture: true, signal: this.keys.signal });
+  }
+
+  /** 열거나, 열려 있으면 내용만 바꾼다 (스크롤·펼친 설명은 그대로). nav: 넘길 목록에서의 자리 { index, count } */
+  show(html, { cls = '', nav = null } = {}) {
     const fresh = !this.isOpen;
     if (fresh) {
       this.el = document.createElement('div');
       this.el.className = 'im-back';
       this.host.insertBefore(this.el, typeof this.before === 'function' ? this.before() : this.before);
       this.el.addEventListener('click', (e) => {
+        const step = e.target.closest('[data-im-nav]');
         if (e.target.closest('[data-im-close]')) {
           e.stopPropagation();
           this.close();
+        } else if (step) {
+          e.stopPropagation();
+          this.onNav(Number(step.dataset.imNav));
         } else this.onClick?.(e);
       });
     }
+    this.many = !!(this.onNav && nav?.count > 1);
     const SCROLL = '.im-body, .trial-scroll';
+    const moved = this.navIndex !== nav?.index; // 다른 물건으로 넘겼으면 맨 위부터
+    this.navIndex = nav?.index;
     const top = this.el.querySelector(SCROLL)?.scrollTop ?? 0;
     const more = this.el.querySelector('.im-more')?.open;
-    this.el.innerHTML = `<div class="im ${cls}" role="dialog" aria-modal="true">${html}${closeButton('data-im-close')}</div>`;
+    this.el.innerHTML = `<div class="im ${cls}${this.many ? ' has-nav' : ''}" role="dialog" aria-modal="true">${html}${this.many ? navHtml(nav) : ''}${closeButton('data-im-close')}</div>`;
     const box = this.el.firstChild;
     box.setAttribute('aria-label', box.querySelector('.im-ribbon b')?.textContent ?? '');
     if (!fresh) {
       const scroll = box.querySelector(SCROLL);
-      if (scroll) scroll.scrollTop = top;
+      if (scroll) scroll.scrollTop = moved ? 0 : top;
       if (more && box.querySelector('.im-more')) box.querySelector('.im-more').open = true;
       return;
     }
+    if (this.onNav) this._wireNav();
     wireOverlayDismiss(this.el, () => this.close());
     box.querySelector('.x-close').focus({ preventScroll: true });
   }
 
   close() {
     if (!this.el) return;
+    this.keys?.abort();
     this.el.remove();
     this.el = null;
     this.onClose?.();

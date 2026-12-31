@@ -37,9 +37,9 @@ const item = (over = {}) => ({ ...rollAbyssEquipment(createRng(7), { depth: 20, 
 // ── 장비 ───────────────────────────────────────────────
 
 describe('심연 장비 데이터와 생성기', () => {
-  it('3칸 × 7종 = 21종 베이스, 희귀도 5단계 (신화는 무작위 목록에 없다)', () => {
-    expect(ABYSS_EQUIPMENT_IDS).toHaveLength(21);
-    for (const slot of ['weapon', 'charm', 'enchant']) {
+  it('4칸 27종 베이스, 희귀도 5단계 (신화는 무작위 목록에 없다)', () => {
+    expect(ABYSS_EQUIPMENT_IDS).toHaveLength(27);
+    for (const slot of ['weapon', 'charm', 'enchant', 'armor']) {
       expect(ABYSS_EQUIPMENT_IDS.filter((id) => ABYSS_EQUIPMENT[id].slot === slot).length).toBeGreaterThanOrEqual(6);
     }
     expect(Object.keys(ABYSS_EQUIP_TIERS)).toEqual(['1', '2', '3', '4', '5']);
@@ -137,7 +137,7 @@ describe('세이브 v5 호환과 cleanAbyssEquipment', () => {
     const save = new SaveStorage(backend);
     const a = cleanAbyss(save.get('abyss')); // 씬은 불러온 기록을 cleanAbyss로 읽는다
     expect(a).toMatchObject({ level: 7, essence: 33, nextEquipId: 1 });
-    expect(a.equipment).toEqual({ weapon: null, charm: null, enchant: null, inventory: [] });
+    expect(a.equipment).toEqual({ weapon: null, charm: null, enchant: null, armor: null, inventory: [] });
     expect(save.get('materials')).toEqual({ rockShard: 2 });
   });
 
@@ -159,7 +159,7 @@ describe('세이브 v5 호환과 cleanAbyssEquipment', () => {
     });
     expect(clean.inventory.map((it) => it.uid)).toEqual([1, 2]);
     expect(clean).toMatchObject({ weapon: null, charm: 2, enchant: null });
-    expect(cleanAbyssEquipment(null)).toEqual({ weapon: null, charm: null, enchant: null, inventory: [] });
+    expect(cleanAbyssEquipment(null)).toEqual({ weapon: null, charm: null, enchant: null, armor: null, inventory: [] });
     const dupe = cleanAbyssEquipment({ weapon: 1, charm: 1, inventory: [weapon] });
     expect(dupe).toMatchObject({ weapon: 1, charm: null });
     // 장착 효과도 정리된 기준
@@ -202,14 +202,13 @@ describe('보물 상자 3등급', () => {
       s.objects = [];
       const g = chestAt(s, 'golden');
       s._openChest(g);
-      const got = s.loot.equipment.length;
-      if (!got) expect(s.loot.gems[0].tier).toBeGreaterThanOrEqual(3);
+      const tiers = () => s.loot.equipment.map((uid) => s.profile.equipment.inventory.find((it) => it.uid === uid).tier);
+      const got = tiers(); // 확정 장비 뒤에 심연 방어구가 덤으로 붙을 수 있다 (7E-1)
+      if (!got.length) expect(s.loot.gems[0].tier).toBeGreaterThanOrEqual(3);
       const a = chestAt(s, 'abyss', -1);
       s._openChest(a);
-      const tiers = s.loot.equipment.map((uid) => s.profile.equipment.inventory.find((it) => it.uid === uid).tier);
-      expect(tiers).toHaveLength(got + 1);
-      if (got) expect([2, 3]).toContain(tiers[0]);
-      expect(tiers.at(-1)).toBeGreaterThanOrEqual(3);
+      expect(tiers().length).toBeGreaterThan(got.length);
+      expect(Math.max(...tiers().slice(got.length))).toBeGreaterThanOrEqual(3);
     }
   });
 

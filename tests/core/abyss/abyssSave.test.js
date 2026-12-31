@@ -40,7 +40,7 @@ describe('세이브 v5: 심연 기록 추가', () => {
     expect(a.perks).toEqual({});
     expect(a.skillBoard.sockets).toEqual([1, null, null, null, null, null]);
     expect(a.gems).toEqual([{ uid: 1, id: 'heavyStrike', tier: 1, level: 1, exp: 0 }]);
-    expect(a.equipment).toEqual({ weapon: null, charm: null, enchant: null, inventory: [] });
+    expect(a.equipment).toEqual({ weapon: null, charm: null, enchant: null, armor: null, inventory: [] });
     expect(a.pets).toEqual({ captured: {}, activeSlots: [null, null, null] });
     expect(a.expeditionSummonCharges).toBe(0);
   });

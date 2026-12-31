@@ -1,10 +1,11 @@
 import { migrateMasteryV1 } from './MasteryTracker.js';
 import { cleanProgress, cleanMaterials, cleanRaids, defaultRaids } from './metaProgress.js';
 import { RUNE_IDS } from '../data/runes.js';
-import { defaultForge, cleanForge, addRune, HERO } from './forgeLogic.js';
+import { defaultForge, cleanForge, addRune } from './forgeLogic.js';
 import { cleanDpsChallenge } from './dpsChallenge.js';
 import { cleanMissions } from './missionTracker.js';
 import { defaultAbyss, cleanAbyss, migrateAbyssV5 } from './abyss/abyssProfile.js';
+import { armorFromForge } from './abyss/abyssEquipment.js';
 import { SAVE_SLOTS, GAME_SPEEDS, GRAPHICS_QUALITIES, PC_AIM_MODES } from '../data/balance.js';
 
 const KEY = 'tiny-breakers-save';
@@ -44,7 +45,8 @@ const RUNE_STACK_LIMIT = 300;
  *   회차 특성 perks, 최고 레벨 bestLevel, 회차 보스 수 cycleBossKills, 발견한 룬워드 runewords (abyssProfile.migrateAbyssV5)
  *
  * 버전 7 (MVP 6L) 추가:
- * - forge.equipped: 병종마다 방어구 칸 armor, 심연 영웅 자리 hero: { armor }. 방어구는 forge.items에 섞여 저장된다 (data/armors.js, 소켓 없음)
+ * - forge.equipped: 병종마다 방어구 칸 armor. (7E-1부터 hero 자리는 없다. 남아 있으면 읽을 때 심연 장비로 옮긴다: splitHeroArmor)
+ *   방어구는 forge.items에 섞여 저장된다 (data/armors.js, 소켓 없음)
  * - abyss.storyLogs: 읽은 고대 석판 id 목록, abyss.discoveredVillages: 찾은 숨겨진 마을 id 목록 (6M에서 쓴다)
  *
  * 버전을 올리지 않은 선택 항목:
@@ -53,6 +55,7 @@ const RUNE_STACK_LIMIT = 300;
  * - settings.graphicsQuality: 그래픽 품질 'high' | 'medium' | 'low' (없거나 이상하면 'high', MVP 6C)
  * - settings.pcAimMode: 심연 PC 조준 'facing' | 'mouse' (없거나 이상하면 'facing', MVP 6F)
  * - settings.bgmOn·bgmVolume·sfxOn·sfxVolume: 배경음·효과음 켬과 음량 0~1 (없거나 이상하면 켬·기본 음량, MVP 6X). muted는 전체 음소거다
+ * - settings.gearSort: 가방 정렬 'score' | 'rank' | 'level' | 'recent' (없거나 이상하면 'score', MVP 7E-3)
  * - settings.screenShake·haptics: 화면 흔들림·진동 (false일 때만 끔, MVP 7E-1)
  * - abyss.autoCast { q, e }: false면 그 칸의 자동 영창을 끈다. abyss.presets·presetIndex: 6소켓·동행 펫 프리셋 3칸과 지금 번호 (MVP 7E-1, core/abyss/abyssProfile.js)
  * - tutorial { done: [단계 id], replay }: 끝낸 맥락형 안내 (없으면 기록을 보고 정한다, MVP 7E-1, core/tutorial.js)
@@ -87,7 +90,7 @@ const MIGRATIONS = {
       ...(isRecord(data.forge) ? {
         forge: {
           ...data.forge,
-          equipped: { ...Object.fromEntries(Object.entries(equipped).map(([id, slots]) => [id, { ...slots, armor: null }])), [HERO]: { armor: null } },
+          equipped: Object.fromEntries(Object.entries(equipped).map(([id, slots]) => [id, { ...slots, armor: null }])),
         },
       } : {}),
       ...(isRecord(data.abyss) ? { abyss: { ...data.abyss, storyLogs: [], discoveredVillages: [] } } : {}),
@@ -265,7 +268,7 @@ export class SaveStorage {
       const saved = JSON.parse(this.backend.getItem(KEY));
       const data = upgrade(saved);
       if (!data) return {};
-      if (saved.version !== SAVE_VERSION) {
+      if (saved.version !== SAVE_VERSION || saved.data?.forge?.equipped?.hero) {
         this.data = data;
         this._write();
       }
@@ -291,7 +294,29 @@ function upgrade(saved) {
   if (saved.version > SAVE_VERSION || saved.version < 1) return null;
   let data = saved.data;
   for (let v = saved.version; v < SAVE_VERSION; v++) data = MIGRATIONS[v](data);
-  return data;
+  return splitHeroArmor(data);
+}
+
+/**
+ * 7E-1 심연 영웅이 입던 원정 방어구(forge.equipped.hero.armor)를 같은 세기의 심연 방어구로 바꿔 입히고 hero 자리를 없앤다.
+ * 세이브 버전은 그대로이고 hero 자리가 남은 세이브에서 한 번만 일어난다. 심연 방어구를 이미 입고 있거나 바꿀 수 없으면 원정 가방에 그대로 둔다
+ */
+function splitHeroArmor(data) {
+  const hero = data.forge?.equipped?.hero;
+  if (hero === undefined) return data;
+  const { hero: _, ...equipped } = data.forge.equipped;
+  const forge = { ...data.forge, equipped };
+  const old = (Array.isArray(forge.items) ? forge.items : []).find((it) => isRecord(it) && it.id === hero?.armor);
+  const item = old && armorFromForge(old);
+  const abyss = isRecord(data.abyss) ? data.abyss : defaultAbyss();
+  if (!item || abyss.equipment?.armor != null) return { ...data, forge };
+  const inventory = Array.isArray(abyss.equipment?.inventory) ? abyss.equipment.inventory : [];
+  const uid = Math.max(Number.isInteger(abyss.nextEquipId) ? abyss.nextEquipId : 1, ...inventory.map((it) => (Number.isInteger(it?.uid) ? it.uid + 1 : 1)));
+  return {
+    ...data,
+    forge: { ...forge, items: forge.items.filter((it) => it !== old) },
+    abyss: { ...abyss, nextEquipId: uid + 1, equipment: { ...abyss.equipment, armor: uid, inventory: [...inventory, { ...item, uid }] } },
+  };
 }
 
 /** 불러온 세이브의 항목이 모두 객체인지. 예전 버전을 옮기기 전에 본다 (옮기면서 깨진 항목이 기본값으로 덮이지 않게) */

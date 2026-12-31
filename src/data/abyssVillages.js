@@ -7,24 +7,24 @@ export const floorOf = (depth) => Math.floor(Math.max(0, depth) / ABYSS_FLOOR_RO
 
 /**
  * side: 마을이 있는 쪽 (1 오른쪽 끝, -1 왼쪽 끝)
- * gift: 장로가 처음 만난 날 주는 선물 (gear 방어구 | rune 룬 | material 강화 재료)
- * armor: 캠프 상인이 파는 이 구간 방어구, materials: 파는 강화 재료
+ * gift: 장로가 처음 만난 날 주는 선물 (equip 심연 방어구 | rune 룬 | material 강화 재료)
+ * armor: 캠프 상인이 파는 이 구간의 심연 방어구, materials: 파는 강화 재료
  */
 export const ABYSS_VILLAGES = {
   lanternRest: {
     id: 'lanternRest', name: '등불 쉼터', floor: 5, side: 1,
-    gift: { kind: 'gear', recipe: 'armor_frost_cloak', rarity: 2 },
-    armor: { recipe: 'armor_clockwork_mail', rarity: 2 }, materials: [{ id: 'iceCrystal', count: 4 }, { id: 'runeExtractor', count: 1 }],
+    gift: { kind: 'equip', base: 'rimeCloak', tier: 2 },
+    armor: { base: 'gearMail', tier: 2 }, materials: [{ id: 'iceCrystal', count: 4 }, { id: 'runeExtractor', count: 1 }],
   },
   forgottenArchive: {
     id: 'forgottenArchive', name: '잊힌 기록소', floor: 15, side: -1,
     gift: { kind: 'rune', id: 'runeAbyss', tier: 3 },
-    armor: { recipe: 'armor_obsidian_plate', rarity: 3 }, materials: [{ id: 'obsidian', count: 5 }, { id: 'runeExtractor', count: 1 }],
+    armor: { base: 'magmaPlate', tier: 3 }, materials: [{ id: 'obsidian', count: 5 }, { id: 'runeExtractor', count: 1 }],
   },
   lastCampfire: {
     id: 'lastCampfire', name: '마지막 모닥불', floor: 25, side: 1,
     gift: { kind: 'material', id: 'guardianHeart', count: 2 },
-    armor: { recipe: 'armor_abyss_robe', rarity: 3 }, materials: [{ id: 'obsidian', count: 8 }, { id: 'golemCore', count: 1 }],
+    armor: { base: 'abyssRobe', tier: 3 }, materials: [{ id: 'obsidian', count: 8 }, { id: 'golemCore', count: 1 }],
   },
 };
 export const VILLAGE_IDS = Object.keys(ABYSS_VILLAGES);

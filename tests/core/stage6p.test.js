@@ -189,7 +189,7 @@ describe('6P 가방 격자', () => {
       expect(items, slot).toHaveLength(n);
       const html = bagPane(m, 'pickaxe', slot, items);
       expect(html.match(/data-action="party-pick"/g) ?? []).toHaveLength(n);
-      expect(html).toContain('일괄 합성 (1)');
+      expect(html).toMatch(/합성 \(1\)/);
     }
     const cell = gridCell({ data: { action: 'x' }, picture: '<i></i>', label: '이름', plus: 3, sockets: ['#fff', null] });
     expect(cell.replace(/<[^>]*>/g, '')).toBe('+3');

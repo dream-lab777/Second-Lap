@@ -39,3 +39,6 @@ export const GEAR_COMPARE = {
   minGain: 0.005, // 이만큼은 넘게 좋아져야 ▲ (반올림하면 같은 장비에 화살표가 뜨지 않게)
   socket: 0.04, // 키웠을 때를 비교할 때 빈 소켓 하나의 값어치
 };
+
+/** 7E-3 가방 정렬 (한 번 누를 때마다 다음 것으로). 첫째가 기본값. 규칙은 core/gearSort.js */
+export const GEAR_SORTS = { score: '추천순', rank: '등급순', level: '강화순', recent: '최신순' };

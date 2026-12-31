@@ -33,14 +33,14 @@ describe('6N 룬·젬·심연 장비 도트', () => {
     expect(has('runes', RUNEWORD_SPRITE)).toBe(true);
   });
 
-  it('심연 장비 21종: 무기는 eq_*, 부적은 charm_*, 인챈트는 ench_*', () => {
+  it('심연 장비 27종: 방어구는 armor_*, 무기는 eq_*, 부적은 charm_*, 인챈트는 ench_*', () => {
     const ids = ABYSS_EQUIPMENT_IDS;
-    expect(ids).toHaveLength(21);
+    expect(ids).toHaveLength(27);
     for (const id of ids) {
       const { slot } = ABYSS_EQUIPMENT[id];
       const name = abyssGearSprite(id);
-      expect(name.startsWith({ weapon: 'eq_', charm: 'charm_', enchant: 'ench_' }[slot]), id).toBe(true);
-      expect(has(slot === 'weapon' ? 'weapons' : 'trinkets', name), id).toBe(true);
+      expect(name.startsWith({ weapon: 'eq_', charm: 'charm_', enchant: 'ench_', armor: 'armor_' }[slot]), id).toBe(true);
+      expect(has({ weapon: 'weapons', armor: 'armors' }[slot] ?? 'trinkets', name), id).toBe(true);
       expect(dropSpriteName({ kind: 'equip', base: id, tier: 1 })).toBe(name);
     }
     expect(new Set(Object.values(TRINKET_SPRITE)).size).toBe(14);

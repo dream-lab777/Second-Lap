@@ -23,7 +23,7 @@ export const summonAbyssHero = () => ({ type: CommandType.SUMMON_ABYSS_HERO });
 // 로비 대장간 입력. core/forgeLogic.js의 applyForgeCommand()에 전달한다
 export const ForgeCommandType = {
   ENHANCE: 'ENHANCE', SOCKET_RUNE: 'SOCKET_RUNE', EXTRACT_RUNE: 'EXTRACT_RUNE', MERGE_RUNE: 'MERGE_RUNE',
-  BULK_MERGE_RUNES: 'BULK_MERGE_RUNES', DISMANTLE: 'DISMANTLE', BULK_DISMANTLE: 'BULK_DISMANTLE', EQUIP: 'EQUIP', UNEQUIP: 'UNEQUIP', LOCK: 'LOCK',
+  BULK_MERGE_RUNES: 'BULK_MERGE_RUNES', DISMANTLE: 'DISMANTLE', BULK_DISMANTLE: 'BULK_DISMANTLE', EQUIP: 'EQUIP', AUTO_EQUIP: 'AUTO_EQUIP', UNEQUIP: 'UNEQUIP', LOCK: 'LOCK',
 };
 
 export const enhanceItem = (itemId) => ({ type: ForgeCommandType.ENHANCE, itemId });
@@ -45,4 +45,6 @@ export const dismantleItems = (itemIds) => ({ type: ForgeCommandType.BULK_DISMAN
 export const dismantleItem = (itemId, destroyRunes = false) => ({ type: ForgeCommandType.DISMANTLE, itemId, destroyRunes });
 export const equipItem = (classId, itemId) => ({ type: ForgeCommandType.EQUIP, classId, itemId });
 export const lockItem = (itemId, locked) => ({ type: ForgeCommandType.LOCK, itemId, locked });
+/** 7E-3 자동 장착: 고른 미장착 장비들(core/gearSort.js autoEquipPlan)을 한 병종에게 한 번에 입힌다 */
+export const autoEquipItems = (classId, itemIds) => ({ type: ForgeCommandType.AUTO_EQUIP, classId, itemIds });
 export const unequipItem = (classId, slot) => ({ type: ForgeCommandType.UNEQUIP, classId, slot });

@@ -5,16 +5,16 @@ import { ABYSS_EQUIP_SLOT_IDS } from '../data/abyssEquipment.js';
 import { MYTHIC_RARITY } from '../data/mythic.js';
 import { GEAR_COMPARE, HERO_SCORE, UNIT_SCORE } from '../data/gearScore.js';
 import { calcUnitStats } from './statCalculator.js';
-import { HERO, buildEquipment, bulkTargets, canEquip, equippedAt, findItem, heroArmor } from './forgeLogic.js';
-import { heroStats, withArmor } from './abyss/abyssProfile.js';
+import { buildEquipment, bulkTargets, canEquip, equippedAt, findItem } from './forgeLogic.js';
+import { HERO, heroStats } from './abyss/abyssProfile.js';
 
 /**
  * 6S 장비 종합 비교. 입는 사람의 실제 스탯(숙련도·다른 장비 포함)을 계산해 점수 하나로 모은다. 상태는 읽기만 한다
- * model = { forge, mastery: MasteryTracker, abyss: 심연 기록(방어구 요약 포함) } (로비 화면의 모델과 같다)
+ * model = { forge, mastery: MasteryTracker, abyss: 심연 기록 } (로비 화면의 모델과 같다)
  */
 
 const UNITS = Object.keys(WEAPONS);
-const UNIT_SLOTS = Object.keys(GEAR_SLOTS).filter((s) => GEAR_SLOTS[s].open);
+export const UNIT_SLOTS = Object.keys(GEAR_SLOTS).filter((s) => GEAR_SLOTS[s].open);
 const ln = (v) => Math.log(Math.max(1e-6, v));
 const ratios = (stats, weights) => Object.entries(weights).reduce((sum, [k, w]) => sum + w * ln(stats[k]), 0);
 const harmScore = (harm, w) => Object.values(harm).reduce((sum, v) => sum + w * ln(v), 0);
@@ -38,10 +38,7 @@ export function heroScore(s) {
 
 /** who의 slot을 item으로 바꿨을 때의 점수 (null이면 비웠을 때) */
 export function gearScore(model, who, slot, item) {
-  if (who === HERO) {
-    if (slot === 'armor') return heroScore(heroStats(withArmor(model.abyss, item && heroArmor({ items: [item], equipped: { [HERO]: { armor: item.id } } }))));
-    return abyssScore(model.abyss, slot, item);
-  }
+  if (who === HERO) return abyssScore(model.abyss, slot, item);
   const worn = UNIT_SLOTS.map((s) => [s, s === slot ? item : findItem(model.forge, model.forge.equipped[who][s])]).filter(([, it]) => it);
   const equipped = { [who]: Object.fromEntries(worn.map(([s, it]) => [s, it.id])) };
   return unitScore(calcUnitStats({
@@ -49,7 +46,7 @@ export function gearScore(model, who, slot, item) {
   }), who);
 }
 
-const abyssScore = (profile, slot, item) => heroScore(heroStats({ ...profile, equipment: { ...profile.equipment, [slot]: item?.uid ?? null } }));
+export const abyssScore = (profile, slot, item) => heroScore(heroStats({ ...profile, equipment: { ...profile.equipment, [slot]: item?.uid ?? null } }));
 
 /** 점수가 가장 높은 n개 */
 const best = (items, score, n) => items.map((it) => [it, score(it)]).sort((a, b) => b[1] - a[1]).slice(0, n).map(([it]) => it);
@@ -59,7 +56,7 @@ const best = (items, score, n) => items.map((it) => [it, score(it)]).sort((a, b)
  * @returns {Set} 장비 객체
  */
 export function betterGear(model, who, slot) {
-  if (who === HERO && slot !== 'armor') return betterAbyss(model.abyss, slot);
+  if (who === HERO) return betterAbyss(model.abyss, slot);
   const { forge } = model;
   const worn = findItem(forge, forge.equipped[who][slot]);
   const free = forge.items.filter((it) => canEquip(it, who, slot) && !equippedAt(forge, it.id));
@@ -93,9 +90,8 @@ export function weakGear(model) {
   const pool = bulkTargets(forge, Infinity);
   const keep = new Set();
   for (const slot of UNIT_SLOTS) {
-    const wearers = [...UNITS, ...(slot === 'armor' ? [HERO] : [])];
-    const empty = wearers.filter((who) => !findItem(forge, forge.equipped[who][slot])).length;
-    for (const who of wearers) {
+    const empty = UNITS.filter((who) => !findItem(forge, forge.equipped[who][slot])).length;
+    for (const who of UNITS) {
       const fits = pool.filter((it) => canEquip(it, who, slot));
       const worn = findItem(forge, forge.equipped[who][slot]);
       if (!worn) {

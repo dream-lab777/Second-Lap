@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { SaveStorage, SAVE_VERSION } from '../../src/core/saveStorage.js';
 import {
-  HERO, defaultForge, cleanForge, applyForgeCommand, addGear, addRune, buildEquipment, itemMods, itemBaseMods, heroArmor, canEquip, bulkTargets, enhanceCost,
+  defaultForge, cleanForge, applyForgeCommand, addGear, addRune, buildEquipment, itemBaseMods, canEquip, bulkTargets, enhanceCost,
 } from '../../src/core/forgeLogic.js';
 import { socketRune, replaceRune, extractRune, mergeRune, equipItem, unequipItem, enhanceItem, dismantleItem } from '../../src/core/commands.js';
 import { calcUnitStats } from '../../src/core/statCalculator.js';
@@ -11,7 +11,8 @@ import { rollArmor, rollGearDrops } from '../../src/core/gearDrops.js';
 import { rollAbyssToExpedition } from '../../src/core/crossDrops.js';
 import { GameState } from '../../src/core/GameState.js';
 import { createRng } from '../../src/core/rng.js';
-import { defaultAbyss, cleanAbyss, heroStats, withArmor } from '../../src/core/abyss/abyssProfile.js';
+import { defaultAbyss, HERO, cleanAbyss, heroStats } from '../../src/core/abyss/abyssProfile.js';
+import { addEquipment, rollAbyssEquipment } from '../../src/core/abyss/abyssEquipment.js';
 import { AbyssState } from '../../src/core/abyss/AbyssState.js';
 import { ARMORS, ARMOR_IDS, ARMOR_RULES, GEAR_SLOTS } from '../../src/data/armors.js';
 import { RECIPES, WEAPON_RECIPES } from '../../src/data/forge.js';
@@ -25,7 +26,7 @@ import { handDot, swingPose } from '../../src/view/heldPose.js';
 import { dropSpriteName, dropTier } from '../../src/view/dropArt.js';
 import { HANDS, HELD, GEAR_GLOW } from '../../src/view/theme.js';
 import { parseManifest } from '../../src/view/assetLoader.js';
-import { statRows, slotItems, runePopup, socketButtons, PARTY, slotsOf } from '../../src/view/partyHtml.js';
+import { statRows, slotItems, runePopup, socketButtons, PARTY, UNITS, slotsOf } from '../../src/view/partyHtml.js';
 import { statChips } from '../../src/view/itemModal.js';
 import { MasteryTracker } from '../../src/core/MasteryTracker.js';
 import { gridFrom } from './helpers.js';
@@ -58,7 +59,6 @@ describe('6L 세이브 v6 → v7', () => {
     let m = run(meta, socketRune(item.id, 1, runes[0].uid));
     m = run(m, equipItem('pickaxe', item.id));
     const forge = structuredClone(m.forge);
-    delete forge.equipped[HERO];
     for (const slots of Object.values(forge.equipped)) delete slots.armor; // v6 모양
     const abyss = { ...defaultAbyss(), level: 33, essence: 777, bestDepth: 61 };
     delete abyss.storyLogs;
@@ -77,7 +77,7 @@ describe('6L 세이브 v6 → v7', () => {
     expect(forge.runes).toEqual(old.forge.runes);
     expect(forge.codex).toEqual(old.forge.codex);
     expect(forge.equipped.pickaxe).toEqual({ weapon: old.forge.items[0].id, charm: null, armor: null });
-    expect(forge.equipped[HERO]).toEqual({ armor: null });
+    expect(forge.equipped.hero).toBeUndefined(); // 7E-1 방어구까지 나뉘어 영웅 자리는 없다
     expect(cleanAbyss(save.get('abyss'))).toMatchObject({ level: 33, essence: 777, bestDepth: 61, storyLogs: [], discoveredVillages: [] });
   };
 
@@ -99,13 +99,8 @@ describe('6L 세이브 v6 → v7', () => {
 
   it('v1 세이브도 끝까지 옮겨지고, 이상한 기록은 정리된다', () => {
     const save = new SaveStorage(memory({ [KEY]: JSON.stringify({ version: 1, data: { mastery: { pickaxe: 10 } } }) }));
-    expect(cleanForge(save.get('forge')).equipped[HERO]).toEqual({ armor: null });
+    expect(Object.keys(cleanForge(save.get('forge')).equipped)).toEqual(Object.keys(WEAPONS));
     expect(cleanAbyss({ ...defaultAbyss(), storyLogs: ['a', 'a', 3, null], discoveredVillages: 'x' })).toMatchObject({ storyLogs: ['a'], discoveredVillages: [] });
-  });
-
-  it('심연 영웅 방어구 요약은 심연 기록에 저장되지 않는다', () => {
-    const p = withArmor(defaultAbyss(), { id: 'armor_leather_vest', level: 1, mods: { hpPctAdd: 0.1 } });
-    expect('armor' in cleanAbyss(JSON.parse(JSON.stringify(p)))).toBe(false);
   });
 });
 
@@ -227,15 +222,16 @@ describe('6L 방어구 8종', () => {
     return run({ forge, materials: { ...RICH } }, equipItem(who, item.id));
   };
 
-  it('병종 4종과 심연 영웅이 입고, 무기 칸에는 못 넣는다', () => {
-    for (const who of PARTY) expect(wear(who, 'armor_leather_vest').forge.equipped[who].armor).toBe(1);
+  it('병종 4종이 입고, 심연 영웅과 무기 칸에는 못 넣는다 (7E-1)', () => {
+    for (const who of UNITS) expect(wear(who, 'armor_leather_vest').forge.equipped[who].armor).toBe(1);
     const { forge } = wear('sword', 'armor_leather_vest');
     expect(forge.items[0].sockets).toBeUndefined();
     expect(canEquip(forge.items[0], 'sword', 'weapon')).toBe(false);
     expect(run({ forge, materials: {} }, unequipItem('sword', 'armor')).forge.equipped.sword.armor).toBeNull();
     // 한 벌은 한 명만: 다른 병종에 입히면 옮겨 간다
-    const moved = run({ forge, materials: {} }, equipItem(HERO, 1)).forge;
-    expect([moved.equipped.sword.armor, moved.equipped[HERO].armor]).toEqual([null, 1]);
+    const moved = run({ forge, materials: {} }, equipItem('mage', 1)).forge;
+    expect(applyForgeCommand({ forge, materials: {} }, equipItem(HERO, 1), () => 0).ok).toBe(false);
+    expect([moved.equipped.sword.armor, moved.equipped.mage.armor]).toEqual([null, 1]);
   });
 
   it('강화 +1마다 기본 스탯이 8%씩 오르고, 체력과 피해 감소가 유닛에 반영된다', () => {
@@ -262,15 +258,13 @@ describe('6L 방어구 8종', () => {
       const base = calcUnitStats({ weapon: WEAPONS.sword, masteryLevel: 1, equipment: {} });
       expect(s.damageTakenMul / base.damageTakenMul, id).toBeGreaterThanOrEqual(1 - ARMOR_RULES.maxReduction - 1e-9);
       for (const v of Object.values(s.harmMul)) expect(v).toBeGreaterThanOrEqual(ARMOR_RULES.minHarmMul);
-      const hero = heroStats(withArmor(defaultAbyss(), { id, level: 10, mods: { ...itemMods({ recipe: id, rarity: 4, level: 10 }), damageTakenMul: 0.3 } }));
-      expect(hero.damageReduction).toBeLessThanOrEqual(0.4);
     }
   });
 
   it('심연 영웅: 방어구 체력·감소·저항이 스탯과 맞는 피해에 듣는다', () => {
-    const { forge } = wear(HERO, 'armor_obsidian_plate', 5);
     const bare = defaultAbyss();
-    const clad = withArmor(bare, heroArmor(forge));
+    const clad = defaultAbyss();
+    clad.equipment.armor = addEquipment(clad, rollAbyssEquipment(createRng(1), { depth: 80, tier: 1, base: 'magmaPlate' })).uid;
     expect(heroStats(clad).maxHp).toBeGreaterThan(heroStats(bare).maxHp);
     const hit = (profile, harm) => {
       const s = new AbyssState({ profile: structuredClone(profile), seed: 5 });
@@ -301,7 +295,7 @@ describe('6L 방어구 8종', () => {
     expect(hit('ice')).toBe(hit());
   });
 
-  it('드롭: 보스가 잡몹보다 잘 주고, 보스 방어구와 심연 로브는 제 자리에서만 나온다', () => {
+  it('드롭: 보스가 잡몹보다 잘 주고, 보스 방어구는 제 자리에서만, 심연은 심연 전용 방어구만 나온다', () => {
     const C = GEAR_DROPS;
     expect(C.raid.armor).toBeGreaterThan(C.boss.armor);
     expect(C.boss.armor).toBeGreaterThan(C.subBoss.armor);
@@ -311,13 +305,14 @@ describe('6L 방어구 8종', () => {
     const plain = many({ band: 1, region: 'iceCrystal' });
     expect([...plain]).toEqual(['armor_frost_cloak']);
     expect(many({ band: 3, region: 'rockShard', bossByproduct: 'golemCore' }).has('armor_golem_fortress')).toBe(true);
-    const deep = many({ band: 2, abyss: true });
-    expect(deep.has('armor_abyss_robe')).toBe(true);
-    expect([...deep].some((id) => ARMORS[id].boss)).toBe(false);
+    expect(many({ band: 3 }).has('armor_abyss_robe')).toBe(false);
     const count = (place) => Array.from({ length: 600 }, () => rollGearDrops(rng, place, { band: 2, region: 'obsidian' })).flat().filter((g) => ARMORS[g.recipe]).length;
     expect(count('raid')).toBeGreaterThan(count('clear'));
-    const chest = Array.from({ length: 800 }, () => rollAbyssToExpedition(rng, 'abyss', { depth: 60, region: 'obsidian' }).gear).flat();
-    expect(chest.some((g) => ARMORS[g.recipe])).toBe(true);
+    const chest = Array.from({ length: 800 }, () => rollAbyssToExpedition(rng, 'abyss', { depth: 60, region: 'obsidian' }));
+    expect(chest.flatMap((c) => c.gear).some((g) => ARMORS[g.recipe])).toBe(false);
+    const got = new Set(chest.flatMap((c) => c.armor).map((a) => a.base));
+    expect(got.has('abyssRobe')).toBe(true);
+    expect([...got].every((id) => ABYSS_EQUIPMENT[id].slot === 'armor')).toBe(true);
     // 드롭 → 가방 → 일괄 분해 대상
     const forge = defaultForge();
     addGear(forge, rollArmor(rng, { band: 0 }));
@@ -331,7 +326,9 @@ describe('6L [부대 · 장비] 화면 자료', () => {
     const forge = defaultForge();
     addGear(forge, { recipe: 'w_pickaxe_iceCrystal_beetleShell', rarity: 2, sockets: 2 });
     addGear(forge, { recipe: 'armor_golem_fortress', rarity: 4 });
-    const model = { forge, abyss: defaultAbyss(), mastery: new MasteryTracker({}), materials: {} };
+    const abyss = defaultAbyss();
+    addEquipment(abyss, rollAbyssEquipment(createRng(1), { depth: 30, tier: 3, base: 'titanShell' }));
+    const model = { forge, abyss, mastery: new MasteryTracker({}), materials: {} };
     expect(PARTY).toHaveLength(5);
     expect(slotsOf(HERO)).toContain('armor');
     expect(slotItems(model, 'pickaxe', 'weapon')).toHaveLength(1);

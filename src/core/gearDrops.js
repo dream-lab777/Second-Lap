@@ -39,14 +39,13 @@ export function rollGear(rng, { band = 0, region = null, bossByproduct = null, c
 
 /**
  * 6L 방어구 하나를 굴린다 (소켓 없음)
- * @param opts region 지역 주재료의 방어구, bossByproduct 보스 부산물(있으면 bossShare로 그 보스 방어구), abyss 심연이면 abyssShare로 심연 로브
+ * @param opts region 지역 주재료의 방어구, bossByproduct 보스 부산물(있으면 bossShare로 그 보스 방어구)
  */
-export function rollArmor(rng, { band = 0, region = null, bossByproduct = null, abyss = false } = {}) {
+export function rollArmor(rng, { band = 0, region = null, bossByproduct = null } = {}) {
   const rarity = rollRarity(rng, band);
   const all = Object.values(ARMORS);
   const R = ARMOR_RULES;
-  const special = bossByproduct && rng() < R.bossShare ? all.filter((a) => a.byproduct === bossByproduct)
-    : abyss && rng() < R.abyssShare ? all.filter((a) => a.abyss) : [];
+  const special = bossByproduct && rng() < R.bossShare ? all.filter((a) => a.byproduct === bossByproduct) : [];
   const normal = all.filter((a) => !a.boss && !a.abyss);
   const local = normal.filter((a) => a.region === region);
   return { recipe: pick(special.length ? special : local.length ? local : normal, rng).id, rarity, sockets: 0 };

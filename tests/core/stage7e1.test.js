@@ -12,8 +12,19 @@ import { DamageTally, HERO_KEY, sharePercents } from '../../src/core/damageShare
 import { expeditionSetup } from '../../src/core/dpsChallenge.js';
 import { hapticsOf, SaveStorage, SAVE_VERSION, screenShakeOf } from '../../src/core/saveStorage.js';
 import { abyssStep, completeSteps, expeditionStep, lobbyStep, readTutorial, resetTutorial, skipGroup, tutorialText } from '../../src/core/tutorial.js';
+import { ARMORS } from '../../src/data/armors.js';
+import { ABYSS_ARMORS } from '../../src/data/abyssEquipment.js';
+import { cleanForge, defaultForge } from '../../src/core/forgeLogic.js';
+import { mapLayout } from '../../src/core/stageProgress.js';
+import { generateStage } from '../../src/core/stageGenerator.js';
+import { createRng } from '../../src/core/rng.js';
+import { buyRelic } from '../../src/core/commands.js';
+import { PickToast } from '../../src/view/pickToast.js';
+import { PICK_TOAST } from '../../src/view/theme.js';
+import { gridFrom } from './helpers.js';
+import { readFileSync } from 'node:fs';
 import { ABYSS_MAP } from '../../src/data/abyssBalance.js';
-import { TICK_MS } from '../../src/data/balance.js';
+import { SUMMON, TICK_MS } from '../../src/data/balance.js';
 import { TUTORIAL } from '../../src/data/tutorial.js';
 import { WEAPONS } from '../../src/data/weapons.js';
 
@@ -308,8 +319,8 @@ describe('7E-1 맥락형 안내', () => {
   });
 
   it('이미 해 본 세이브는 그 구간을 건너뛰고, 다시 보기는 처음부터', () => {
-    expect(readTutorial(undefined, { best: 2, depth: 9 }).done).toEqual([]);
-    expect(readTutorial(undefined, { best: 3, depth: 0 }).done.sort()).toEqual(['aim', 'gear', 'merge', 'relic', 'summon']);
+    expect(readTutorial(undefined, { best: 1, depth: 9 }).done).toEqual([]);
+    expect(readTutorial(undefined, { best: 2, depth: 0 }).done.sort()).toEqual(['aim', 'gear', 'merge', 'relic', 'summon']);
     expect(readTutorial(undefined, { best: 1, depth: 10 }).done.sort()).toEqual(['board', 'dig']);
     const again = readTutorial(JSON.parse(JSON.stringify(resetTutorial())), { best: 30, depth: 300 });
     expect(expeditionStep(again, { ...stage1, stage: 17 })).toBe('summon');
@@ -321,5 +332,108 @@ describe('7E-1 맥락형 안내', () => {
       expect(tutorialText(id)).not.toContain('\n');
       expect(tutorialText(id).length).toBeLessThanOrEqual(34);
     }
+  });
+});
+
+describe('7E-1 원정·심연 장비 분리', () => {
+  const load = (forge, abyss) => {
+    const store = memory();
+    store.setItem('tiny-breakers-save', JSON.stringify({ version: 7, data: { forge, abyss } }));
+    return new SaveStorage(store);
+  };
+  const gear = (id, recipe, more = {}) => ({ id, recipe, rarity: 3, level: 4, sockets: [], locked: false, ...more });
+
+  it('v7 세이브의 영웅 방어구는 심연 방어구로 한 번만 옮겨지고, 나머지 장비는 그대로다', () => {
+    expect(SAVE_VERSION).toBe(7);
+    const worn = Object.values(ABYSS_ARMORS)[0].look;
+    const forge = { ...defaultForge(), nextItemId: 4, items: [gear(1, worn), gear(2, worn), gear(3, 'ironPick')] };
+    forge.equipped = { ...forge.equipped, hero: { armor: 1 } };
+    const data = load(forge, defaultAbyss());
+    const out = cleanForge(data.get('forge'));
+    const abyss = cleanAbyss(data.get('abyss'));
+    expect(out.equipped.hero).toBeUndefined();
+    expect(out.items.map((it) => it.id)).not.toContain(1);
+    expect(out.items.map((it) => it.id)).toContain(2);
+    const moved = abyss.equipment.inventory.filter((it) => it.slot === 'armor');
+    expect(moved).toHaveLength(1);
+    expect(abyss.equipment.armor).toBe(moved[0].uid);
+    expect(ABYSS_ARMORS[moved[0].base].look).toBe(worn);
+    expect(moved[0].tier).toBe(3);
+  });
+
+  it('원정 방어구에는 심연 장비가, 심연 가방에는 원정 장비가 섞이지 않는다', () => {
+    expect(Object.keys(ABYSS_ARMORS)).toHaveLength(8);
+    for (const id of Object.keys(ABYSS_ARMORS)) expect(ARMORS[id]).toBeUndefined();
+    expect(Object.keys(defaultForge().equipped).sort()).toEqual(Object.keys(WEAPONS).sort());
+  });
+});
+
+describe('7E-1 소환 비용과 유물', () => {
+  const EMPTY = Array(9).fill('.........');
+  const withUnits = (count, more = {}) => new GameState({ grid: gridFrom(EMPTY), startUnits: [{ weapon: 'pickaxe', count }], startShards: 5000, ...more });
+
+  it('5·9·15·25명: 뽑으면 오르고 합체·사망이면 내린다. 표시 색은 비싸진 때만', () => {
+    expect([5, 9, 15, 25].map((n) => withUnits(n).summonCost)).toEqual([26, 29, 47, 77]);
+    expect([5, 8, 9, 25].map((n) => withUnits(n).isSummonCrowded(1))).toEqual([false, false, true, true]);
+    const s = withUnits(15);
+    s.applyCommand(summon());
+    expect(s.summonCost).toBe(50);
+    s._damageUnit(s.units[0], 1e9);
+    expect(s.summonCost).toBe(47);
+    s.applyCommand(mergeUnits('pickaxe'));
+    expect(s.summonCost).toBe(26 + Math.max(0, s.units.length - SUMMON.crowdFree) * SUMMON.crowdStep);
+    expect(s.summonPrice(1)).toBe(s.summonCost);
+  });
+
+  it('묻힌 유물은 32칸 2개, 40칸 3개, 46칸부터 4개', () => {
+    const relics = (n) => generateStage(mapLayout(n), createRng(5)).blocks.filter((b) => b?.type === 'relic').length;
+    expect([1, 3, 5, 10, 30].map(relics)).toEqual([2, 3, 4, 4, 4]);
+  });
+
+  it('유물 상점은 45에서 +35, 네 번째를 산 뒤부터 +50', () => {
+    const s = withUnits(1);
+    const costs = Array.from({ length: 6 }, () => {
+      const c = s.relicCost;
+      s.applyCommand(buyRelic());
+      s.applyCommand(chooseRelic(s.relicOffer[0].id));
+      return c;
+    });
+    expect(costs).toEqual([45, 80, 115, 150, 200, 250]);
+  });
+});
+
+describe('7E-1 전투 알림은 왼쪽 위 작은 칩 하나로', () => {
+  const read = (p) => readFileSync(p, 'utf8');
+  const fakeDoc = () => {
+    const make = () => ({ kids: [], style: { setProperty() {} }, append(...k) { this.kids.push(...k); }, replaceChildren(...k) { this.kids = k; }, setAttribute() {}, remove() {}, className: '', innerHTML: '' });
+    return { createElement: make, body: make() };
+  };
+
+  it('폭 190px 이하, 왼쪽 8px, 누를 수 없고, 1.8~2.2초, 두 개까지', () => {
+    const rule = read('src/hud.css').match(/\.pick-toasts \{[^}]+\}/)[0];
+    expect(rule).toContain('left: calc(8px');
+    expect(rule).toContain('max-width: 190px');
+    expect(rule).toContain('pointer-events: none');
+    expect(PICK_TOAST.ttlMs).toBeGreaterThanOrEqual(1800);
+    expect(PICK_TOAST.ttlMs).toBeLessThanOrEqual(2200);
+    expect(PICK_TOAST.max).toBe(2);
+    expect(PICK_TOAST.widthPx).toBe(190);
+  });
+
+  it('가운데 배너가 남아 있지 않다', () => {
+    for (const f of ['index.html', 'src/style.css', 'src/hud.css', 'src/view/HudView.js', 'src/view/AbyssHudView.js']) {
+      expect(read(f)).not.toMatch(/rare-slot|rare-banner|ab-toasts|ab-place|ab-rare|id="toasts"/);
+    }
+  });
+
+  it('왼쪽에 걸친 보스 체력 바가 보이면 그 아래로 비켜 서고, 오른쪽 것과 숨은 것은 무시한다', () => {
+    const box = (r) => ({ getBoundingClientRect: () => r });
+    const list = [box({ left: 8, width: 60, bottom: 90 })];
+    const toast = new PickToast(() => list, { doc: fakeDoc(), now: () => 0, later: () => () => {} });
+    toast.show({ id: 'a', text: '보스' });
+    expect(toast.box.style.top).toBe('96px');
+    list.push(box({ left: 74, width: 240, bottom: 130 }), box({ left: 500, width: 200, bottom: 300 }), box({ left: 0, width: 0, bottom: 400 }), null);
+    toast.place();
+    expect(toast.box.style.top).toBe('136px');
   });
 });

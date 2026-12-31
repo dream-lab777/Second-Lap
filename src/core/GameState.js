@@ -222,6 +222,11 @@ export class GameState {
     return sum;
   }
 
+  /** 소인이 많아 기본 비용보다 비싸졌는지 (HUD가 값을 금빛으로 알린다) */
+  isSummonCrowded(count = 1) {
+    return this.summonPrice(count) > count * summonCostAt(0, this.globals.summonDiscount);
+  }
+
   /** 지금 병종별 소환 가중치 { weaponId: 무게 } */
   getSummonWeights() {
     return { ...this._weights };
@@ -233,7 +238,9 @@ export class GameState {
   }
 
   get relicCost() {
-    return RELIC_SHOP.baseCost + RELIC_SHOP.stepCost * this.relicsBought;
+    const { baseCost, stepCost, steepFrom, steepCost } = RELIC_SHOP;
+    const n = this.relicsBought;
+    return baseCost + stepCost * Math.min(n, steepFrom) + steepCost * Math.max(0, n - steepFrom);
   }
 
   canBuyRelic() {

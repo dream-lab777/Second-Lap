@@ -22,8 +22,8 @@ import { forgeWeaponElement } from './elementEffects.js';
  *   rarity: 1~5 희귀도 (5 신화), locked: 잠금 (6Z-1. 없으면 안 잠긴 것, 신화는 얻을 때 잠긴다), sockets: 무기만. [룬 | null, ...] 1~3칸
  *   spent: 강화에 들인 재료 누계 { 재료 id: 개수 } (분해 환원 계산용)
  * - runes: 소켓에 박히지 않은 룬 가방. 룬 = { uid, id, tier 1~5, level 1~10, exp }
- * - equipped: { [병종 id]: { weapon, charm, armor: itemId | null }, hero: { armor: itemId | null } }
- *   hero는 심연 영웅 (무기·부적·인챈트는 심연 장비를 쓴다. 방어구만 원정과 같은 가방에서 고른다, 6L)
+ * - equipped: { [병종 id]: { weapon, charm, armor: itemId | null } }. 원정 네 병종만 쓴다
+ *   (7E-1 심연 영웅의 방어구는 심연 장비로 옮겼다: saveStorage.splitHeroArmor)
  * - codex: { [장비 종류 id | 룬 id]: true } 한 번이라도 얻은 것 (획득 도감)
  * - runewords: { [히든 룬워드 id]: true } 조합을 직접 맞춰 발견한 것
  * - nextItemId, nextRuneId: 다음 장비·룬 번호
@@ -33,13 +33,8 @@ import { forgeWeaponElement } from './elementEffects.js';
  */
 
 const CLASSES = Object.keys(WEAPONS);
-/** 6L 심연 영웅 자리 이름 */
-export const HERO = 'hero';
 /** 입는 사람과 그 사람의 칸 */
-const WEARERS = {
-  ...Object.fromEntries(CLASSES.map((id) => [id, Object.keys(GEAR_SLOTS).filter((s) => GEAR_SLOTS[s].open)])),
-  [HERO]: ['armor'],
-};
+const WEARERS = Object.fromEntries(CLASSES.map((id) => [id, Object.keys(GEAR_SLOTS).filter((s) => GEAR_SLOTS[s].open)]));
 const emptyEquipped = () => Object.fromEntries(Object.entries(WEARERS).map(([id, slots]) => [id, Object.fromEntries(slots.map((s) => [s, null]))]));
 
 export function defaultForge() {
@@ -141,7 +136,7 @@ export function equippedAt(forge, itemId) {
 
 const isEquipped = (forge, itemId) => equippedAt(forge, itemId) !== null;
 
-/** 무기는 같은 병종에만, 부적은 어느 병종이든 부적 칸에만, 방어구는 병종과 심연 영웅 모두 방어구 칸에만 */
+/** 무기는 같은 병종에만, 부적은 어느 병종이든 부적 칸에만, 방어구는 네 병종 모두 방어구 칸에만 */
 export function canEquip(item, classId, slot) {
   const recipe = recipeOf(item);
   if (!recipe || recipe.slot !== slot || !WEARERS[classId]?.includes(slot)) return false;
@@ -257,12 +252,6 @@ export function buildEquipment(forge) {
   return out;
 }
 
-/** 심연 영웅이 입은 방어구 요약. 심연 계산(heroStats)에 profile.armor로 붙여 넘긴다. 없으면 null */
-export function heroArmor(forge) {
-  const item = findItem(forge, forge.equipped?.[HERO]?.armor);
-  return item ? { id: item.recipe, level: item.level, mods: itemMods(item) } : null;
-}
-
 // ── 획득과 사용 경험치 (6H) ────────────────────────────
 
 /** 드롭 장비(core/gearDrops.js rollGear 결과)를 넣는다. forge를 바꾼다. @returns {{ item, discovered }} */
@@ -349,6 +338,7 @@ const HANDLERS = {
   [ForgeCommandType.DISMANTLE]: dismantle,
   [ForgeCommandType.BULK_DISMANTLE]: bulkDismantle,
   [ForgeCommandType.EQUIP]: equip,
+  [ForgeCommandType.AUTO_EQUIP]: autoEquip,
   [ForgeCommandType.UNEQUIP]: unequip,
   [ForgeCommandType.LOCK]: lockItem,
 };
@@ -475,6 +465,16 @@ function equip({ forge }, { classId, itemId }) {
   if (before) forge.equipped[before.classId][before.slot] = null;
   forge.equipped[classId][slot] = itemId;
   return { type: 'equipped', classId, slot, item };
+}
+
+/** 7E-3 자동 장착. 다른 병종이 낀 장비가 섞여 있으면 하나도 바꾸지 않는다. 벗은 장비는 가방에 그대로 남는다 */
+function autoEquip({ forge }, { classId, itemIds }) {
+  if (!forge.equipped[classId]) return fail('없는 병종입니다');
+  const items = itemIds.map((id) => findItem(forge, id));
+  if (items.some((it) => !it || isEquipped(forge, it.id) || !canEquip(it, classId, recipeOf(it).slot))) return fail('낄 수 없는 장비가 있습니다');
+  if (!items.length) return fail('이미 가장 좋은 장비를 착용 중입니다', 'best');
+  for (const it of items) forge.equipped[classId][recipeOf(it).slot] = it.id;
+  return { type: 'autoEquipped', classId, slots: items.map((it) => recipeOf(it).slot) };
 }
 
 function unequip({ forge }, { classId, slot }) {

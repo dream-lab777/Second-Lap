@@ -254,6 +254,7 @@ export class AbyssState {
         this.events.push({ type: 'runEnd', outcome: 'returned' });
         return { ok: true };
       case AbyssCommandType.EQUIP_ABYSS_ITEM:
+      case AbyssCommandType.AUTO_EQUIP_ABYSS:
       case AbyssCommandType.UNEQUIP_ABYSS_ITEM:
       case AbyssCommandType.DISMANTLE_ABYSS_ITEM:
       case AbyssCommandType.TOGGLE_LOCK_ABYSS_ITEM:
@@ -275,7 +276,7 @@ export class AbyssState {
           this.map.updateVision(this.hero.x, this.hero.y, this.stats.vision);
         }
         this._announceRunewords(r.discovered);
-        return { ok: true, gained: r.gained, locked: r.locked, gem: r.gem, merged: r.merged, perk: r.perk, discovered: r.discovered, on: r.on, missing: r.missing };
+        return { ok: true, gained: r.gained, locked: r.locked, gem: r.gem, merged: r.merged, perk: r.perk, discovered: r.discovered, on: r.on, missing: r.missing, slots: r.slots };
       }
       case AbyssCommandType.CHOOSE_BLESSING:
         return this._bless(cmd.id);
@@ -804,6 +805,7 @@ export class AbyssState {
       this.loot.gear.push(g);
       this.events.push({ type: 'loot', kind: 'gear', id: g.recipe, rarity: g.rarity, sockets: g.sockets, x, y });
     }
+    for (const a of got.armor) this._gainEquipment(a.tier, d, x, y, a.base); // 7E-1 심연 방어구는 심연 가방으로
     for (const { id, count } of got.materials) {
       this.loot.banked[id] = (this.loot.banked[id] ?? 0) + count;
       this.events.push({ type: 'loot', kind: 'material', id, count, x, y, banked: true });
@@ -1969,7 +1971,7 @@ export class AbyssState {
       this._noteAutoDismantle(r, h.x, h.y);
     } else if (entry.kind === 'gem') {
       addGem(this.profile, entry.id, entry.tier);
-    } else if (entry.kind === 'gear' || entry.kind === 'material') {
+    } else if (entry.kind === 'material') {
       this._bank(entry, h.x, h.y); // 6M 캠프 상인: 원정으로 바로 적립
     } else {
       const def = ABYSS_CONSUMABLES[entry.id];
@@ -2079,12 +2081,10 @@ export class AbyssState {
     }
   }
 
-  /** 원정으로 보내는 물건 하나를 바로 적립한다 (쓰러져도 지킨다) */
+  /** 마을에서 받은 물건 하나를 바로 적립한다 (쓰러져도 지킨다) */
   _bank(item, x, y) {
-    if (item.kind === 'gear') {
-      this.loot.gear.push({ recipe: item.recipe, rarity: item.rarity, sockets: 0 });
-      this.events.push({ type: 'loot', kind: 'gear', id: item.recipe, rarity: item.rarity, sockets: 0, x, y });
-    } else if (item.kind === 'rune') {
+    if (item.kind === 'equip') this._gainEquipment(item.tier, y, x, y, item.base); // 심연 방어구 선물은 심연 가방으로
+    else if (item.kind === 'rune') {
       this.loot.runes.push({ id: item.id, tier: item.tier });
       this.events.push({ type: 'loot', kind: 'rune', id: item.id, tier: item.tier, x, y });
     } else {
@@ -2101,7 +2101,7 @@ export class AbyssState {
     return [
       ...K.consumables.map((id) => ({ kind: 'consumable', id, price: Math.round(ABYSS_CONSUMABLES[id].price * mul), sold: false })),
       ...v.materials.map((m) => ({ kind: 'material', ...m, price: Math.round(K.materialPrice[m.id] * m.count * mul), sold: false })),
-      { kind: 'gear', ...v.armor, price: Math.round(K.armorPrice[v.armor.rarity] * mul), sold: false },
+      { kind: 'equip', item: rollAbyssEquipment(createRng((this.seed ^ 0x6d2b79f5) >>> 0), { depth: o.y, ...v.armor }), price: Math.round(K.armorPrice[v.armor.tier] * mul), sold: false },
     ];
   }
 

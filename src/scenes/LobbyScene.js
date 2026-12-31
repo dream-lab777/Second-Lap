@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
 import { cleanProgress, chooseStage, cleanMaterials, cleanRaids } from '../core/metaProgress.js';
+import { gearSortOf } from '../core/gearSort.js';
 import { graphicsQualityOf, pcAimModeOf } from '../core/saveStorage.js';
-import { cleanForge, applyForgeCommand, heroArmor } from '../core/forgeLogic.js';
+import { cleanForge, applyForgeCommand } from '../core/forgeLogic.js';
 import { craftMythic } from '../core/mythicForge.js';
 import { MasteryTracker } from '../core/MasteryTracker.js';
 import { createRng } from '../core/rng.js';
-import { cleanAbyss, withArmor, withCodexBonus, withDamageBonus, applyAbyssHubCommand, AbyssHubCommandType } from '../core/abyss/abyssProfile.js';
+import { cleanAbyss, withCodexBonus, withDamageBonus, applyAbyssHubCommand, AbyssHubCommandType } from '../core/abyss/abyssProfile.js';
 import { LobbyView } from '../view/LobbyView.js';
 import { AudioControl } from '../audio/audioControl.js';
 import { setQuality } from '../view/quality.js';
@@ -31,7 +32,7 @@ const GEM_MERGES = [AbyssHubCommandType.MERGE_GEM, AbyssHubCommandType.BULK_MERG
 let titleShown = false; // 타이틀은 접속할 때 한 번. 전투에서 돌아오면 바로 로비
 
 const FORGE_SOUNDS = {
-  runeSocketed: 'anvil', runeExtracted: 'anvil', runeMerged: 'rareSummon', runesBulkMerged: 'rareSummon', dismantled: 'blockBreak', bulkDismantled: 'blockBreak', equipped: 'click', unequipped: 'click',
+  runeSocketed: 'anvil', runeExtracted: 'anvil', runeMerged: 'rareSummon', runesBulkMerged: 'rareSummon', dismantled: 'blockBreak', bulkDismantled: 'blockBreak', equipped: 'click', autoEquipped: 'anvil', unequipped: 'click',
 };
 
 /**
@@ -67,6 +68,11 @@ export class LobbyScene extends Phaser.Scene {
       onAimMode: (id) => {
         this.save.set('settings', { ...this.save.get('settings', {}), pcAimMode: id });
         this.view.render(this._model());
+      },
+      onSort: (id) => {
+        this.save.set('settings', { ...this.save.get('settings', {}), gearSort: id });
+        this.view.model.gearSort = id;
+        this.sfx.play('click');
       },
       onSwitch: (key) => flipSwitch(this.save, key),
       onGuide: () => this.guide.replay(),
@@ -185,12 +191,13 @@ export class LobbyScene extends Phaser.Scene {
       raids: cleanRaids(this.save.get('raids')),
       switches: switchStates(this.save),
       graphicsQuality: graphicsQualityOf(this.save.get('settings')),
+      gearSort: gearSortOf(this.save.get('settings')),
       pcAimMode: pcAimModeOf(this.save.get('settings')),
       dps, // 6Z 딜 측정 기록과 순위표 이름
       today,
       codex,
       missions: cleanMissions(this.save.get('missions')),
-      abyss: withCodexBonus(withDamageBonus(withArmor(abyss, heroArmor(forge)), titleDamageBonus(dps)), codex), // 6L 영웅 방어구, 6Z-2 칭호, 도감 보너스는 계산용으로만 붙인다
+      abyss: withCodexBonus(withDamageBonus(abyss, titleDamageBonus(dps)), codex), // 6Z-2 칭호, 도감 보너스는 계산용으로만 붙인다
     };
     return { ...model, ready: readyMissions(model, today) };
   }
@@ -207,7 +214,7 @@ export class LobbyScene extends Phaser.Scene {
     const sound = {
       [AbyssHubCommandType.REBIRTH]: 'legendSummon', [AbyssHubCommandType.CHANGE_CLASS]: 'relic',
       [AbyssHubCommandType.CHOOSE_PERK]: 'relic', [AbyssHubCommandType.REROLL_ABYSS_ITEM]: 'anvil', [AbyssHubCommandType.BUY_UPGRADE]: 'ding',
-      [AbyssHubCommandType.EQUIP_ABYSS_ITEM]: 'anvil', [AbyssHubCommandType.DISMANTLE_ABYSS_ITEM]: 'coin', [AbyssHubCommandType.BULK_DISMANTLE_ABYSS]: 'coin',
+      [AbyssHubCommandType.EQUIP_ABYSS_ITEM]: 'anvil', [AbyssHubCommandType.AUTO_EQUIP_ABYSS]: 'anvil', [AbyssHubCommandType.DISMANTLE_ABYSS_ITEM]: 'coin', [AbyssHubCommandType.BULK_DISMANTLE_ABYSS]: 'coin',
       [AbyssHubCommandType.EQUIP_ABYSS_PET]: 'capture',
     }[command.type] ?? 'click';
     // 6소켓 보드 명령은 보드(SkillBoardUI)가 직접 소리를 낸다
@@ -225,7 +232,7 @@ export class LobbyScene extends Phaser.Scene {
     this.save.set('forge', result.forge);
     this.save.set('materials', result.materials);
     const e = result.event;
-    if (['equipped', 'enhanced'].includes(e.type)) this.guide.done('gear');
+    if (['equipped', 'autoEquipped', 'enhanced'].includes(e.type)) this.guide.done('gear');
     if (CRAFT_EVENTS.includes(e.type)) noteDaily(this.save, 'craft');
     const sound = e.type === 'enhanced'
       ? { great: 'legendSummon', success: 'ding', fail: 'thud' }[e.result]

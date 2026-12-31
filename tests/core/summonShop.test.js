@@ -53,8 +53,8 @@ describe('랜덤 소환', () => {
 });
 
 describe('유물 상점', () => {
-  it('살 때마다 30, 50, 70, 90으로 오르고 바로 3택 1이 열린다', () => {
-    const state = make({ startShards: 240 });
+  it('살 때마다 45, 80, 115, 150로 오르고 바로 3택 1이 열린다', () => {
+    const state = make({ startShards: 390 });
     const costs = [];
     for (let i = 0; i < 4; i++) {
       costs.push(state.relicCost);
@@ -64,7 +64,7 @@ describe('유물 상점', () => {
       expect(state.applyCommand(buyRelic())).toBe(false); // 고르는 중에는 또 살 수 없다
       state.applyCommand(chooseRelic(state.relicOffer[0].id));
     }
-    expect(costs).toEqual([30, 50, 70, 90]);
+    expect(costs).toEqual([45, 80, 115, 150]);
     expect(state.shards).toBe(0);
     expect(state.applyCommand(buyRelic())).toBe(false);
   });
@@ -77,7 +77,7 @@ describe('유물 상점', () => {
       expect(state.offerIsFree).toBe(true);
       state.applyCommand(chooseRelic(state.relicOffer[0].id));
     }
-    expect([state.relicCost, state.relics.length]).toEqual([30, 2]);
+    expect([state.relicCost, state.relics.length]).toEqual([45, 2]);
   });
 
   it('가진 유물도 다시 나와 여러 번 쌓을 수 있다', () => {

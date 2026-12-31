@@ -56,11 +56,11 @@ describe('고른 것 알림', () => {
     expect(PICK_TOAST.ttlMs).toBeLessThanOrEqual(2000);
   });
 
-  it('누를 수 없고 폭이 195px를 넘지 않는다', () => {
+  it('누를 수 없고 폭이 190px를 넘지 않는다', () => {
     const css = readFileSync('src/hud.css', 'utf8');
     const rule = css.match(/\.pick-toasts \{[^}]+\}/)[0];
     expect(rule).toContain('pointer-events: none');
-    expect(rule).toContain('max-width: 195px');
+    expect(rule).toContain('max-width: 190px');
   });
 });
 

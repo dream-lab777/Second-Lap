@@ -58,3 +58,49 @@ export class ActionGate {
  * 키보드·보조 기기의 click(detail 0)만 받는다
  */
 export const acceptsClick = (detail) => !detail;
+
+/**
+ * 7E-3 가로로 민 방향. 가로로 minPx 넘게, 세로보다 확실히 많이 움직였을 때만 (세로 스크롤과 가른다)
+ * @returns {-1 | 0 | 1} 1: 왼쪽으로 밀어 다음, -1: 오른쪽으로 밀어 이전
+ */
+export const swipeDir = (dx, dy, minPx = 48) => (Math.abs(dx) >= minPx && Math.abs(dx) > Math.abs(dy) * 1.5 ? -Math.sign(dx) : 0);
+
+/** 고르는 창이 뜬 뒤 이만큼은 누름을 받지 않는다 (ms) */
+export const PICK_GUARD_MS = 450;
+
+/**
+ * 7E-3 갑자기 뜬 고르는 창(유물·회차 특성)의 오입력 방지. 창이 뜬 뒤 PICK_GUARD_MS가 지나 새로 시작한 누름만 고르기로 친다.
+ * 창이 뜨기 전부터 누르고 있던 손가락과, 뜨자마자 이어진 연타는 버린다
+ */
+export class PickGuard {
+  constructor(ms = PICK_GUARD_MS) {
+    this.ms = ms;
+    this.openAt = null;
+    this.downAt = null;
+  }
+
+  open(nowMs) {
+    this.openAt = nowMs;
+    this.downAt = null;
+  }
+
+  close() {
+    this.openAt = null;
+    this.downAt = null;
+  }
+
+  /** 지금부터 고를 수 있는지 */
+  ready(nowMs) {
+    return this.openAt !== null && nowMs - this.openAt >= this.ms;
+  }
+
+  press(nowMs) {
+    this.downAt = nowMs;
+  }
+
+  /** click 하나를 고르기로 받을지. detail 0은 키보드·보조 기기의 click이라 누름 없이 시간만 본다 */
+  accepts(nowMs, detail = 1) {
+    if (!this.ready(nowMs)) return false;
+    return detail === 0 || (this.downAt !== null && this.downAt - this.openAt >= this.ms);
+  }
+}

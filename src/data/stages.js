@@ -27,13 +27,13 @@ export const STAGES = {
  * hpMul: 외피·중층·묻힌 블록(코어·포탑 제외) 체력 배율. 넓어진 만큼 무르게 해 판 시간을 지킨다
  * gainMul: 블록 하나로 얻는 숙련도·룬 경험치·지역 재료 확률 배율. 블록 수가 늘어도 판당 성장이 그대로이게 한다
  * boss: 보스가 나올 때쯤 소인이 더 많이 모여 있어 보스 체력·피해에 더 곱하는 배율
- * buried·turrets는 그 크기에서 묻는 특수 블록과 포탑 수, pack은 둥지 하나에서 나오는 몬스터 수 [최소, 최대]
+ * buried·turrets는 그 크기에서 묻는 특수 블록(7E-1: 유물은 2·3·4개로 드물게)과 포탑 수, pack은 둥지 하나에서 나오는 몬스터 수 [최소, 최대]
  */
 export const MAP_SIZES = [
-  { upTo: 2, name: '도입', gridSize: 32, margin: 4, hpMul: 0.8, gainMul: 0.6, buried: { relic: 4, nest: 5, eliteNest: 2 }, pack: { nest: [3, 3], eliteNest: [1, 1] }, turrets: [1, 2] },
-  { every: 10, offset: 0, name: '초대형', gridSize: 52, margin: 6, hpMul: 0.7, gainMul: 0.45, boss: { hpMul: 1.3, damageMul: 1.7 }, buried: { relic: 6, nest: 8, eliteNest: 4 }, pack: { nest: [5, 6], eliteNest: [1, 2] }, turrets: [5, 6] },
-  { every: 10, offset: 5, name: '대형', gridSize: 46, margin: 5, hpMul: 0.7, gainMul: 0.45, boss: { hpMul: 1.3, damageMul: 1.6 }, buried: { relic: 6, nest: 8, eliteNest: 3 }, pack: { nest: [4, 4], eliteNest: [1, 2] }, turrets: [3, 4] },
-  { every: 1, offset: 0, name: '보통', gridSize: 40, margin: 5, hpMul: 0.6, gainMul: 0.4, buried: { relic: 5, nest: 7, eliteNest: 3 }, pack: { nest: [3, 3], eliteNest: [1, 1] }, turrets: [2, 3] },
+  { upTo: 2, name: '도입', gridSize: 32, margin: 4, hpMul: 0.8, gainMul: 0.6, buried: { relic: 2, nest: 5, eliteNest: 2 }, pack: { nest: [3, 3], eliteNest: [1, 1] }, turrets: [1, 2] },
+  { every: 10, offset: 0, name: '초대형', gridSize: 52, margin: 6, hpMul: 0.7, gainMul: 0.45, boss: { hpMul: 1.3, damageMul: 1.7 }, buried: { relic: 4, nest: 8, eliteNest: 4 }, pack: { nest: [5, 6], eliteNest: [1, 2] }, turrets: [5, 6] },
+  { every: 10, offset: 5, name: '대형', gridSize: 46, margin: 5, hpMul: 0.7, gainMul: 0.45, boss: { hpMul: 1.3, damageMul: 1.6 }, buried: { relic: 4, nest: 8, eliteNest: 3 }, pack: { nest: [4, 4], eliteNest: [1, 2] }, turrets: [3, 4] },
+  { every: 1, offset: 0, name: '보통', gridSize: 40, margin: 5, hpMul: 0.6, gainMul: 0.4, buried: { relic: 3, nest: 7, eliteNest: 3 }, pack: { nest: [3, 3], eliteNest: [1, 1] }, turrets: [2, 3] },
 ];
 
 /**

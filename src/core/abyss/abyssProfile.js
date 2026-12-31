@@ -25,6 +25,9 @@ const STAT_KEYS = ABYSS_STAT_IDS;
 const UPGRADE_KEYS = Object.keys(ABYSS_UPGRADES);
 const PROGRESS_KEYS = ['kills', 'blocks', 'skillCasts', 'maxDepth', 'rebirths', 'actsCleared', 'bossKills'];
 
+/** 화면과 점수 계산에서 심연 영웅을 가리키는 이름 (원정 병종 id 자리에 쓴다) */
+export const HERO = 'hero';
+
 /** 새 심연 기록 (세이브 v7 모양) */
 export function defaultAbyss() {
   const gems = START_GEMS.map((id, i) => ({ uid: i + 1, id, tier: 1, level: 1, exp: 0 }));
@@ -42,8 +45,8 @@ export function defaultAbyss() {
     skillBoard: { sockets },
     gems, nextGemId: gems.length + 1,
     runewords: {}, // 6H 직접 맞춰 발견한 히든 룬워드 { id: true }
-    // 5B: 장비 3칸. 칸에는 inventory 장비의 uid가 들어간다
-    equipment: { weapon: null, charm: null, enchant: null, inventory: [] },
+    // 5B: 장비 4칸 (7E-1 방어구). 칸에는 inventory 장비의 uid가 들어간다
+    equipment: { weapon: null, charm: null, enchant: null, armor: null, inventory: [] },
     nextEquipId: 1,
     // 5C 펫: captured { 몬스터 id: { count, level } }, activeSlots 동행 3칸 (열린 칸 수는 윤회 트리 petSlots)
     pets: { captured: {}, activeSlots: [null, null, null] },
@@ -59,18 +62,15 @@ const isRecord = (v) => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 const idList = (list) => [...new Set((Array.isArray(list) ? list : []).filter((id) => typeof id === 'string' && /^[\w-]{1,40}$/.test(id)))];
 
-/** 6L 심연 영웅이 입은 방어구(forgeLogic.heroArmor)를 계산용으로 붙인다. 세이브에는 남지 않는다 */
-export const withArmor = (profile, armor) => ({ ...profile, armor });
-
 /** 6Z-2 칭호의 '모든 피해' 보너스 비율(0.03 = +3%)을 계산용으로 붙인다 */
 export const withDamageBonus = (profile, damageBonus) => ({ ...profile, damageBonus });
 
 /** 7E-2 도감 수집 보너스(core/codexProgress.js codexBonus)를 계산용으로 붙인다 */
 export const withCodexBonus = (profile, codexBonus) => ({ ...profile, codexBonus });
 
-/** 저장하기 전에 계산용으로 붙인 것(방어구·칭호·도감)을 떼어 낸다. 각각 대장간·딜 측정·도감 기록에서 다시 만든다 */
+/** 저장하기 전에 계산용으로 붙인 것(칭호·도감)을 떼어 낸다. 각각 딜 측정·도감 기록에서 다시 만든다 */
 export function bareProfile(profile) {
-  const { armor, damageBonus, codexBonus, ...bare } = profile;
+  const { damageBonus, codexBonus, ...bare } = profile;
   return bare;
 }
 
@@ -83,7 +83,7 @@ export function cleanAbyss(saved) {
   out.exp = int(saved.exp);
   delete out.damageBonus;
   delete out.codexBonus;
-  delete out.armor; // 6L 방어구는 대장간 기록에 있다. 계산할 때만 withArmor로 붙인다
+  delete out.armor; // 6L 때 계산용으로 붙이던 자리. 7E-1부터 방어구는 equipment.armor에 있다
   out.checkpointAct = int(saved.checkpointAct, 1);
   // 6Y 마지막으로 쓴 차원문 깊이: 있어도 없어도 된다. 열려 있지 않은 깊이면 버린다
   if (!warpDepths(out).includes(saved.lastWarpDepth)) delete out.lastWarpDepth;
@@ -369,7 +369,7 @@ export function heroStats(profile, buffs = null) {
   // 6B 5속성: 장착 무기 속성(미장착이면 물리)과 기본 공격 속성(직업이 'weapon'이면 무기 속성)
   const weaponElement = abyssWeaponElement(profile.equipment);
   const basicElement = normalizeElement(cls.basic.element, weaponElement) ?? weaponElement;
-  const armor = profile.armor?.mods ?? {}; // 6L
+  const { armor } = gear; // 7E-1 심연 방어구
   const reborn = 1 + rebirthPassive(profile).stat; // 7E-1
   const codex = { damage: 0, hp: 0, mining: 0, exp: 0, essence: 0, ...profile.codexBonus }; // 7E-2
   const allDamage = 1 + (profile.damageBonus ?? 0) + codex.damage; // 6Z-2 칭호와 도감은 더한다
@@ -462,6 +462,7 @@ export const AbyssHubCommandType = {
   CHANGE_CLASS: 'CHANGE_CLASS', REBIRTH: 'REBIRTH',
   EQUIP_ABYSS_ITEM: 'EQUIP_ABYSS_ITEM', UNEQUIP_ABYSS_ITEM: 'UNEQUIP_ABYSS_ITEM', DISMANTLE_ABYSS_ITEM: 'DISMANTLE_ABYSS_ITEM',
   BULK_DISMANTLE_ABYSS: 'BULK_DISMANTLE_ABYSS', // 6S
+  AUTO_EQUIP_ABYSS: 'AUTO_EQUIP_ABYSS', // 7E-3
   // 5C
   TOGGLE_LOCK_ABYSS_ITEM: 'TOGGLE_LOCK_ABYSS_ITEM', EQUIP_ABYSS_PET: 'EQUIP_ABYSS_PET', UNEQUIP_ABYSS_PET: 'UNEQUIP_ABYSS_PET',
   // 5B 핫픽스
@@ -487,6 +488,8 @@ export const changeClass = (classId) => ({ type: AbyssHubCommandType.CHANGE_CLAS
 export const rebirth = (keepClass) => ({ type: AbyssHubCommandType.REBIRTH, keepClass });
 /** 심연 장비: 가방의 uid를 그 칸에 장착 (있던 장비는 가방으로) */
 export const equipAbyssItem = (uid) => ({ type: AbyssHubCommandType.EQUIP_ABYSS_ITEM, uid });
+/** 7E-3 자동 장착: 고른 가방 장비들(core/gearSort.js autoEquipPlan)을 저마다의 칸에 한 번에 낀다 */
+export const autoEquipAbyss = (uids) => ({ type: AbyssHubCommandType.AUTO_EQUIP_ABYSS, uids });
 export const unequipAbyssItem = (slot) => ({ type: AbyssHubCommandType.UNEQUIP_ABYSS_ITEM, slot });
 /** 장착하지 않은 장비를 정수로 분해 */
 export const dismantleAbyssItem = (uid) => ({ type: AbyssHubCommandType.DISMANTLE_ABYSS_ITEM, uid });
@@ -614,6 +617,14 @@ export function applyAbyssHubCommand(profile, command) {
       if (next.equipment[item.slot] === item.uid) return fail('이미 장착 중입니다');
       next.equipment[item.slot] = item.uid;
       return { ok: true, profile: next };
+    }
+    case AbyssHubCommandType.AUTO_EQUIP_ABYSS: {
+      const items = command.uids.map((uid) => next.equipment.inventory.find((it) => it.uid === uid));
+      if (items.some((it) => !it)) return fail('없는 장비입니다');
+      const slots = items.filter((it) => next.equipment[it.slot] !== it.uid).map((it) => it.slot);
+      if (!slots.length) return { ok: false, reason: '이미 가장 좋은 장비를 착용 중입니다', code: 'best' };
+      for (const it of items) next.equipment[it.slot] = it.uid;
+      return { ok: true, profile: next, slots };
     }
     case AbyssHubCommandType.UNEQUIP_ABYSS_ITEM: {
       if (!ABYSS_EQUIP_SLOTS[command.slot]) return fail('없는 장비 칸입니다');

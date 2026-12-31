@@ -357,9 +357,10 @@
 .gain-list li { display: flex; justify-content: space-between; }
 .perk-pick { padding: 6px; border: 2px solid #ffd57a; background: #2a2210; }
 .perk-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-top: 5px; }
-:is(#lobby, #abyss-hud) .perk-card { display: grid; align-content: start; gap: 3px; min-height: 64px; padding: 6px; text-align: left; white-space: normal; }
+:is(#lobby, #abyss-hud) .perk-card { display: grid; justify-items: center; align-content: start; gap: 5px; min-height: 64px; padding: 8px 2px; text-align: center; white-space: normal; }
+.perk-card b { letter-spacing: -0.05em; }
+.perk-card .rc-fx i { white-space: normal; word-break: keep-all; }
 .perk-card b { color: #ffd57a; font-size: var(--fs-body); }
-.perk-card small { font-size: var(--fs-badge); line-height: 1.35; }
 .perk-list { display: grid; gap: 3px; margin: 4px 0; padding: 0; list-style: none; font-size: var(--fs-badge); }
 .perk-list li { display: grid; grid-template-columns: 36px auto minmax(0, 1fr); gap: 6px; align-items: baseline; }
 .perk-list b { color: #ffd57a; }
@@ -424,6 +425,15 @@
 .doll-stats b { font-size: var(--fs-body); }
 
 /* 도구 줄: 지금 거른 칸 이름 + 일괄 분해·일괄 합성·도감 */
+/* 7E-3 정렬·자동 장착 */
+.col .tool-bar .long { display: none; } #lobby .col .tool-bar { gap: 3px; } #lobby .col .tool-bar button:not(.q-btn) { padding: 0 6px; } /* PC 심연 가운데 열은 좁다 */
+#lobby .tool-bar .auto-btn { margin-right: auto; border-color: #c8973f; color: #ffe2a0; }
+.abyss-equip .tool-bar { justify-content: center; margin: 6px 0; }
+#abyss-hud .tool-bar button { min-height: 38px; padding: 0 12px; }
+#abyss-hud .auto-btn { border-color: #c8973f; color: #ffe2a0; }
+#lobby button.doll-nav { position: absolute; z-index: 3; top: 50%; translate: 0 -50%; width: 36px; min-width: 0; height: 48px; min-height: 0; padding: 0; border: 2px solid #c8973f; background: rgb(20 25 38 / 0.9); color: #ffe2a0; font-size: var(--fs-body); }
+.doll-nav.prev { left: 4px; }
+.doll-nav.next { right: 4px; }
 .tool-bar { flex: none; display: flex; align-items: center; gap: 5px; height: 38px; }
 /* 6S 가방 종류 탭 */
 .bag-tabs { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
@@ -432,7 +442,6 @@
 .bag-tabs .px-icon { flex: none; width: 20px; height: 20px; }
 .bag-tabs small { color: #8fa0c0; font-size: var(--fs-badge); }
 .bag-tabs em { position: absolute; top: -5px; right: -2px; padding: 0 3px; border: 1px solid #05070c; background: #1f8a45; color: #d8ffe0; font-size: var(--fs-badge); font-style: normal; line-height: 14px; }
-#lobby .tool-bar .bulk-btn { margin-right: auto; }
 .bulk-btn b { color: #ffb59f; }
 .tool-now { flex: 1; overflow: hidden; color: #ffe2a0; font-size: var(--fs-body); white-space: nowrap; }
 .tool-now small { color: var(--l-muted); font-size: var(--fs-badge); }
@@ -488,8 +497,11 @@
   .party.with-strip { grid-template-rows: auto auto minmax(0, 1fr); }
   .party.with-strip > .bag-pane { grid-area: auto; }
   .party .doll-stage { flex: none; height: clamp(150px, 25dvh, 260px); }
-  .doll.big { --doll: clamp(92px, min(16dvh, 30vw), 180px); margin-right: calc(var(--doll) * 0.74); } /* 7C 앞으로 뻗은 무기 끝(DOLL_VIEW.right)까지 비워 부적·숙련 칸을 덮지 않는다 */
-  .doll-slots { --cell: clamp(48px, min(8.4dvh, 16vw), 78px); gap: 6px; }
+  .doll.big { --doll: clamp(72px, min(16dvh, 22.6vw), 180px); margin-right: calc(var(--doll) * 0.74); } /* 7C 앞으로 뻗은 무기 끝(DOLL_VIEW.right)까지 비워 부적·숙련 칸을 덮지 않는다 */
+  .doll-slots { --cell: clamp(46px, min(8.4dvh, 14vw), 78px); gap: 6px; }
+  .doll-nav.prev { left: 0; } /* 7E-3 장비 칸과 겹치지 않게 가장자리에 붙인다 */
+  .doll-nav.next { right: 0; }
+  #lobby .tool-bar .long { display: none; }
   #lobby .doll-pane, #lobby .bag-pane, #lobby .rune-pane { gap: 4px; padding: 8px 10px; }
 }
 @media (max-width: 899px) {
@@ -498,7 +510,11 @@
   .party-strip .doll.mini { --doll: 46px; }
   .party-strip b { font-size: var(--fs-badge); }
   .doll-slot > small { font-size: var(--fs-badge); }
-  #lobby .tool-bar button:not(.q-btn) { padding: 0 7px; font-size: var(--fs-badge); }
+  #lobby .tool-bar button:not(.q-btn) { padding: 0 4px; font-size: var(--fs-badge); }
+  #lobby .bag-tabs:has(:nth-child(4)) button { justify-content: flex-start; padding: 0 0 0 5px; }
+  .bag-tabs:has(:nth-child(4)) em { top: -10px; }
+  #lobby .bag-pane .tool-bar { gap: 3px; }
+  .bag-pane .tool-now { font-size: var(--fs-badge); letter-spacing: -0.06em; } /* 심연 네 칸: 개수가 ▲ 배지에 가리지 않게 */
 }
 @media (max-width: 599px) {
   #lobby .bag-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -519,12 +535,13 @@
   #lobby .tool-bar { height: 32px; }
   #lobby .tool-bar button:not(.q-btn) { height: 30px; }
   .party .doll-slot > small, .mastery .bag-cell > small { display: none; }
-  .doll.big { --doll: 104px; }
+  .doll.big { --doll: min(104px, 22.6vw); }
   #lobby .doll-stats li { height: 26px; }
   #lobby .doll-pane, #lobby .bag-pane { padding: 7px 9px; gap: 3px; }
 }
+@media (max-width: 379px) { #lobby .bag-pane .tool-now { display: none; } #lobby .tool-bar { gap: 3px; } .party .doll.big { --doll: 72px; } .party .doll-slots { --cell: 46px; } }
 /* 폭 320px 안팎 */
-@media (max-width: 339px) { .doll.big { --doll: 84px; } .doll-slots { --cell: 46px; } }
+@media (max-width: 339px) { .doll.big { --doll: 72px; } .doll-slots { --cell: 46px; } #lobby button.doll-nav { width: 28px; } #lobby .bag-pane .tool-bar .q-btn { display: none; } }
 /* 눕힌 휴대폰: 두 칸으로, 캐릭터 줄은 얇게 */
 @media (max-height: 480px) and (orientation: landscape) {
   .party { grid-template: minmax(0, 1fr) / minmax(0, 0.8fr) minmax(0, 1fr); }

@@ -12,9 +12,9 @@ import { stageInfo, unlockedRaids } from '../core/stageProgress.js';
 import { RAIDS } from '../data/stages.js';
 import { SAVE_SLOTS, PC_AIM_MODES } from '../data/balance.js';
 import { GEAR_SLOTS } from '../data/armors.js';
-import { HERO, recipeOf, findItem, equippedAt, canAfford, enhanceChance, enhanceCost, dismantleRefund, dismantleRunes, canEquip } from '../core/forgeLogic.js';
+import { recipeOf, findItem, equippedAt, canAfford, enhanceChance, enhanceCost, dismantleRefund, dismantleRunes, canEquip } from '../core/forgeLogic.js';
 import {
-  lockItem, socketRune, replaceRune, extractRune, mergeRune, bulkMergeRunes, dismantleItems, dismantleItem, equipItem, unequipItem,
+  lockItem, socketRune, replaceRune, extractRune, mergeRune, bulkMergeRunes, dismantleItems, dismantleItem, equipItem, unequipItem, autoEquipItems,
 } from '../core/commands.js';
 import { THEME_VIEW, UI_VIEW, GRAPHICS, AMBIENT, cssColor } from './theme.js';
 import { materialIcon, lootName } from './LootView.js';
@@ -25,14 +25,15 @@ import { ABYSS_CLASSES, CLASS_REQUIREMENT_NAMES } from '../data/abyssClasses.js'
 import { ABYSS_UPGRADES, REBIRTH_LEVEL_CAP } from '../data/abyssBalance.js';
 import { ABYSS_MAP } from '../data/abyssBalance.js';
 import {
-  expRequired, warpDepths, rebirthCheck, rebirthGain, classRequirementStatus, classGateStatus, canChangeClass, upgradeCost, pendingPerks,
+  HERO, autoEquipAbyss, expRequired, warpDepths, rebirthCheck, rebirthGain, classRequirementStatus, classGateStatus, canChangeClass, upgradeCost, pendingPerks,
   choosePerk, buyUpgrade, mergeGem, bulkMergeGems, rerollAbyssItem, socketGem, unsocketGem, swapAbyssSockets, changeClass, rebirth,
   equipAbyssItem, unequipAbyssItem, dismantleAbyssItem, dismantleAbyssItems, toggleLockAbyssItem, equipAbyssPet, unequipAbyssPet, selectAbyssPreset,
 } from '../core/abyss/abyssProfile.js';
 import { weakAbyssGear, weakGear } from '../core/gearScore.js';
-import { ABYSS_EQUIP_TIERS } from '../data/abyssEquipment.js';
+import { autoEquipPlan, gearSortOf, navAt, navStep, nextGearSort } from '../core/gearSort.js';
+import { ABYSS_EQUIP_SLOTS, ABYSS_EQUIP_TIERS } from '../data/abyssEquipment.js';
 import { dismantleValue } from '../core/abyss/abyssEquipment.js';
-import { statsHtml, perksHtml, petsHtml, rebirthChip, rebirthText, miniStatsHtml, elementMulHtml, petMiniHtml, petModal, abyssItemModal } from './abyssBoardHtml.js';
+import { statsHtml, perksHtml, petsHtml, rebirthChip, rebirthText, miniStatsHtml, elementMulHtml, petMiniHtml, petModal } from './abyssBoardHtml.js';
 import { resourceInfo } from '../core/resourceInfo.js';
 import { ItemModal, gridCell, helpButton, itemGrid, itemModalHtml, mergeResultHtml } from './itemModal.js';
 import { HELP, helpHtml } from './helpText.js';
@@ -40,6 +41,7 @@ import { pct, modsText, itemName } from './forgeHtml.js';
 import { UNITS, slotsOf, slotItems, wornItem, keyOf, wearerName, stripHtml, dollPane, bagPane, gearModal, runeModal, mergeButton, runePopup } from './partyHtml.js';
 import { wireOverlayDismiss, wirePopoverDismiss } from './overlayDismiss.js';
 import { gemPic, gemSlot, tierColorOf, RUNEWORD_SPRITE } from './runeArt.js';
+import { CardGuard } from './cardGuard.js';
 import { SkillBoardUI } from './SkillBoardUI.js';
 import { petIcons } from './petArt.js';
 import { dropIcon, gradeOf, gradeTag, pictureIcon } from './dropArt.js';
@@ -92,7 +94,7 @@ const segments = (action, entries, current) => `<div class="subtabs" role="group
  */
 export class LobbyView {
   constructor({
-    onSortie, onRaid, onForge, onSfx, onToggleMute, onAudio, onExportSave, onImportSave, onSlot, onSwitch, onGuide, onAbyss, onAbyssSortie, onQuality, onMission, onAimMode, onDps, onCraft,
+    onSortie, onRaid, onForge, onSfx, onToggleMute, onAudio, onExportSave, onImportSave, onSlot, onSwitch, onGuide, onAbyss, onAbyssSortie, onQuality, onMission, onAimMode, onSort, onDps, onCraft,
   }) {
     this.onDps = onDps; // 6Z 딜 측정 { start(mode), rename(name), board(mode, scope) }
     this.dps = { mode: 'expedition', scope: 'all', boards: {}, naming: false }; // boards: 받아 온 순위표 '부문:기간'
@@ -101,6 +103,7 @@ export class LobbyView {
     this.onAbyssSortie = onAbyssSortie;
     this.onQuality = onQuality;
     this.onAimMode = onAimMode;
+    this.onSort = onSort; // 7E-3 가방 정렬 저장
     this.onMission = onMission;
     this.abyssView = 'go'; // 심연 탭 안의 작은 탭
     // 6F PC 한 화면: 넓은 화면이면 대장간·심연을 3단으로 그린다. 폭이 바뀌면 다시 그린다
@@ -117,7 +120,7 @@ export class LobbyView {
     this.party = { who: UNITS[0], slot: 'weapon' }; // 부대·장비 탭: 캐릭터, 칸 (가방은 이 칸의 장비만 보인다)
     this.hero = { who: HERO, slot: 'weapon' }; // 6X 심연 탭의 장비 화면에서 고른 칸
     this.partyView = 'doll'; // 'doll' 캐릭터·장비 | 'runes' 룬 합성 | 'codex' 도감
-    // 6P 누른 것의 팝업: { kind: 'gear', key } 부대 장비 | { kind: 'abyss', uid } 심연 장비 | { kind: 'rune', key } 룬 묶음 | { kind: 'still' } 도움말·결과·아티팩트
+    // 6P 누른 것의 팝업: { kind: 'gear', key, index? } 장비 (index: 7E-3 가방에서의 자리. 없으면 낀 장비) | { kind: 'rune', key, index } 룬 묶음 | { kind: 'still' } 도움말·결과·아티팩트
     this.item = null;
     this.runePop = null; // 열린 룬 선택 팝업 { item, index }
     this.codexView = 'gear';
@@ -149,8 +152,10 @@ export class LobbyView {
       // 심연 창(윤회 트리·펫, 전직·환생) 안에서 연 팝업은 그 창 위에, 나머지는 룬 소켓 창 아래에 놓는다
       before: () => (this.abyssModal ? $('lobby-modal').nextSibling : $('lobby-modal')),
       onClose: () => { this.item = null; },
+      onNav: (dir) => this._navItem(dir),
     });
     this.root.onclick = (e) => this._click(e);
+    this.perkGuard ??= new CardGuard(); // 7E-3 회차 특성 카드의 오입력 방지
     this.root.style.setProperty('--lobby-bg', uiCss('bg_lobby'));
     for (const b of $('lobby-tabs').children) {
       const icon = iconHtml(b.dataset.icon);
@@ -200,6 +205,7 @@ export class LobbyView {
     this.ritual.close();
     this.skillBoard.closeAll();
     this.itemModal.close();
+    this.perkGuard.sync(null);
     this._closeModal();
     this.wideQuery.onchange = null;
     $('lobby-settings').hidden = true;
@@ -257,6 +263,7 @@ export class LobbyView {
       const old = before.get(el.dataset.live);
       if (old !== undefined && old !== el.textContent) el.classList.add('sb-flash');
     }
+    this.perkGuard.sync(panel.querySelector('.perk-cards'));
     this._renderModal();
     this._renderItem();
     for (const el of this.root.querySelectorAll('[data-scroll]')) this._restoreScroll(el);
@@ -446,9 +453,36 @@ export class LobbyView {
   /** 열린 팝업을 지금 상태로 다시 그린다. 그 물건이 사라졌으면(분해·합성) 닫는다 */
   _renderItem() {
     if (!this.item || this.item.kind === 'still') return;
-    const html = this._itemHtml(this.item);
-    if (html) this.itemModal.show(html);
+    // 7E-3 목록에서 연 것은 그 자리를 따라간다: 장착·분해·합성으로 사라졌으면 같은 자리의 다음 것을 보인다
+    let nav = null;
+    if (this.item.index !== undefined) {
+      nav = navAt(this._navKeys(this.item.kind), this.item.key, this.item.index);
+      if (nav) Object.assign(this.item, { key: nav.key, index: nav.index });
+    }
+    const html = (this.item.index === undefined || nav) && this._itemHtml(this.item);
+    if (html) this.itemModal.show(html, { nav });
     else this.itemModal.close();
+  }
+
+  /** 7E-3 팝업이 넘길 목록: 지금 화면에 놓인 순서 그대로 */
+  _navKeys(kind) {
+    if (kind === 'rune') return this._runeStacks().map((s) => s.key);
+    const { who, slot } = this.wearer;
+    return kind === 'gear' ? slotItems(this.model, who, slot).map((it) => keyOf(who, slot, it)) : [];
+  }
+
+  /** ◀ ▶ */
+  _navItem(dir) {
+    if (this.item?.index === undefined) return;
+    const nav = navStep(this._navKeys(this.item.kind), this.item.index, dir);
+    if (!nav) return;
+    this.onSfx('click');
+    this._openItem({ kind: this.item.kind, key: nav.key, index: nav.index });
+  }
+
+  /** 목록에서 누른 것을 연다 */
+  _openListed(kind, key) {
+    this._openItem({ kind, key, index: Math.max(0, this._navKeys(kind).indexOf(key)) });
   }
 
   _itemHtml({ kind, key }) {
@@ -458,12 +492,9 @@ export class LobbyView {
       return stack && runeModal(stack, model.forge.runes);
     }
     if (kind === 'pet') return petModal(model.abyss, key, { icons: petIcons() });
-    if (kind === 'abyss') {
-      const it = model.abyss.equipment.inventory.find((x) => x.uid === key);
-      return it && abyssItemModal(model.abyss, it);
-    }
     const { who, slot } = this.wearer;
-    const it = slotItems(model, who, slot).find((x) => keyOf(who, slot, x) === key);
+    const worn = wornItem(model, who, slot);
+    const it = worn && keyOf(who, slot, worn) === key ? worn : slotItems(model, who, slot).find((x) => keyOf(who, slot, x) === key);
     return it && gearModal(model, who, slot, it);
   }
 
@@ -492,6 +523,22 @@ export class LobbyView {
     this.item = worn && { kind: 'gear', key: keyOf(who, slot, worn) };
   }
 
+  /** 보던 것을 끼면 가방에서 빠진다: 팝업은 열어 둔 채 같은 자리의 다음 장비를 보인다 (남은 것이 없으면 닫힌다) */
+  _leaveItem() {
+    if (this.item?.index === undefined) this.itemModal.close();
+    else this.item.key = null;
+  }
+
+  /** 7E-3 [자동 장착]: 원정은 고른 병종의 3칸, 심연은 영웅의 4칸 */
+  _autoEquip() {
+    const { who } = this.wearer;
+    const plan = autoEquipPlan(this.model, who);
+    const result = who === HERO ? this.onAbyss(autoEquipAbyss(plan.map((p) => p.item.uid))) : this.onForge(autoEquipItems(who, plan.map((p) => p.item.id)));
+    if (!result.ok) return this._notice(result.reason, result.code === 'best' ? '' : 'error');
+    if (who === HERO) this._notice(`자동 장착: ${plan.map((p) => ABYSS_EQUIP_SLOTS[p.slot].name).join('·')} 교체`, 'great');
+    return result;
+  }
+
   /** 장비 하나의 팝업을 연다 (강화 창을 닫거나 룬 회수로 돌아올 때도 같은 장비가 보이게) */
   _focusItem(itemId) {
     const item = findItem(this.model.forge, itemId);
@@ -500,7 +547,8 @@ export class LobbyView {
     const { wearer } = this;
     if (!canEquip(item, wearer.who, slot)) wearer.who = equippedAt(this.model.forge, itemId)?.classId ?? recipeOf(item).frame ?? wearer.who;
     wearer.slot = slot;
-    this.item = { kind: 'gear', key: itemId };
+    const at = this._navKeys('gear').indexOf(itemId);
+    this.item = { kind: 'gear', key: itemId, ...(at >= 0 ? { index: at } : {}) };
   }
 
   /** 가방의 룬을 종류·등급별로 묶는다. best: 그 묶음에서 가장 많이 키운 룬 */
@@ -822,10 +870,15 @@ export class LobbyView {
         this.wearer.slot = d.id;
         return this.render(this.model);
       case 'party-pick':
-        return this._openItem({ kind: 'gear', key: Number(d.key) });
+        return this._openListed('gear', Number(d.key));
       case 'party-on':
-        this.itemModal.close();
+        this._leaveItem();
         return this._send(equipItem(this.wearer.who, item));
+      case 'gear-sort':
+        this.onSort(nextGearSort(gearSortOf(this.model)));
+        return this.render(this.model);
+      case 'auto-equip':
+        return this._autoEquip();
       case 'party-off':
         this.itemModal.close();
         return this._send(unequipItem(this.wearer.who, d.slot));
@@ -891,10 +944,8 @@ export class LobbyView {
         return this._renderModal();
       case 'abyss-modal-close':
         return this._closeModal();
-      case 'abyss-item':
-        return this._openItem({ kind: 'abyss', key: Number(d.uid) });
       case 'rune-stack':
-        return this._openItem({ kind: 'rune', key: d.rune });
+        return this._openListed('rune', d.rune);
       case 'bulk-merge':
         return this._bulkMerge(d.what);
       case 'artifact':
@@ -981,6 +1032,7 @@ export class LobbyView {
       case 'abyss-sortie':
         return this.onAbyssSortie();
       case 'abyss-perk': {
+        if (!this.perkGuard.allows(e)) return undefined; // 7E-3 뜬 지 450ms가 지나 새로 누른 것만
         const r = this._abyssSend(choosePerk(Number(d.level), d.id));
         if (r.ok) this._notice(`회차 특성 [${r.perk.name}] ${r.perk.desc}`, 'great');
         return r;
@@ -994,7 +1046,7 @@ export class LobbyView {
       case 'abyss-rebirth':
         return this._askRebirth();
       case 'abyss-equip':
-        this.itemModal.close();
+        this._leaveItem();
         return this._abyssSend(equipAbyssItem(Number(d.uid)), '장착했습니다');
       case 'abyss-unequip':
         this.itemModal.close();
@@ -1173,13 +1225,14 @@ export class LobbyView {
       }
       case 'runeExtracted': return this._notice(`${RUNES[e.rune.id].name}을(를) 꺼냈습니다 (룬 추출석 -1)`, 'craft');
       case 'runeMerged':
-        this._openItem({ kind: 'rune', key: `${e.rune.id}:${e.rune.tier}` });
+        this._openListed('rune', `${e.rune.id}:${e.rune.tier}`);
         return this._notice(`${RUNES[e.rune.id].name} T${e.rune.tier} 합성 완료 (Lv.${e.rune.level})`, 'great');
       case 'bulkDismantled':
         return this._notice(`장비 ${e.count}개 분해: ${refundText(e.refund, e.runes)}`, 'craft');
       case 'dismantled':
         return this._notice(`분해 완료: ${refundText(e.refund, e.runes)}${e.lostRunes.length ? ` · 룬 ${e.lostRunes.length}개 소멸` : ''}`, 'craft');
       case 'equipped': return this._notice(`${wearerName(e.classId, this.model)}: ${itemName(e.item)} 장착`, 'craft');
+      case 'autoEquipped': return this._notice(`자동 장착: ${e.slots.map((s) => GEAR_SLOTS[s].name).join('·')} 교체`, 'great');
       case 'unequipped': return this._notice(`${wearerName(e.classId, this.model)}: ${GEAR_SLOTS[e.slot].name} 해제`, 'craft');
       default: return undefined;
     }

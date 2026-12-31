@@ -12,7 +12,7 @@ import { ABYSS_MONSTERS } from '../../src/data/abyssMonsters.js';
 import { TICK_MS } from '../../src/data/balance.js';
 import { ABYSS_VILLAGES, VILLAGE_IDS, VILLAGE_LAYOUT, SPRING_BLESSINGS, LORE_TABLETS, floorOf } from '../../src/data/abyssVillages.js';
 import { LORE_IDS, LORE_LOGS, VILLAGE_STORY, giftId } from '../../src/data/abyssStory.js';
-import { ARMORS } from '../../src/data/armors.js';
+import { ABYSS_EQUIPMENT } from '../../src/data/abyssEquipment.js';
 
 const CHUNKS = 12; // 25m × 12 = 300m
 const mapOf = (seed) => {
@@ -201,7 +201,7 @@ describe('마을 사람과 샘', () => {
     expect(s.blessing).toBe('swift');
   });
 
-  it('캠프 상인: 정수로 산 방어구와 재료가 바로 원정으로 간다', () => {
+  it('캠프 상인: 정수로 산 방어구는 심연 가방, 재료는 원정으로 간다', () => {
     const profile = { ...defaultAbyss(), essence: 5000 };
     const { s } = inVillage('lanternRest', profile);
     goTo(s, 'keeper');
@@ -209,13 +209,13 @@ describe('마을 사람과 샘', () => {
     s.applyCommand(interact());
     expect(drain(s, 'shopOpen')).toHaveLength(1);
     const o = s.objects.find((e) => e.id === s.shop.id);
-    const gear = o.stock.findIndex((e) => e.kind === 'gear');
+    const gear = o.stock.findIndex((e) => e.kind === 'equip');
     const mat = o.stock.findIndex((e) => e.kind === 'material');
-    expect(ARMORS[o.stock[gear].recipe]).toBeTruthy();
+    expect(ABYSS_EQUIPMENT[o.stock[gear].item.base].slot).toBe('armor'); // 7E-1 심연 전용 방어구
     expect(s.applyCommand(buyItem(gear)).ok).toBe(true);
     expect(s.applyCommand(buyItem(mat)).ok).toBe(true);
     expect(s.applyCommand(buyItem(mat)).ok).toBe(false); // 다 팔림
-    expect(s.loot.gear).toHaveLength(1);
+    expect(s.loot.equipment).toHaveLength(1);
     expect(s.loot.banked[o.stock[mat].id]).toBe(o.stock[mat].count);
   });
 });

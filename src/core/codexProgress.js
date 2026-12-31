@@ -15,7 +15,7 @@ import { unlockedRaids } from './stageProgress.js';
 
 /** 획득 도감의 모든 칸 */
 export const GEAR_ENTRIES = [
-  ...[...Object.values(WEAPON_RECIPES), ...Object.values(CHARM_RECIPES), ...Object.values(ARMORS)],
+  ...[...Object.values(WEAPON_RECIPES), ...Object.values(CHARM_RECIPES), ...Object.values(ARMORS).filter((a) => !a.abyss)], // 심연에서 나오던 로브는 7E-1부터 새로 얻지 못한다
   ...Object.entries(MYTHIC_ABYSS).map(([id, m]) => ({ ...m, id, kind: m.slot, frame: 'mage' })), // 6Z-1 심연 신화 2종
   ...Object.values(RUNES).map((r) => ({ ...r, kind: 'rune' })),
 ];

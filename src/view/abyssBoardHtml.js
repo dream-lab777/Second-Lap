@@ -12,11 +12,13 @@ import { abyssGearPicture } from './gearArt.js';
 import {
   ABYSS_STATS, ABYSS_STAT_IDS, ABYSS_PERKS, ABYSS_PERK_LEVELS, ABYSS_MILESTONES,
 } from '../data/abyssBalance.js';
-import { heroStats, pendingPerks, chosenPerks, rebirthPassive, rerollCost, milestoneLevel } from '../core/abyss/abyssProfile.js';
+import { HERO, heroStats, pendingPerks, chosenPerks, rebirthPassive, rerollCost, milestoneLevel } from '../core/abyss/abyssProfile.js';
 import { ABYSS_EQUIP_SLOTS, ABYSS_EQUIP_SLOT_IDS, ABYSS_EQUIP_RULES, ABYSS_EQUIP_TIERS, ABYSS_AFFIXES, ABYSS_EQUIPMENT } from '../data/abyssEquipment.js';
-import { betterAbyss, weakAbyssGear } from '../core/gearScore.js';
-import { equipmentName, dismantleValue, bagCount } from '../core/abyss/abyssEquipment.js';
-import { gridCell, gridEmpty, itemGrid, itemModalHtml, modalButton, statChips, helpButton } from './itemModal.js';
+import { betterAbyss } from '../core/gearScore.js';
+import { sortedBag } from '../core/gearSort.js';
+import { armorMods, equipmentName, dismantleValue, bagCount } from '../core/abyss/abyssEquipment.js';
+import { autoButton, gridCell, gridEmpty, itemGrid, itemModalHtml, modalButton, sortButton, statChips, helpButton } from './itemModal.js';
+import { modLines } from './forgeHtml.js';
 import { RARITY_VIEW } from './theme.js';
 import { mythicEffectLine } from './mythicHtml.js';
 import { ABYSS_PETS, ABYSS_ARTIFACTS, ABYSS_PET_RULES } from '../data/abyssPets.js';
@@ -62,7 +64,7 @@ export function perksHtml(profile, { action = 'abyss-perk' } = {}) {
   const next = ABYSS_PERK_LEVELS.find((l) => l > profile.level);
   const unlock = ABYSS_MILESTONES.find((m) => m.level > profile.bestLevel);
   const cards = lv ? `<div class="perk-pick"><p class="gold">Lv.${lv} 회차 특성을 고르세요${pending.length > 1 ? ` (${pending.length}개 남음)` : ''}</p>
-    <div class="perk-cards">${ABYSS_PERKS[lv].map((p) => `<button type="button" class="perk-card" data-action="${action}" data-level="${lv}" data-id="${p.id}" style="--rar:${PERK_COLORS[Math.min(PERK_COLORS.length - 1, ABYSS_PERK_LEVELS.indexOf(lv))]}">${pictureIcon(perkIconName(p.id), 'transparent')}<b>${p.name}</b><small>${emphasize(p.desc)}</small></button>`).join('')}</div></div>` : '';
+    <div class="perk-cards" data-pick="${lv}">${ABYSS_PERKS[lv].map((p) => `<button type="button" class="perk-card" data-action="${action}" data-level="${lv}" data-id="${p.id}" title="${p.desc}" aria-label="${p.name}: ${p.desc}" style="--rar:${PERK_COLORS[Math.min(PERK_COLORS.length - 1, ABYSS_PERK_LEVELS.indexOf(lv))]}">${pictureIcon(perkIconName(p.id), 'transparent')}<b>${p.name}</b><span class="rc-fx">${p.shortText.split('\n').map((line) => `<i>${line}</i>`).join('')}</span></button>`).join('')}</div></div>` : '';
   const line = [
     next ? `다음 특성 Lv.${next}` : lv ? '' : '이번 회차 특성을 모두 골랐습니다',
     unlock ? `Lv.${unlock.level} 해금: ${unlock.text}` : '',
@@ -72,7 +74,7 @@ export function perksHtml(profile, { action = 'abyss-perk' } = {}) {
     ${line ? `<p class="muted small">${line}</p>` : ''}</div>`;
 }
 
-// ── 심연 장비 3칸과 가방 (MVP 5B). 로비 심연 탭과 탐사 중 창이 같이 쓴다 ──
+// ── 심연 장비 4칸과 가방 (MVP 5B). 로비 심연 탭과 탐사 중 창이 같이 쓴다 ──
 
 const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
 const tierColor = (tier) => hex(RARITY_VIEW[tier - 1].color);
@@ -83,11 +85,12 @@ const affixText = (key, v) => {
   return a.fmt === 'cells' ? `${a.name} +${n.toFixed(1)}칸` : `${a.name} +${Math.round(n * 100)}%`;
 };
 
-const statLines = (item) => Object.entries(item.stats).map(([id, v]) => [ABYSS_STATS[id]?.name ?? id, `+${v}`]);
+/** 스탯 포인트 줄. 방어구는 체력·받는 피해·저항 줄 */
+const statLines = (item) => (item.slot === 'armor' ? modLines(armorMods(item)) : Object.entries(item.stats).map(([id, v]) => [ABYSS_STATS[id]?.name ?? id, `+${v}`]));
 
 /** 장비 한 줄 설명: 스탯 포인트와 접사 */
 export function equipmentStatsText(item) {
-  const stats = Object.entries(item.stats).map(([id, v]) => `${STAT_SHORT[id] ?? id} +${v}`);
+  const stats = item.slot === 'armor' ? statLines(item).map((l) => l.join(' ')) : Object.entries(item.stats).map(([id, v]) => `${STAT_SHORT[id] ?? id} +${v}`);
   const affixes = Object.entries(item.affixes).map(([k, v]) => affixText(k, v));
   return [...stats, ...affixes].join(' · ');
 }
@@ -158,17 +161,11 @@ export function abyssItemModal(profile, item, { action = 'abyss' } = {}) {
   });
 }
 
-/** [약한 장비 분해 N] (로비에서만 쓴다) */
-function weakButton(profile) {
-  const n = weakAbyssGear(profile).length;
-  return `<button type="button" class="bulk-btn" data-action="bulk-abyss" ${n ? '' : 'disabled'} title="지금 장비보다 약한 것만 정수로 분해합니다">약한 장비 분해${n ? ` <b>${n}</b>` : ''}</button>`;
-}
-
 /**
- * 장착 3칸과 가방 격자. 누르면 abyssItemModal이 열린다
- * @returns { slots, bag, count }
+ * 장착 4칸과 가방 격자 (탐사 중 [정비] 창). 누르면 abyssItemModal이 열린다. 낀 장비는 가방에 보이지 않는다
+ * @returns { slots, bag, count, tools, keys } keys: 가방에 놓인 순서의 uid (팝업 ◀ ▶가 따른다)
  */
-export function equipmentHtml(profile, { action = 'abyss', selected = null } = {}) {
+export function equipmentHtml(profile, { action = 'run', selected = null, sort } = {}) {
   const eq = profile.equipment;
   const byUid = new Map(eq.inventory.map((it) => [it.uid, it]));
   const slots = ABYSS_EQUIP_SLOT_IDS.map((slot) => {
@@ -176,17 +173,17 @@ export function equipmentHtml(profile, { action = 'abyss', selected = null } = {
     const { name } = ABYSS_EQUIP_SLOTS[slot];
     return `<li>${it ? abyssCell(it, { action: `${action}-item`, uid: it.uid }, { on: it.uid === selected }) : gridEmpty({ action: `${action}-none` }, `${name}: 비어 있음`)}<small>${name}</small></li>`;
   }).join('');
-  const equipped = new Set(ABYSS_EQUIP_SLOT_IDS.map((slot) => eq[slot]));
-  // 6S 종류마다 소제목을 달아 나누고, 지금 장비보다 좋은 것(▲)을 앞에 놓는다
+  const keys = [];
+  // 6S 종류마다 소제목을 달아 나눈다. 순서는 고른 정렬 (7E-3)
   const bag = ABYSS_EQUIP_SLOT_IDS.flatMap((slot) => {
-    const items = eq.inventory.filter((it) => it.slot === slot && !equipped.has(it.uid));
+    const items = sortedBag({ abyss: profile }, HERO, slot, sort);
+    keys.push(...items.map((it) => it.uid));
     if (!items.length) return [];
     const better = betterAbyss(profile, slot);
     return [`<h4 class="bag-head">${ABYSS_EQUIP_SLOTS[slot].name} <small>${items.length}</small></h4>`,
-      ...items.sort((a, b) => better.has(b) - better.has(a) || b.tier - a.tier || b.depth - a.depth)
-        .map((it) => abyssCell(it, { action: `${action}-item`, uid: it.uid }, { on: it.uid === selected, up: better.has(it) }))];
+      ...items.map((it) => abyssCell(it, { action: `${action}-item`, uid: it.uid }, { on: it.uid === selected, up: better.has(it) }))];
   });
-  return { slots: `<ul class="worn-row">${slots}</ul>`, bag: itemGrid(bag, '가방이 비어 있습니다'), count: `${bagCount(eq)}/${ABYSS_EQUIP_RULES.bagMax}`, weak: weakButton(profile) };
+  return { slots: `<ul class="worn-row">${slots}</ul>`, bag: itemGrid(bag, '보관 중인 장비가 없습니다'), count: `${bagCount(eq)}/${ABYSS_EQUIP_RULES.bagMax}`, tools: `<div class="tool-bar">${sortButton(sort, `${action}-sort`)}${autoButton(`${action}-auto`)}</div>`, keys };
 }
 
 // ── 6F PC 한 화면(3단)과 휴대폰 요약 바 ──────────────────

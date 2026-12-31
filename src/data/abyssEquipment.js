@@ -1,4 +1,4 @@
-// MVP 5B 심연 전용 장비 3칸 (무기·부적·인챈트). 생성 로직은 core/abyss/abyssEquipment.js
+// MVP 5B 심연 전용 장비 4칸 (무기·부적·인챈트, 7E-1 방어구). 생성 로직은 core/abyss/abyssEquipment.js
 // id는 세이브(장비 가방)에 저장되므로 바꾸지 않는다
 
 import { MYTHIC_ABYSS } from './mythic.js';
@@ -8,6 +8,7 @@ export const ABYSS_EQUIP_SLOTS = {
   weapon: { name: '무기' },
   charm: { name: '부적' },
   enchant: { name: '인챈트' },
+  armor: { name: '방어구' }, // 7E-1 원정 방어구(data/armors.js)와 따로 쓴다
 };
 export const ABYSS_EQUIP_SLOT_IDS = Object.keys(ABYSS_EQUIP_SLOTS);
 
@@ -36,6 +37,9 @@ export const ABYSS_EQUIP_RULES = {
   dismantlePerMeter: 0.01,
   bagMax: 40,
   damageReductionCap: 0.4,
+  // 7E-1 방어구: 스탯 포인트 대신 mods를 준다. 세기 = 희귀도(gearDrops.GEAR_RARITIES.statMul) × (1 + 깊이 × armorPerMeter), 깊이는 armorDepthCap까지만 센다
+  armorPerMeter: 0.005,
+  armorDepthCap: 200,
 };
 
 /**
@@ -51,8 +55,26 @@ export const ABYSS_AFFIXES = {
   damageReduction: { name: '받는 피해 감소', range: [0.03, 0.06], fmt: 'pct' },
 };
 
+const ARMOR_AFFIXES = ['damageReduction', 'visionAdd', 'expGainMul', 'essenceGainMul'];
 /**
- * 베이스 템플릿 21종 (칸마다 7). stats는 0m·일반 기준 스탯 포인트, affixPool은 붙을 수 있는 접사
+ * 7E-1 심연 전용 방어구 8종. look: 그림과 오라 색(armor_* 그림), region: 이 재료가 나오는 Act에서 잘 나온다
+ * boss: 보스·황금 상자에서만 나온다, deep: 심연 어디서나 deepShare로 따로 뽑는다
+ * mods(0m·일반 기준): hpPctAdd 최대 체력, damageTakenMul 받는 피해, fire·ice·blastTakenMul 저항
+ */
+const armor = (look, element, region, name, mods, extra = {}) => ({ slot: 'armor', element, name, look, region, stats: {}, mods, affixPool: ARMOR_AFFIXES, ...extra });
+export const ABYSS_ARMORS = {
+  delverVest: armor('armor_leather_vest', 'physical', 'rockShard', '탐광꾼 조끼', { hpPctAdd: 0.08, damageTakenMul: 0.97 }),
+  shaftPlate: armor('armor_quarry_plate', 'physical', 'rockShard', '갱도 판금', { hpPctAdd: 0.1, damageTakenMul: 0.95, blastTakenMul: 0.92 }),
+  rimeCloak: armor('armor_frost_cloak', 'ice', 'iceCrystal', '심층 서리 망토', { hpPctAdd: 0.09, damageTakenMul: 0.96, iceTakenMul: 0.82 }),
+  gearMail: armor('armor_clockwork_mail', 'lightning', 'ancientGear', '심층 태엽 갑옷', { hpPctAdd: 0.12, damageTakenMul: 0.95, blastTakenMul: 0.88 }),
+  magmaPlate: armor('armor_obsidian_plate', 'fire', 'obsidian', '용암 흉갑', { hpPctAdd: 0.1, damageTakenMul: 0.95, fireTakenMul: 0.82 }),
+  abyssRobe: armor('armor_abyss_robe', 'abyss', 'obsidian', '심연의 로브', { hpPctAdd: 0.14, damageTakenMul: 0.94, fireTakenMul: 0.92, iceTakenMul: 0.92 }, { deep: true }),
+  titanShell: armor('armor_golem_fortress', 'physical', 'rockShard', '거신의 외피', { hpPctAdd: 0.2, damageTakenMul: 0.93, blastTakenMul: 0.86 }, { boss: 'golemCore' }),
+  wardenPlate: armor('armor_guardian_plate', 'lightning', 'ancientGear', '심연 파수 판금', { hpPctAdd: 0.18, damageTakenMul: 0.91, fireTakenMul: 0.92, iceTakenMul: 0.92, blastTakenMul: 0.92 }, { boss: 'guardianHeart' }),
+};
+
+/**
+ * 베이스 템플릿 21종 (무기·부적·인챈트 7씩)과 방어구 8종. stats는 0m·일반 기준 스탯 포인트, affixPool은 붙을 수 있는 접사
  * element(6B): 5속성 (data/elements.js). 공허·심연 계열 베이스는 심연, 나머지는 고르게 나눴다.
  * 효과는 무기 칸 속성만 낸다 (기본 공격·[무기] 스킬). 부적·인챈트 속성은 표시용 (세이브에는 저장하지 않고 베이스 id로 조회)
  */
@@ -81,10 +103,11 @@ export const ABYSS_EQUIPMENT = {
   stormSigil: { slot: 'enchant', element: 'lightning', name: '폭풍 인장', stats: { moveSpeed: 1, atkSpeed: 2 }, affixPool: ['skillDamageMul', 'visionAdd', 'bossDamageMul'] },
   voidEmber: { slot: 'enchant', element: 'abyss', name: '공허 불씨', stats: { atk: 3 }, affixPool: ['bossDamageMul', 'skillDamageMul', 'expGainMul'] },
   deepAmber: { slot: 'enchant', element: 'abyss', name: '심층 호박', stats: { mining: 1, hp: 2 }, affixPool: ['expGainMul', 'essenceGainMul', 'damageReduction'] },
+  ...ABYSS_ARMORS,
   ...MYTHIC_ABYSS,
 };
-/** 무작위로 나오는 21종 (신화 제외) */
-export const ABYSS_EQUIPMENT_IDS = Object.keys(ABYSS_EQUIPMENT).filter((id) => !ABYSS_EQUIPMENT[id].mythic);
+/** 무작위로 나오는 27종 (신화와 보스 방어구 제외) */
+export const ABYSS_EQUIPMENT_IDS = Object.keys(ABYSS_EQUIPMENT).filter((id) => !ABYSS_EQUIPMENT[id].mythic && !ABYSS_EQUIPMENT[id].boss);
 
 /**
  * 탐사 전용 소모품 (떠돌이 상인이 판다). 산 판에서만 효과가 있다

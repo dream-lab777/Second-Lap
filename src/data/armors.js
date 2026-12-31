@@ -1,16 +1,16 @@
-// 6L 방어구 8종 (소켓 없음). 원정 병종 4종과 심연 영웅이 입는다. 공격력은 올리지 않고 최대 체력·받는 피해·소소한 저항만 준다
+// 6L 원정 방어구 (소켓 없음). 원정 병종 4종만 입는다 (7E-1부터 심연 영웅은 data/abyssEquipment.js의 심연 방어구를 쓴다). 공격력은 올리지 않고 최대 체력·받는 피해·소소한 저항만 준다
 // 세이브에서는 대장간 장비(forge.items)에 섞여 저장되고, id는 그대로 저장되므로 바꾸지 않는다. 계산은 core/forgeLogic.js·statCalculator.js
 
 /**
  * - statPerLevel: 강화 +1마다 기본 스탯 +8% (무기·부적은 15%)
  * - maxReduction: 방어구가 받는 피해 감소를 끌어올릴 수 있는 한도. 다른 장비와 더해 40%까지
  * - minHarmMul: 저항을 아무리 키워도 그 속성 피해의 60%는 받는다
- * - bossShare: 보스·토벌전에서 나온 방어구가 그 보스 방어구일 비율, abyssShare: 심연에서 나온 방어구가 심연 로브일 비율
+ * - bossShare: 보스·토벌전에서 나온 방어구가 그 보스 방어구일 비율
  */
-export const ARMOR_RULES = { statPerLevel: 0.08, maxReduction: 0.4, minHarmMul: 0.6, bossShare: 0.6, abyssShare: 0.35 };
+export const ARMOR_RULES = { statPerLevel: 0.08, maxReduction: 0.4, minHarmMul: 0.6, bossShare: 0.6 };
 
 /**
- * region·byproduct: 강화 재료와 드롭 지역, abyss: 심연에서만 나온다
+ * region·byproduct: 강화 재료와 드롭 지역, abyss: 예전에 심연에서 나오던 것. 이제 새로 나오지 않고, 가지고 있던 것만 원정에서 입는다
  * mods(+0, 일반 기준): hpPctAdd 최대 체력, damageTakenMul 받는 피해,
  *   fireTakenMul 화염 피해(지열·화상·용암), iceTakenMul 빙결 피해와 둔화 시간, blastTakenMul 폭발·광역 피해
  */

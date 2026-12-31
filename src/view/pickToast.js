@@ -1,11 +1,11 @@
-// 7B 고른 것 알림: 유물·회차 특성·숙련 각성을 고르거나 얻으면 화면 왼쪽 위 상단 줄 바로 아래에 작은 칩으로 잠깐 뜬다.
-// 전투를 가리지 않도록 누를 수 없고, 한꺼번에 두 개까지만 보인다
+// 전투 중의 모든 알림 (7B 고른 것 알림에서 시작해 7E-1에서 하나로 합쳤다): 화면 왼쪽 위 상단 줄 바로 아래의 작은 칩.
+// 원정·토벌전·딜 측정·심연이 모두 이것만 쓴다. 전투를 가리지 않도록 누를 수 없고, 한꺼번에 두 개까지만 보인다
 import { ToastStack } from './toastStack.js';
 import { PICK_TOAST } from './theme.js';
 
 export class PickToast {
   /**
-   * @param anchor () => 바로 위에 있는 상단 줄 요소. 그 아래에 붙는다
+   * @param anchor () => 바로 위에 있는 상단 줄 요소(들). 그 아래에 붙는다. 보스 체력 바처럼 나타났다 사라지는 것도 넣으면 그때만 비켜 선다
    * @param now 시각(ms), later(fn, ms) → 취소 함수. 테스트에서 바꿔 끼운다
    */
   constructor(anchor, { doc = document, now = () => performance.now(), later = laterMs } = {}) {
@@ -18,18 +18,30 @@ export class PickToast {
     doc.body.append(this.box);
   }
 
-  /** @param icon 그림 HTML @param text 짧은 말. count를 주면 " +n"을 붙이고, 같은 id는 한 칩에 더한다 */
-  show({ id, icon = '', text, count = 0, color = '' }) {
+  /**
+   * @param icon 그림 HTML @param title 굵은 앞말 @param text 짧은 말. count를 주면 " +n"을 붙이고, 같은 id는 한 칩에 더한다
+   * @param plain 하나뿐일 때는 " +1"을 붙이지 않는다 @param cls 등급 모양 (rare | mythic)
+   */
+  show({ id, icon = '', title = '', text = '', count = 0, plain = false, color = '', cls = '' }) {
     const { row, fresh, dropped } = this.stack.add(id, count, this.now());
     dropped.forEach((d) => this._remove(d));
     const li = fresh ? this.doc.createElement('li') : this.rows.get(id);
     li.style.setProperty('--pick', color || 'var(--sk-gold, #c8973f)');
-    li.innerHTML = `${icon}<span>${text}${row.count ? ` +${row.count}` : ''}</span>`;
+    li.className = cls;
+    li.innerHTML = `${icon}<span>${title ? `<b>${title}</b> ` : ''}${text}${row.count > (plain ? 1 : 0) ? ` +${row.count}` : ''}</span>`;
     if (fresh) this.rows.set(id, li);
     this.box.append(li);
-    const bottom = this.anchor()?.getBoundingClientRect().bottom ?? 0;
-    this.box.style.top = `${Math.round(bottom + PICK_TOAST.gapPx)}px`;
+    this.place();
     this._wait();
+  }
+
+  /** 상단 줄 아래로 자리를 맞춘다. 떠 있는 동안 보스 체력 바가 나타날 수 있어 화면을 고칠 때마다 부른다 */
+  place() {
+    if (!this.rows.size) return;
+    const bottoms = [this.anchor()].flat().filter(Boolean).map((el) => el.getBoundingClientRect())
+      .filter((r) => !(r.width === 0) && !(r.left > PICK_TOAST.widthPx)).map((r) => r.bottom);
+    const top = `${Math.round(Math.max(0, ...bottoms) + PICK_TOAST.gapPx)}px`;
+    if (this.box.style.top !== top) this.box.style.top = top;
   }
 
   _wait() {

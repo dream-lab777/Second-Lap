@@ -10,10 +10,10 @@ import { GuideRun } from './guideRun.js';
 import { abyssStep } from '../core/tutorial.js';
 import { applyFeel, vibrate } from '../view/feel.js';
 import { AbyssState } from '../core/abyss/AbyssState.js';
-import { cleanAbyss, withArmor, withCodexBonus, withDamageBonus, bareProfile, settleRun, actInfo, actOfDepth } from '../core/abyss/abyssProfile.js';
+import { cleanAbyss, withCodexBonus, withDamageBonus, bareProfile, settleRun, actInfo, actOfDepth } from '../core/abyss/abyssProfile.js';
 import {
   moveHero, aimHero, holdAttack, castSkill, dash, returnToHub, choosePerkInRun,
-  interact, enterPortal, buyItem, closeShop, equipInRun, unequipInRun, dismantleInRun,
+  interact, enterPortal, buyItem, closeShop, autoEquipInRun, equipInRun, unequipInRun, dismantleInRun,
   AbyssCommandType, toggleLockInRun, equipPetInRun, unequipPetInRun, holdAutoCast, toggleAutoCastInRun, chooseBlessing, warpTo,
 } from '../core/abyss/abyssCommands.js';
 import { moveVector, attackKeyHeld, HoldSet, HELD_KEYS, CAPTURED_KEYS } from '../core/abyss/keyInput.js';
@@ -22,12 +22,12 @@ import { cleanMaterials } from '../core/metaProgress.js';
 import { TILE_CODES as T } from '../core/abyss/AbyssMap.js';
 import { getSave } from './sharedSave.js';
 import { ABYSS_GEMS, SKILL_RUNEWORDS } from '../data/abyssSkills.js';
-import { cleanForge, addForgeLoot, heroArmor } from '../core/forgeLogic.js';
+import { cleanForge, addForgeLoot } from '../core/forgeLogic.js';
 import { GEAR_RARITIES } from '../data/gearDrops.js';
 import { lootName } from '../view/LootView.js';
 import { DropView } from '../view/DropView.js';
 import { RareBanner } from '../view/RareBanner.js';
-import { dropTier, isTreasure } from '../view/dropArt.js';
+import { dropIcon, dropLabel, dropTier, isTreasure } from '../view/dropArt.js';
 import { LORE_IDS } from '../data/abyssStory.js';
 import { DPS_VIEW, TILE, ABYSS_VIEW, VILLAGE_VIEW, CAMP_VIEW, BOSS_VIEW, COLORS, toCell, toWorld } from '../view/theme.js';
 import { createTextures } from '../view/textures.js';
@@ -39,6 +39,8 @@ import { VfxManager } from '../view/VfxManager.js';
 import { AudioControl } from '../audio/audioControl.js';
 import { abyssTrack } from '../audio/bgmPlayer.js';
 import { DamageNumberView } from '../view/DamageNumberView.js';
+import { gearSortOf } from '../core/gearSort.js';
+import { ABYSS_EQUIP_SLOTS } from '../data/abyssEquipment.js';
 import { showsDamageNumbers, pcAimModeOf } from '../core/saveStorage.js';
 import { preloadSheets, preloadTiles, preloadDrops, preloadVillage, smoothDrops, smoothTiles, tileKey } from '../view/assetLoader.js';
 
@@ -77,8 +79,8 @@ export class AbyssScene extends Phaser.Scene {
     const dps = isDpsEntry(data);
     this.settled = dps; // 6Z 딜 측정은 정산하지 않는다 (_settle·_provisionalSave가 아무것도 저장하지 않는다)
     this.paused = false;
-    this.baseForge = cleanForge(this.save.get('forge')); // 심연에서 얻은 원정 룬·장비·방어구를 넣을 대장간
-    const profile = withCodexBonus(withDamageBonus(withArmor(cleanAbyss(this.save.get('abyss')), heroArmor(this.baseForge)), titleDamageBonus(cleanDpsChallenge(this.save.get('dpsChallenge')))), codexOf(this.save)); // 6L 영웅 방어구, 6Z-2 칭호, 7E-2 도감
+    this.baseForge = cleanForge(this.save.get('forge')); // 심연에서 얻은 원정 룬·장비를 넣을 대장간
+    const profile = withCodexBonus(withDamageBonus(cleanAbyss(this.save.get('abyss')), titleDamageBonus(cleanDpsChallenge(this.save.get('dpsChallenge')))), codexOf(this.save)); // 6Z-2 칭호, 7E-2 도감
     this.levelBefore = profile.level;
     // 정산 기준 재료: 판을 시작할 때의 원정 재료. 정산을 몇 번 해도 같은 결과가 나오게 (임시 정산 → 최종 정산 덮어쓰기)
     this.baseMaterials = cleanMaterials(this.save.get('materials'));
@@ -160,18 +162,27 @@ export class AbyssScene extends Phaser.Scene {
         return r;
       },
       onSfx: (name) => this.sfx.play(name),
+      gearSort: () => gearSortOf(this.save.get('settings')),
+      onSort: (id) => {
+        this.save.set('settings', { ...this.save.get('settings', {}), gearSort: id });
+        this.sfx.play('click');
+      },
       onEquipment: (action, d) => {
         const cmd = {
           'run-equip': () => equipInRun(Number(d.uid)),
           'run-unequip': () => unequipInRun(d.slot),
           'run-dismantle': () => dismantleInRun(Number(d.uid)),
+          'run-auto': () => autoEquipInRun(d.uids),
           'run-lock': () => toggleLockInRun(Number(d.uid)),
           'run-pet-equip': () => equipPetInRun(Number(d.slot), d.id),
           'run-pet-unequip': () => unequipPetInRun(Number(d.slot)),
         }[action]();
         const r = this.state.applyCommand(cmd);
-        if (!r.ok) return this.hud.toast(r.reason, 'danger');
-        if (action === 'run-dismantle') {
+        if (!r.ok) return this.hud.toast(r.reason, r.code === 'best' ? '' : 'danger');
+        if (action === 'run-auto') {
+          this.sfx.play('anvil');
+          this.hud.toast(`자동 장착: ${r.slots.map((s) => ABYSS_EQUIP_SLOTS[s].name).join('·')} 교체`, 'gold');
+        } else if (action === 'run-dismantle') {
           this.sfx.play('coin');
           this.hud.toast(`분해: 정수 +${r.gained}`);
         } else if (action === 'run-lock') {
@@ -182,7 +193,7 @@ export class AbyssScene extends Phaser.Scene {
         return undefined;
       },
     });
-    this.rare = new RareBanner(document.querySelector('#abyss-hud .ab-rare'));
+    this.rare = new RareBanner(this.hud.picks);
     this.hud.update(this.state);
     this.dps = dps ? new DpsRun(this, {
       mode: 'abyss', meter: this.state.challenge, center: { x: this.state.map.cx, y: this.state.map.cy }, meta: { who: profile.currentClass, level: profile.level },
@@ -599,7 +610,7 @@ export class AbyssScene extends Phaser.Scene {
         case 'levelUp':
           this.effects.shockwave(hero.x, hero.y, TILE * 4, 480, 0xffd23f);
           this.sfx.play('legendSummon');
-          this.hud.toast(`레벨 업! Lv ${e.level}${e.perkReady ? ' · 회차 특성을 고를 수 있습니다 ([정비] 또는 Tab)' : ''}`, 'gold');
+          this.hud.toast(`레벨 업! Lv ${e.level}${e.perkReady ? ' · [정비]에서 특성 선택' : ''}`, 'gold');
           for (const text of e.milestones) this.hud.toast(`해금: ${text}`, 'gold');
           break;
         case 'gemLevelUp':
@@ -607,7 +618,7 @@ export class AbyssScene extends Phaser.Scene {
           this.sfx.play('ding');
           break;
         case 'runewordFound':
-          this.hud.toast(`히든 룬워드 발견! [${SKILL_RUNEWORDS[e.id].name}] 도감에 기록했습니다`, 'big');
+          this.hud.toast(`히든 룬워드 발견! [${SKILL_RUNEWORDS[e.id].name}]`, 'big');
           this.sfx.play('runeword');
           break;
         case 'heroRevived':
@@ -651,7 +662,7 @@ export class AbyssScene extends Phaser.Scene {
           break;
         case 'bossDown':
           this.world.clearWarnings();
-          this.hud.toast(`${e.name} 처치! 다음 Act 체크포인트가 열렸습니다`, 'gold');
+          this.hud.toast(`${e.name} 처치! 새 체크포인트`, 'gold');
           this.sfx.play('bossDown');
           this.effects.shake(500, 0.012);
           break;
@@ -677,7 +688,7 @@ export class AbyssScene extends Phaser.Scene {
           this.hud.toast(`${e.name}를 열었습니다`, e.tier === 'normal' ? '' : 'gold');
           break;
         case 'equipAutoDismantled':
-          this.hud.toast(`가방 초과: [${e.name}] 자동 분해 (+${e.essence} 정수)`);
+          this.hud.toast(`가방 초과 자동 분해: ${e.name} (정수 +${e.essence})`);
           this.sfx.play('coin');
           break;
         // ── 5C 포획·동행 펫·소환권 ──
@@ -699,7 +710,7 @@ export class AbyssScene extends Phaser.Scene {
           this.world.petHit(e.uid);
           break;
         case 'petDown':
-          this.hud.toast(`${e.name}이(가) 쓰러졌습니다 (${Math.round(e.reviveMs / 1000)}초 뒤 부활)`);
+          this.hud.toast(`${e.name} 쓰러짐 · ${Math.round(e.reviveMs / 1000)}초 뒤 부활`);
           this.effects.pop('rock', e.x, e.y, 10);
           break;
         case 'petRevive':
@@ -711,7 +722,7 @@ export class AbyssScene extends Phaser.Scene {
           break;
         case 'summonCharge':
           if (e.added) {
-            this.hud.toast(`원정 [심연 영웅 소환]권 +1 (보유 ${e.total})`, 'gold');
+            this.hud.toast(`심연 영웅 소환권 +1 (보유 ${e.total})`, 'gold');
             this._drop({ kind: 'ticket', x: e.x, y: e.y });
           }
           break;
@@ -725,7 +736,7 @@ export class AbyssScene extends Phaser.Scene {
           break;
         case 'villageEntered':
           if (e.first) {
-            this.hud.placeBanner(e.name);
+            this.hud.toast(`숨겨진 마을: ${e.name}`, 'gold');
             this.sfx.play('village');
             this.effects.shockwave(e.x, e.y, TILE * 9, 900, VILLAGE_VIEW.light.color);
             bank = true;
@@ -777,7 +788,7 @@ export class AbyssScene extends Phaser.Scene {
           this.world.clearWarnings();
           this.sfx.play('warp');
           this.effects.shockwave(e.x, e.y, TILE * 3, 400, ABYSS_VIEW.portals.retreat);
-          this.hud.toast(e.cleared ? '차원 석실에서 돌아왔습니다' : '차원 석실에서 후퇴했습니다 (포탈은 닫혔습니다)');
+          this.hud.toast(e.cleared ? '차원 석실에서 돌아왔습니다' : '후퇴했습니다 · 포탈이 닫혔습니다');
           this._setBackground();
           this._follow(1);
           break;
@@ -802,7 +813,7 @@ export class AbyssScene extends Phaser.Scene {
           break;
         // ── 6G 보스 패턴·2페이즈 ──
         case 'bossPhase2':
-          this.hud.toast(`${e.name} 2페이즈! 공격이 거세집니다`, 'danger');
+          this.hud.toast(`${e.name} 2페이즈!`, 'danger');
           this.world.bossAct(e.ms);
           this.effects.shockwave(e.x, e.y, TILE * 7, 600, BOSS_VIEW.phase2);
           this.effects.shockwave(e.x, e.y, TILE * 4, 420, 0xffffff);
@@ -845,7 +856,7 @@ export class AbyssScene extends Phaser.Scene {
           break;
         case 'hiddenBossDown':
           this.world.clearWarnings();
-          this.hud.toast(`${e.name} 처치! 심연 상자와 복귀 포탈이 열렸습니다`, 'gold');
+          this.hud.toast(`${e.name} 처치! 상자·복귀 포탈 열림`, 'gold');
           this.sfx.play('bossDown');
           this.effects.shake(500, 0.012);
           break;
@@ -867,7 +878,7 @@ export class AbyssScene extends Phaser.Scene {
   /** 6M 석판·이정표·마을 사람: 할 말은 core가 정하고 여기서는 창만 연다 */
   _talk(e) {
     let note = '';
-    if (e.gift) note = `선물: ${lootName(e.gift.recipe ?? e.gift.id)}${e.gift.count > 1 ? ` ×${e.gift.count}` : ''}`;
+    if (e.gift) note = `선물: ${e.gift.base ? dropLabel(e.gift) : lootName(e.gift.id)}${e.gift.count > 1 ? ` ×${e.gift.count}` : ''}`;
     if (e.reward) note = `경험치 +${e.reward.exp} · 정수 +${e.reward.essence}${e.isNew ? ` · 탐사 일지 ${e.collected}/${LORE_IDS.length}` : ' · 이미 읽은 기록'}`;
     this.sfx.play(e.isNew ? 'runeword' : 'click');
     this.hud.openTalk({ kind: e.kind, name: e.name, title: e.title, pages: e.pages, choices: e.choices, note });
@@ -898,18 +909,18 @@ export class AbyssScene extends Phaser.Scene {
     }
   }
 
-  /** 포획 성공: 첫 포획은 큰 배너, 레벨 업은 금색 알림 */
+  /** 포획 성공: 첫 포획은 파란 알림, 레벨 업은 금색 알림 */
   _captured(e) {
     this.sfx.play('capture');
     this.effects.shockwave(e.x, e.y, TILE * (e.first ? 3.5 : 2), 450, ABYSS_VIEW.captureBanner);
     this.effects.pop('powerCrystal', e.x, e.y, e.first ? 22 : 10);
-    if (e.first) this.hud.toast(`✦ 첫 포획! ${e.name} · 동행 펫과 원정 아티팩트가 열렸습니다`, 'big');
+    if (e.first) this.hud.toast(`첫 포획! ${e.name} · 동행 펫 열림`, 'big');
     else if (e.levelUp) this.hud.toast(`${e.name} 포획 · 펫 Lv.${e.level}!`, 'gold');
     else if (e.essence) this.hud.toast(`${e.name} 포획 (최대 레벨: 정수 +${e.essence})`);
     else this.hud.toast(`${e.name} 포획 (${e.count}마리)`);
   }
 
-  /** 6K: 실물 드롭을 떨어뜨리고, 에픽 이상이면 보물 배너를 띄운다. 배너를 띄웠으면 true */
+  /** 6K: 실물 드롭을 떨어뜨리고, 에픽 이상이면 보물 알림을 띄운다. 띄웠으면 true */
   _drop(e) {
     this.drops.spawn(e);
     if (!isTreasure(e)) return false;
@@ -924,18 +935,20 @@ export class AbyssScene extends Phaser.Scene {
   }
 
   _lootToast(e) {
-    if (this._drop(e.kind === 'equip' ? this._equipDrop(e) : e)) return;
+    const drop = e.kind === 'equip' ? this._equipDrop(e) : e;
+    if (this._drop(drop)) return;
+    const icon = dropIcon(drop);
     if (e.kind === 'gem') {
       const g = ABYSS_GEMS[e.id];
-      this.hud.toast(`${g.rare ? '희귀 ' : ''}젬 획득: ${g.name}${e.tier > 1 ? ` T${e.tier}` : ''}`, g.rare ? 'gold' : '');
+      this.hud.toast(`${g.rare ? '희귀 ' : ''}젬 획득: ${g.name}${e.tier > 1 ? ` T${e.tier}` : ''}`, g.rare ? 'gold' : '', icon);
     } else if (e.kind === 'equip') {
-      this.hud.toast(`장비 획득: ${e.name}`);
+      this.hud.toast(`장비 획득: ${e.name}`, '', icon);
     } else if (e.kind === 'rune' || e.kind === 'gear') {
-      this.hud.toast(e.kind === 'rune' ? `원정 룬 획득: ${lootName(e.id)} T${e.tier}` : `원정 장비 획득: [${GEAR_RARITIES[e.rarity].name}] ${lootName(e.id)}`, e.tier >= 3 ? 'gold' : '');
+      this.hud.toast(e.kind === 'rune' ? `원정 룬 획득: ${lootName(e.id)} T${e.tier}` : `원정 장비 획득: [${GEAR_RARITIES[e.rarity].name}] ${lootName(e.id)}`, e.tier >= 3 ? 'gold' : '', icon);
     } else if (e.banked) {
-      this.hud.toast(`원정 강화 재료: ${lootName(e.id)} ×${e.count}`);
+      this.hud.toast(`원정 재료: ${lootName(e.id)} ×${e.count}`, '', icon);
     } else if (e.kind === 'material' && e.count > 1) {
-      this.hud.toast(`${lootName(e.id)} ×${e.count}`);
+      this.hud.toast(`${lootName(e.id)} ×${e.count}`, '', icon);
     }
   }
 
@@ -961,7 +974,7 @@ export class AbyssScene extends Phaser.Scene {
   }
 
   _store(settled) {
-    this.save.set('abyss', bareProfile(settled.profile)); // 방어구는 대장간, 칭호는 딜 측정 기록에만 저장한다
+    this.save.set('abyss', bareProfile(settled.profile)); // 칭호는 딜 측정 기록에만 저장한다
     this.save.set('missions', dailyAfter(this.baseMissions, 'abyss', this.state.summary().maxDepth)); // 7E-2 재료처럼 늘 판 시작 때 기록에 더한다
     this.save.set('materials', settled.materials);
     this.save.set('forge', addForgeLoot(this.baseForge, settled.kept).forge);

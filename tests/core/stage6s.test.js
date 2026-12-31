@@ -5,7 +5,7 @@ import sharp from 'sharp';
 import { WEAPONS } from '../../src/data/weapons.js';
 import { RECIPES } from '../../src/data/forge.js';
 import { MasteryTracker } from '../../src/core/MasteryTracker.js';
-import { HERO, addGear, addRune, applyForgeCommand, defaultForge, findItem } from '../../src/core/forgeLogic.js';
+import { addGear, addRune, applyForgeCommand, defaultForge, findItem } from '../../src/core/forgeLogic.js';
 import { dismantleItems } from '../../src/core/commands.js';
 import { betterAbyss, betterGear, gearScore, weakAbyssGear, weakGear } from '../../src/core/gearScore.js';
 import { applyAbyssHubCommand, cleanAbyss, dismantleAbyssItems } from '../../src/core/abyss/abyssProfile.js';
@@ -67,15 +67,14 @@ describe('6S 약한 장비 분해', () => {
     expect([later, raised, runed].every((it) => findItem(m.forge, it.id))).toBe(true);
   });
 
-  it('부적·방어구는 넷(방어구는 영웅까지 다섯) 모두에게 견주고, 빈 칸 수만큼 좋은 것을 남긴다', () => {
+  it('부적·방어구는 넷 모두에게 견주고, 빈 칸 수만큼 좋은 것을 남긴다', () => {
     const m = modelOf();
     for (let i = 0; i < 7; i++) add(m, 'charmEmber', 1);
     expect(weakGear(m)).toHaveLength(3);
     for (let i = 0; i < 7; i++) add(m, 'armor_quarry_plate', 1);
-    expect(weakGear(m)).toHaveLength(3 + 2);
+    expect(weakGear(m)).toHaveLength(3 + 3);
     for (const id of Object.keys(WEAPONS)) m.forge.equipped[id].charm = add(m, 'charmEmber', 2).id;
     expect(weakGear(m).filter((it) => it.recipe === 'charmEmber')).toHaveLength(7);
-    expect(m.forge.equipped[HERO].armor).toBeNull();
   });
 
   it('고른 것만 분해하고 재료를 돌려준다. 장착·강화한 장비는 목록에 섞여 있어도 남는다', () => {

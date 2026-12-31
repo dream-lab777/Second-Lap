@@ -5,7 +5,7 @@ import { quality } from './quality.js';
 import { TALK_ART } from './DialogueBox.js';
 import { HeldGear } from './HeldGear.js';
 import { beatOf, swingPose } from './heldPose.js';
-import { abyssWeaponLook, armorLook } from './weaponSpriteMapper.js';
+import { abyssWeaponLook, abyssArmorLook } from './weaponSpriteMapper.js';
 import { drawHazard, drawLaser, drawRingBlast, drawWarning } from './bossShapes.js';
 import { ABYSS_TILE_VARIANTS } from './abyssTextures.js';
 import { CRACK_STAGES } from './textures.js';
@@ -269,12 +269,12 @@ export class AbyssWorldView {
 
   _heroTextures() {
     const cls = this.state.classDef;
-    const { equipment, armor } = this.state.profile;
-    const key = `${cls.id}:${equipment.weapon}`; // 탐사 중 가방에서 무기를 바꿔도 손 무기가 바로 바뀐다
+    const { equipment } = this.state.profile;
+    const key = `${cls.id}:${equipment.weapon}:${equipment.armor}`; // 탐사 중 가방에서 무기·방어구를 바꿔도 모습이 바로 바뀐다
     if (key === this.hero.classId) return;
     this.hero.classId = key;
     // 6L 방식 A: 빈손 몸통 + 장착 무기. 그림이 없으면 예전 시트, 그것도 없으면 코드 도트
-    const wear = { weapon: abyssWeaponLook(cls.id, equipment.inventory.find((it) => it.uid === equipment.weapon)), armor: armorLook(armor) };
+    const wear = { weapon: abyssWeaponLook(cls.id, equipment.inventory.find((it) => it.uid === equipment.weapon)), armor: abyssArmorLook(equipment) };
     const bare = this.scene.textures.exists(wear.weapon.key) ? sheetPose(this.scene, 'abyssBase', cls.id, SPRITE_VIEW.hero) : null;
     this.hero.held?.destroy(true);
     this.hero.pose = bare ?? sheetPose(this.scene, 'abyssClass', cls.id, SPRITE_VIEW.hero);

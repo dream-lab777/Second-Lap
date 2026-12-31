@@ -2,7 +2,8 @@
 import { WEAPONS } from '../data/weapons.js';
 import { ABYSS_CLASSES } from '../data/abyssClasses.js';
 import { ABYSS_EQUIPMENT } from '../data/abyssEquipment.js';
-import { itemElement, findItem, HERO } from '../core/forgeLogic.js';
+import { itemElement, findItem } from '../core/forgeLogic.js';
+import { HERO } from '../core/abyss/abyssProfile.js';
 import { abyssEquipElement } from '../core/elementEffects.js';
 import { ABYSS_VIEW, GEAR_GLOW } from './theme.js';
 
@@ -44,16 +45,22 @@ export function abyssWeaponLook(classId, item) {
 /** 방어구 오라 { id, color, glow }. 안 입었으면 null */
 export const armorLook = (item) => (item ? { id: item.recipe ?? item.id, color: GEAR_GLOW.armor[item.recipe ?? item.id] ?? 0xffffff, glow: weaponGlow(item.level ?? 0) } : null);
 
+/** 7E-1 심연 방어구의 오라. 광채는 원정의 강화 단계 대신 희귀도로 정한다 */
+export function abyssArmorLook(equipment) {
+  const item = equipment.inventory.find((it) => it.uid === equipment.armor);
+  return item ? { ...armorLook({ id: ABYSS_EQUIPMENT[item.base].look }), glow: Math.max(0, item.tier - 2) } : null;
+}
+
 /** 원정 판에서 쓸 모습: { [병종 id]: { weapon, armor }, hero: { weapon, armor } } */
 export function forgeLoadout(forge, abyss) {
   const worn = (id, slot) => findItem(forge, forge.equipped[id]?.[slot]);
   const out = Object.fromEntries(Object.keys(WEAPONS).map((id) => [id, { weapon: forgeWeaponLook(id, worn(id, 'weapon')), armor: armorLook(worn(id, 'armor')) }]));
-  out[HERO] = heroLoadout(forge, abyss);
+  out[HERO] = heroLoadout(abyss);
   return out;
 }
 
 /** 심연 영웅의 모습 */
-export const heroLoadout = (forge, abyss) => ({
+export const heroLoadout = (abyss) => ({
   weapon: abyssWeaponLook(abyss.currentClass, abyss.equipment.inventory.find((it) => it.uid === abyss.equipment.weapon)),
-  armor: armorLook(findItem(forge, forge.equipped[HERO]?.armor)),
+  armor: abyssArmorLook(abyss.equipment),
 });

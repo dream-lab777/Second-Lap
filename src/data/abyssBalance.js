@@ -85,29 +85,29 @@ export const ABYSS_MILESTONES = [
  */
 export const ABYSS_PERKS = {
   10: [
-    { id: 'swiftStep', name: '질풍 발놀림', desc: '대시 재사용 대기 -35%', mods: { dashCooldownMul: 0.65 } },
-    { id: 'runeScholar', name: '룬 학자', desc: '룬·젬 사용 경험치 +60%', mods: { useExpMul: 1.6 } },
-    { id: 'treasureNose', name: '보물 사냥꾼', desc: '정수·재료·젬 드롭 확률 +25%', mods: { dropMul: 1.25 } },
+    { id: 'swiftStep', name: '질풍 발놀림', shortText: '대시 대기 -35%', desc: '대시 재사용 대기 -35%', mods: { dashCooldownMul: 0.65 } },
+    { id: 'runeScholar', name: '룬 학자', shortText: '룬·젬 경험치\n+60%', desc: '룬·젬 사용 경험치 +60%', mods: { useExpMul: 1.6 } },
+    { id: 'treasureNose', name: '보물 사냥꾼', shortText: '드롭 확률\n+25%', desc: '정수·재료·젬 드롭 확률 +25%', mods: { dropMul: 1.25 } },
   ],
   20: [
-    { id: 'keenEye', name: '급소 간파', desc: '치명타 확률 +15% (피해 ×1.6)', mods: { critChance: 0.15 } },
-    { id: 'wideSwing', name: '갱도 확장', desc: '기본 채굴이 양옆 칸에도 50% 피해', mods: { mineSplash: 0.5 } },
-    { id: 'stoneWard', name: '암반 가호', desc: '12초마다 최대 체력 15% 보호막', mods: { shieldEveryMs: 12000, shieldPct: 0.15 } },
+    { id: 'keenEye', name: '급소 간파', shortText: '치명타 확률 +15%\n피해 ×1.6', desc: '치명타 확률 +15% (피해 ×1.6)', mods: { critChance: 0.15 } },
+    { id: 'wideSwing', name: '갱도 확장', shortText: '양옆 칸에도\n채굴 50%', desc: '기본 채굴이 양옆 칸에도 50% 피해', mods: { mineSplash: 0.5 } },
+    { id: 'stoneWard', name: '암반 가호', shortText: '12초마다\n보호막 15%', desc: '12초마다 최대 체력 15% 보호막', mods: { shieldEveryMs: 12000, shieldPct: 0.15 } },
   ],
   30: [
-    { id: 'battleRage', name: '투쟁심', desc: '공격력 +18%', mods: { atkMul: 1.18 } },
-    { id: 'ironBody', name: '강철 육체', desc: '최대 체력 +25%', mods: { hpMul: 1.25 } },
-    { id: 'quickMind', name: '빠른 사고', desc: '스킬 재사용 대기 -14%', mods: { skillCooldownMul: 0.86 } },
+    { id: 'battleRage', name: '투쟁심', shortText: '공격력 +18%', desc: '공격력 +18%', mods: { atkMul: 1.18 } },
+    { id: 'ironBody', name: '강철 육체', shortText: '최대 체력 +25%', desc: '최대 체력 +25%', mods: { hpMul: 1.25 } },
+    { id: 'quickMind', name: '빠른 사고', shortText: '스킬 대기 -14%', desc: '스킬 재사용 대기 -14%', mods: { skillCooldownMul: 0.86 } },
   ],
   40: [
-    { id: 'giantBane', name: '거신 사냥', desc: '보스 피해 +22%', mods: { bossDamageMul: 1.22 } },
-    { id: 'thickSkin', name: '두꺼운 가죽', desc: '받는 피해 -12%', mods: { damageTakenMul: 0.88 } },
-    { id: 'deepMiner', name: '심층 광부', desc: '채굴력 +35%, 이동 속도 +8%', mods: { miningMul: 1.35, moveSpeedMul: 1.08 } },
+    { id: 'giantBane', name: '거신 사냥', shortText: '보스 피해 +22%', desc: '보스 피해 +22%', mods: { bossDamageMul: 1.22 } },
+    { id: 'thickSkin', name: '두꺼운 가죽', shortText: '받는 피해 -12%', desc: '받는 피해 -12%', mods: { damageTakenMul: 0.88 } },
+    { id: 'deepMiner', name: '심층 광부', shortText: '채굴력 +35%\n이동 속도 +8%', desc: '채굴력 +35%, 이동 속도 +8%', mods: { miningMul: 1.35, moveSpeedMul: 1.08 } },
   ],
   50: [
-    { id: 'executioner', name: '처형자', desc: '치명타 확률 +12%, 치명타 피해 +80%', mods: { critChance: 0.12, critDamage: 0.8 } },
-    { id: 'archSkill', name: '대마도', desc: '스킬 피해 +25%', mods: { skillDamageMul: 1.25 } },
-    { id: 'secondLife', name: '불굴', desc: '한 탐사에 한 번, 쓰러지면 체력 40%로 다시 일어선다', mods: { revive: 0.4 } },
+    { id: 'executioner', name: '처형자', shortText: '치명타 확률 +12%\n치명타 피해 +80%', desc: '치명타 확률 +12%, 치명타 피해 +80%', mods: { critChance: 0.12, critDamage: 0.8 } },
+    { id: 'archSkill', name: '대마도', shortText: '스킬 피해 +25%', desc: '스킬 피해 +25%', mods: { skillDamageMul: 1.25 } },
+    { id: 'secondLife', name: '불굴', shortText: '한 번 부활\n체력 40%', desc: '한 탐사에 한 번, 쓰러지면 체력 40%로 다시 일어선다', mods: { revive: 0.4 } },
   ],
 };
 export const ABYSS_PERK_LEVELS = Object.keys(ABYSS_PERKS).map(Number);

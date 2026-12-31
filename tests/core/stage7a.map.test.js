@@ -11,7 +11,7 @@ const count = (grid, type) => grid.blocks.filter((b) => b?.type === type).length
 const cores = (grid) => grid.blocks.filter((b) => b?.type === 'core');
 
 describe('7A 넓은 맵', () => {
-  it.each([[1, 32, 4, [7, 7]], [3, 40, 5, [9, 10]], [5, 46, 6, [11, 12]], [10, 52, 6, [11, 12]]])('스테이지 %i: %i칸, 유물 %i개, 둥지 수, 코어 7개', (n, size, relics, [min, max]) => {
+  it.each([[1, 32, 2, [7, 7]], [3, 40, 3, [9, 10]], [5, 46, 4, [11, 12]], [10, 52, 4, [11, 12]]])('스테이지 %i: %i칸, 유물 %i개, 둥지 수, 코어 7개', (n, size, relics, [min, max]) => {
     for (let seed = 1; seed <= 6; seed++) {
       const grid = generateStage(mapLayout(n), createRng(seed), stageInfo(n).blockHpMul);
       expect(mapLayout(n).gridSize).toBe(size);

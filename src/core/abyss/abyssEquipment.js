@@ -1,9 +1,12 @@
-// 심연 장비 3칸 (MVP 5B): 생성, 검증, 장착 효과 합계, 분해. 순수 함수만 둔다
+// 심연 장비 4칸 (MVP 5B, 7E-1 방어구): 생성, 검증, 장착 효과 합계, 분해. 순수 함수만 둔다
 import {
-  ABYSS_EQUIPMENT, ABYSS_EQUIPMENT_IDS, ABYSS_EQUIP_SLOT_IDS, ABYSS_EQUIP_TIERS, ABYSS_EQUIP_RULES, ABYSS_AFFIXES,
+  ABYSS_ARMORS, ABYSS_EQUIPMENT, ABYSS_EQUIPMENT_IDS, ABYSS_EQUIP_SLOT_IDS, ABYSS_EQUIP_TIERS, ABYSS_EQUIP_RULES, ABYSS_AFFIXES,
 } from '../../data/abyssEquipment.js';
 import { MYTHIC_RARITY } from '../../data/mythic.js';
 import { ABYSS_STAT_IDS } from '../../data/abyssBalance.js';
+import { GEAR_RARITIES } from '../../data/gearDrops.js';
+import { ARMOR_RULES } from '../../data/armors.js';
+import { scaleMods } from '../statCalculator.js';
 
 const pick = (list, rng) => list[Math.floor(rng() * list.length)];
 const round3 = (v) => Math.round(v * 1000) / 1000;
@@ -43,6 +46,25 @@ export function rerollAffixes(rng, { base, tier }) {
   return affixes;
 }
 
+/** 7E-1 방어구가 주는 보정치 (체력·받는 피해·저항). 방어구가 아니면 null */
+export function armorMods(item) {
+  const { mods } = ABYSS_EQUIPMENT[item.base];
+  if (!mods) return null;
+  const R = ABYSS_EQUIP_RULES;
+  return scaleMods(mods, GEAR_RARITIES[item.tier].statMul * (1 + Math.min(R.armorDepthCap, item.depth) * R.armorPerMeter));
+}
+
+/**
+ * 7E-1 예전에 심연 영웅이 입던 원정 방어구 { recipe, rarity, level, locked }를 같은 세기의 심연 방어구로 바꾼다 (uid 없음).
+ * 강화 +1(+8%)은 그만큼의 깊이로 옮기므로 체력·감소·저항이 그대로다. 심연 방어구가 없는 종류면 null
+ */
+export function armorFromForge(item) {
+  const base = Object.keys(ABYSS_ARMORS).find((id) => ABYSS_ARMORS[id].look === item.recipe);
+  if (!base) return null;
+  const depth = Math.round(((item.level || 0) * ARMOR_RULES.statPerLevel) / ABYSS_EQUIP_RULES.armorPerMeter);
+  return { base, slot: 'armor', tier: Math.min(MYTHIC_RARITY - 1, Math.max(1, item.rarity || 1)), depth, stats: {}, affixes: {}, locked: !!item.locked };
+}
+
 /** 장비 이름 (희귀도 포함) */
 export const equipmentName = (item) => `${ABYSS_EQUIP_TIERS[item.tier].name} ${ABYSS_EQUIPMENT[item.base].name}`;
 
@@ -73,10 +95,10 @@ export function cleanEquipmentItem(raw) {
 
 /**
  * 세이브의 equipment를 검증한다: 모르는 장비·같은 uid 두 번·없는 uid 장착·칸이 맞지 않는 장착을 정리
- * @returns {{ weapon, charm, enchant, inventory }}
+ * @returns {{ weapon, charm, enchant, armor, inventory }}
  */
 export function cleanAbyssEquipment(saved) {
-  const out = { weapon: null, charm: null, enchant: null, inventory: [] };
+  const out = { ...Object.fromEntries(ABYSS_EQUIP_SLOT_IDS.map((s) => [s, null])), inventory: [] };
   if (!isRecord(saved)) return out;
   const seen = new Set();
   for (const raw of Array.isArray(saved.inventory) ? saved.inventory : []) {
@@ -110,14 +132,16 @@ export const bagCount = (equipment) => {
 /**
  * 장착 장비의 합계. 스탯 포인트는 더하고, Mul 접사는 곱하고, Add·damageReduction은 더한다
  * 6Z-1 신화의 고유 효과(unique)는 그대로 모아 넘긴다
- * @returns {{ points: {stat: n}, skillDamageMul, bossDamageMul, visionAdd, expGainMul, essenceGainMul, damageReduction, unique }}
+ * @returns {{ points: {stat: n}, skillDamageMul, bossDamageMul, visionAdd, expGainMul, essenceGainMul, damageReduction, unique, armor: 방어구 mods }}
  */
 export function equipmentBonus(equipment) {
   const points = Object.fromEntries(ABYSS_STAT_IDS.map((id) => [id, 0]));
   const acc = { skillDamageMul: 1, bossDamageMul: 1, visionAdd: 0, expGainMul: 1, essenceGainMul: 1, damageReduction: 0 };
   const unique = {};
+  let armor = {};
   for (const item of equipment ? equippedItems(equipment) : []) {
     Object.assign(unique, ABYSS_EQUIPMENT[item.base].unique);
+    if (item.slot === 'armor') armor = armorMods(item);
     for (const [stat, v] of Object.entries(item.stats)) points[stat] += v;
     for (const [key, v] of Object.entries(item.affixes)) {
       if (key.endsWith('Mul')) acc[key] *= v;
@@ -125,7 +149,7 @@ export function equipmentBonus(equipment) {
     }
   }
   acc.damageReduction = Math.min(ABYSS_EQUIP_RULES.damageReductionCap, acc.damageReduction);
-  return { points, unique, ...acc };
+  return { points, unique, armor, ...acc };
 }
 
 /** 자동 분해 순서: 희귀도가 낮은 것, 같으면 깊이가 얕은 것, 같으면 먼저 얻은 것(uid 작은 것)부터 */

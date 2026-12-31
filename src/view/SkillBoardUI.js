@@ -4,6 +4,7 @@
 import { ABYSS_GEMS, SKILL_BOARD, SKILL_RUNEWORDS, SKILL_TAG_NAMES } from '../data/abyssSkills.js';
 import { GROWTH, GEM_GROWTH } from '../data/growth.js';
 import { useExpNeed } from '../core/growth.js';
+import { navAt, navStep } from '../core/gearSort.js';
 import {
   resolveLinks, canSocketGem, findRuneword, buildSkills, skillSummary, supportApplies, gemEffectParts, gemTierPreview,
 } from '../core/abyss/abyssSkillEngine.js';
@@ -56,7 +57,7 @@ export class SkillBoardUI {
     this.pickGuide = false; // 팝업의 [레벨업] 안내를 펼쳤는지
     this.pop = null; // 팝업 요소 (body에 붙인다: 정비 창의 스크롤·변형에 갇히지 않게)
     this.pane = 'store'; // 좁은 화면에서 보드 아래에 보일 것: store(보관함) | info(수치·룬워드)
-    this.modal = new ItemModal(document.body, { onClose: () => this._closed(), onClick: (e) => this._modalClick(e) }); // 6P 젬 상세·일괄 합성 결과
+    this.modal = new ItemModal(document.body, { onClose: () => this._closed(), onClick: (e) => this._modalClick(e), onNav: (dir) => this._navGem(dir) }); // 6P 젬 상세·일괄 합성 결과
     this.flash = null; // 방금 합성한 젬 { uid }
   }
 
@@ -67,7 +68,7 @@ export class SkillBoardUI {
     this.el = el;
     this.profile = profile;
     this.stats = stats ?? heroStats(profile);
-    if (this.selected != null && !profile.gems.some((g) => g.uid === this.selected)) this.selected = null;
+    if (this.selected != null && !profile.gems.some((g) => g.uid === this.selected) && this.modal.kind !== 'gem') this.selected = null;
     const words = this._words();
     const fresh = this.lastWords
       ? Object.entries(words).filter(([slot, w]) => w && this.lastWords[slot] !== w.name).map(([slot]) => slot)
@@ -180,8 +181,10 @@ export class SkillBoardUI {
     const placed = new Map(p.skillBoard.sockets.map((uid, i) => [uid, i]));
     // 6H: 소켓에 끼우지 않은 같은 종류·등급은 한 칸에 겹친다 (대표는 가장 많이 키운 것)
     const stacks = new Map();
-    for (const g of p.gems) {
-      const key = placed.has(g.uid) ? g.uid : `${g.id}:${g.tier}`;
+    // 7E-1 소켓에 꽂힌 젬은 보관함에 보이지 않는다. 소켓을 눌러 빼거나 바꾼다
+    const spare = p.gems.filter((g) => !placed.has(g.uid));
+    for (const g of spare) {
+      const key = `${g.id}:${g.tier}`;
       const st = stacks.get(key);
       if (!st) stacks.set(key, { gem: g, count: 1 });
       else {
@@ -189,11 +192,12 @@ export class SkillBoardUI {
         if (g.level > st.gem.level || (g.level === st.gem.level && g.exp > st.gem.exp)) st.gem = g;
       }
     }
-    const bag = [...stacks.values()].sort((a, b) => ORDER[kindOf(a.gem.id)] - ORDER[kindOf(b.gem.id)] || a.gem.id.localeCompare(b.gem.id) || b.gem.tier - a.gem.tier || a.gem.uid - b.gem.uid).map(({ gem: g, count }) => {
-      const at = placed.get(g.uid);
-      const ready = at == null && count >= GROWTH.mergeCount && g.tier < GROWTH.maxTier;
-      return `<div class="sb-tile${g.uid === this.selected ? ' on' : ''}${at != null ? ' placed' : ''}${ready ? ' mergeable' : ''}" data-sb-gem="${g.uid}" role="button" tabindex="0" title="${ABYSS_GEMS[g.id].name} T${g.tier} Lv.${g.level}">
-        ${gemFace(g, { small: true, name: false })}${at != null ? `<em class="sb-at">${at + 1}번</em>` : count > 1 ? `<em class="sb-at count">×${count}</em>` : ''}</div>`;
+    const list = [...stacks.values()].sort((a, b) => ORDER[kindOf(a.gem.id)] - ORDER[kindOf(b.gem.id)] || a.gem.id.localeCompare(b.gem.id) || b.gem.tier - a.gem.tier || a.gem.uid - b.gem.uid);
+    this.bagKeys = list.map((st) => st.gem.uid);
+    const bag = list.map(({ gem: g, count }) => {
+      const ready = count >= GROWTH.mergeCount && g.tier < GROWTH.maxTier;
+      return `<div class="sb-tile${g.uid === this.selected ? ' on' : ''}${ready ? ' mergeable' : ''}" data-sb-gem="${g.uid}" role="button" tabindex="0" title="${ABYSS_GEMS[g.id].name} T${g.tier} Lv.${g.level}">
+        ${gemFace(g, { small: true, name: false })}${count > 1 ? `<em class="sb-at count">×${count}</em>` : ''}</div>`;
     }).join('');
 
     // 6D: 보드·상세·보관함 세 덩어리. 로비는 한 화면에 나눠 놓고(lobby.css) 탐사 중 창은 차례로 쌓는다
@@ -202,15 +206,21 @@ export class SkillBoardUI {
     this.el.innerHTML = `<div class="sb mode-${mode} pane-${this.pane}">
       <div class="sb-main">${this._presets()}<div class="sb-badges">${badges.join('')}</div>
         <div class="sb-board"><div class="sb-row">${row(0)}</div>${line(SKILL_BOARD.half - 1)}<div class="sb-row">${row(SKILL_BOARD.half)}</div></div></div>
-      <div class="sb-tabs" role="group">${[['store', `젬 보관함 ${p.gems.length}`], ['info', '수치 · 룬워드']].map(([id, name]) => `<button type="button" data-sb-pane="${id}" class="${this.pane === id ? 'on' : ''}" aria-pressed="${this.pane === id}">${name}</button>`).join('')}</div>
+      <div class="sb-tabs" role="group">${[['store', `젬 보관함 ${spare.length}`], ['info', '수치 · 룬워드']].map(([id, name]) => `<button type="button" data-sb-pane="${id}" class="${this.pane === id ? 'on' : ''}" aria-pressed="${this.pane === id}">${name}</button>`).join('')}</div>
       <div class="sb-side">${this._summary(null) || '<p class="muted small">끼운 스킬이 없습니다</p>'}${this._codex(words)}</div>
-      <div class="sb-store"><div class="sb-store-head"><h4 class="sb-bag-title">젬 보관함 ${p.gems.length}</h4><button type="button" class="pos" data-sb-bulk ${merges ? '' : 'disabled'} title="같은 젬·같은 등급 3개씩 모두 합칩니다">일괄 합성${merges ? ` (${merges})` : ''}</button>${helpButton('board')}</div>
-        <div class="sb-bag">${bag || '<p class="muted small">젬이 없습니다</p>'}</div></div></div>`;
-    this._renderPicker([...stacks.values()].filter((st) => !placed.has(st.gem.uid)), elOf);
+      <div class="sb-store"><div class="sb-store-head"><h4 class="sb-bag-title">젬 보관함 ${spare.length}</h4><button type="button" class="pos" data-sb-bulk ${merges ? '' : 'disabled'} title="같은 젬·같은 등급 3개씩 모두 합칩니다">일괄 합성${merges ? ` (${merges})` : ''}</button>${helpButton('board')}</div>
+        <div class="sb-bag">${bag || '<p class="muted small">보관 중인 젬이 없습니다</p>'}</div></div></div>`;
+    this._renderPicker([...stacks.values()], elOf);
     for (const [q, top, left] of keep) this.el.querySelector(q).scrollTo(left, top);
+    // 7E-3 팝업은 보관함 순서를 따라 넘긴다. 보던 젬이 끼워지거나 합쳐져 사라졌으면 같은 자리의 다음 젬
     if (this.modal.isOpen && this.modal.kind === 'gem') {
-      if (sel) this.modal.show(this._gemModal(sel, placed));
-      else this.modal.close();
+      const nav = navAt(this.bagKeys, this.selected, this.navIndex);
+      if (nav) {
+        this.selected = nav.key;
+        this.navIndex = nav.index;
+        this.modal.show(this._gemModal(p.gems.find((g) => g.uid === nav.key), placed), { nav });
+        this.el.querySelector(`[data-sb-gem="${nav.key}"]`)?.classList.add('on');
+      } else this.modal.close();
     }
     const codex = this.el.querySelector('.sb-codex');
     if (codex) codex.ontoggle = () => { this.codexOpen = codex.open; };
@@ -372,7 +382,7 @@ export class SkillBoardUI {
     const free = sockets.map((u, i) => i).filter((i) => sockets[i] == null && i < openSockets(this.profile) && canSocketGem(sockets, this.profile.gems, i, g).ok);
     const i = free.find((k) => this._fits(g, k)) ?? free[0];
     if (i === undefined) this.notify('맞는 빈 소켓이 없습니다. 바꿀 소켓을 누르세요', 'error');
-    else if (this._put(i, uid)) this.modal.close();
+    else this._put(i, uid);
   }
 
   /** 6P 일괄 합성. 끝나면 만든 젬을 팝업으로 보여 준다 */
@@ -434,11 +444,17 @@ export class SkillBoardUI {
   _select(uid) {
     this.selected = uid;
     if (uid != null && this.picking == null) {
-      const placed = new Map(this.profile.skillBoard.sockets.map((u, i) => [u, i]));
+      this.navIndex = Math.max(0, this.bagKeys.indexOf(uid));
       this.modal.kind = 'gem';
-      this.modal.show(this._gemModal(this.profile.gems.find((g) => g.uid === uid), placed));
+      this.modal.show(this._gemModal(this.profile.gems.find((g) => g.uid === uid), new Map()));
     }
     this._render();
+  }
+
+  /** 7E-3 팝업의 ◀ ▶ */
+  _navGem(dir) {
+    const nav = this.modal.kind === 'gem' && navStep(this.bagKeys, this.navIndex, dir);
+    if (nav) this._select(nav.key);
   }
 
   // ── 명령 ─────────────────────────────────────────────

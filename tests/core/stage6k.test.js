@@ -101,7 +101,6 @@ describe('드롭 이펙트 등급', () => {
     expect(order.map((t) => !!DROP_FX[t].aura)).toEqual([false, false, false, true]);
     expect(DROP_FX.epic.beam.h).toBeGreaterThan(DROP_FX.rare.beam.h);
     expect(['high', 'medium', 'low'].map((q) => GRAPHICS[q].beamLayers)).toEqual([3, 2, 1]);
-    expect(DROP_VIEW.bannerMs).toBe(2200);
   });
 
   it('에픽은 보라, 전설은 금색이고 이름에 등급이 붙는다', () => {

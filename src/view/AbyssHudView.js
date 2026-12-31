@@ -1,12 +1,13 @@
-import { ABYSS_VIEW, VILLAGE_VIEW, cssColor, PIXEL } from './theme.js';
+import { ABYSS_VIEW, cssColor, PIXEL } from './theme.js';
 import { lootName } from './LootView.js';
 import { ABYSS_GEMS } from '../data/abyssSkills.js';
 import { ABYSS_KEY_LABELS as KEY } from '../data/abyssControls.js';
 import { ABYSS_MONSTERS, ABYSS_BOSS_RULES } from '../data/abyssMonsters.js';
 import { ABYSS_MAP } from '../data/abyssBalance.js';
-import { expRequired, actInfo, actOfDepth, pendingPerks, preferredWarp, warpDepths } from '../core/abyss/abyssProfile.js';
+import { HERO, expRequired, actInfo, actOfDepth, pendingPerks, preferredWarp, warpDepths } from '../core/abyss/abyssProfile.js';
 import { TILE_CODES as T, FOG } from '../core/abyss/AbyssMap.js';
 import { bindLootGrid, dropIcon, lootGrid, lootSlot, perkIconName, pictureIcon, skillIconName, slotColor, stackSlots } from './dropArt.js';
+import { CardGuard } from './cardGuard.js';
 import { PickToast } from './pickToast.js';
 import { petSlotCount } from '../core/abyss/abyssPets.js';
 import { statsHtml, perksHtml, rebirthChip, gemKindClass, equipmentHtml, equipmentStatsText, petsHtml, petModal, abyssItemFace, abyssItemModal } from './abyssBoardHtml.js';
@@ -16,13 +17,11 @@ import { damageShareHtml } from './damageShareHtml.js';
 import { formatGemEffect } from '../core/abyss/abyssSkillEngine.js';
 import { SkillBoardUI } from './SkillBoardUI.js';
 import { socketInRun, unsocketInRun, swapSocketsInRun, mergeGemInRun, bulkMergeGemsInRun, selectPresetInRun } from '../core/abyss/abyssCommands.js';
+import { autoEquipPlan, navAt, navStep, nextGearSort } from '../core/gearSort.js';
 import { petIcons } from './petArt.js';
 import { elementIcon } from './elementBadge.js';
 import { dropUrl, iconHtml, spriteIcon } from './assetLoader.js';
 import { DialogueBox, TALK_ART } from './DialogueBox.js';
-import { modLines, rarityColor } from './forgeHtml.js';
-import { itemMods } from '../core/forgeLogic.js';
-import { GEAR_RARITIES } from '../data/gearDrops.js';
 import { ABYSS_VILLAGES, SPRING_BLESSINGS } from '../data/abyssVillages.js';
 import { VILLAGE_STORY } from '../data/abyssStory.js';
 import { VILLAGE_SPOTS } from '../core/abyss/AbyssMap.js';
@@ -31,8 +30,7 @@ import { closeButton, wireOverlayDismiss } from './overlayDismiss.js';
 import { gemPic, tierColorOf } from './runeArt.js';
 import { PointerOwner, ActionGate, acceptsClick } from '../core/inputGate.js';
 
-const TOAST_MS = 3000;
-const MAX_TOASTS = 2; // 전투를 가리지 않게 두 개까지
+const TOAST_COLORS = { gold: '#e0a94c', danger: '#ff5a5a', big: '#5fc8f0' };
 const ACTION_KEYS = ['q', 'e', 'dash', 'interact']; // 누르는 순간 발동하는 행동 버튼
 const STICK_RADIUS = 46; // 가상 조이스틱이 움직이는 반경(px)
 // [F] 안내 버튼 글자 (가까운 오브젝트 종류별)
@@ -68,11 +66,13 @@ export class AbyssHudView {
     bindLootGrid(this.root.querySelector('.ab-result-body'));
     document.body.classList.add('in-abyss');
     this.q = (sel) => this.root.querySelector(sel);
-    this.picks = new PickToast(() => this.q('.ab-status'));
+    this.picks = new PickToast(() => [this.q('.ab-status'), this.q('.ab-boss'), document.querySelector('#dps-hud .dps-panel')]);
+    this.perkGuard = new CardGuard(); // 7E-3 회차 특성 카드
     this.cache = {};
     this.modal = null;
-    this.itemModal = new ItemModal(this.root, { onClose: () => { this.item = null; } });
-    this.item = null; // 팝업에 띄운 것 { uid } 장비 | { index } 상점 상품
+    this.itemModal = new ItemModal(this.root, { onClose: () => { this.item = null; }, onNav: (dir) => this._navItem(dir) });
+    this.gearKeys = []; // 7E-3 정비 창 가방에 놓인 순서의 uid
+    this.item = null; // 팝업에 띄운 것 { uid, nav? } 장비 (nav: 가방에서의 자리) | { index } 상점 상품
     this.touch = window.matchMedia('(pointer: coarse)').matches;
     this.root.classList.toggle('touch', this.touch);
     this.talk = new DialogueBox(this.q('[data-modal="talk"]'), {
@@ -113,7 +113,7 @@ export class AbyssHudView {
 
   destroy() {
     this.picks.destroy();
-    clearTimeout(this.placeTimer);
+    this.perkGuard.destroy();
     this.skillBoard.closeAll();
     window.removeEventListener('touchstart', this.onFirstTouch);
     window.removeEventListener('pointerdown', this.onPress, { capture: true });
@@ -134,20 +134,28 @@ export class AbyssHudView {
     if (!el || el.disabled) return;
     if (e.detail > 0 && this.pressAt <= this.modalAt && el.closest('.ab-modal')) return; // 창이 열리기 전에 시작한 누름
     if (el.dataset.action === 'run-perk') {
+      if (!this.perkGuard.allows(e)) return; // 7E-3 뜬 지 450ms가 지나 새로 누른 것만
       this.cb.onPerk(Number(el.dataset.level), el.dataset.id);
       this._renderPanel();
       return;
     }
     if (['run-equip', 'run-unequip', 'run-dismantle', 'run-lock', 'run-pet-equip', 'run-pet-unequip'].includes(el.dataset.action)) {
       this.cb.onEquipment(el.dataset.action, el.dataset);
-      if (['run-equip', 'run-unequip', 'run-dismantle'].includes(el.dataset.action)) this.itemModal.close();
+      if (el.dataset.action === 'run-unequip' || (['run-equip', 'run-dismantle'].includes(el.dataset.action) && this.item?.nav === undefined)) this.itemModal.close();
       this._renderPanel();
       return;
     }
     switch (el.dataset.action) {
       case 'run-item':
         this.item = { uid: Number(el.dataset.uid) };
+        if (this.gearKeys.includes(this.item.uid)) this.item.nav = this.gearKeys.indexOf(this.item.uid);
         return void this._renderItem();
+      case 'run-sort':
+        this.cb.onSort(nextGearSort(this.cb.gearSort()));
+        return void this._renderPanel();
+      case 'run-auto':
+        this.cb.onEquipment('run-auto', { uids: autoEquipPlan({ abyss: this.state.profile }, HERO).map((p) => p.item.uid) });
+        return void this._renderPanel();
       case 'run-pet':
         this.item = { pet: el.dataset.id };
         return void this._renderItem();
@@ -354,6 +362,7 @@ export class AbyssHudView {
     this.itemModal.close();
     this.q('.ab-backdrop').hidden = true;
     const was = this.modal;
+    this.perkGuard.sync(null);
     this.q(`[data-modal="${this.modal}"]`).hidden = true;
     this.modal = null;
     this.cb.onPause?.(false);
@@ -376,16 +385,6 @@ export class AbyssHudView {
     return true;
   }
 
-  /** 숨겨진 마을 이름 배너 */
-  placeBanner(name) {
-    const box = this.q('.ab-place');
-    box.innerHTML = '<p><b></b><small>안전 구역 · 몬스터가 들어오지 못합니다</small></p>';
-    box.querySelector('b').textContent = `— 숨겨진 마을: ${name} —`;
-    box.firstChild.style.setProperty('--ms', `${VILLAGE_VIEW.bannerMs}ms`);
-    clearTimeout(this.placeTimer);
-    this.placeTimer = setTimeout(() => box.replaceChildren(), VILLAGE_VIEW.bannerMs);
-  }
-
   /** 떠돌이 상인 창 (core가 shopOpen을 보냈을 때) */
   openShop() {
     if (this.modal !== 'shop') this.toggleModal('shop');
@@ -405,7 +404,7 @@ export class AbyssHudView {
     const p = this.state.profile;
     const open = warpDepths(p);
     if (!open.length) {
-      this.toast(`${ABYSS_MAP.bossEvery}m 돌파 시 첫 차원문이 열립니다`, 'gold');
+      this.toast(`${ABYSS_MAP.bossEvery}m를 돌파하면 차원문이 열립니다`, 'gold');
       return;
     }
     this.toggleModal('warp');
@@ -445,11 +444,6 @@ export class AbyssHudView {
       return { rank: `T${e.tier ?? 1}`, name: g.name, tier: tierColorOf(e.tier ?? 1), art: gemPic(e.id), left: `<span class="im-tag">${g.rare ? '희귀 룬' : g.kind === 'active' ? '액티브' : '보조 룬'}</span>`,
         main: ['효과', formatGemEffect(e.id, 1, e.tier)], more: g.kind === 'active' ? g.desc : '' };
     }
-    if (e.kind === 'gear') {
-      const [main, ...rest] = modLines(itemMods({ recipe: e.recipe, rarity: e.rarity, level: 0, sockets: [] }));
-      return { rank: GEAR_RARITIES[e.rarity].name, name: lootName(e.recipe), tier: rarityColor(e.rarity), art: dropIcon({ kind: 'gear', id: e.recipe, rarity: e.rarity }),
-        left: '<span class="im-tag">방어구</span>', main, effects: [rest.map(([n, v]) => `${n} <b>${v}</b>`).join(' · ')] };
-    }
     if (e.kind === 'material') return { name: lootName(e.id), art: dropIcon({ id: e.id }), badge: `×${e.count}`, effects: ['원정 강화 재료'] };
     const c = ABYSS_CONSUMABLES[e.id];
     return { name: c.name, art: pictureIcon(CONSUMABLE_ART[e.id], '#8fe3ff'), effects: [c.desc] };
@@ -471,21 +465,37 @@ export class AbyssHudView {
       this.itemModal.show(petModal(state.profile, item.pet, { action: 'run', icons: petIcons() }));
       return;
     }
-    const it = state.profile.equipment.inventory.find((x) => x.uid === item.uid);
-    if (it) this.itemModal.show(abyssItemModal(state.profile, it, { action: 'run' }));
+    let nav = null;
+    if (item.nav !== undefined) {
+      nav = navAt(this.gearKeys, item.uid, item.nav);
+      if (nav) Object.assign(item, { uid: nav.key, nav: nav.index });
+    }
+    const it = (item.nav === undefined || nav) && state.profile.equipment.inventory.find((x) => x.uid === item.uid);
+    if (it) this.itemModal.show(abyssItemModal(state.profile, it, { action: 'run' }), { nav });
     else this.itemModal.close();
+  }
+
+  /** 7E-3 장비 팝업의 ◀ ▶ */
+  _navItem(dir) {
+    if (this.item?.nav === undefined) return;
+    const nav = navStep(this.gearKeys, this.item.nav, dir);
+    if (!nav) return;
+    this.item = { uid: nav.key, nav: nav.index };
+    this._renderItem();
   }
 
   _renderPanel() {
     const state = this.state;
     if (!state) return;
     const p = state.profile;
-    const gear = equipmentHtml(p, { action: 'run' });
+    const gear = equipmentHtml(p, { action: 'run', sort: this.cb.gearSort() });
+    this.gearKeys = gear.keys;
     this.q('.ab-panel-body').innerHTML = `<section>${perksHtml(p, { action: 'run-perk' })}<h3>스탯 (Lv ${p.level} ${state.classDef.name})${helpButton('stats')}</h3>${rebirthChip(p)}${statsHtml(p)}</section>
-      <section class="abyss-equip"><h3>심연 장비 <small>${gear.count}</small>${helpButton('equip')}</h3>${gear.slots}<div class="bag-scroll">${gear.bag}</div></section>
+      <section class="abyss-equip"><h3>심연 장비 <small>${gear.count}</small>${helpButton('equip')}</h3>${gear.slots}${gear.tools}<div class="bag-scroll">${gear.bag}</div></section>
       <section><h3>스킬 보드</h3><div class="sb-host"></div></section>
       <section class="abyss-pets"><h3>펫 & 아티팩트</h3>${petsHtml(p, { action: 'run', icons: petIcons() })}</section>`;
     this.skillBoard.mount(this.q('.ab-panel-body .sb-host'), p, state.stats);
+    this.perkGuard.sync(this.modal === 'panel' ? this.q('.perk-cards') : null);
     if (this.item?.uid !== undefined || this.item?.pet) this._renderItem();
   }
 
@@ -642,21 +652,16 @@ export class AbyssHudView {
     this.picks.show({ id: `perk-${id}`, icon: pictureIcon(perkIconName(id), 'transparent'), text: `${name} 적용` });
   }
 
-  toast(text, kind = '') {
-    const box = this.q('.ab-toasts');
-    [...box.children].find((el) => el.textContent === text)?.remove(); // 같은 말은 쌓지 않고 다시 띄운다
-    const note = document.createElement('p');
-    note.className = `ab-toast ${kind}`;
-    note.textContent = text;
-    box.prepend(note);
-    while (box.children.length > MAX_TOASTS) box.lastChild.remove();
-    setTimeout(() => note.remove(), TOAST_MS);
+  /** 왼쪽 위 작은 알림 한 칩 (7E-1). 같은 말은 쌓지 않고 다시 띄운다. @param icon 그림 HTML */
+  toast(text, kind = '', icon = '') {
+    this.picks.show({ id: text, icon: icon || (kind === 'danger' ? pictureIcon('drop_boss_trophy', '#ff5a5a') : ''), text, color: TOAST_COLORS[kind] ?? '#4a5670' });
   }
 
   // ── 매 프레임 ───────────────────────────────────────
 
   update(state) {
     this.state = state;
+    this.picks.place();
     const h = state.hero;
     const p = state.profile;
     const need = expRequired(p.level);
@@ -805,9 +810,6 @@ const TEMPLATE = `
   </nav>
   <div class="ab-mid">
     <div class="ab-boss" hidden><span class="face"></span><div><span class="ab-boss-name"><b></b><em hidden>2페이즈</em></span><div class="ab-bar boss"><i></i><s style="left:${ABYSS_BOSS_RULES.phase2At * 100}%"></s></div></div></div>
-    <div class="ab-place" role="status"></div>
-    <div class="ab-rare" role="status"></div>
-    <div class="ab-toasts" role="status" aria-live="polite"></div>
   </div>
   <ul class="ab-loot" aria-label="이번 탐사 전리품"></ul>
   <div class="ab-skills">

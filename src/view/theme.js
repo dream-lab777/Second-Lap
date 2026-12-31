@@ -84,7 +84,7 @@ export const DROP_VIEW = {
   popMs: 420, popPx: 34, spreadPx: 18, bounceMs: 190, bouncePx: 8, absorbMs: 360,
   restMs: { common: 260, uncommon: 620, rare: 1300, epic: 2100, mythic: 2800 },
   grow: { common: 1, uncommon: 1.1, rare: 1.25, epic: 1.4, mythic: 1.7 }, // 등급이 높을수록 조금 크게
-  bannerMs: 2200, bannerMax: 4, flashMs: 620, flashGapMs: 900,
+  flashMs: 620, flashGapMs: 900,
 };
 /** 6K 드롭 이펙트 등급 (view/VfxManager.js dropLanded). cross 십자 섬광(px·ms), beam 빛기둥(높이·폭 px·진하기), aura 도는 별 수 */
 export const DROP_FX = {
@@ -591,7 +591,6 @@ export const VILLAGE_VIEW = {
   light: { color: 0xff9a3d, radius: 8.5, layers: 6, alpha: 0.05, flicker: 0.07, texture: 256 },
   tabletGlow: 0x5fe8ff, springGlow: 0x7fd8ff,
   bubble: { near: 2.6, fill: 0xfff3d6, line: 0x3a2a1c, w: 26, h: 16 },
-  bannerMs: 3400,
 };
 
 /** 6Y 0m 캠프: 바닥 색, 돌길, 횃불 도트와 빛, 차원문 색과 이동 연출 */
@@ -614,8 +613,8 @@ export const GUIDE_VIEW = { gapPx: 12, edgePx: 8, ringPx: 5, aimPx: 58 };
 /** 7E-1 결과 창 딜 기여도 막대 색 (병종은 WEAPON_COLORS) */
 export const SHARE_COLORS = { basic: '#e2b65a', q: '#6fb8ff', e: '#c58bff', pet: '#5fffd0', hero: '#ffd23f' };
 
-/** 7B 고른 것 알림 칩 (view/pickToast.js). gapPx 상단 줄과의 틈 */
-export const PICK_TOAST = { ttlMs: 1900, max: 2, gapPx: 6 };
+/** 전투 알림 칩 (view/pickToast.js, 7E-1부터 모든 전투 알림). gapPx 상단 줄과의 틈, widthPx 칩의 최대 폭(hud.css .pick-toasts와 같게) */
+export const PICK_TOAST = { ttlMs: 1900, max: 2, gapPx: 6, widthPx: 190 };
 
 /**
  * 7B 블록 타격·파괴 파편 (view/debrisPool.js). 크기 px, 속도 px/초, lift 위로 솟는 속도, spin 회전 라디안/초 폭.

@@ -108,8 +108,8 @@ describe('6B 5속성 배정', () => {
     expect(calcUnitStats({ weapon: sword, equipment }).vfxElement).toBe('ice');
   });
 
-  it('심연 장비 베이스 21종 모두 속성이 있고, 공허·심연 계열은 심연', () => {
-    expect(ABYSS_EQUIPMENT_IDS).toHaveLength(21);
+  it('심연 장비 베이스 27종 모두 속성이 있고, 공허·심연 계열은 심연', () => {
+    expect(ABYSS_EQUIPMENT_IDS).toHaveLength(27);
     for (const id of ABYSS_EQUIPMENT_IDS) expect(ELEMENT_IDS, id).toContain(ABYSS_EQUIPMENT[id].element);
     for (const id of ['voidEdge', 'voidEmber', 'abyssPearl', 'deepAmber']) expect(abyssEquipElement(id)).toBe('abyss');
     const used = new Set(ABYSS_EQUIPMENT_IDS.map(abyssEquipElement));

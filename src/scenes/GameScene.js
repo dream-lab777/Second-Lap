@@ -1,11 +1,11 @@
 import Phaser from 'phaser';
 import { GameState } from '../core/GameState.js';
 import { summon, rallyAt, rallyCall, buyRelic, chooseRelic, resetMastery, mergeUnits, summonAbyssHero } from '../core/commands.js';
-import { cleanAbyss, addGem, withArmor } from '../core/abyss/abyssProfile.js';
+import { cleanAbyss, addGem } from '../core/abyss/abyssProfile.js';
 import { artifactBonus } from '../core/abyss/abyssPets.js';
 import { buildAbyssHero } from '../core/abyssHero.js';
 import { cleanProgress, cleanRaids, afterRun, afterRaid, chooseStage, addLoot } from '../core/metaProgress.js';
-import { cleanForge, buildEquipment, applyRuneUse, addForgeLoot, heroArmor } from '../core/forgeLogic.js';
+import { cleanForge, buildEquipment, applyRuneUse, addForgeLoot } from '../core/forgeLogic.js';
 import { unlockedRaids } from '../core/stageProgress.js';
 import { cleanDpsChallenge, expeditionSetup, localDate } from '../core/dpsChallenge.js';
 import { titleMods } from '../core/trialShopLogic.js';
@@ -102,7 +102,7 @@ export class GameScene extends Phaser.Scene {
       stageNumber, raid, seed: Math.floor(Math.random() * 2 ** 32), mastery: this.save.get('mastery', {}),
       equipment: buildEquipment(forge), // 로비에서 장착한 대장간 장비
       artifacts: artifactBonus(abyss.pets.captured),
-      abyssHero: buildAbyssHero(withArmor(abyss, heroArmor(forge))),
+      abyssHero: buildAbyssHero(abyss),
       summonCharges: abyss.expeditionSummonCharges,
       raids: cleanRaids(this.save.get('raids')), // 6I 토벌전을 깬 보스는 준보스로 숨는다
       bonusMods: mergeMods([titleMods(cleanDpsChallenge(this.save.get('dpsChallenge'))) ?? {}, codexMods(this.codex) ?? {}]), // 6Z-2 칭호의 모든 피해 + 7E-2 도감 수집 보너스
@@ -131,7 +131,6 @@ export class GameScene extends Phaser.Scene {
     this.loot = new LootView(this);
     // 6K 실물 드롭: 바닥에 떨어졌다가 흡수될 때 전리품 칸으로 날아간다
     this.drops = new DropView(this, { vfx: this.vfx, sfx: this.sfx, onAbsorb: (e, x, y) => this.loot.gain({ ...e, x, y }) });
-    this.rare = new RareBanner(document.getElementById('rare-slot'));
     this.raidView = new RaidView(this);
     this.bossPatterns = new BossPatternView(this);
     this.hud = new HudView({
@@ -172,6 +171,7 @@ export class GameScene extends Phaser.Scene {
         return result;
       },
     });
+    this.rare = new RareBanner(this.hud.picks);
     this.hud.setStage(this.state.stage);
     this.hud.setSpeed(this.speed);
     this.dps = dps ? new DpsRun(this, {
@@ -356,7 +356,7 @@ export class GameScene extends Phaser.Scene {
           const m = e.monster;
           this.effects.shockwave(m.x, m.y, TILE * 6, 700, MOB_FX.subAura);
           this.effects.shake(380, 0.008);
-          this.hud.toastRaid('#ff5d5d', '준보스 출현!', `${m.def.name.replace('준보스 ', '')} — 약해졌지만 강화 재료와 파편을 품고 있다`);
+          this.hud.toastRaid('#ff5d5d', '준보스 출현!', m.def.name.replace('준보스 ', ''));
           this.sfx.play('boss');
           break;
         }
@@ -531,7 +531,7 @@ export class GameScene extends Phaser.Scene {
           this.sfx.play('ventWarn');
           if (e.cast.shape === 'cone' && !this.toldSweep) {
             this.toldSweep = true;
-            this.hud.toastRaid('#ff8ac0', '부채꼴 레이저!', '예고 범위 밖에 집결 핑을 찍으면 소인들이 대피한다');
+            this.hud.toastRaid('#ff8ac0', '부채꼴 레이저!', '집결 핑으로 피하세요');
           }
           break;
         case 'bossQuake':
@@ -545,7 +545,7 @@ export class GameScene extends Phaser.Scene {
           this.effects.shockwave(e.x, e.y, TILE * 4, 420, BOSS_VIEW.shellLight);
           if (!this.toldShell) {
             this.toldShell = true;
-            this.hud.toastRaid('#c4b8a2', '암석 껍질!', '곡괭이와 망치가 1.8배로 깎는다. 깨면 보너스 파편');
+            this.hud.toastRaid('#c4b8a2', '암석 껍질!', '곡괭이·망치가 1.8배');
           }
           this.sfx.play('crystalRise');
           break;
@@ -575,7 +575,7 @@ export class GameScene extends Phaser.Scene {
           this.effects.shake(380, 0.01);
           this.effects.shockwave(e.x, e.y, TILE * 5, 600, 0xffd75e);
           this.loot.shardBurst(e.x, e.y, e.shards);
-          this.hud.toastRaid('#ffd75e', `페이즈 ${e.phase}! 파편 +${e.shards}`, '동력 수정이 솟았다! 집결 핑으로 부수면 보스가 그로기에 빠진다');
+          this.hud.toastRaid('#ffd75e', `페이즈 ${e.phase}!`, `동력 수정을 부수세요 · 파편 +${e.shards}`);
           this.sfx.play('bossPhase');
           break;
         case 'crystalSpawned':
@@ -591,7 +591,7 @@ export class GameScene extends Phaser.Scene {
           this.effects.shake(500, 0.012);
           this.effects.shockwave(e.x, e.y, TILE * 6, 700, RAID_VIEW.groggyColor);
           this.loot.shardBurst(e.x, e.y, e.shards);
-          this.hud.toastRaid('#ffd75e', `그로기! ${e.sec}초`, `받는 피해 증가 · 보너스 파편 +${e.shards}`);
+          this.hud.toastRaid('#ffd75e', `그로기! ${e.sec}초`, `받는 피해↑ · 파편 +${e.shards}`);
           this.sfx.play('groggy');
           break;
         case 'cleared':

@@ -15,17 +15,18 @@ import { bagCount } from '../core/abyss/abyssEquipment.js';
 import { titleMods } from '../core/trialShopLogic.js';
 import { codexMods } from '../core/codexProgress.js';
 import { calcUnitStats } from '../core/statCalculator.js';
-import { withArmor, gemMergePlan } from '../core/abyss/abyssProfile.js';
+import { HERO, gemMergePlan } from '../core/abyss/abyssProfile.js';
 import { betterGear, weakAbyssGear, weakGear } from '../core/gearScore.js';
+import { gearSortOf, sortedBag } from '../core/gearSort.js';
 import { pickMergeSet, planBulkMerge } from '../core/growth.js';
 import {
-  HERO, recipeOf, findItem, equippedAt, canEquip, buildEquipment, heroArmor, itemBaseMods, itemElement, canAfford, enhanceCost, enhanceChance, greatChance,
+  recipeOf, findItem, equippedAt, buildEquipment, itemBaseMods, itemElement, canAfford, enhanceCost, enhanceChance, greatChance,
   mergeableRunes, formatRuneEffect, findForgeRuneword, forgeRunewordMods,
 } from '../core/forgeLogic.js';
 import { elementIcon } from './elementBadge.js';
 import { gemPic, gemSlot, tierColorOf } from './runeArt.js';
 import { abyssCell, abyssItemModal, harmRows, heroRows, heroRowsWith } from './abyssBoardHtml.js';
-import { gridCell, gridEmpty, helpButton, itemGrid, itemModalHtml, modalButton, statChips } from './itemModal.js';
+import { autoButton, gridCell, gridEmpty, helpButton, itemGrid, itemModalHtml, modalButton, sortButton, statChips } from './itemModal.js';
 import { statIcon } from './statArt.js';
 import { statAttrs } from './statTooltip.js';
 import { materialIcon } from './LootView.js';
@@ -48,8 +49,8 @@ const slotName = (slot) => GEAR_SLOTS[slot]?.name ?? ABYSS_EQUIP_SLOTS[slot].nam
 /** 입는 사람 이름 */
 export const wearerName = (id, model) => (id === HERO ? ABYSS_CLASSES[model.abyss.currentClass].name : WEAPONS[id].name);
 export const slotsOf = (who) => (who === HERO ? HERO_SLOTS : UNIT_SLOTS);
-/** 심연 영웅의 무기·부적·인챈트는 심연 가방, 나머지는 모두 대장간 가방에 있다 */
-export const isAbyssSlot = (who, slot) => who === HERO && slot !== 'armor';
+/** 심연 영웅의 장비는 모두 심연 가방, 원정 네 병종의 장비는 모두 대장간 가방에 있다 (7E-1 방어구까지 나눴다) */
+export const isAbyss = (who) => who === HERO;
 
 /** 화면 숫자 */
 const num = (v, d = 1) => (Number.isInteger(v) ? v.toLocaleString() : v.toFixed(d));
@@ -79,29 +80,18 @@ export function statRows(model, who, slot = null, item = undefined) {
     return unitRows(model, who, item === undefined ? worn : { ...worn, [slot]: item?.id ?? null });
   }
   if (item === undefined) return heroRows(model.abyss);
-  if (slot === 'armor') {
-    const forge = { ...model.forge, equipped: { ...model.forge.equipped, [HERO]: { armor: item?.id ?? null } } };
-    return heroRows(withArmor(model.abyss, heroArmor(forge)));
-  }
   return heroRowsWith(model.abyss, slot, item);
 }
 
 /** 지금 그 칸에 낀 장비 */
 export function wornItem(model, who, slot) {
-  if (isAbyssSlot(who, slot)) return model.abyss.equipment.inventory.find((it) => it.uid === model.abyss.equipment[slot]) ?? null;
+  if (isAbyss(who)) return model.abyss.equipment.inventory.find((it) => it.uid === model.abyss.equipment[slot]) ?? null;
   return findItem(model.forge, model.forge.equipped[who][slot]);
 }
 
-/** 그 칸에 낄 수 있는 보유 장비 (낀 것 먼저, 희귀도·강화 순) */
-export function slotItems(model, who, slot) {
-  const worn = wornItem(model, who, slot);
-  if (isAbyssSlot(who, slot)) {
-    return model.abyss.equipment.inventory.filter((it) => it.slot === slot).sort((a, b) => (b === worn) - (a === worn) || b.tier - a.tier || b.depth - a.depth || b.uid - a.uid);
-  }
-  return model.forge.items.filter((it) => canEquip(it, who, slot))
-    .sort((a, b) => (b === worn) - (a === worn) || b.rarity - a.rarity || b.level - a.level || b.id - a.id);
-}
-export const keyOf = (who, slot, item) => (isAbyssSlot(who, slot) ? item.uid : item.id);
+/** 가방에 보일 장비: 그 칸에 낄 수 있고 아무도 끼지 않은 것 (7E-1). 고른 정렬 순서 (7E-3) */
+export const slotItems = (model, who, slot) => sortedBag(model, who, slot, gearSortOf(model));
+export const keyOf = (who, slot, item) => (isAbyss(who) ? item.uid : item.id);
 
 /** 룬 소켓 칸들. 누르면 바로 그 칸의 룬 선택 팝업이 열린다 */
 export const socketButtons = (item, current = -1) => `<span class="rune-sockets">${item.sockets.map((r, i) => `<button type="button" class="rune-socket${r ? ' filled' : ''}${i === current ? ' on' : ''}" data-action="rune-open" data-item="${item.id}" data-index="${i}" ${r ? `style="--gem:${tierColorOf(r.tier)}"` : ''} title="${r ? `${RUNES[r.id].name} T${r.tier} Lv.${r.level}: ${formatRuneEffect(r)}` : '빈 소켓: 눌러서 룬 장착'}" aria-label="${i + 1}번 소켓 ${r ? RUNES[r.id].name : '비어 있음'}">${r ? `${gemPic(r.id)}<small>T${r.tier}</small>` : '+'}</button>`).join('')}</span>`;
@@ -117,12 +107,11 @@ export function stripHtml(model, who) {
 
 /** 심연 장비와 원정 장비를 같은 격자 칸으로 */
 function cellOf(model, who, slot, item, data, extra = {}) {
-  if (isAbyssSlot(who, slot)) return abyssCell(item, data, extra);
-  const at = equippedAt(model.forge, item.id);
+  if (isAbyss(who)) return abyssCell(item, data, extra);
   const el = itemElement(item);
   return gridCell({
     data, picture: itemPicture(recipeOf(item)), label: `${GEAR_RARITIES[item.rarity].name} ${itemName(item)}`, tier: rarityColor(item.rarity), element: el ? elementIcon(el) : '',
-    plus: item.level, sockets: item.sockets?.map((r) => (r ? tierColorOf(r.tier) : null)), locked: item.locked, tag: at && at.classId !== who ? wearerName(at.classId, model).slice(0, 2) : '', ...extra,
+    plus: item.level, sockets: item.sockets?.map((r) => (r ? tierColorOf(r.tier) : null)), locked: item.locked, ...extra,
   });
 }
 
@@ -142,9 +131,16 @@ export function dollPane(model, who, slot) {
   const lv = hero ? model.abyss.level : model.mastery.info(who).level;
   return `<section class="card pane detail doll-pane" style="--weapon:${hero ? '#c79bff' : weaponColor(who)}">
     <div class="doll-stage"><p class="doll-name"><b>${wearerName(who, model)}</b><small>Lv.${lv}</small>${elementIcon(stats.element)}</p>
-      <div class="doll-slots">${cell(weapon)}${cell(armor)}</div>${dollHtml(hero ? model.abyss.currentClass : who, look, { hero, cls: 'big' })}<div class="doll-slots">${cell(charm)}${cell(enchant)}</div></div>
+      <div class="doll-slots">${cell(weapon)}${cell(armor)}</div>${dollHtml(hero ? model.abyss.currentClass : who, look, { hero, cls: 'big' })}<div class="doll-slots">${cell(charm)}${cell(enchant)}</div>${hero ? '' : whoButton(who, -1) + whoButton(who, 1)}</div>
     <ul class="doll-stats">${rows.slice(0, 4).map(([name, v, d, unit], i) => `<li title="${name}" ${statAttrs(name)}>${statIcon(name)}<b data-live="${who}-${i}">${num(v, d)}${unit}</b></li>`).join('')}</ul></section>`;
 }
+
+/** 7E-3 페이퍼돌 양옆의 ◀ ▶: 원정 네 병종을 차례로 넘긴다 */
+const whoStep = (who, dir) => UNITS[(UNITS.indexOf(who) + dir + UNITS.length) % UNITS.length];
+const whoButton = (who, dir) => {
+  const to = whoStep(who, dir);
+  return `<button type="button" class="doll-nav ${dir < 0 ? 'prev' : 'next'}" data-action="party-who" data-id="${to}" aria-label="${dir < 0 ? '이전' : '다음'} 병종: ${WEAPONS[to].name}" title="${WEAPONS[to].name}">${dir < 0 ? '◀' : '▶'}</button>`;
+};
 
 function masteryCell(model, who) {
   const info = model.mastery.info(who);
@@ -162,21 +158,20 @@ function bagTabs(model, who, slot) {
 
 /** 아래: 종류 탭 + 얇은 도구 줄 + 고른 칸의 장비 격자. 격자만 스크롤된다 */
 export function bagPane(model, who, slot, items) {
-  const abyss = isAbyssSlot(who, slot);
-  const worn = wornItem(model, who, slot);
+  const abyss = isAbyss(who);
   const merges = abyss ? gemMergePlan(model.abyss).merges : planBulkMerge(model.forge.runes).merges;
   const weak = (abyss ? weakAbyssGear(model.abyss) : weakGear(model)).length;
   const better = betterGear(model, who, slot);
-  // ▲가 뜨는 장비를 장착한 것 바로 뒤로 모은다
-  const cells = [...items].sort((a, b) => (b === worn) - (a === worn) || better.has(b) - better.has(a)).map((it) => cellOf(model, who, slot, it, { action: 'party-pick', key: keyOf(who, slot, it) }, { worn: it === worn, up: better.has(it) }));
-  return `<section class="card pane list bag-pane">${bagTabs(model, who, slot)}<div class="tool-bar">${abyss ? `<b class="tool-now" title="심연 장비 가방">${bagCount(model.abyss.equipment)}/${ABYSS_EQUIP_RULES.bagMax}</b>` : ''}
-      <button type="button" class="bulk-btn" data-action="${abyss ? 'bulk-abyss' : 'bulk-open'}" ${weak ? '' : 'disabled'} title="지금 장비보다 약한 것만 분해합니다">약한 장비 분해${weak ? ` <b>${weak}</b>` : ''}</button>
+  const cells = items.map((it) => cellOf(model, who, slot, it, { action: 'party-pick', key: keyOf(who, slot, it) }, { up: better.has(it) }));
+  return `<section class="card pane list bag-pane">${bagTabs(model, who, slot)}<div class="tool-bar">${abyss ? `<b class="tool-now" title="심연 전용 장비 가방">${bagCount(model.abyss.equipment)}/${ABYSS_EQUIP_RULES.bagMax}</b>` : ''}
+      ${sortButton(gearSortOf(model))}${autoButton('auto-equip')}
+      <button type="button" class="bulk-btn" data-action="${abyss ? 'bulk-abyss' : 'bulk-open'}" ${weak ? '' : 'disabled'} title="약한 장비 분해: 지금 장비보다 약한 것만 분해합니다" aria-label="약한 장비 분해 ${weak}개"><span class="long">약한 장비 </span>분해${weak ? ` <b>${weak}</b>` : ''}</button>
       ${mergeButton(abyss ? 'gems' : 'runes', merges)}${helpButton(who === HERO ? 'equip' : 'party')}</div>
-    <div class="scroll bag-scroll" data-scroll="party-${who}-${slot}">${itemGrid(cells, abyss ? '심연 상자·상인·보스에게서 얻습니다' : slot === 'armor' ? '준보스·보스·토벌전에서 가끔 나옵니다' : '유물 블록·정예·보스에게서 나옵니다')}</div></section>`;
+    <div class="scroll bag-scroll" data-scroll="party-${who}-${slot}">${itemGrid(cells, abyss ? '보관 중인 장비가 없습니다. 심연 상자·상인·보스에게서 얻습니다' : slot === 'armor' ? '보관 중인 방어구가 없습니다. 준보스·보스·토벌전에서 나옵니다' : '보관 중인 장비가 없습니다. 유물 블록·정예·보스에게서 나옵니다')}</div></section>`;
 }
 
 /** [일괄 합성 (N)]: 룬 또는 젬 */
-export const mergeButton = (what, n, label = '일괄 합성') => `<button type="button" class="pos" data-action="bulk-merge" data-what="${what}" ${n ? '' : 'disabled'} title="같은 종류·같은 등급 ${GROWTH.mergeCount}개씩 모두 합칩니다">${label}${n ? ` (${n})` : ''}</button>`;
+export const mergeButton = (what, n, label = '일괄 합성') => `<button type="button" class="pos" data-action="bulk-merge" data-what="${what}" ${n ? '' : 'disabled'} title="일괄 합성: 같은 종류·같은 등급 ${GROWTH.mergeCount}개씩 모두 합칩니다" aria-label="일괄 합성">${label === '일괄 합성' ? '<span class="long">일괄 </span>합성' : label}${n ? ` (${n})` : ''}</button>`;
 
 // ── 팝업 ─────────────────────────────────────────────
 
@@ -184,7 +179,7 @@ const MAIN_MODS = ['모든 피해', '블록 피해', '몬스터 피해', '최대
 
 /** 장비 하나의 팝업: 지금 장비와 비교한 수치와 단추 4개 */
 export function gearModal(model, who, slot, item) {
-  if (isAbyssSlot(who, slot)) return abyssItemModal(model.abyss, item);
+  if (isAbyss(who)) return abyssItemModal(model.abyss, item);
   const worn = wornItem(model, who, slot) === item;
   const at = equippedAt(model.forge, item.id);
   const el = itemElement(item);

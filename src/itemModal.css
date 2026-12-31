@@ -111,6 +111,13 @@
 /* 아래 가운데 ✕ (손가락 40×40 이상) */
 :is(#lobby, body) .im > button.x-close { position: absolute; bottom: -22px; left: 0; right: 0; width: 42px; height: 42px; min-width: 42px; min-height: 42px; margin-inline: auto; box-shadow: 0 0 0 2px #05070c, inset 2px 2px 0 rgb(255 255 255 / 0.12); }
 
+/* 7E-3 옆 물건으로 넘기기: 창 양옆 가운데의 ◀ ▶와 오른쪽 위 순번 */
+:is(#lobby, body) .im > button.im-nav { position: absolute; z-index: 2; top: 88px; display: grid; place-items: center; width: 38px; min-width: 0; height: 52px; min-height: 0; padding: 0; border: 2px solid #c8973f; background: #1c2334; color: #ffe2a0; font-size: var(--fs-btn); box-shadow: 0 0 0 2px #05070c; }
+:is(#lobby, body) .im > button.im-nav.prev { left: -12px; }
+:is(#lobby, body) .im > button.im-nav.next { right: -12px; }
+.im-pos { position: absolute; z-index: 2; top: 20px; right: 10px; padding: 0 6px; border: 1px solid #3b465e; background: #0d111b; color: #d6deee; font-size: var(--fs-badge); font-style: normal; line-height: 18px; font-variant-numeric: tabular-nums; }
+.im.has-nav .im-body { touch-action: pan-y; }
+
 /* [?] */
 :is(#lobby, body) button.q-btn { display: inline-grid; flex: none; place-items: center; position: relative; width: 32px; height: 32px; min-width: 32px; min-height: 32px; margin-left: 6px; padding: 0; clip-path: none; border: 2px solid #5b6a8a; background: #1c2334; color: #b9c8e8; font-size: var(--fs-body); font-weight: 700; line-height: 1; cursor: pointer; }
 :is(#lobby, body) button.q-btn::after { content: ''; position: absolute; inset: -6px; }
@@ -135,8 +142,8 @@
 .shop-grid .poor > b { color: #ff8a7a; }
 .shop-grid .sold { opacity: 0.45; }
 
-/* 심연 장착 3칸 */
-.worn-row { display: grid; flex: none; grid-template-columns: repeat(3, 72px); justify-content: center; gap: 14px; margin: 0; padding: 4px; list-style: none; }
+/* 심연 장착 4칸 */
+.worn-row { display: grid; flex: none; grid-template-columns: repeat(4, minmax(0, 72px)); justify-content: center; gap: 10px; margin: 0; padding: 4px; list-style: none; }
 .worn-row li { display: grid; justify-items: center; gap: 3px; }
 .worn-row small { color: #a9b3c9; font-size: var(--fs-badge); }
 #abyss-hud .abyss-equip .bag-scroll { max-height: 220px; }

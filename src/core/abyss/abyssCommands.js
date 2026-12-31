@@ -3,7 +3,7 @@ export const AbyssCommandType = {
   MOVE: 'MOVE', AIM: 'AIM', ATTACK: 'ATTACK', SKILL: 'SKILL', DASH: 'DASH', RETURN: 'RETURN',
   // 5B
   INTERACT: 'INTERACT', ENTER_PORTAL: 'ENTER_PORTAL', BUY: 'BUY', CLOSE_SHOP: 'CLOSE_SHOP',
-  EQUIP_ABYSS_ITEM: 'EQUIP_ABYSS_ITEM', UNEQUIP_ABYSS_ITEM: 'UNEQUIP_ABYSS_ITEM', DISMANTLE_ABYSS_ITEM: 'DISMANTLE_ABYSS_ITEM',
+  AUTO_EQUIP_ABYSS: 'AUTO_EQUIP_ABYSS', EQUIP_ABYSS_ITEM: 'EQUIP_ABYSS_ITEM', UNEQUIP_ABYSS_ITEM: 'UNEQUIP_ABYSS_ITEM', DISMANTLE_ABYSS_ITEM: 'DISMANTLE_ABYSS_ITEM',
   // 5C
   TOGGLE_LOCK_ABYSS_ITEM: 'TOGGLE_LOCK_ABYSS_ITEM', EQUIP_ABYSS_PET: 'EQUIP_ABYSS_PET', UNEQUIP_ABYSS_PET: 'UNEQUIP_ABYSS_PET',
   // 5B 핫픽스: 탐사 중 Tab 창에서도 스킬 보드를 직접 고친다 (거점 명령과 이름·규칙이 같다)
@@ -46,6 +46,7 @@ export const buyItem = (index) => ({ type: AbyssCommandType.BUY, index });
 export const closeShop = () => ({ type: AbyssCommandType.CLOSE_SHOP });
 /** 탐사 중 장비 장착·해제·분해 (거점 명령과 같은 규칙) */
 export const equipInRun = (uid) => ({ type: AbyssCommandType.EQUIP_ABYSS_ITEM, uid });
+export const autoEquipInRun = (uids) => ({ type: AbyssCommandType.AUTO_EQUIP_ABYSS, uids });
 export const unequipInRun = (slot) => ({ type: AbyssCommandType.UNEQUIP_ABYSS_ITEM, slot });
 export const dismantleInRun = (uid) => ({ type: AbyssCommandType.DISMANTLE_ABYSS_ITEM, uid });
 

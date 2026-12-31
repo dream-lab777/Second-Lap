@@ -23,6 +23,7 @@ const DRAW = {
     .line(2, 13, 4, 11, WOOD, 1, 2).rect(1, 13, 2, 2, c).set(8, 8, c).set(10, 6, c).set(12, 4, c),
   mage: (a, c) => a.line(2, 14, 9, 7, WOOD, 1, 2).line(3, 14, 10, 7, WOOD_D).ring(11, 5, 4.6, 1.4, 0xc9a66b).disc(11, 5, 3, c).rect(10, 3, 1, 1, 0xffffff),
   charm: (a, c) => a.ring(8, 5, 4.6, 1.2, 0xc9a66b).poly([[8, 5], [13, 9], [8, 15.5], [3, 9]], c).line(6, 9, 8, 7, 0xffffff).rect(7, 4, 2, 2, 0xffe2a0),
+  armor: (a, c) => a.poly([[3, 2], [6, 3], [10, 3], [13, 2], [15, 6], [12, 7], [12, 14], [4, 14], [4, 7], [1, 6]], c).poly([[6, 3], [10, 3], [8, 6]], 0xffffff, 0.5).line(8, 7, 8, 13, 0x10141f),
   enchant: (a, c) => a.poly([[8, 1], [14, 6], [11, 15], [5, 15], [2, 6]], c).poly([[8, 1], [8, 15], [5, 15], [2, 6]], 0xffffff, 0.28).line(5, 6, 7, 3, 0xffffff).rect(8, 7, 1, 5, 0xffffff, 0.5),
 };
 const cache = new Map();
