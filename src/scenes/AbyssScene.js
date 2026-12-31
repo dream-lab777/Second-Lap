@@ -16,7 +16,7 @@ import { cleanAbyss, withCodexBonus, withDamageBonus, bareProfile, settleRun, ac
 import {
   moveHero, aimHero, holdAttack, castSkill, dash, returnToHub, choosePerkInRun,
   interact, enterPortal, buyItem, closeShop, autoEquipInRun, equipInRun, unequipInRun, dismantleInRun,
-  AbyssCommandType, toggleLockInRun, equipPetInRun, unequipPetInRun, holdAutoCast, toggleAutoCastInRun, chooseBlessing, warpTo,
+  AbyssCommandType, toggleLockInRun, equipPetInRun, unequipPetInRun, holdAutoCast, toggleAutoCastInRun, chooseBlessing, chooseRefugeEvent, warpTo,
 } from '../core/abyss/abyssCommands.js';
 import { moveVector, attackKeyHeld, HoldSet, HELD_KEYS, CAPTURED_KEYS } from '../core/abyss/keyInput.js';
 import { ABYSS_ACTION_KEYS } from '../data/abyssControls.js';
@@ -30,6 +30,10 @@ import { lootName } from '../view/LootView.js';
 import { DropView } from '../view/DropView.js';
 import { RareBanner } from '../view/RareBanner.js';
 import { dropIcon, dropLabel, dropTier, isTreasure } from '../view/dropArt.js';
+import { SPRING_BLESSINGS } from '../data/abyssVillages.js';
+import { GATE_CHOICES } from '../data/abyssRefuge.js';
+import { equipmentName } from '../core/abyss/abyssEquipment.js';
+import { affixText } from '../view/abyssBoardHtml.js';
 import { LORE_IDS } from '../data/abyssStory.js';
 import { DPS_VIEW, TILE, ABYSS_VIEW, VILLAGE_VIEW, CAMP_VIEW, BOSS_VIEW, MOB_FX, COLORS, toCell, toWorld } from '../view/theme.js';
 import { createTextures } from '../view/textures.js';
@@ -51,6 +55,9 @@ const HIT_SOUND = { pickaxe: 'hitPickaxe', sword: 'hitSword', mage: 'hitMage', h
 const TILE_POP = { [T.goldVein]: 'relic', [T.crystalVein]: 'powerCrystal' };
 const RESULT_DELAY_MS = 900;
 const MERGE_COMMANDS = [AbyssCommandType.MERGE_GEM, AbyssCommandType.BULK_MERGE_GEMS];
+
+/** 특수 접사 한 줄 */
+const affixList = (affixes) => Object.entries(affixes).map(([k, v]) => affixText(k, v)).join(' · ');
 
 /**
  * 심연 탐사 (MVP 5A). 영웅 하나가 끝없는 지하를 파고 내려간다.
@@ -154,8 +161,8 @@ export class AbyssScene extends Phaser.Scene {
         const r = this.state.applyCommand(warpTo(depth));
         if (!r.ok) this.hud.toast(r.reason, 'danger');
       },
-      onBlessing: (id) => {
-        const r = this.state.applyCommand(chooseBlessing(id));
+      onTalkChoice: (id, kind) => {
+        const r = this.state.applyCommand(kind === 'spring' ? chooseBlessing(id) : chooseRefugeEvent(id));
         if (!r.ok) this.hud.toast(r.reason, 'danger');
       },
       onBuy: (index) => {
@@ -790,6 +797,15 @@ export class AbyssScene extends Phaser.Scene {
           this.effects.shockwave(hero.x, hero.y, TILE * 3, 500, VILLAGE_VIEW.springGlow);
           this.hud.toast('체력을 모두 회복했습니다', 'gold');
           break;
+        // ── 8A 안식처 미니 이벤트 ──
+        case 'refugeForged':
+          this.sfx.play('runeword');
+          this.effects.shockwave(e.x, e.y, TILE * 2.4, 420, VILLAGE_VIEW.refugeGlow);
+          break;
+        case 'gateKey':
+          this.sfx.play('relic');
+          this.hud.picks.show({ id: 'gateKey', text: `${e.name} 획득`, color: '#ffc35a' });
+          break;
         case 'blessed':
           this.sfx.play('relic');
           this.effects.shockwave(hero.x, hero.y, TILE * 2.4, 420, VILLAGE_VIEW.springGlow);
@@ -948,8 +964,19 @@ export class AbyssScene extends Phaser.Scene {
     if (e.gift) note = `비밀 대보상: ${e.gift.map((g) => this._giftName(g)).join(' · ')}`;
     if (e.lesson) note = `낀 젬 ${e.lesson.gems}개에 사용 경험치 +${e.lesson.exp}`;
     if (e.reward) note = `경험치 +${e.reward.exp} · 정수 +${e.reward.essence}${e.isNew ? ` · 탐사 일지 ${e.collected}/${LORE_IDS.length}` : ' · 이미 읽은 기록'}`;
-    this.sfx.play(e.isNew ? 'runeword' : 'click');
-    this.hud.openTalk({ kind: e.kind, name: e.name, title: e.title, pages: e.pages, choices: e.choices, note });
+    if (e.tempered) note = `${ABYSS_GEMS[e.tempered.id].name} T${e.tempered.tier} · 사용 경험치 +${e.tempered.exp}`;
+    if (e.supply) note = `체력 ${e.supply.heal * 100}% 회복 · 이번 탐사 시야 +${e.supply.visionAdd}칸`;
+    if (e.rerolled) note = `${equipmentName(e.rerolled.item)}<br>전: ${affixList(e.rerolled.before)}<br>후: ${affixList(e.rerolled.item.affixes)}`;
+    this.sfx.play(e.isNew ? 'runeword' : e.supply ? 'chestOpen' : e.tempered ? 'relic' : 'click');
+    this.hud.openTalk({ kind: e.kind, name: e.name, title: e.title, pages: e.pages, choices: e.choices?.map((c) => this._talkChoice(e.kind, c)), note });
+  }
+
+  /** 대화창 단추 하나 { id, name, desc, off } */
+  _talkChoice(kind, c) {
+    if (kind === 'spring') return { id: c, ...SPRING_BLESSINGS[c] };
+    if (kind === 'gate') return { ...c, name: GATE_CHOICES[c.id].name, desc: c.off ? '환생한 뒤에 고를 수 있다' : GATE_CHOICES[c.id].desc };
+    const item = this.state.profile.equipment.inventory.find((it) => String(it.uid) === c.id);
+    return { ...c, name: equipmentName(item), desc: `${affixList(item.affixes)}<br>◆${c.cost}` };
   }
 
   /** 7G 장로의 대보상 한 줄 */

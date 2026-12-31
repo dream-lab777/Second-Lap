@@ -221,6 +221,17 @@ export const ICONS = [
     file: 'sheet_hidden_village_7g', group: 'village', size: 64, keepCorner: true, cuts: true, rim: 2, rimLight: 130,
     rows: [['npc_village_elder', 'npc_lore_scholar', 'npc_camp_keeper', 'obj_village_signpost'], [null, null, 'obj_healing_spring', null]],
   },
+  // 8A: 320m 이후 안식처의 물건 여덟. 석문에 겹친 별표는 왼쪽 문짝을 거울처럼 옮겨 덮는다
+  {
+    file: 'sheet_village_props_extra', group: 'village', size: 64, keepCorner: true, cuts: true, rim: 2, rimLight: 170, glow: ['obj_refuge_compass'],
+    rows: [['obj_refuge_anvil', 'obj_refuge_compass', 'obj_refuge_furnace', 'obj_refuge_obelisk'], ['npc_refuge_smith', 'obj_refuge_supply', 'obj_refuge_campfire', 'obj_refuge_gate']],
+    marks: [{ box: [1186 / 1344, 600 / 756, 1254 / 1344, 668 / 756], about: 1176 / 1344 }],
+  },
+  // 부산물 시트의 나머지는 8B에서 쓴다. 지금은 열쇠만
+  {
+    file: 'sheet_items_7g_secret', group: 'icons', size: ITEM_DOTS, fill: 46, keepCorner: true, rim: 2, cuts: true, colors: 24,
+    rows: [[null, null, null, null], [null, null, 'item_gate_key', null], [null, null, null, null], [null, null, null, null]],
+  },
   {
     file: 'sheet_status_effects_7g', group: 'icons', size: ITEM_DOTS, fill: 46, dot: 5.25, keepCorner: true, solid: true, rim: 1, cuts: true, colors: 24,
     rows: [['status_burn', 'status_ice', 'status_shock', 'status_void'], ['status_poison', 'status_shield', 'status_stagger', 'status_heal']],

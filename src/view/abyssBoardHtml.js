@@ -83,7 +83,7 @@ export function perksHtml(profile, { action = 'abyss-perk' } = {}) {
 const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
 const tierColor = (tier) => hex(RARITY_VIEW[tier - 1].color);
 const STAT_SHORT = { atk: '공격', mining: '채굴', moveSpeed: '이동', atkSpeed: '공속', hp: '체력', captureRate: '포획' };
-const affixText = (key, v) => {
+export const affixText = (key, v) => {
   const a = ABYSS_AFFIXES[key];
   const n = key.endsWith('Mul') ? v - 1 : v;
   return a.fmt === 'cells' ? `${a.name} +${n.toFixed(1)}칸` : `${a.name} +${Math.round(n * 100)}%`;

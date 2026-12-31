@@ -26,6 +26,8 @@ import { statusBadges } from './statusBadges.js';
 import { abyssHeroStatuses, abyssMonsterStatuses } from '../core/statusList.js';
 import { dropUrl, iconHtml, spriteIcon } from './assetLoader.js';
 import { DialogueBox, TALK_ART } from './DialogueBox.js';
+import { GATE_KEY, REFUGE_LINES } from '../data/abyssRefuge.js';
+import { TRIAL_SHOP } from '../data/trialShop.js';
 import { ABYSS_VILLAGES, FAR_VILLAGE, KEEPER_SHOP, SPRING_BLESSINGS } from '../data/abyssVillages.js';
 import { VILLAGE_STORY } from '../data/abyssStory.js';
 import { ABYSS_CONSUMABLES } from '../data/abyssEquipment.js';
@@ -38,7 +40,8 @@ const ACTION_KEYS = ['q', 'e', 'dash', 'interact']; // 누르는 순간 발동�
 const STICK_RADIUS = 46; // 가상 조이스틱이 움직이는 반경(px)
 // [F] 안내 버튼 글자 (가까운 오브젝트 종류별)
 const INTERACT_LABEL = { chest: '상자 열기', merchant: '상인과 거래', portal: '포탈 진입', retreat: '후퇴 포탈', exit: '복귀 포탈',
-  tablet: '석판 읽기', signpost: '이정표 읽기', elder: '장로와 대화', scholar: '학자와 대화', keeper: '암시장 거래', spring: '샘물 마시기', warpgate: '차원문 열기', guide: '차원문 안내' };
+  tablet: '석판 읽기', signpost: '이정표 읽기', elder: '장로와 대화', scholar: '학자와 대화', keeper: '암시장 거래', spring: '샘물 마시기', warpgate: '차원문 열기', guide: '차원문 안내',
+  anvil: '모루 쓰기', compass: '나침반 보기', furnace: '화로에 담금질', smith: '대장장이와 거래', supply: '보급 상자 열기', gate: '석문 살피기' };
 const CONSUMABLE_ART = { healPotion: 'item_heal_potion', minerLantern: 'item_miner_lantern' }; // 상인 소모품 그림
 const MAP_ART = { ...TALK_ART, village: 'obj_village_campfire' }; // 6M 지도 아이콘
 
@@ -80,9 +83,9 @@ export class AbyssHudView {
     this.touch = window.matchMedia('(pointer: coarse)').matches;
     this.root.classList.toggle('touch', this.touch);
     this.talk = new DialogueBox(this.q('[data-modal="talk"]'), {
-      onChoose: (id) => {
+      onChoose: (id, kind) => {
         this.closeModal();
-        this.cb.onBlessing(id);
+        this.cb.onTalkChoice(id, kind);
       },
       onClose: () => this.closeModal(),
       onPage: () => this.cb.onSfx?.('click'),
@@ -436,8 +439,9 @@ export class AbyssHudView {
     const avail = state.availableEssence;
     const shop = state.objects.find((o) => o.id === state.shop.id);
     const camp = shop.kind === 'keeper';
-    this.q('.ab-shop h2').textContent = camp ? `${(ABYSS_VILLAGES[shop.village] ?? FAR_VILLAGE).name} · 암시장` : '떠돌이 상인';
-    this.q('.ab-shop-say').textContent = `"${camp ? VILLAGE_STORY[shop.village].keeper : '깊은 곳에서 건진 물건이라네. 정수만 있으면 뭐든 팔지.'}"`;
+    const smith = shop.kind === 'smith';
+    this.q('.ab-shop h2').textContent = smith ? '떠돌이 대장장이' : camp ? `${(ABYSS_VILLAGES[shop.village] ?? FAR_VILLAGE).name} · 암시장` : '떠돌이 상인';
+    this.q('.ab-shop-say').textContent = `"${smith ? REFUGE_LINES.smith : camp ? VILLAGE_STORY[shop.village].keeper : '깊은 곳에서 건진 물건이라네. 정수만 있으면 뭐든 팔지.'}"`;
     const cells = stock.map((e, i) => {
       const f = this._goods(e);
       return `<li class="${e.sold ? 'sold' : e.price > avail ? 'poor' : ''}">${gridCell({ data: { action: 'shop-item', index: i }, picture: f.art, label: `${f.name} ◆${e.price}`, tier: f.tier, count: e.count ?? 0 })}${e.list && !e.sold ? `<s>◆${e.list}</s>` : ''}<b>${e.sold ? '판매 완료' : `◆${e.price}`}</b></li>`;
@@ -455,6 +459,8 @@ export class AbyssHudView {
         main: ['효과', formatGemEffect(e.id, 1, e.tier)], more: g.kind === 'active' ? g.desc : '' };
     }
     if (e.kind === 'material') return { name: lootName(e.id), art: dropIcon({ id: e.id }), badge: `×${e.count}`, effects: ['원정 강화 재료'] };
+    if (e.kind === 'gateKey') return { name: GATE_KEY.name, art: pictureIcon('item_gate_key', '#8fe3ff'), effects: [GATE_KEY.desc] };
+    if (e.kind === 'bundle') return { name: TRIAL_SHOP[e.id].name, art: pictureIcon(TRIAL_SHOP[e.id].sprite, '#5fc8f0'), effects: [Object.entries(e.materials).map(([id, n]) => `${lootName(id)} ×${n}`).join(' · ')] };
     const c = ABYSS_CONSUMABLES[e.id];
     return { name: c.name, art: pictureIcon(CONSUMABLE_ART[e.id], '#8fe3ff'), effects: [c.desc] };
   }
@@ -549,7 +555,7 @@ export class AbyssHudView {
     // 상자·상인·포탈 아이콘 (탐사한 칸에 있는 것만)
     const O = ABYSS_VIEW.minimapObjects;
     for (const o of state.activeObjects) {
-      if (['campfire', 'tent', 'spring', 'elder', 'scholar', 'keeper', 'guide', 'torch'].includes(o.kind)) continue; // 마을은 아이콘 하나로
+      if (['campfire', 'tent', 'spring', 'elder', 'scholar', 'keeper', 'guide', 'torch', 'anvil', 'compass', 'furnace', 'smith', 'supply', 'gate'].includes(o.kind)) continue; // 마을은 아이콘 하나로
       if (map.fogAt(o.x, o.y) === FOG.UNSEEN || (o.kind === 'exit' && !o.active)) continue;
       const cx = (o.x + 0.5) * px;
       const cy = (o.y + 0.5) * px;
@@ -697,6 +703,12 @@ export class AbyssHudView {
     const bless = SPRING_BLESSINGS[state.blessing];
     this._set('.ab-bless', 'hidden', !bless);
     if (bless) this._set('.ab-bless', 'textContent', bless.desc);
+    // 8A 나침반이 알려 준 틈 (열거나 지나치면 사라진다)과 석문 열쇠
+    const { needle, gateKeys } = state;
+    const pointing = needle && state.depth <= needle.to && !state.map.secrets?.at(needle.no).open;
+    const notes = [pointing ? needle.side < 0 ? `◀ 틈 ${needle.from}~${needle.to}m` : `틈 ${needle.from}~${needle.to}m ▶` : '', gateKeys ? `석문 열쇠 ×${gateKeys}` : ''].filter(Boolean).join('\n');
+    this._set('.ab-note', 'hidden', !notes);
+    this._set('.ab-note', 'textContent', notes);
     this._showPets(p);
     // 6H: 고를 회차 특성이 있으면 정비 버튼에 배지만 단다 (전투를 멈추지 않는다)
     const perks = pendingPerks(p).length;
@@ -815,6 +827,7 @@ const TEMPLATE = `
       <div class="ab-bar exp"><i></i></div>
       <div class="ab-line"><ul class="ab-pets" aria-label="동행 펫"></ul><button type="button" class="ab-depth" data-ab="map" aria-label="지도 열기"><span data-hud-icon="hud_map">깊이</span><small></small><b></b></button></div>
       <p class="ab-bless" hidden></p>
+      <p class="ab-bless ab-note" hidden></p>
     </div>
     <span class="st-badges"></span>
   </div>

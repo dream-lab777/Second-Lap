@@ -14,6 +14,8 @@ export const AbyssCommandType = {
   HOLD_AUTO_CAST: 'HOLD_AUTO_CAST',
   // 6M: 치유의 샘 축복 고르기
   CHOOSE_BLESSING: 'CHOOSE_BLESSING',
+  // 8A: 안식처의 모루·석문에서 고르기
+  CHOOSE_REFUGE: 'CHOOSE_REFUGE',
   // 6Y: 0m 캠프 차원문
   WARP: 'WARP',
   // 7E-1: 자동 영창 켬·끔, 6소켓·펫 프리셋 (거점 명령과 이름·규칙이 같다)
@@ -83,3 +85,5 @@ export const holdAutoCast = (held) => ({ type: AbyssCommandType.HOLD_AUTO_CAST, 
 
 /** 가까운 치유의 샘에서 축복 하나를 고른다 (SPRING_BLESSINGS의 id) */
 export const chooseBlessing = (id) => ({ type: AbyssCommandType.CHOOSE_BLESSING, id });
+/** 8A 가까운 고대 룬 모루(장비 uid)나 봉인된 석문(GATE_CHOICES의 id)에서 하나를 고른다 */
+export const chooseRefugeEvent = (id) => ({ type: AbyssCommandType.CHOOSE_REFUGE, id: String(id) });

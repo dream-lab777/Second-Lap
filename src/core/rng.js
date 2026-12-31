@@ -25,3 +25,9 @@ export function pickWeighted(weights, rng) {
   }
   return weights.length - 1;
 }
+
+/** list에서 n개를 겹치지 않게 뽑는다 */
+export function sample(rng, list, n) {
+  const left = [...list];
+  return Array.from({ length: Math.min(n, left.length) }, () => left.splice(Math.floor(rng() * left.length), 1)[0]);
+}

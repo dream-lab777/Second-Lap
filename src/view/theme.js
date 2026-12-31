@@ -647,10 +647,11 @@ export const AMBIENT = {
  * light: 모닥불 빛 (반지름 칸, 겹 수와 겹마다 투명도, 일렁임, 구워 둘 그림 크기 px), bubble: 가까이 가면 뜨는 말풍선
  */
 export const VILLAGE_VIEW = {
-  size: { campfire: 1.7, tent: 2.7, tablet: 1.7, spring: 2.1, elder: 1.55, scholar: 1.55, keeper: 1.55, signpost: 1.7, guide: 1.55, torch: 1.25 },
+  size: { campfire: 1.7, tent: 2.7, tablet: 1.7, spring: 2.1, elder: 1.55, scholar: 1.55, keeper: 1.55, signpost: 1.7, guide: 1.55, torch: 1.25,
+    anvil: 1.6, compass: 1.8, furnace: 1.7, smith: 1.7, supply: 1.4, gate: 2.4 },
   floorTint: 0xe8b98a,
   light: { color: 0xff9a3d, radius: 8.5, layers: 6, alpha: 0.05, flicker: 0.07, texture: 256 },
-  tabletGlow: 0x5fe8ff, springGlow: 0x7fd8ff,
+  tabletGlow: 0x5fe8ff, springGlow: 0x7fd8ff, refugeGlow: 0xffc35a,
   bubble: { near: 2.6, fill: 0xfff3d6, line: 0x3a2a1c, w: 26, h: 16 },
 };
 

@@ -17,6 +17,8 @@ import { actInfo, actOfDepth } from '../core/abyss/abyssProfile.js';
 
 /** 6M 마을·석판 오브젝트 → 그림 이름 */
 const VILLAGE_ART = { ...TALK_ART, campfire: 'obj_village_campfire', tent: 'obj_village_tent', guide: 'npc_lore_scholar', torch: 'abyss-torch-0' };
+/** 8A 320m 이후의 안식처는 모닥불과 단서 이정표(차원 석비) 그림이 다르다 */
+const FAR_ART = { campfire: 'obj_refuge_campfire', signpost: 'obj_refuge_obelisk' };
 const SWING_MS = 210;
 const LUNGE_PX = 5;
 const RECOIL_PX = 6;
@@ -541,12 +543,12 @@ export class AbyssWorldView {
     const V = VILLAGE_VIEW;
     let item = this.objects.get(o);
     if (!item) {
-      const key = VILLAGE_ART[o.kind];
+      const key = (o.village === 'beyond' && FAR_ART[o.kind]) || VILLAGE_ART[o.kind];
       const has = this.scene.textures.exists(key);
-      const npc = ['elder', 'scholar', 'keeper', 'guide'].includes(o.kind);
+      const npc = ['elder', 'scholar', 'keeper', 'guide', 'smith'].includes(o.kind);
       const sprite = this.scene.add.image(toWorld(o.x), toWorld(o.y) + TILE * 0.5, has ? key : 'abyss-merchant').setOrigin(0.5, 1).setDepth(npc ? 4 : 2.8);
       const size = (V.size[o.kind] * TILE) / sprite.height;
-      const shine = { tablet: V.tabletGlow, spring: V.springGlow }[o.kind];
+      const shine = { tablet: V.tabletGlow, spring: V.springGlow, compass: V.refugeGlow, furnace: V.springGlow, gate: V.refugeGlow }[o.kind];
       const glow = shine ? this.scene.add.image(toWorld(o.x), toWorld(o.y) - TILE * 0.3, 'orb').setDepth(2.7).setBlendMode('ADD').setTint(shine) : null;
       if (o.kind === 'signpost') sprite.setFlipX(o.side < 0);
       const light = o.kind === 'campfire' ? this._makeFirelight(o, VILLAGE_VIEW.light.radius) : o.kind === 'torch' ? this._makeFirelight(o, CAMP_VIEW.torch.light) : null;
@@ -565,7 +567,7 @@ export class AbyssWorldView {
     sprite.setScale(size * (1 - breathe * 0.5), size * (1 + breathe));
     if (npc) sprite.setFlipX(hero.x < o.x - 0.2);
     if (o.kind === 'torch') sprite.setTexture(`abyss-torch-${Math.floor(time / CAMP_VIEW.torch.frameMs + phase) % 2}`);
-    const spent = (o.kind === 'tablet' && o.logId) || (o.kind === 'spring' && o.blessed);
+    const spent = (o.kind === 'tablet' && o.logId) || (o.kind === 'spring' ? o.blessed : o.used);
     glow?.setScale(4 + (quality.glow ? Math.sin(time / 420 + phase) * 0.5 : 0)).setAlpha(spent ? 0.1 : 0.34);
     if (light) this._swayFirelight(light, time + phase * 300);
     if (!this.state._usable(o)) return;

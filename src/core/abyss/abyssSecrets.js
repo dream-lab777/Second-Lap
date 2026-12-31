@@ -1,7 +1,8 @@
 // 7G 지도 가장자리의 '깨진 틈'과 그 너머 숨은 마을. 자리는 판 시드로만 정해져 청크를 어느 순서로 만들어도 같다.
 // 틈이 부서지기 전에는 통로도 마을도 없다 (모두 벽). 부서지는 순간 AbyssMap.openSecret()이 파낸다
-import { createRng } from '../rng.js';
+import { createRng, sample } from '../rng.js';
 import { ABYSS_MAP } from '../../data/abyssBalance.js';
+import { REFUGE } from '../../data/abyssRefuge.js';
 import { ABYSS_VILLAGES, FAR_VILLAGE, VILLAGE_LAYOUT } from '../../data/abyssVillages.js';
 
 const NEAR = Object.values(ABYSS_VILLAGES);
@@ -28,7 +29,7 @@ export class AbyssSecrets {
   }
 
   /**
-   * @returns {{ key, id, name, side, row, crackX, top, x, y, x0, x1, sign, open }}
+   * @returns {{ no, events, key, id, name, side, row, crackX, top, x, y, x0, x1, sign, open }}
    * side 1 오른쪽·-1 왼쪽, row 틈 첫 줄, crackX 틈이 난 벽 칸, top 마을 첫 줄, x·y 마을 한가운데, x0~x1 마을의 좌우 끝, sign 단서 이정표 { x, y, clue }
    */
   at(n) {
@@ -44,8 +45,9 @@ export class AbyssSecrets {
     const inner = crackX + side * (L.passage + 1);
     const outer = inner + side * (L.cols - 1);
     const sign = { x: ABYSS_MAP.startX + Math.round((rng() * 2 - 1) * L.signSpread), y: a - L.signRow, clue: Math.floor(rng() * 1000) };
+    const events = def.far ? sample(rng, REFUGE.events, REFUGE.perVillage) : []; // 8A 안식처 미니 이벤트
     this.list[n] = {
-      key: def.key, id: def.id, name: def.name, far: !!def.far, rows: def.rows, side, row, crackX, top, sign, open: false,
+      no: n, events, key: def.key, id: def.id, name: def.name, far: !!def.far, rows: def.rows, side, row, crackX, top, sign, open: false,
       x: (inner + outer) / 2, y: top + (L.rows - 1) / 2, x0: Math.min(inner, outer), x1: Math.max(inner, outer),
     };
     return this.list[n];
@@ -90,7 +92,9 @@ export function secretCells(s) {
 
 /** 마을 사람과 물건. 틈이 뚫린 뒤에 놓는다 */
 export function secretObjects(s) {
-  return Object.entries(L.spots).map(([kind, [dx, dy]]) => ({
-    id: `${kind}-${s.key}`, kind, village: s.id, secret: s.key, x: s.x + dx * s.side, y: s.y + dy, side: s.side, ...(kind === 'chest' ? { tier: 'secret' } : {}),
+  const spots = Object.entries(L.spots);
+  if (s.far) spots.push(...s.events.map((kind, i) => [kind, REFUGE.eventSpots[i]]), ['gate', REFUGE.gateSpot]);
+  return spots.map(([kind, [dx, dy]]) => ({
+    id: `${kind}-${s.key}`, kind, village: s.id, secret: s.key, secretNo: s.no, x: s.x + dx * s.side, y: s.y + dy, depth: s.y + dy, side: s.side, ...(kind === 'chest' ? { tier: 'secret' } : {}),
   }));
 }

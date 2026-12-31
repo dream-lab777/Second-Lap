@@ -602,6 +602,11 @@
       "url": "icons/forge_anvil_hit.webp?v=4ac23a30",
       "width": 136,
       "height": 194
+    },
+    "item_gate_key": {
+      "url": "icons/item_gate_key.webp?v=fb959a8c",
+      "width": 48,
+      "height": 48
     }
   },
   "sprites": {
@@ -2050,6 +2055,46 @@
     },
     "obj_village_signpost": {
       "url": "village/obj_village_signpost.webp?v=4dfb5969",
+      "width": 64,
+      "height": 64
+    },
+    "obj_refuge_anvil": {
+      "url": "village/obj_refuge_anvil.webp?v=3c35fd04",
+      "width": 64,
+      "height": 64
+    },
+    "obj_refuge_compass": {
+      "url": "village/obj_refuge_compass.webp?v=991717b1",
+      "width": 64,
+      "height": 64
+    },
+    "obj_refuge_furnace": {
+      "url": "village/obj_refuge_furnace.webp?v=eef07409",
+      "width": 64,
+      "height": 64
+    },
+    "obj_refuge_obelisk": {
+      "url": "village/obj_refuge_obelisk.webp?v=8c855b84",
+      "width": 64,
+      "height": 64
+    },
+    "npc_refuge_smith": {
+      "url": "village/npc_refuge_smith.webp?v=23a26a0f",
+      "width": 64,
+      "height": 64
+    },
+    "obj_refuge_supply": {
+      "url": "village/obj_refuge_supply.webp?v=812f0b75",
+      "width": 64,
+      "height": 64
+    },
+    "obj_refuge_campfire": {
+      "url": "village/obj_refuge_campfire.webp?v=ab3c11a3",
+      "width": 64,
+      "height": 64
+    },
+    "obj_refuge_gate": {
+      "url": "village/obj_refuge_gate.webp?v=44aeef1c",
       "width": 64,
       "height": 64
     }

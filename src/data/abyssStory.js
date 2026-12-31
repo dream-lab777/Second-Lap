@@ -22,7 +22,8 @@ export const LORE_LOGS = {
 };
 export const LORE_IDS = Object.keys(LORE_LOGS);
 
-export const NPC_NAMES = { elder: '마을 장로', scholar: '지하 학자', keeper: '암시장 상인', signpost: '낡은 이정표', tablet: '고대 룬 석판', spring: '치유의 샘' };
+export const NPC_NAMES = { elder: '마을 장로', scholar: '지하 학자', keeper: '암시장 상인', signpost: '낡은 이정표', tablet: '고대 룬 석판', spring: '치유의 샘',
+  anvil: '고대 룬 모루', compass: '금빛 나침반 제단', furnace: '룬 화로', smith: '떠돌이 대장장이', supply: '보급 상자', gate: '봉인된 석문' };
 
 /** 이정표의 단서. 좌우와 정확한 깊이는 말하지 않는다. {from}·{to}는 틈이 숨은 깊이 */
 export const CRACK_CLUES = [
@@ -69,7 +70,7 @@ export const VILLAGE_STORY = {
   beyond: {
     note: '320m 아래로 100m마다, 지도 끝의 깨진 틈 너머.',
     elder: [],
-    elderAgain: [['여기까지 와서도 벽을 두드리다니. 자네는 이제 우리 사람일세.', '상자와 샘은 언제나 자네 몫으로 남겨 두지.']],
+    elderAgain: [['여기까지 와서도 벽을 두드리다니. 자네는 이제 우리 사람일세.', '상자와 샘은 언제나 자네 몫으로 남겨 두지.'], ['저 석문은 우리도 열지 못했네. 열쇠는 300m 아래 문지기들이 지니고 다닌다더군.']],
     scholar: ['이 아래의 지도는 아무도 그리지 못했어요. 당신이 첫 번째일지도 모르죠.'],
     keeper: '물건은 늘 새로 들어와. 어디서 오는지는 묻지 말고.',
   },

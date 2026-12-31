@@ -179,10 +179,11 @@ describe('고대 석판과 탐사 일지', () => {
 });
 
 describe('마을 그림', () => {
-  it('8종이 64×64로 등록되고 파일이 있다', () => {
+  it('16종이 64×64로 등록되고 파일이 있다', () => {
     const { village } = JSON.parse(readFileSync('public/assets/manifest.json', 'utf8'));
     expect(Object.keys(village).sort()).toEqual([
-      'npc_camp_keeper', 'npc_lore_scholar', 'npc_village_elder', 'obj_healing_spring', 'obj_lore_tablet', 'obj_village_campfire', 'obj_village_signpost', 'obj_village_tent',
+      'npc_camp_keeper', 'npc_lore_scholar', 'npc_refuge_smith', 'npc_village_elder', 'obj_healing_spring', 'obj_lore_tablet',
+      'obj_refuge_anvil', 'obj_refuge_campfire', 'obj_refuge_compass', 'obj_refuge_furnace', 'obj_refuge_gate', 'obj_refuge_obelisk', 'obj_refuge_supply', 'obj_village_campfire', 'obj_village_signpost', 'obj_village_tent',
     ]);
     for (const [name, d] of Object.entries(village)) {
       expect([d.width, d.height], name).toEqual([64, 64]);

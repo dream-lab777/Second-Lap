@@ -345,6 +345,7 @@ body:is(.in-lobby, .in-abyss) :is(#topbar, #relic-open, .hud-pop) { display: non
 #abyss-hud .ab-depth small:empty { display: none; }
 .ab-bless { margin: 0; color: #9fe8ff; font-size: var(--fs-badge); line-height: 14px; }
 .ab-bless[hidden] { display: none; }
+.ab-note { color: #ffc35a; white-space: pre; }
 #abyss-hud .ab-talk { inset: auto auto calc(24px + env(safe-area-inset-bottom)) 50%; translate: -50% 0; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 14px; width: min(680px, 94vw); background: linear-gradient(#1c2334, #10141f); }
 #abyss-hud .ab-talk[hidden] { display: none; }
 /* ✕는 격자 칸을 차지하지 않는다: 칸에 넣으면 글이 얼굴 아래로 밀리고 좁은 화면에서 ✕가 창 밖으로 잘린다 */
@@ -361,6 +362,8 @@ body:is(.in-lobby, .in-abyss) :is(#topbar, #relic-open, .hud-pop) { display: non
 .ab-talk .foot { align-items: center; margin-top: 4px; }
 .talk-count { margin-right: auto; color: #8f9bb5; font-size: var(--fs-badge); }
 .talk-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.talk-choices.two { grid-template-columns: repeat(2, 1fr); }
+#abyss-hud .talk-choices button:disabled { filter: grayscale(0.8) brightness(0.6); }
 #abyss-hud .talk-choices button { display: grid; gap: 2px; padding: 8px 4px; border: 2px solid #5fb8e0; background: linear-gradient(#1d3a52, #12202f); }
 .talk-choices b { color: #d8f6ff; font-size: var(--fs-body); }
 .talk-choices small { color: #ffe08a; font-size: var(--fs-badge); }

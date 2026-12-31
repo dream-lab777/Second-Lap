@@ -20,6 +20,8 @@ import { DPS_ABYSS, DPS_STACK } from '../../data/dpsChallenge.js';
 import { boulderCells, stackCells } from '../dpsChallenge.js';
 import { ABYSS_CAMP, ABYSS_WARP } from '../../data/abyssCamp.js';
 import { AbyssMap, campAt, CAMP_GATE, TILE_CODES as T, tileDef, isGateRow, arenaOf, FOG } from './AbyssMap.js';
+import { REFUGE_KINDS, chooseRefuge, smithStock, talkRefuge } from './abyssRefuge.js';
+import { GATE_KEY } from '../../data/abyssRefuge.js';
 import { ABYSS_VILLAGES, CRACK_ECHO, floorOf, KEEPER_SHOP, LORE_TABLETS, SCHOLAR_LESSON, SECRET_CHEST, VILLAGE_LAYOUT, SPRING_BLESSINGS } from '../../data/abyssVillages.js';
 import { CRACK_CLUES, LORE_LOGS, LORE_IDS, NPC_NAMES, SCHOLAR_LINES, VILLAGE_STORY, secretFoundId, secretGiftId } from '../../data/abyssStory.js';
 import { SKILL_RUNEWORDS } from '../../data/abyssSkills.js';
@@ -127,6 +129,8 @@ export class AbyssState {
     this.village = null; // 6M 지금 들어와 있는 마을 key (7G: 되풀이되는 안식처는 beyond-320처럼)
     this.trialShards = 0; // 7G 장로에게 받은 시련의 조각 (scene이 딜 측정 기록에 더한다)
     this.taught = false; // 7G 이번 탐사에서 학자의 가르침을 받았는지
+    this.gateKeys = 0; // 8A 봉인된 석문 열쇠 (이번 탐사에서만)
+    this.needle = null; // 8A 나침반 제단이 알려 준 다음 깨진 틈 { key, no, from, to, side }
     this.coreBought = false; // 7G 이번 탐사에서 암시장 적핵을 샀는지
     this.gateArmed = true; // 차원문 창이 저절로 열릴 수 있는지 (한 번 열면 멀어져야 다시)
     this.villagesSeen = new Set(); // 이번 판에 들른 마을
@@ -286,6 +290,8 @@ export class AbyssState {
       }
       case AbyssCommandType.CHOOSE_BLESSING:
         return this._bless(cmd.id);
+      case AbyssCommandType.CHOOSE_REFUGE:
+        return chooseRefuge(this, cmd.id, (o, pages, extra) => this._say(o, pages, extra));
       case AbyssCommandType.INTERACT:
         return this._interact();
       case AbyssCommandType.WARP:
@@ -1149,6 +1155,7 @@ export class AbyssState {
     if (act >= S.bossFromAct && this.rng() < S.actBossChance * (this.stats.rareDropMul ?? 1)) this._gainSummonCharge(m.x, m.y, 'actBoss');
     this._gainEquipment(rollTier(this.rng, ABYSS_EQUIP_DROPS.actBoss.tiers), m.gateY, m.x, m.y);
     this._mythicDrops('actBoss', m.gateY, m.x, m.y);
+    if (m.gateY >= GATE_KEY.fromDepth && this.rng() < GATE_KEY.bossChance) this._gainGateKey(m.x, m.y);
     this.events.push({ type: 'bossDown', id: def.id, name: def.name, act, x: m.x, y: m.y });
     this.events.push({ type: 'gateOpen', y: m.gateY });
   }
@@ -1840,6 +1847,7 @@ export class AbyssState {
     const o = { ...src, opened: false, used: false };
     if (o.kind === 'merchant') o.stock = this._rollStock(index, o.y);
     if (o.kind === 'keeper') o.stock = this._keeperStock(o);
+    if (o.kind === 'smith') o.stock = smithStock(this.seed, o.y);
     this.objects.push(o);
   }
 
@@ -1888,7 +1896,8 @@ export class AbyssState {
       case 'retreat': return true;
       case 'exit': return o.active;
       case 'spring': return !o.blessed;
-      case 'elder': case 'scholar': case 'keeper': case 'signpost': case 'tablet': return true;
+      case 'anvil': case 'compass': case 'furnace': case 'supply': case 'gate': return !o.used;
+      case 'smith': case 'elder': case 'scholar': case 'keeper': case 'signpost': case 'tablet': return true;
       case 'warpgate': case 'guide': return true;
       default: return false;
     }
@@ -1924,12 +1933,12 @@ export class AbyssState {
         this.input.attack = false;
         this.events.push({ type: 'shopOpen', id: o.id });
         return { ok: true, kind: 'merchant' };
-      case 'keeper':
+      case 'keeper': case 'smith':
         this.shop = { id: o.id };
         this.input.attack = false;
         this.events.push({ type: 'shopOpen', id: o.id });
-        return { ok: true, kind: 'keeper' };
-      case 'signpost': case 'tablet': case 'elder': case 'scholar': case 'spring':
+        return { ok: true, kind: o.kind };
+      case 'signpost': case 'tablet': case 'elder': case 'scholar': case 'spring': case 'anvil': case 'compass': case 'furnace': case 'supply': case 'gate':
         this.input.attack = false;
         this._story(o);
         return { ok: true, kind: o.kind };
@@ -2066,6 +2075,10 @@ export class AbyssState {
       this._noteAutoDismantle(r, h.x, h.y);
     } else if (entry.kind === 'gem') {
       addGem(this.profile, entry.id, entry.tier);
+    } else if (entry.kind === 'gateKey') {
+      this._gainGateKey(h.x, h.y);
+    } else if (entry.kind === 'bundle') {
+      for (const [id, count] of Object.entries(entry.materials)) this._bank({ kind: 'material', id, count }, h.x, h.y); // 8A 강화 촉매
     } else if (entry.kind === 'material') {
       this._bank(entry, h.x, h.y); // 6M 캠프 상인: 원정으로 바로 적립
       if (entry.id === 'mythicCore') {
@@ -2076,14 +2089,25 @@ export class AbyssState {
       const def = ABYSS_CONSUMABLES[entry.id];
       if (def.heal) h.hp = Math.min(h.maxHp, h.hp + Math.round(h.maxHp * def.heal));
       if (def.buff) {
-        this.buffs.visionAdd += def.buff.visionAdd || 0;
         this.buffs.miningMul *= def.buff.miningMul || 1;
-        this._refreshStats();
-        this.map.updateVision(h.x, h.y, this.stats.vision);
+        this.addVision(def.buff.visionAdd || 0);
       }
     }
     this.events.push({ type: 'shopBuy', kind: entry.kind, price: entry.price, x: h.x, y: h.y });
     return { ok: true, entry };
+  }
+
+  /** 이번 탐사 동안 시야를 넓힌다 (칸) */
+  addVision(cells) {
+    this.buffs.visionAdd += cells;
+    this._refreshStats();
+    this.map.updateVision(this.hero.x, this.hero.y, this.stats.vision);
+  }
+
+  /** 8A 봉인된 석문 열쇠 하나 */
+  _gainGateKey(x, y) {
+    this.gateKeys += 1;
+    this.events.push({ type: 'gateKey', name: GATE_KEY.name, total: this.gateKeys, x, y });
   }
 
   // ── 6M 이야기와 숨겨진 마을 ──────────────────────────
@@ -2289,11 +2313,17 @@ export class AbyssState {
     return { line: SCHOLAR_LINES.lesson, lesson: { exp: SCHOLAR_LESSON.exp, gems: uids.length } };
   }
 
+  /** 대화창 하나를 띄운다 (창은 view가 연다) */
+  _say(o, pages, extra = {}) {
+    this.events.push({ type: 'dialogue', kind: o.kind, name: NPC_NAMES[o.kind], pages, x: o.x, y: o.y, ...extra });
+  }
+
   /** 이정표·석판·장로·학자·샘에 말을 건다. 할 말은 dialogue 이벤트로 나간다 (창은 view가 연다) */
   _story(o) {
     const S = VILLAGE_STORY[o.village];
-    const say = (pages, extra = {}) => this.events.push({ type: 'dialogue', kind: o.kind, name: NPC_NAMES[o.kind], pages, x: o.x, y: o.y, ...extra });
-    if (o.kind === 'signpost') say([CRACK_CLUES[o.clue % CRACK_CLUES.length].map((line) => line.replace('{from}', o.rows[0]).replace('{to}', o.rows[1]))]);
+    const say = (pages, extra) => this._say(o, pages, extra);
+    if (REFUGE_KINDS.includes(o.kind)) talkRefuge(this, o, say);
+    else if (o.kind === 'signpost') say([CRACK_CLUES[o.clue % CRACK_CLUES.length].map((line) => line.replace('{from}', o.rows[0]).replace('{to}', o.rows[1]))]);
     else if (o.kind === 'tablet') this._readTablet(o, say);
     else if (o.kind === 'scholar') {
       const { line, lesson } = this._scholarLesson();
