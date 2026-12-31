@@ -158,7 +158,7 @@ export class LobbyView {
       onNav: (dir) => this._navItem(dir),
     });
     this.root.onclick = (e) => this._click(e);
-    this.perkGuard ??= new CardGuard(); // 7E-3 회차 특성 카드의 오입력 방지
+    this.perkGuard = new CardGuard(); // 7E-3 회차 특성 카드의 오입력 방지
     this.root.style.setProperty('--lobby-bg', uiCss('bg_lobby'));
     for (const b of $('lobby-tabs').children) {
       const icon = iconHtml(b.dataset.icon);
@@ -225,7 +225,7 @@ export class LobbyView {
     this.ritual.close();
     this.skillBoard.closeAll();
     this.itemModal.close();
-    this.perkGuard.sync(null);
+    this.perkGuard.destroy(); // window에 단 리스너를 떼지 않으면 로비 화면이 오갈 때마다 메모리에 남는다
     this._closeModal();
     this.wideQuery.onchange = null;
     $('lobby-settings').hidden = true;
