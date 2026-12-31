@@ -30,7 +30,7 @@ import {
   equipAbyssItem, unequipAbyssItem, dismantleAbyssItem, dismantleAbyssItems, toggleLockAbyssItem, equipAbyssPet, unequipAbyssPet, selectAbyssPreset,
 } from '../core/abyss/abyssProfile.js';
 import { weakAbyssGear, weakGear } from '../core/gearScore.js';
-import { autoEquipPlan, gearSortOf, navAt, navStep, nextGearSort } from '../core/gearSort.js';
+import { autoEquipPlan, gearSortOf, navAt, navStep, navWorn, nextGearSort } from '../core/gearSort.js';
 import { ABYSS_EQUIP_SLOTS, ABYSS_EQUIP_TIERS } from '../data/abyssEquipment.js';
 import { dismantleValue } from '../core/abyss/abyssEquipment.js';
 import { statsHtml, perksHtml, petsHtml, rebirthChip, rebirthText, miniStatsHtml, elementMulHtml, petMiniHtml, petModal } from './abyssBoardHtml.js';
@@ -492,11 +492,12 @@ export class LobbyView {
   /** 열린 팝업을 지금 상태로 다시 그린다. 그 물건이 사라졌으면(분해·합성) 닫는다 */
   _renderItem() {
     if (!this.item || this.item.kind === 'still') return;
-    // 7E-3 목록에서 연 것은 그 자리를 따라간다: 장착·분해·합성으로 사라졌으면 같은 자리의 다음 것을 보인다
+    // 7E-3 목록에서 연 것은 그 자리를 따라간다: 분해·합성으로 사라졌으면 같은 자리의 다음 것을, 방금 꼈으면 낀 것을 그대로 보인다
     let nav = null;
     if (this.item.index !== undefined) {
-      nav = navAt(this._navKeys(this.item.kind), this.item.key, this.item.index);
-      if (nav) Object.assign(this.item, { key: nav.key, index: nav.index });
+      const keys = this._navKeys(this.item.kind);
+      nav = (this.item.worn && navWorn(keys, this.item.key, this.item.index)) || navAt(keys, this.item.key, this.item.index);
+      if (nav) Object.assign(this.item, { key: nav.key, index: nav.index, worn: !!nav.worn });
     }
     const html = (this.item.index === undefined || nav) && this._itemHtml(this.item);
     if (html) this.itemModal.show(html, { nav });
@@ -513,7 +514,7 @@ export class LobbyView {
   /** ◀ ▶ */
   _navItem(dir) {
     if (this.item?.index === undefined) return;
-    const nav = navStep(this._navKeys(this.item.kind), this.item.index, dir);
+    const nav = navStep(this._navKeys(this.item.kind), this.item.index, dir, this.item.worn);
     if (!nav) return;
     this.onSfx('click');
     this._openItem({ kind: this.item.kind, key: nav.key, index: nav.index });
@@ -562,10 +563,16 @@ export class LobbyView {
     this.item = worn && { kind: 'gear', key: keyOf(who, slot, worn) };
   }
 
-  /** 보던 것을 끼면 가방에서 빠진다: 팝업은 열어 둔 채 같은 자리의 다음 장비를 보인다 (남은 것이 없으면 닫힌다) */
+  /** 보던 것을 분해하면 가방에서 빠진다: 팝업은 열어 둔 채 같은 자리의 다음 장비를 보인다 (남은 것이 없으면 닫힌다) */
   _leaveItem() {
     if (this.item?.index === undefined) this.itemModal.close();
-    else this.item.key = null;
+    else Object.assign(this.item, { key: null, worn: false });
+  }
+
+  /** 보던 것을 끼면 낀 것을 계속 보인다: 이어서 [강화]를 눌렀을 때 옆 장비가 강화되지 않게 */
+  _wearItem() {
+    if (this.item?.index === undefined) this.itemModal.close();
+    else this.item.worn = true;
   }
 
   /** 7E-3 [자동 장착]: 원정은 고른 병종의 3칸, 심연은 영웅의 4칸 */
@@ -912,7 +919,7 @@ export class LobbyView {
       case 'party-pick':
         return this._openListed('gear', Number(d.key));
       case 'party-on':
-        this._leaveItem();
+        this._wearItem();
         return this._send(equipItem(this.wearer.who, item));
       case 'gear-sort':
         this.onSort(nextGearSort(gearSortOf(this.model)));
@@ -1087,7 +1094,7 @@ export class LobbyView {
       case 'abyss-rebirth':
         return this._askRebirth();
       case 'abyss-equip':
-        this._leaveItem();
+        this._wearItem();
         return this._abyssSend(equipAbyssItem(Number(d.uid)), '장착했습니다');
       case 'abyss-unequip':
         this.itemModal.close();

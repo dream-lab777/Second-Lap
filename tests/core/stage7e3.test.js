@@ -1,7 +1,7 @@
 // 7E-3 가방 정렬 4종, 팝업 넘김 위치, 자동 장착, 유물·회차 특성 짧은 글, 고르는 창의 오입력 방지
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { autoEquipPlan, bagItems, gearSortOf, navAt, navStep, nextGearSort, sortedBag, sortGear } from '../../src/core/gearSort.js';
+import { autoEquipPlan, bagItems, gearSortOf, navAt, navStep, navWorn, nextGearSort, sortedBag, sortGear } from '../../src/core/gearSort.js';
 import { UNIT_SLOTS, gearScore } from '../../src/core/gearScore.js';
 import { PICK_GUARD_MS, PickGuard, swipeDir } from '../../src/core/inputGate.js';
 import { addGear, applyForgeCommand, defaultForge } from '../../src/core/forgeLogic.js';
@@ -76,6 +76,16 @@ describe('7E-3 팝업 좌우 넘김', () => {
     expect(navAt(['a', 'c'], 'b', 1).key).toBe('c');
     expect(navAt([], 'a')).toBeNull();
     expect(navStep(['a'], 0, 1)).toEqual({ key: 'a', index: 0, count: 1 });
+  });
+
+  it('방금 낀 것은 계속 보이고, 넘기면 빠진 자리에서 이어진다', () => {
+    const left = ['a', 'c']; // 'b'(1번 자리)를 껴서 빠졌다
+    expect(navWorn(left, 'b', 1)).toEqual({ key: 'b', index: 1, count: 3, worn: true });
+    expect(navWorn(['a', 'b'], 'b', 1)).toBeNull(); // 끼지 못했다
+    expect(navStep(left, 1, 1, true).key).toBe('c');
+    expect(navStep(left, 1, -1, true).key).toBe('a');
+    expect(navStep(left, 2, 1, true).key).toBe('a'); // 마지막 것을 꼈으면 처음으로
+    expect(navStep([], 0, 1, true)).toBeNull();
   });
 
   it('가로로 확실히 밀었을 때만 넘긴다', () => {

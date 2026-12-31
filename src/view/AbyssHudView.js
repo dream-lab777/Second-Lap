@@ -18,7 +18,7 @@ import { damageShareHtml } from './damageShareHtml.js';
 import { formatGemEffect } from '../core/abyss/abyssSkillEngine.js';
 import { SkillBoardUI } from './SkillBoardUI.js';
 import { socketInRun, unsocketInRun, swapSocketsInRun, mergeGemInRun, bulkMergeGemsInRun, selectPresetInRun } from '../core/abyss/abyssCommands.js';
-import { autoEquipPlan, navAt, navStep, nextGearSort } from '../core/gearSort.js';
+import { autoEquipPlan, navAt, navStep, navWorn, nextGearSort } from '../core/gearSort.js';
 import { monsterIcon } from './monsterArt.js';
 import { poolEntry } from '../data/monsterPool.js';
 import { elementIcon } from './elementBadge.js';
@@ -142,6 +142,7 @@ export class AbyssHudView {
       return;
     }
     if (['run-equip', 'run-unequip', 'run-dismantle', 'run-lock', 'run-pet-equip', 'run-pet-unequip'].includes(el.dataset.action)) {
+      if (this.item?.nav !== undefined) this.item.worn = el.dataset.action === 'run-equip' || (this.item.worn && el.dataset.action !== 'run-dismantle'); // 방금 낀 것은 계속 보인다
       this.cb.onEquipment(el.dataset.action, el.dataset);
       if (el.dataset.action === 'run-unequip' || (['run-equip', 'run-dismantle'].includes(el.dataset.action) && this.item?.nav === undefined)) this.itemModal.close();
       this._renderPanel();
@@ -473,8 +474,8 @@ export class AbyssHudView {
     }
     let nav = null;
     if (item.nav !== undefined) {
-      nav = navAt(this.gearKeys, item.uid, item.nav);
-      if (nav) Object.assign(item, { uid: nav.key, nav: nav.index });
+      nav = (item.worn && navWorn(this.gearKeys, item.uid, item.nav)) || navAt(this.gearKeys, item.uid, item.nav);
+      if (nav) Object.assign(item, { uid: nav.key, nav: nav.index, worn: !!nav.worn });
     }
     const it = (item.nav === undefined || nav) && state.profile.equipment.inventory.find((x) => x.uid === item.uid);
     if (it) this.itemModal.show(abyssItemModal(state.profile, it, { action: 'run' }), { nav });
@@ -484,7 +485,7 @@ export class AbyssHudView {
   /** 7E-3 장비 팝업의 ◀ ▶ */
   _navItem(dir) {
     if (this.item?.nav === undefined) return;
-    const nav = navStep(this.gearKeys, this.item.nav, dir);
+    const nav = navStep(this.gearKeys, this.item.nav, dir, this.item.worn);
     if (!nav) return;
     this.item = { uid: nav.key, nav: nav.index };
     this._renderItem();

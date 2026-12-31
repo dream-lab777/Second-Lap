@@ -62,8 +62,17 @@ export function navAt(keys, key, index = 0) {
   return { key: keys[i], index: i, count: keys.length };
 }
 
+/**
+ * 방금 껴서 목록에서 빠진 것(key)을 계속 보면서 넘길 자리. 목록에 아직 있으면(끼지 못했으면) null.
+ * worn: 다음 ▶는 빠진 자리에 온 것, ◀는 그 앞의 것 (navStep에 넘긴다)
+ */
+export const navWorn = (keys, key, index) => (keys.includes(key) ? null : { key, index, count: keys.length + 1, worn: true });
+
 /** dir만큼 옆 항목. 끝에서는 반대쪽으로 돈다 */
-export const navStep = (keys, index, dir) => navAt(keys, null, (index + dir + keys.length) % Math.max(1, keys.length));
+export const navStep = (keys, index, dir, worn = false) => {
+  const n = Math.max(1, keys.length);
+  return navAt(keys, null, (index + (worn && dir > 0 ? 0 : dir) + n) % n);
+};
 
 /**
  * [자동 장착] 계획: 칸마다 미장착 가방에서 가장 좋은 것. 지금 것보다 minGain 넘게 좋을 때만 바꾸고, 빈 칸이면 가장 좋은 것을 낀다.

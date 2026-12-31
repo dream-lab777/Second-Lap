@@ -80,7 +80,7 @@ export const sortButton = (sort, action = 'gear-sort') => `<button type="button"
 export const autoButton = (action) => `<button type="button" class="auto-btn" data-action="${action}" title="가방에서 칸마다 가장 좋은 장비로 바꿉니다">자동 장착</button>`;
 
 /** 7E-3 팝업 좌우의 ◀ ▶와 '3 / 14' */
-const navHtml = ({ index, count }) => `<em class="im-pos">${index + 1} / ${count}</em><button type="button" class="im-nav prev" data-im-nav="-1" aria-label="이전 (←)" title="이전 (←)">◀</button><button type="button" class="im-nav next" data-im-nav="1" aria-label="다음 (→)" title="다음 (→)">▶</button>`;
+const navHtml = ({ index, count, worn }) => `${worn ? '' : `<em class="im-pos">${index + 1} / ${count}</em>`}<button type="button" class="im-nav prev" data-im-nav="-1" aria-label="이전 (←)" title="이전 (←)">◀</button><button type="button" class="im-nav next" data-im-nav="1" aria-label="다음 (→)" title="다음 (→)">▶</button>`;
 
 /**
  * 팝업 창 하나. 배경·바깥 클릭·ESC·아래 가운데 ✕를 갖는다. 단추(data-action)는 host의 위임 클릭이 그대로 받는다

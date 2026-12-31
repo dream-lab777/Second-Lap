@@ -342,6 +342,8 @@
 @media (max-height: 480px) and (orientation: landscape) {
   .mini-stats li { padding: 0 4px; font-size: var(--fs-badge); }
 }
+/* 첫 안내가 아래쪽을 가리키는 동안은 겹치지 않게 위에 둔다 */
+body:has(#guide:not([hidden])) #lobby #lobby-notice:has(.news) { top: calc(48px + env(safe-area-inset-top)); bottom: auto; }
 /* 알림이 아래쪽 강화·출격 버튼을 가리지 않게 넓은 화면에서는 위에 띄운다 */
 @media (min-width: 1024px) {
   #lobby #lobby-notice, #lobby #lobby-notice:has(.news) { top: 1px; bottom: auto; }
