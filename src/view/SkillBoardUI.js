@@ -8,7 +8,7 @@ import {
   resolveLinks, canSocketGem, findRuneword, buildSkills, skillSummary, supportApplies, gemEffectParts, gemTierPreview,
 } from '../core/abyss/abyssSkillEngine.js';
 import { ABYSS_CLASSES } from '../data/abyssClasses.js';
-import { heroStats, openSockets, socketOpenLevel, gemMergePlan } from '../core/abyss/abyssProfile.js';
+import { heroStats, openSockets, presetIndexOf, presetsOf, socketOpenLevel, gemMergePlan } from '../core/abyss/abyssProfile.js';
 import { ABYSS_VIEW } from './theme.js';
 import { elementBadge } from './elementBadge.js';
 import { useExpBar } from './forgeHtml.js';
@@ -38,7 +38,7 @@ const tagBadges = (def, max = 3) => {
 
 /**
  * @param send (command) => { ok, reason? } — 성공하면 host가 다시 그리고 mount()를 다시 부른다
- * @param commands { socket(i, uid), unsocket(i), swap(a, b), merge(gemId, tier), mergeAll() } → 명령 객체
+ * @param commands { socket(i, uid), unsocket(i), swap(a, b), merge(gemId, tier), mergeAll(), preset(번호) } → 명령 객체
  * @param notify (text, kind) 알림, sound (name) 효과음
  */
 export class SkillBoardUI {
@@ -97,6 +97,8 @@ export class SkillBoardUI {
         e.stopPropagation();
         this.modal.show(helpHtml('board'));
       }
+      const preset = e.target.closest('[data-sb-preset]');
+      if (preset) this._usePreset(Number(preset.dataset.sbPreset));
       const tab = e.target.closest('[data-sb-pane]');
       if (tab) {
         this.pane = tab.dataset.sbPane;
@@ -198,7 +200,7 @@ export class SkillBoardUI {
     const { merges } = gemMergePlan(p);
     const keep = ['.sb-side', '.sb-bag'].map((q) => [q, this.el.querySelector(q)?.scrollTop ?? 0, this.el.querySelector(q)?.scrollLeft ?? 0]);
     this.el.innerHTML = `<div class="sb mode-${mode} pane-${this.pane}">
-      <div class="sb-main"><div class="sb-badges">${badges.join('')}</div>
+      <div class="sb-main">${this._presets()}<div class="sb-badges">${badges.join('')}</div>
         <div class="sb-board"><div class="sb-row">${row(0)}</div>${line(SKILL_BOARD.half - 1)}<div class="sb-row">${row(SKILL_BOARD.half)}</div></div></div>
       <div class="sb-tabs" role="group">${[['store', `젬 보관함 ${p.gems.length}`], ['info', '수치 · 룬워드']].map(([id, name]) => `<button type="button" data-sb-pane="${id}" class="${this.pane === id ? 'on' : ''}" aria-pressed="${this.pane === id}">${name}</button>`).join('')}</div>
       <div class="sb-side">${this._summary(null) || '<p class="muted small">끼운 스킬이 없습니다</p>'}${this._codex(words)}</div>
@@ -212,6 +214,22 @@ export class SkillBoardUI {
     }
     const codex = this.el.querySelector('.sb-codex');
     if (codex) codex.ontoggle = () => { this.codexOpen = codex.open; };
+  }
+
+  /** 7E-1 프리셋 1·2·3: 지금 번호에는 바꾸는 순간의 소켓과 동행 펫이 저절로 저장된다 */
+  _presets() {
+    const now = presetIndexOf(this.profile);
+    const buttons = presetsOf(this.profile).map((p, i) => `<button type="button" data-sb-preset="${i}" class="${i === now ? 'on' : ''}${p || i === now ? '' : ' blank'}" aria-pressed="${i === now}" title="${i === now ? '쓰는 중 · 바뀐 배치는 저절로 저장됩니다' : p ? '이 배치로 바꾸기' : '비어 있음 · 지금 배치를 복사해 시작합니다'}">${i + 1}</button>`).join('');
+    return `<div class="sb-presets" role="group" aria-label="스킬·펫 프리셋"><small>프리셋</small>${buttons}</div>`;
+  }
+
+  _usePreset(i) {
+    if (i === presetIndexOf(this.profile)) return;
+    this.closePicker();
+    const r = this.send(this.commands.preset(i));
+    if (!r.ok) return void this.notify(r.reason, 'error');
+    this.sound('gemSocket');
+    this.notify(`프리셋 ${i + 1}${r.missing ? ` · 없는 젬·펫 ${r.missing}칸은 비웠습니다` : ''}`, r.missing ? '' : 'gold');
   }
 
   // ── 젬 선택 팝업 (6N) ─────────────────────────────────

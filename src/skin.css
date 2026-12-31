@@ -72,15 +72,15 @@ button.bag-cell.empty { background: #0e131e; }
 
 /* ── 판과 팝업 ── */
 :is(.perk-pick, .sb-pick-now, .sb-bag, .sb-codex, .journal > li, .codex > li, .ab-shop, .overlay-box > .pane-in) { border-radius: var(--radius-panel); }
-:is(#lobby .pane, #lobby .banner, #lobby .save-box, #lobby-res-all, .save-box, #save-box, .im, .hud-pop, .settings-pop, .overlay-box.confirm, .sb-picker-box, #lobby-modal .modal-box > header, #abyss-hud .ab-modal, .ab-status, .ab-boss, .boss-bar, .dps-result .overlay-box, .dps-panel, #mastery-list article, #lobby-slots .slot, #lobby .card:not(.pane), .notice, #merge-bar) {
+:is(#lobby .pane, #lobby .banner, #lobby .save-box, #lobby-res-all, .save-box, #save-box, .im, .hud-pop, .overlay-box.confirm, .sb-picker-box, #lobby-modal .modal-box > header, #abyss-hud .ab-modal, .ab-status, .ab-boss, .boss-bar, .dps-result .overlay-box, .dps-panel, #mastery-list article, #lobby-slots .slot, #lobby .card:not(.pane), .notice, #merge-bar) {
   border: 2px solid var(--edge); border-radius: var(--radius-panel); box-shadow: var(--panel-shadow);
 }
 #lobby .pane { padding: 11px; }
 /* 주인공 판과 팝업은 안쪽에 가는 금색 선 */
-:is(#lobby .pane:is(.detail, .board-pane), .im, .hud-pop, .settings-pop, .overlay-box.confirm, .sb-picker-box, #abyss-hud .ab-modal, .dps-result .overlay-box, .dps-panel, #lobby-res-all) { box-shadow: inset 0 0 0 1px rgb(200 151 63 / 0.55), var(--panel-shadow); }
+:is(#lobby .pane:is(.detail, .board-pane), .im, .hud-pop, .overlay-box.confirm, .sb-picker-box, #abyss-hud .ab-modal, .dps-result .overlay-box, .dps-panel, #lobby-res-all) { box-shadow: inset 0 0 0 1px rgb(200 151 63 / 0.55), var(--panel-shadow); }
 
 /* ── 칩 ── */
-:is(.im-chips li, .im-cost span, .cost span, .im-tag, .ru-row em, .st-badge, .doll-stats li, .stat-grid li, .upgrade-list li, .el-mul li, .warp-line, .vol-bar, .sb-badge, .dot-switch, .toast, #hint, .pick-toasts li, #loot-hud li, .ab-loot li, .ab-toast, .rare-banner, .loot-tip, .mini-stats li, .dps-stats li, .dps-daily, .dps-ranks li, .dps-badge, .dps-grade, .dps-name, .im-main, .im-more summary, textarea, #artifact-badge, .art-chip, .el-badge, #lobby-res button, .tag, .im-ribbon) { border-radius: var(--radius-chip); }
+:is(.im-chips li, .im-cost span, .cost span, .im-tag, .ru-row em, .st-badge, .doll-stats li, .stat-grid li, .upgrade-list li, .el-mul li, .warp-line, .vol-bar, .sb-badge, .dot-switch, .toast, .pick-toasts li, #loot-hud li, .ab-loot li, .ab-toast, .rare-banner, .loot-tip, .mini-stats li, .dps-stats li, .dps-daily, .dps-ranks li, .dps-badge, .dps-grade, .dps-name, .im-main, .im-more summary, textarea, #artifact-badge, .art-chip, .el-badge, #lobby-res button, .tag, .im-ribbon) { border-radius: var(--radius-chip); }
 :is(.bar, .hp, .ab-bar, .dps-bar) { border-radius: 5px; overflow: hidden; }
 
 /* ── 6Z-1 신화: 진홍 이중 테두리와 느린 붉은 맥박 ── */
@@ -92,6 +92,11 @@ button.bag-cell.empty { background: #0e131e; }
 :is(button.bag-cell, .loot-slot, .im-in .im-art):is(.mythic, .im-in.mythic *) { border-color: #ff2e4c; animation: myth-pulse 2.4s ease-in-out infinite; }
 button.bag-cell.mythic { background: linear-gradient(#2a0a12, #16101a); overflow: visible; }
 @media (prefers-reduced-motion: reduce) { :is(button.bag-cell, .loot-slot, .im-in .im-art) { animation: none; } }
+
+/* ── 7E-1 ── */
+:is(.rebirth-chip, .guide-chip, .ab-auto small, .dmg-share li, .dmg-share em) { border-radius: var(--radius-chip); }
+.guide-ring { border-radius: var(--radius-btn); }
+.guide-ring.round { border-radius: 50%; }
 
 /* ── 7A ── */
 #stat-tip { border-radius: var(--radius-chip); }

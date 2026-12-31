@@ -23,13 +23,7 @@
       </div>
       <nav id="side-menu" aria-label="메뉴">
         <button id="speed" type="button" class="ico-btn"><span data-hud-icon="hud_speed"></span><em>1×</em></button>
-        <button id="hud-settings" type="button" class="ico-btn" title="소리·표시 설정" aria-label="소리·표시 설정" aria-expanded="false"><span data-hud-icon="hud_settings">설정</span></button>
-        <button id="to-lobby" type="button" class="ico-btn" title="로비로 돌아가기" aria-label="로비로 돌아가기"><span data-hud-icon="hud_exit">로비</span></button>
-        <div id="settings-pop" class="settings-pop" role="dialog" aria-label="소리·표시 설정" hidden>
-          <header><b>설정</b><button type="button" class="x-close" id="settings-x" aria-label="닫기" title="닫기 (Esc)">✕</button></header>
-          <div id="hud-audio" class="audio-toggles"></div>
-          <button id="dmg-toggle" type="button" aria-pressed="true"></button>
-        </div>
+        <button id="hud-pause" type="button" class="ico-btn pause-btn" title="일시정지 (Esc)" aria-label="일시정지"></button>
       </nav>
     </div>
     <button id="relic-open" type="button" aria-haspopup="dialog" title="보유 유물과 이번 판 전리품"><span data-hud-icon="hud_relic">유물</span><b>0</b></button>
@@ -38,7 +32,6 @@
     <div id="top">
       <div id="boss-bars" aria-live="polite"></div>
       <div id="rare-slot" role="status"></div>
-      <p id="hint" class="gone"></p>
       <div id="toasts" role="status"></div>
     </div>
     <ul id="loot-hud" aria-label="방금 얻은 전리품"></ul>
@@ -88,6 +81,7 @@
       <h1 id="result-title"></h1>
       <p id="result-lead"></p>
       <dl id="result-stats"></dl>
+      <div id="result-share"></div>
       <section id="result-loot" aria-label="이번 판 획득 재료"></section>
       <div class="result-buttons">
         <button id="next-stage" type="button">다음 스테이지</button>
@@ -154,8 +148,8 @@
           <div id="lobby-audio"></div>
         </section>
         <section class="save-box">
-          <h3>화면</h3>
-          <button id="lobby-dmg" type="button" class="dot-switch" role="switch" aria-checked="false"><span>전투 중 피해 숫자</span><i aria-hidden="true"></i></button>
+          <h3>화면 · 진동</h3>
+          <div id="lobby-switches" class="switches"></div>
           <h4 id="gfx-title">그래픽 품질</h4>
           <div id="lobby-gfx" class="segments" role="group" aria-labelledby="gfx-title"></div>
           <p id="lobby-gfx-desc"></p>
@@ -187,6 +181,7 @@
           <div id="lobby-aim" class="segments" role="group" aria-labelledby="aim-title"></div>
           <p id="lobby-aim-desc"></p>
         </details>
+        <section id="lobby-credits" class="save-box"></section>
         </div>
         <div class="foot"><button type="button" class="primary" data-action="settings-close">닫기</button></div>
         </div>
@@ -201,6 +196,7 @@
         <div class="overlay-box confirm">
         <header class="box-head"><h2 id="lobby-confirm-title"></h2><button type="button" class="x-close" data-action="confirm-cancel" aria-label="닫기" title="닫기 (Esc)">✕</button></header>
         <p id="lobby-confirm-text"></p>
+        <p id="lobby-confirm-chip" class="rebirth-chip" hidden></p>
         <div id="lobby-confirm-buttons" class="foot"></div>
         </div>
       </section>

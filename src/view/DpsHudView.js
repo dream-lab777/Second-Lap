@@ -3,6 +3,7 @@ import { DPS_GRADES, DPS_RULES } from '../data/dpsChallenge.js';
 import { closeButton, wireOverlayDismiss } from './overlayDismiss.js';
 import { shardIcon } from './trialShopHtml.js';
 import { gradeBadge, number, rankLine, registerRow, rewardRow } from './dpsBoardHtml.js';
+import { damageShareHtml } from './damageShareHtml.js';
 import { DPS_VIEW } from './theme.js';
 
 const TEMPLATE = `<div class="dps-panel" role="status" aria-live="off">
@@ -66,7 +67,7 @@ export class DpsHudView {
     this.q('.dps-panel').classList.add('over');
   }
 
-  showResult({ result, done, saved }) {
+  showResult({ result, share, done, saved }) {
     const box = this.q('.dps-result');
     const pct = done.gain === null ? '' : `<small class="${done.gain >= 0 ? 'up' : 'down'}">${done.gain >= 0 ? '▲' : '▼'} ${done.gain >= 0 ? '+' : ''}${(done.gain * 100).toFixed(1)}%</small>`;
     const stat = (label, value, extra = '') => `<li><small>${label}</small><b>${value}</b>${extra}</li>`;
@@ -74,6 +75,7 @@ export class DpsHudView {
       <header class="box-head"><h2>측정 결과</h2>${closeButton('data-dps="onLobby"')}</header>
       <div class="dps-final">${gradeBadge(result.grade, 'huge')}<div>${done.isNew ? '<span class="dps-new">NEW RECORD!</span>' : ''}<strong>${number(result.totalDamage)}</strong>${pct}</div></div>
       <ul class="dps-stats">${stat('초당 피해', number(result.dps))}${stat('최고 한 방', number(result.maxHit))}${stat('이전 최고', done.previous ? number(done.previous) : '—')}</ul>
+      ${damageShareHtml(share)}
       ${done.shards ? `<p class="dps-shards">${shardIcon()}<span>시련의 조각</span><b>+${done.shards}</b>${done.reward ? '' : '<small>등급 상승 차액</small>'}</p>` : ''}
       ${done.reward ? `<p class="dps-daily ready"><span>오늘의 보상 ${gradeBadge(done.rewardGrade)}</span>${rewardRow(done.reward)}</p>` : '<p class="dps-daily"><span>오늘의 보상</span><b>받음</b></p>'}
       <button type="button" class="dps-rank" data-dps="onBoard" title="순위표 보기"></button>

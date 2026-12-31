@@ -57,9 +57,7 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 .boss-bar[data-state="groggy"] { border-color: #ffd75e; animation: groggy-blink 0.3s steps(2) infinite; }
 .boss-bar[data-state="groggy"] .tag { background: #ffd75e; color: #2b2110; }
 @keyframes groggy-blink { 50% { border-color: #ff8a3d; } }
-#hint, .toast { padding: 7px 14px; background: rgb(23 41 42 / 0.9); font-size: var(--fs-body); text-align: center; }
-#hint { transition: opacity 0.4s; }
-#hint.gone { display: none; }
+.toast { padding: 7px 14px; background: rgb(23 41 42 / 0.9); font-size: var(--fs-body); text-align: center; }
 #toasts { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .toast { animation: toast 3s ease both; border: 1.5px solid var(--weapon, var(--line)); }
 .toast b { color: var(--weapon, var(--text)); }
@@ -112,8 +110,6 @@ button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 }
 #mastery-open:hover { background: #223b3a; }
 #mute[aria-pressed="true"] { border-color: var(--danger); }
-#to-lobby.armed { border-color: var(--danger); background: #3a1c1c; }
-#dmg-toggle[aria-pressed="true"] { color: #ffd75e; border-color: #8a7330; }
 
 /* 이번 판 전리품 (오른쪽 위) */
 #speed.fast { color: #7dffb0; border-color: #2f8a5a; }
@@ -892,7 +888,7 @@ html[data-gfx="low"] :is(#summon-hero, .runeword, .sb-link, .sb-badge) { box-sha
 @media (prefers-reduced-motion: reduce) { #title-logo, #title-start { animation: none !important; } #lobby .title { transition-duration: 0.01s; } }
 
 /* ── MVP 6D 전투 HUD: 로비와 같은 남색 판과 2px 계단 테두리, 5속성 도트 아이콘. 버튼 위치·크기·입력 규칙은 6B 그대로 ── */
-#top :is(#hint, .toast, .boss-bar), #hud button, #merge-bar, #merge-bar button, #loot-hud li, #artifact-badge, #summon-hero, #relic-cards button, #mastery-list article, #save-box, #result-loot li, #result .result-buttons button,
+#top :is(.toast, .boss-bar), #hud button, #merge-bar, #merge-bar button, #loot-hud li, #artifact-badge, #summon-hero, #relic-cards button, #mastery-list article, #save-box, #result-loot li, #result .result-buttons button,
 #abyss-hud :is(.ab-status, .ab-loot li, .ab-toast, .ab-modal), #abyss-hud button:not(.big) {
   --fr: #4a5670;
 }
@@ -901,7 +897,6 @@ html[data-gfx="low"] :is(#summon-hero, .runeword, .sb-link, .sb-badge) { box-sha
 
 /* 원정 HUD */
 #hud { background: linear-gradient(#192032, #10141f); border-top: 2px solid #c8973f; }
-#top #hint { border: 2px solid var(--fr); background: rgb(20 25 38 / 0.9); color: #c3ccdd; }
 #top .toast { --fr: var(--weapon, #4a5670); border: 2px solid var(--fr); background: rgb(20 25 38 / 0.94); }
 #loot-hud li { border: 2px solid var(--fr); background: rgb(20 25 38 / 0.9); }
 #hud .actions button { --fr: #c8973f; border-color: var(--fr); background: #1c2334; }
@@ -910,7 +905,7 @@ html[data-gfx="low"] :is(#summon-hero, .runeword, .sb-link, .sb-badge) { box-sha
 #hud #buy-relic:not(:disabled) { --fr: #a078d8; background: linear-gradient(#41305f, #281e3e); }
 #hud .actions button:disabled { --fr: #333d52; background: #151a28; }
 #hud #mastery-open { border-color: var(--fr); background: #0d111b; opacity: 1; }
-#topbar :is(#mute, #to-lobby, #speed, #dmg-toggle) { background: rgb(20 25 38 / 0.92); }
+#topbar #speed { background: rgb(20 25 38 / 0.92); }
 .chip b .px-icon { width: 16px; height: 16px; margin: -3px 2px 0 0; }
 #merge-bar { background: rgb(20 25 38 / 0.92); }
 #merge-bar button { background: #1c2334; }
@@ -1038,10 +1033,9 @@ button.x-close:hover, :is(#lobby, #hud, #abyss-hud, .overlay, .sb-picker) button
 .box-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; }
 .box-head h2 { min-width: 0; margin: 0; text-align: left; }
 .overlay:not(#lobby-confirm) .box-head { padding: 4px 6px; background: #10141f; border-bottom: 2px solid #c8973f; }
-.settings-pop header, #lobby-res-all header { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #ffd57a; font-size: var(--fs-body); }
-:is(#hud, #abyss-hud) .settings-pop button.x-close { width: 36px; min-width: 36px; }
+#lobby-res-all header { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #ffd57a; font-size: var(--fs-body); }
 #lobby-modal .modal-box > header { padding: 5px 6px 5px 12px; border: 2px solid #c8973f; background: #141926; }
-#abyss-hud .ab-talk:not(.story) h2 { display: flex; align-items: center; gap: 6px; min-height: 34px; }
+#abyss-hud .ab-talk h2 { display: flex; align-items: center; gap: 6px; min-height: 34px; }
 
 /* ── MVP 6V: 웹 UI 느낌 정리 ───────────────────────── */
 /* 한글 단어가 중간에서 끊기지 않게 하고, 한 단어가 칸보다 길 때만 자른다 */

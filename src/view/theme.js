@@ -605,38 +605,14 @@ export const CAMP_VIEW = {
   warp: { color: 0x4aa8ff, light: 0xbfe4ff, ms: 420, columnW: 26, columnH: 150, shards: 22 },
 };
 
-/** 6M 프롤로그 3컷의 배치. x는 왼쪽에서 %, y는 바닥에서 %, w는 크기(px). tile·art·sheet 가운데 하나로 그림을 고른다 */
-export const PROLOGUE_VIEW = {
-  core: {
-    ground: 'tile_abyss_floor_act3',
-    items: [
-      { cls: 'glow', x: 50, y: 14, w: 190 },
-      { art: 'drop_lava_core', cls: 'core', x: 50, y: 20, w: 128 },
-      { cls: 'crack', x: 50, y: 20, w: 128 },
-      { tile: 'tile_abyss_hard_rock', x: 8, y: 8, w: 48 }, { tile: 'tile_abyss_rock', x: 17, y: 8, w: 48 },
-      { tile: 'tile_abyss_rock', x: 84, y: 8, w: 48 }, { tile: 'tile_abyss_hard_rock', x: 93, y: 8, w: 48 },
-      { tile: 'tile_abyss_hard_rock', x: 8, y: 40, w: 48 }, { tile: 'tile_abyss_hard_rock', x: 93, y: 40, w: 48 },
-    ],
-  },
-  shards: {
-    ground: 'tile_exp_rock_floor',
-    items: [
-      ...[[36, 10], [47, 10], [58, 10], [69, 10], [42, 36], [53, 36], [64, 36], [53, 62]].map(([x, y], i) => ({
-        tile: ['tile_exp_rock_outer', 'tile_exp_rock_inner', 'tile_exp_rock_core', 'tile_exp_rock_relic'][(i * 3) % 4], cls: 'rise', x, y, w: 50,
-      })),
-      { sheet: ['unit', 'pickaxe'], x: 16, y: 10, w: 72 }, { sheet: ['unit', 'hammer'], cls: 'flip', x: 88, y: 10, w: 72 },
-    ],
-  },
-  descent: {
-    ground: 'tile_abyss_floor_act1',
-    items: [
-      { tile: 'tile_abyss_gate_open', x: 74, y: 12, w: 96 },
-      { cls: 'lamp', x: 40, y: 0, w: 170 },
-      { art: 'obj_village_signpost', x: 52, y: 10, w: 84 }, { sheet: ['abyssClass', 'novice'], cls: 'step', x: 28, y: 10, w: 92 },
-      { tile: 'tile_abyss_hard_rock', x: 6, y: 8, w: 48 }, { tile: 'tile_abyss_rock', x: 6, y: 42, w: 48 }, { tile: 'tile_abyss_hard_rock', x: 94, y: 8, w: 48 }, { tile: 'tile_abyss_rock', x: 94, y: 42, w: 48 },
-    ],
-  },
-};
+/** 7E-1 진동 길이(ms) */
+export const HAPTICS = { anvil: 15, core: 20, grade: 30, mythic: 30 };
+
+/** 7E-1 맥락형 안내 (view/tutorialOverlay.js). gapPx 가리킨 것과 칩 사이, edgePx 화면 끝 여백, ringPx 테두리가 밖으로 나가는 폭, aimPx 암석 위 표시 크기 */
+export const GUIDE_VIEW = { gapPx: 12, edgePx: 8, ringPx: 5, aimPx: 58 };
+
+/** 7E-1 결과 창 딜 기여도 막대 색 (병종은 WEAPON_COLORS) */
+export const SHARE_COLORS = { basic: '#e2b65a', q: '#6fb8ff', e: '#c58bff', pet: '#5fffd0', hero: '#ffd23f' };
 
 /** 7B 고른 것 알림 칩 (view/pickToast.js). gapPx 상단 줄과의 틈 */
 export const PICK_TOAST = { ttlMs: 1900, max: 2, gapPx: 6 };

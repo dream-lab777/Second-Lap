@@ -2,6 +2,7 @@ import { BLOCK_TYPES } from '../data/balance.js';
 import { DebrisView } from './DebrisView.js';
 import { TILE, BLOCK_COLORS, COLORS, DEBRIS_VIEW, DPS_VIEW, WEAPON_COLORS, MONSTER_COLORS, VENT_VIEW, toWorld } from './theme.js';
 import { quality } from './quality.js';
+import { shakeOn } from './feel.js';
 
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -150,6 +151,6 @@ export class EffectsView {
   }
 
   shake(ms, intensity) {
-    if (!calm) this.scene.cameras.main.shake(ms, intensity);
+    if (!calm && shakeOn()) this.scene.cameras.main.shake(ms, intensity);
   }
 }

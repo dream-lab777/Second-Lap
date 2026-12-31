@@ -27,12 +27,12 @@ import { ABYSS_MAP } from '../data/abyssBalance.js';
 import {
   expRequired, warpDepths, rebirthCheck, rebirthGain, classRequirementStatus, classGateStatus, canChangeClass, upgradeCost, pendingPerks,
   choosePerk, buyUpgrade, mergeGem, bulkMergeGems, rerollAbyssItem, socketGem, unsocketGem, swapAbyssSockets, changeClass, rebirth,
-  equipAbyssItem, unequipAbyssItem, dismantleAbyssItem, dismantleAbyssItems, toggleLockAbyssItem, equipAbyssPet, unequipAbyssPet,
+  equipAbyssItem, unequipAbyssItem, dismantleAbyssItem, dismantleAbyssItems, toggleLockAbyssItem, equipAbyssPet, unequipAbyssPet, selectAbyssPreset,
 } from '../core/abyss/abyssProfile.js';
 import { weakAbyssGear, weakGear } from '../core/gearScore.js';
 import { ABYSS_EQUIP_TIERS } from '../data/abyssEquipment.js';
 import { dismantleValue } from '../core/abyss/abyssEquipment.js';
-import { statsHtml, perksHtml, petsHtml, miniStatsHtml, elementMulHtml, petMiniHtml, petModal, abyssItemModal } from './abyssBoardHtml.js';
+import { statsHtml, perksHtml, petsHtml, rebirthChip, rebirthText, miniStatsHtml, elementMulHtml, petMiniHtml, petModal, abyssItemModal } from './abyssBoardHtml.js';
 import { resourceInfo } from '../core/resourceInfo.js';
 import { ItemModal, gridCell, helpButton, itemGrid, itemModalHtml, mergeResultHtml } from './itemModal.js';
 import { HELP, helpHtml } from './helpText.js';
@@ -54,7 +54,7 @@ import { mythicInfoHtml, mythicPane } from './mythicHtml.js';
 import { MYTHIC_WEAPONS, mythicDef } from '../data/mythic.js';
 import { gearCodexHtml, gearEntryHtml, monsterCodexHtml, monsterEntryHtml } from './codexHtml.js';
 import { foldSave } from './saveFold.js';
-import { audioPatch, audioSettingsHtml } from './settingsHtml.js';
+import { audioPatch, audioSettingsHtml, creditsHtml, replayGuide, switchesHtml } from './settingsHtml.js';
 
 const $ = (id) => document.getElementById(id);
 const NOTICE_MS = 3200;
@@ -72,9 +72,6 @@ const AIM_TEXT = {
   facing: { name: '이동 방향 (기본)', desc: '마지막으로 움직인 쪽으로 공격합니다' },
   mouse: { name: '마우스 커서', desc: '마우스 커서 쪽으로 공격합니다' },
 };
-
-/** 도트 ON/OFF 스위치의 상태 */
-const setSwitch = (el, on) => el.setAttribute('aria-checked', String(!!on));
 
 /** 탭 머리의 낮은 그림 배너 */
 const banner = (key, title, sub, extra = '') => `<header class="banner" style="--bg:${uiCss(key)}"><div><h2>${title}</h2><p>${sub}</p></div>${extra}</header>`;
@@ -94,7 +91,7 @@ const segments = (action, entries, current) => `<div class="subtabs" role="group
  */
 export class LobbyView {
   constructor({
-    onSortie, onRaid, onForge, onSfx, onToggleMute, onAudio, onExportSave, onImportSave, onSlot, onToggleDamage, onAbyss, onAbyssSortie, onQuality, onAimMode, onDps, onCraft,
+    onSortie, onRaid, onForge, onSfx, onToggleMute, onAudio, onExportSave, onImportSave, onSlot, onSwitch, onGuide, onAbyss, onAbyssSortie, onQuality, onAimMode, onDps, onCraft,
   }) {
     this.onDps = onDps; // 6Z 딜 측정 { start(mode), rename(name), board(mode, scope) }
     this.dps = { mode: 'expedition', scope: 'all', boards: {}, naming: false }; // boards: 받아 온 순위표 '부문:기간'
@@ -127,7 +124,7 @@ export class LobbyView {
     // 5B 핫픽스: 끌어 놓는 6소켓 보드 (선택 상태를 다시 그려도 유지한다)
     this.skillBoard = new SkillBoardUI({
       send: (command) => this.onAbyss(command),
-      commands: { socket: socketGem, unsocket: unsocketGem, swap: swapAbyssSockets, merge: mergeGem, mergeAll: bulkMergeGems },
+      commands: { socket: socketGem, unsocket: unsocketGem, swap: swapAbyssSockets, merge: mergeGem, mergeAll: bulkMergeGems, preset: selectAbyssPreset },
       notify: (text, kind) => this._notice(text, kind),
       sound: (name) => onSfx?.(name),
     });
@@ -135,7 +132,6 @@ export class LobbyView {
     this.onSortie = onSortie;
     this.onRaid = onRaid;
     this.onSlot = onSlot; // (action: 'save'|'load'|'delete'|'info', slot) → 결과
-    this.onToggleDamage = onToggleDamage;
     this.onForge = onForge;
     this.onExportSave = onExportSave;
     this.onImportSave = onImportSave;
@@ -162,7 +158,13 @@ export class LobbyView {
       const patch = audioPatch(e.target, this.audio);
       if (patch) this.setAudio(onAudio(patch));
     };
-    $('lobby-dmg').onclick = () => setSwitch($('lobby-dmg'), this.onToggleDamage());
+    $('lobby-switches').onclick = (e) => {
+      const el = e.target.closest('[data-switch]');
+      if (el) el.setAttribute('aria-checked', String(onSwitch(el.dataset.switch)[el.dataset.switch]));
+    };
+    $('lobby-credits').onclick = (e) => {
+      if (e.target.closest('[data-guide-replay]')) replayGuide(e.target.closest('[data-guide-replay]'), onGuide);
+    };
     $('lobby-file').onchange = (e) => {
       e.stopPropagation();
       this._readFile(e.target.files?.[0]);
@@ -574,7 +576,7 @@ export class LobbyView {
         key: 'abyss-go', cls: 'list abyss-go', style: `--bg:${uiCss('banner_abyss')}`,
         title: `${spriteIcon('abyssClass', cls.id, 'big')}<b>Lv ${a.level} ${cls.name}</b><span>${a.classProgress.maxDepth}m · 환생 ${a.rebirthCount}회</span>${helpButton('sortie')}`,
         body: `<span class="bar exp" title="경험치 ${a.exp} / ${need}"><i style="width:${(a.exp / need) * 100}%"></i></span>
-          ${this._warpLine(a)}`,
+          ${rebirthChip(a)}${this._warpLine(a)}`,
         foot: `<div class="go-row"><button type="button" class="primary big" data-action="abyss-sortie">심연 출격</button>${TROPHY()}</div>`,
       }) + pane({ key: 'abyss-grow', cls: 'detail abyss-stats', title: '회차 특성 · 스탯 · 윤회 트리', body: `${perksHtml(a)}<h3>기초 스탯 ${helpButton('stats')}</h3>${statsHtml(a)}<h3>윤회 트리 <small>◈${a.rebirthEssence}</small>${helpButton('tree')}</h3>${this._abyssUpgrades(a)}` }),
       board: () => '<section class="card pane full board-pane"><div class="sb-host"></div></section>',
@@ -638,7 +640,7 @@ export class LobbyView {
       ${pane({
         key: 'abyss-hero', cls: 'list abyss-hero', style: `--bg:${uiCss('banner_abyss')}`,
         title: `<span class="hero-face">${spriteIcon('abyssClass', cls.id, 'huge')}</span><span class="hero-name"><b>${cls.name}</b><small>Lv.${a.level} · EXP ${a.exp}/${need}</small><span class="bar exp"><i style="width:${(a.exp / need) * 100}%"></i></span></span>`,
-        body: `${pendingPerks(a).length ? perksHtml(a) : ''}${statsHtml(a)}${pendingPerks(a).length ? '' : perksHtml(a)}<h3>속성 배율</h3>${elementMulHtml(a)}<h3>동행 펫</h3>${petMiniHtml(a, { icons: petIcons() })}`,
+        body: `${rebirthChip(a)}${pendingPerks(a).length ? perksHtml(a) : ''}${statsHtml(a)}${pendingPerks(a).length ? '' : perksHtml(a)}<h3>속성 배율</h3>${elementMulHtml(a)}<h3>동행 펫</h3>${petMiniHtml(a, { icons: petIcons() })}`,
         foot: `${this._warpLine(a)}<div class="go-row"><button type="button" class="primary big" data-action="abyss-sortie">심연 출격</button>${TROPHY()}</div>`,
       })}
       <section class="col">${this._heroGear()}</section>
@@ -715,7 +717,7 @@ export class LobbyView {
     const g = rebirthGain(a);
     return pane({
       key: 'abyss-rebirth', cls: 'detail short', title: `<b>환생</b><span>Lv.${a.level} / ${REBIRTH_LEVEL_CAP}</span>${helpButton('rebirth')}`,
-      body: `<p>${check.ok ? '지금 환생하면' : '지금까지 모인 양은'} 윤회의 정수 <b class="rebirth">◈${g.total}</b></p>
+      body: `${rebirthChip(a, { preview: true })}<p>${check.ok ? '지금 환생하면' : '지금까지 모인 양은'} 윤회의 정수 <b class="rebirth">◈${g.total}</b></p>
         <ul class="gain-list"><li>레벨 ${a.level}<b>+${Math.floor(g.level)}</b></li><li>이번 회차 깊이 ${a.bestDepth}m<b>+${Math.floor(g.depth)}</b></li><li>이번 회차 보스 ${a.cycleBossKills}<b>+${g.boss}</b></li>
           ${g.treeMul > 1 ? `<li>윤회 트리<b>×${g.treeMul.toFixed(2)}</b></li>` : ''}<li class="${g.capped ? 'gold' : 'muted'}">만렙 Lv.${REBIRTH_LEVEL_CAP} 보너스<b>${g.capped ? '×1.25' : '달성하면 +25%'}</b></li></ul>
         ${check.ok ? '' : `<p class="danger">${check.reason}</p>`}`,
@@ -743,7 +745,7 @@ export class LobbyView {
     this._confirm('환생', `윤회의 정수 ◈${gain}를 받고 레벨·회차 특성·깊이가 처음으로 돌아갑니다. 장비·젬·펫은 그대로입니다. 직업은 어떻게 할까요?`, [
       ['keep', '전직 유지', () => this._abyssSend(rebirth(true), `환생 완료: 윤회의 정수 +${gain}`)],
       ['reset', '전직 초기화', () => this._abyssSend(rebirth(false), `환생 완료: 윤회의 정수 +${gain}`), 'danger-btn'],
-    ]);
+    ], { chip: `${a.rebirthCount ? `<small>지금</small><b>${rebirthText(a.rebirthCount)}</b>` : ''}<small>환생하면</small><b class="up">${rebirthText(a.rebirthCount + 1)}</b>` });
   }
 
   // ── 입력 ─────────────────────────────────────────────
@@ -1115,10 +1117,13 @@ export class LobbyView {
     if (choices.length) this._confirm('약한 장비 분해', text, choices);
   }
 
-  _confirm(title, text, choices) {
+  /** @param chip 글 아래에 보일 강조 칩 (HTML) */
+  _confirm(title, text, choices, { chip = '' } = {}) {
     this.pending = Object.fromEntries(choices.map(([key, , fn]) => [key, fn]));
     $('lobby-confirm-title').textContent = title;
     $('lobby-confirm-text').textContent = text;
+    $('lobby-confirm-chip').innerHTML = chip;
+    $('lobby-confirm-chip').hidden = !chip;
     $('lobby-confirm-buttons').innerHTML = choices
       .map(([key, label, , cls = 'primary']) => `<button type="button" class="${cls}" data-action="confirm" data-choice="${key}">${label}</button>`)
       .join('') + '<button type="button" data-action="confirm-cancel">취소</button>';
@@ -1173,7 +1178,8 @@ export class LobbyView {
   openSettings(slots = false) {
     $('lobby-save-text').value = '';
     $('lobby-save-status').textContent = '';
-    setSwitch($('lobby-dmg'), this.model.showDamageNumbers);
+    $('lobby-credits').innerHTML = creditsHtml();
+    $('lobby-switches').innerHTML = switchesHtml(this.model.switches);
     foldSave('lobby-save-fold', false);
     $('lobby-aim-box').open = !COARSE.matches; // 손가락 기기에는 쓸 일이 없어 접어 둔다
     this._renderSlots();
@@ -1186,7 +1192,7 @@ export class LobbyView {
       $('lobby-slots').querySelector('button').focus({ preventScroll: true });
     } else {
       $('lobby-settings').querySelector('.set-scroll').scrollTop = 0;
-      $('lobby-dmg').focus({ preventScroll: true });
+      $('lobby-switches').querySelector('button').focus({ preventScroll: true });
     }
   }
 

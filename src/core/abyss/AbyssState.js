@@ -21,8 +21,9 @@ import { boulderCells, stackCells } from '../dpsChallenge.js';
 import { ABYSS_CAMP, ABYSS_WARP } from '../../data/abyssCamp.js';
 import { AbyssMap, villageAt, campAt, CAMP_GATE, safeZoneAt, TILE_CODES as T, tileDef, isGateRow, arenaOf, FOG } from './AbyssMap.js';
 import { ABYSS_VILLAGES, floorOf, KEEPER_SHOP, LORE_TABLETS, VILLAGE_LAYOUT, SPRING_BLESSINGS } from '../../data/abyssVillages.js';
-import { LORE_LOGS, LORE_IDS, NPC_NAMES, PROLOGUE_ID, SCHOLAR_LINES, VILLAGE_STORY, giftId } from '../../data/abyssStory.js';
+import { LORE_LOGS, LORE_IDS, NPC_NAMES, SCHOLAR_LINES, VILLAGE_STORY, giftId } from '../../data/abyssStory.js';
 import { SKILL_RUNEWORDS } from '../../data/abyssSkills.js';
+import { ABYSS_SHARE_KEYS, DamageTally } from '../damageShare.js';
 import { DimensionArena } from './DimensionArena.js';
 import { bossFields, stepBoss, stepHazards, cooldownMul, resistBurst } from './abyssBosses.js';
 import { buildSkills } from './abyssSkillEngine.js';
@@ -31,7 +32,7 @@ import {
 } from './abyssSkillActions.js';
 import {
   heroStats, addExp, actOfDepth, actInfo, warpDepths, recordDepth, recordActCleared, refreshUnlockedClasses,
-  applyAbyssHubCommand, addGem, useGems, milestonesBetween, chestNpcRateMul, portalRateMul, AbyssHubCommandType,
+  applyAbyssHubCommand, addGem, useGems, autoCastOn, milestonesBetween, chestNpcRateMul, portalRateMul, AbyssHubCommandType,
 } from './abyssProfile.js';
 import { GEM_GROWTH } from '../../data/growth.js';
 import { RUNES } from '../../data/runes.js';
@@ -79,6 +80,7 @@ export class AbyssState {
     this.profile = structuredClone(profile);
     this.seed = seed >>> 0;
     this.challenge = challenge;
+    this.tally = new DamageTally(ABYSS_SHARE_KEYS); // 7E-1 결과 창 딜 기여도: 평타·Q·E·펫
     this.rng = createRng((this.seed ^ 0x5bd1e995) >>> 0);
     const p = this.profile;
     this.map = new AbyssMap(this.seed, {
@@ -261,20 +263,19 @@ export class AbyssState {
       case AbyssCommandType.SWAP_ABYSS_SOCKETS:
       case AbyssCommandType.MERGE_GEM:
       case AbyssCommandType.BULK_MERGE_GEMS:
-      case AbyssCommandType.CHOOSE_PERK: {
+      case AbyssCommandType.CHOOSE_PERK:
+      case AbyssCommandType.TOGGLE_AUTO_CAST:
+      case AbyssCommandType.SELECT_PRESET: {
         const r = applyAbyssHubCommand(this.profile, { ...cmd, type: AbyssHubCommandType[cmd.type] });
         if (!r.ok) return r;
         this.profile = r.profile;
         this._refreshStats();
-        if (cmd.type === AbyssCommandType.EQUIP_ABYSS_PET || cmd.type === AbyssCommandType.UNEQUIP_ABYSS_PET) {
+        if ([AbyssCommandType.EQUIP_ABYSS_PET, AbyssCommandType.UNEQUIP_ABYSS_PET, AbyssCommandType.SELECT_PRESET].includes(cmd.type)) {
           this.map.updateVision(this.hero.x, this.hero.y, this.stats.vision);
         }
         this._announceRunewords(r.discovered);
-        return { ok: true, gained: r.gained, locked: r.locked, gem: r.gem, merged: r.merged, perk: r.perk, discovered: r.discovered };
+        return { ok: true, gained: r.gained, locked: r.locked, gem: r.gem, merged: r.merged, perk: r.perk, discovered: r.discovered, on: r.on, missing: r.missing };
       }
-      case AbyssCommandType.SEE_PROLOGUE:
-        this._remember(PROLOGUE_ID);
-        return { ok: true };
       case AbyssCommandType.CHOOSE_BLESSING:
         return this._bless(cmd.id);
       case AbyssCommandType.INTERACT:
@@ -699,15 +700,18 @@ export class AbyssState {
    * 타일에 채굴 피해. 부서지면 경험치와 광맥 드롭
    * @param src 6A 스킬(있으면): 파쇄 충격(한 방에 부수면 둘레 폭발), 차원 천공기 광맥 추가 드롭
    * @param basic 6V 기본 채굴이면 true: 광맥의 정수·재료 보상이 늘어난다
+   * @param by 7E-1 딜 기여도에서 누구 몫인지 (basic·q·e·pet)
    */
-  _hitTile(x, y, amount, src = null, element = null, basic = false) {
+  _hitTile(x, y, amount, src = null, element = null, basic = false, by = src?.slot ?? 'basic') {
     const full = src?.shatter && this.map.isBreakable(x, y) && this.map.hpAt(x, y) >= this.map.maxHpOf(this.map.get(x, y), y);
     // 6B 5속성: 물리는 피해 +8%, 일반·단단한 암석은 +12% 더 (상성 없음)
     const el = normalizeElement(element ?? src?.element ?? this.stats.basicElement);
     const code = this.map.get(x, y);
     amount *= flatDamageMul(el) * (code === T.rock || code === T.hard ? rockMineMul(el) : 1);
+    const hp = this.map.hpAt(x, y);
     const r = this.map.damage(x, y, amount);
     if (!r) return null;
+    this.tally.add(by, Math.min(hp, amount));
     this.events.push({ type: r.broken ? 'tileBroken' : 'tileHit', x, y, code: r.code, amount, skill: !!src });
     if (!r.broken) return r;
     const def = tileDef(r.code);
@@ -850,7 +854,9 @@ export class AbyssState {
     // 6Z 거암은 바위이자 표적이다: 채굴 위주 영웅도 제 힘이 재어지도록 공격·채굴 피해 가운데 높은 쪽을 쓴다
     if (m.def.immortal && !opts.pet) amount *= Math.max(1, opts.src?.damage ? opts.src.blockDamage / opts.src.damage : this.stats.mining / this.stats.atk);
     const dmg = Math.max(1, Math.round(amount));
+    const by = opts.pet ? 'pet' : opts.src?.slot ?? opts.by ?? 'basic';
     const spots = m.def.immortal ? this._hitBoulder(m, dmg, { x: fromX, y: fromY, ...opts.stack }) : [m];
+    this.tally.add(by, m.def.immortal ? spots.reduce((n, s) => n + s.amount, 0) : Math.min(m.hp, dmg));
     if (!m.def.immortal) m.hp -= dmg;
     m.flashMs = 120;
     m.awake = true;
@@ -871,7 +877,7 @@ export class AbyssState {
     for (const s of spots.slice(1)) this.events.push({ type: 'boulderStack', x: s.x, y: s.y, amount: s.amount, fromX, fromY, element: el ?? opts.element });
     this.events.push({ type: 'monsterHit', uid: m.uid, x: spots[0].x, y: spots[0].y, amount: dmg, fromX, fromY, element: el ?? opts.element, boss: !!m.boss, pet: !!opts.pet, skill: !!opts.src, dot: !!opts.dot, proc: !!opts.proc, crit });
     if (opts.src?.uids && !opts.dot) this._useGems(opts.src.uids, 'hit');
-    if (el && !opts.dot) this._elementOnHit(m, el, base, !opts.proc);
+    if (el && !opts.dot) this._elementOnHit(m, el, base, !opts.proc, by);
     if (m.hp > 0) return { killed: false, oneShot: false };
     this._killMonster(m);
     const src = opts.src;
@@ -945,20 +951,20 @@ export class AbyssState {
    * 몬스터 적중 뒤 속성 특징: 화상·감속을 걸고, count면 적중 수를 세어 화염 소폭발·빙결 보호막, 번개는 옆 적에게 전격.
    * 소폭발·전격(proc)이나 화상 피해(dot)는 다시 세지 않는다
    */
-  _elementOnHit(m, el, base, count) {
+  _elementOnHit(m, el, base, count, by) {
     if (!m.dead) {
       if (el === 'fire') {
         const b = burnOf(base);
         // 다시 맞으면 시간만 갱신하고 피해는 더 센 쪽 (약한 소폭발이 화상을 깎지 않게)
         const damage = Math.max(b.dps * b.tickSec, m.burn?.damage ?? 0);
-        m.burn = { ms: b.sec * 1000, tickMs: b.tickSec * 1000, nextMs: m.burn?.nextMs ?? b.tickSec * 1000, damage };
+        m.burn = { ms: b.sec * 1000, tickMs: b.tickSec * 1000, nextMs: m.burn?.nextMs ?? b.tickSec * 1000, damage, by };
       } else if (el === 'ice') {
         const c = chillOf(!!(m.boss || m.hidden));
         Object.assign(m, { chillMs: c.sec * 1000, chillMove: c.moveMul, chillAtk: c.attackSpeedMul });
       }
     }
     if (!count) return;
-    this._elementCount(el, m.struck?.x ?? m.x, m.struck?.y ?? m.y, base);
+    this._elementCount(el, m.struck?.x ?? m.x, m.struck?.y ?? m.y, base, by);
     if (el === 'lightning') {
       let best = null;
       let bestD = Infinity;
@@ -969,7 +975,7 @@ export class AbyssState {
       }
       if (best) {
         this.events.push({ type: 'elementArc', element: 'lightning', fromX: m.x, fromY: m.y, x: best.x, y: best.y });
-        this._hitMonster(best, base * LIGHTNING_ARC.ratio, m.x, m.y, { element: 'lightning', proc: true });
+        this._hitMonster(best, base * LIGHTNING_ARC.ratio, m.x, m.y, { element: 'lightning', proc: true, by });
       }
     }
   }
@@ -981,18 +987,18 @@ export class AbyssState {
   }
 
   /** 적중 수 세기: 화염 4번째마다 반경 1.1칸 소폭발 35%, 빙결 5번째마다 최대 체력 5% 보호막(4초 대기) */
-  _elementCount(el, x, y, base) {
+  _elementCount(el, x, y, base, by = 'basic') {
     const { explode, shield } = countHit(this.elementHits, el);
     if (explode) {
       const { radius, ratio } = FIRE_BURST;
       this.events.push({ type: 'elementBurst', element: 'fire', x, y, radius });
       for (const o of [...this.monsters]) {
-        if (!o.dead && len(o.x - x, o.y - y) <= radius + o.radius) this._hitMonster(o, base * ratio, x, y, { element: 'fire', proc: true, stack: { x, y, radius } });
+        if (!o.dead && len(o.x - x, o.y - y) <= radius + o.radius) this._hitMonster(o, base * ratio, x, y, { element: 'fire', proc: true, by, stack: { x, y, radius } });
       }
       const cx = Math.round(x);
       const cy = Math.round(y);
       for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        if (len(dx, dy) <= radius) this._hitTile(cx + dx, cy + dy, this.stats.mining * ratio, null, 'fire');
+        if (len(dx, dy) <= radius) this._hitTile(cx + dx, cy + dy, this.stats.mining * ratio, null, 'fire', false, by);
       }
     }
     if (shield && this.timeMs >= this.iceShieldReadyMs) {
@@ -1013,7 +1019,7 @@ export class AbyssState {
     b.nextMs -= TICK_MS;
     if (b.nextMs <= 0) {
       b.nextMs += b.tickMs;
-      this._hitMonster(m, b.damage, m.x, m.y, { element: 'fire', dot: true });
+      this._hitMonster(m, b.damage, m.x, m.y, { element: 'fire', dot: true, by: b.by });
     }
     if (b.ms <= 0) m.burn = null;
   }
@@ -1162,17 +1168,17 @@ export class AbyssState {
 
   /**
    * 6A 자동 영창: 연결된 스킬을 재사용 대기마다 저절로 시전한다.
-   * 상점(틱 정지)·지도·Tab 창(autoCastHeld)·차원 포탈 출입 직후(warpMs)·대시 중에는 쉰다
+   * 상점(틱 정지)·지도·Tab 창(autoCastHeld)·차원 포탈 출입 직후(warpMs)·대시 중, 0m 캠프와 마을 안에서는 쉰다 (7E-1)
    */
   get autoCastPaused() {
-    return !!(this.outcome || this.shop || this.autoCastHeld || this.warpMs > 0 || this.hero.dashMs > 0);
+    return !!(this.outcome || this.shop || this.autoCastHeld || this.warpMs > 0 || this.hero.dashMs > 0 || this.inSafeZone);
   }
 
   _autoCast() {
     if (this.autoCastPaused) return;
     for (const slot of ['q', 'e']) {
       const sk = this.skills[slot];
-      if (sk?.autoCast && this.hero.skillCd[slot] <= 0) this._cast(slot, true);
+      if (sk?.autoCast && autoCastOn(this.profile, slot) && this.hero.skillCd[slot] <= 0) this._cast(slot, true);
     }
   }
 
@@ -2428,15 +2434,16 @@ export class AbyssState {
       kills: this.runStats.kills, blocks: this.runStats.blocks, levels: this.runStats.levels,
       chests: this.runStats.chests, hiddenBossKills: this.runStats.hiddenBossKills, ledger: this.ledger,
       captures: this.captures, summonChargesGained: this.summonChargesGained,
+      share: this.tally.result(),
     };
   }
 
-  /** HUD용 스킬 칸 상태 */
+  /** HUD용 스킬 칸 상태. auto: 자동 영창이 이어졌으면 켬(true)·끔(false), 아니면 null */
   skillSlots() {
     const h = this.hero;
     const slot = (key) => {
       const s = this.skills[key];
-      return s ? { key, name: s.name, gemId: s.gemId, runeword: s.runeword, cdMs: Math.max(0, h.skillCd[key]), maxMs: s.cooldownMs } : { key, name: null };
+      return s ? { key, name: s.name, gemId: s.gemId, runeword: s.runeword, cdMs: Math.max(0, h.skillCd[key]), maxMs: s.cooldownMs, auto: s.autoCast ? autoCastOn(this.profile, key) : null } : { key, name: null };
     };
     return [slot('q'), slot('e'), { key: 'dash', name: '대시', cdMs: Math.max(0, h.dashCdMs), maxMs: this.dashCooldownMs }];
   }

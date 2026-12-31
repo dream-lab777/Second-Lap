@@ -52,6 +52,9 @@ const RUNE_STACK_LIMIT = 300;
  * - settings.graphicsQuality: 그래픽 품질 'high' | 'medium' | 'low' (없거나 이상하면 'high', MVP 6C)
  * - settings.pcAimMode: 심연 PC 조준 'facing' | 'mouse' (없거나 이상하면 'facing', MVP 6F)
  * - settings.bgmOn·bgmVolume·sfxOn·sfxVolume: 배경음·효과음 켬과 음량 0~1 (없거나 이상하면 켬·기본 음량, MVP 6X). muted는 전체 음소거다
+ * - settings.screenShake·haptics: 화면 흔들림·진동 (false일 때만 끔, MVP 7E-1)
+ * - abyss.autoCast { q, e }: false면 그 칸의 자동 영창을 끈다. abyss.presets·presetIndex: 6소켓·동행 펫 프리셋 3칸과 지금 번호 (MVP 7E-1, core/abyss/abyssProfile.js)
+ * - tutorial { done: [단계 id], replay }: 끝낸 맥락형 안내 (없으면 기록을 보고 정한다, MVP 7E-1, core/tutorial.js)
  */
 export const SAVE_VERSION = 7;
 
@@ -139,6 +142,10 @@ export function audioSettingsOf(settings) {
 
 /** 피해 숫자 표시 여부 (설정이 없으면 켬) */
 export const showsDamageNumbers = (settings) => settings?.showDamageNumbers !== false;
+
+/** 7E-1 화면 흔들림과 진동 (설정이 없으면 켬) */
+export const screenShakeOf = (settings) => settings?.screenShake !== false;
+export const hapticsOf = (settings) => settings?.haptics !== false;
 
 /**
  * 판이 끝나도 남는 영구 저장. 항목(section)별로 나눠 담는다.
@@ -294,6 +301,7 @@ function cleanImported(data) {
   if (data.progress) out.progress = cleanProgress(data.progress);
   if (data.materials) out.materials = cleanMaterials(data.materials);
   if (data.dpsChallenge !== undefined) out.dpsChallenge = cleanDpsChallenge(data.dpsChallenge);
+  if (data.tutorial !== undefined && !Array.isArray(data.tutorial?.done)) delete out.tutorial;
   return out;
 }
 

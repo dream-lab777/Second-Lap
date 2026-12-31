@@ -131,7 +131,7 @@ function act(state, pet) {
   if (!tile) return;
   pet.attackCdMs = def.attackMs;
   state.events.push({ type: 'petMine', uid: pet.uid, id: pet.id, x: pet.x, y: pet.y, tx: tile.x, ty: tile.y });
-  state._hitTile(tile.x, tile.y, mine);
+  state._hitTile(tile.x, tile.y, mine, null, null, false, 'pet');
 }
 
 /** 매 틱: 쓰러진 탱커 부활, 따라가기·순간 이동, 노릴 적 고르기, 공격·채굴 */

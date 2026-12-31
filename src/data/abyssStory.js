@@ -1,16 +1,8 @@
-// 6M 심연 이야기: 프롤로그 3컷, 고대 룬 석판 10편, 이정표, 마을 사람들의 말
-// 석판 id와 PROLOGUE_ID·giftId는 세이브(abyss.storyLogs)에 저장되므로 바꾸지 않는다. 석판은 적힌 순서대로 나온다
+// 6M 심연 이야기: 고대 룬 석판 10편, 이정표, 마을 사람들의 말
+// 석판 id와 giftId는 세이브(abyss.storyLogs)에 저장되므로 바꾸지 않는다 (예전 세이브에는 'prologue'도 남아 있다). 석판은 적힌 순서대로 나온다
 
-export const PROLOGUE_ID = 'prologue';
 /** 장로의 선물을 받았다는 표시 */
 export const giftId = (villageId) => `gift-${villageId}`;
-
-/** scene: 그림 구성 이름 (view/DialogueBox.js) */
-export const PROLOGUE = [
-  { scene: 'core', title: '대심부의 코어', lines: ['소인국의 땅은 아득히 깊은 곳, 대심부 코어가 떠받치고 있었다.', '어느 날 그 코어에 금이 갔다.'] },
-  { scene: 'shards', title: '솟아오른 파편', lines: ['갈라진 틈에서 밀려난 파편이 군락이 되어 지상을 뚫고 솟았다.', '해체단이 덩어리를 부수러 원정을 나서는 이유다. 하지만 부수어도 부수어도 다시 솟는다.'] },
-  { scene: 'descent', title: '첫 발', lines: ['균열을 직접 막겠다며 내려간 선대 탐사대는 소식이 끊겼다.', '이제 당신 차례다. 그들이 멈춘 곳보다 한 걸음만 더 아래로.'] },
-];
 
 export const LORE_LOGS = {
   log01: { title: '흔들리는 땅', lines: ['지진이 아니다. 땅이 숨을 쉬는 것이다.', '코어가 금 간 뒤로, 들이쉴 때마다 파편이 위로 밀려난다.'] },

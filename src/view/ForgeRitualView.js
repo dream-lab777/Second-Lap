@@ -1,3 +1,4 @@
+import { vibrate } from './feel.js';
 import { wireOverlayDismiss } from './overlayDismiss.js';
 import { FORGE_RITUAL } from '../data/forge.js';
 import { startEnhanceRitual, stepRitual, ritualDone, ritualProgress } from '../core/forgeRitual.js';
@@ -134,6 +135,7 @@ export class ForgeRitualView {
     const event = this._step({ type: 'hit' });
     if (!event) return;
     this.sfx(`clang${Math.min(3, event.n)}`);
+    vibrate('anvil');
     const anvil = $('ritual-anvil');
     anvil.classList.remove('strike');
     void anvil.offsetWidth;

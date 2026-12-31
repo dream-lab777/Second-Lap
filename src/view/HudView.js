@@ -1,5 +1,5 @@
 import { WEAPONS } from '../data/weapons.js';
-import { audioPatch, audioTogglesHtml } from './settingsHtml.js';
+import { damageShareHtml } from './damageShareHtml.js';
 import { foldSave } from './saveFold.js';
 import { wireOverlayDismiss, wirePopoverDismiss, closeButton } from './overlayDismiss.js';
 import { ItemModal, gridCell, itemGrid, itemModalHtml } from './itemModal.js';
@@ -10,7 +10,8 @@ import { PickToast } from './pickToast.js';
 import { bindLootGrid, emphasize, lootGrid, lootSlot, pictureIcon, relicIconName, stackSlots } from './dropArt.js';
 import { formatDamage } from './numberFormat.js';
 import { iconHtml, spriteIcon } from './assetLoader.js';
-import { oddsRow, sharePercents, weaponIcon } from './focusHtml.js';
+import { oddsRow, weaponIcon } from './focusHtml.js';
+import { sharePercents } from '../core/damageShare.js';
 import { mainWeapon, summonShares } from '../core/focus.js';
 import { RARITIES, SUMMON } from '../data/balance.js';
 import { MONSTERS } from '../data/monsters.js';
@@ -36,8 +37,8 @@ export const relicText = ({ id, star }) => RELICS[id].desc(relicMods(id, star));
 /** 화면 위아래 UI와 모달 (HTML). 상태를 읽어 표시하고, 버튼은 콜백만 호출한다 */
 export class HudView {
   constructor({
-    onSummon, onBuyRelic, onChooseRelic, onNextStage, onRetry, onLobby, onResetMastery, onAudio, onExportSave, onImportSave,
-    onMerge, onToggleDamage, onCycleSpeed, onSummonHero, onRally,
+    onSummon, onBuyRelic, onChooseRelic, onNextStage, onRetry, onLobby, onResetMastery, onExportSave, onImportSave,
+    onMerge, onPause, onCycleSpeed, onSummonHero, onRally,
   }) {
     this.onChooseRelic = onChooseRelic;
     this.onResetMastery = onResetMastery;
@@ -58,8 +59,6 @@ export class HudView {
     $('stage-label').onclick = () => this._openStage();
     $('toasts').replaceChildren();
     $('boss-bars').replaceChildren();
-    $('hint').classList.add('gone');
-
     for (const el of document.querySelectorAll('[data-hud-icon]')) el.innerHTML = iconHtml(el.dataset.hudIcon, el.dataset.word ??= el.textContent);
     this.summonButtons = [[$('summon-one'), 1], [$('summon-many'), SUMMON.batch]];
     for (const [button, count] of this.summonButtons) button.onclick = () => onSummon(count);
@@ -72,14 +71,7 @@ export class HudView {
       onRally();
       pulse($('rally-call'));
     };
-    $('settings-pop').hidden = true;
-    const showSettings = (on) => {
-      $('settings-pop').hidden = !on;
-      $('hud-settings').setAttribute('aria-expanded', String(on));
-      if (on) wirePopoverDismiss($('settings-pop'), () => showSettings(false), { ignore: [$('hud-settings')] });
-    };
-    $('hud-settings').onclick = () => showSettings($('settings-pop').hidden);
-    $('settings-x').onclick = () => showSettings(false);
+    $('hud-pause').onclick = onPause;
     this.shownBuild = null;
     this.shownCore = '';
     $('core-gauge').querySelector('span').replaceChildren();
@@ -87,23 +79,6 @@ export class HudView {
     $('restart').onclick = onRetry;
     $('next-stage').onclick = onNextStage;
     $('result-lobby').onclick = onLobby;
-    // 판 도중에는 한 번 더 눌러야 로비로 간다 (이번 판 재료를 잃으므로)
-    this.isOver = false;
-    $('to-lobby').classList.remove('armed');
-    $('to-lobby').onclick = () => {
-      const button = $('to-lobby');
-      if (this.isOver || button.classList.contains('armed')) return onLobby();
-      button.classList.add('armed');
-      this._toast('#ff7a6b', '로비로?', '한 번 더 누르면 이번 판을 포기합니다 (재료는 잃고 숙련도는 남음)');
-      clearTimeout(this.lobbyTimer);
-      this.lobbyTimer = setTimeout(() => button.classList.remove('armed'), RESET_CONFIRM_MS);
-      return undefined;
-    };
-    $('hud-audio').onclick = (e) => {
-      const patch = audioPatch(e.target, this.audio);
-      if (patch) this.setAudio(onAudio(patch));
-    };
-    $('dmg-toggle').onclick = () => this.setDamageNumbers(onToggleDamage());
     $('speed').onclick = () => this.setSpeed(onCycleSpeed());
 
     // 3합체: 병종별 버튼과 일괄 합체. 합칠 수 있을 때만 보인다
@@ -214,19 +189,8 @@ export class HudView {
     button.title = `지금 ${speed}배속 · 눌러서 바꾸기`;
   }
 
-  setDamageNumbers(on) {
-    $('dmg-toggle').setAttribute('aria-pressed', String(on));
-    $('dmg-toggle').textContent = `피해 숫자 ${on ? '켬' : '끔'}`;
-  }
-
-  setAudio(audio) {
-    this.audio = audio;
-    $('hud-audio').innerHTML = audioTogglesHtml(audio);
-  }
-
   update(state) {
     this.mastery = state.mastery;
-    this.isOver = state.isOver;
     setText($('shards'), state.shards >= 10000 ? formatDamage(state.shards) : state.shards);
     setText($('units'), state.units.length);
     this._showCore(state);
@@ -585,16 +549,6 @@ export class HudView {
     setTimeout(() => toast.remove(), TOAST_MS);
   }
 
-  /** 6V 처음 두 스테이지에서만 잠깐 보이는 조작 안내. 기기에 맞는 말만 쓴다 */
-  showHint() {
-    $('hint').textContent = window.matchMedia('(pointer: coarse)').matches ? '탭 집결 · 끌어서 이동 · 두 손가락 확대' : '클릭 집결 · 끌어서 이동 · 휠 확대';
-    $('hint').classList.remove('gone');
-  }
-
-  hideHint() {
-    $('hint').classList.add('gone');
-  }
-
   /**
    * @param totals 판이 끝난 뒤의 재료 총 보유량
    * @param growth 6H { discovered: 처음 얻은 장비·룬 id, levelUps: 사용 레벨이 오른 룬 }
@@ -605,7 +559,6 @@ export class HudView {
     const { raid } = state.stage;
     $('mastery-modal').hidden = true;
     $('merge-bar').hidden = true;
-    $('settings-pop').hidden = true;
     $('abyss-call').hidden = true;
     $('result').classList.toggle('defeat', !won);
     $('result-title').textContent = raid
@@ -622,6 +575,7 @@ export class HudView {
     if (state.stage.bosses.length) stats.push(['처치 보스', `${state.bossesKilled}/${state.stage.bosses.length}`]);
     $('result-stats').innerHTML = stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
 
+    $('result-share').innerHTML = damageShareHtml(state.tally.result());
     const slots = lootSlots(state, { totals, fresh: (id) => discovered.includes(id) });
     const grown = levelUps.map((r) => `<li>${lootName(r.id)} <small>사용 레벨 ${r.from} → ${r.to}</small></li>`).join('');
     $('result-loot').innerHTML = `<h3>이번 판 획득</h3>${lootGrid(slots) || '<p>얻은 재료가 없습니다</p>'}${grown ? `<ul>${grown}</ul>` : ''}`;

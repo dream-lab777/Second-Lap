@@ -5,13 +5,13 @@ import { AbyssMap, TILE_CODES as T, VILLAGE_SPOTS, boundsOfRow, villageAt } from
 import { DimensionArena } from '../../src/core/abyss/DimensionArena.js';
 import { AbyssState } from '../../src/core/abyss/AbyssState.js';
 import { defaultAbyss, cleanAbyss } from '../../src/core/abyss/abyssProfile.js';
-import { interact, buyItem, seePrologue, chooseBlessing } from '../../src/core/abyss/abyssCommands.js';
+import { interact, buyItem, chooseBlessing } from '../../src/core/abyss/abyssCommands.js';
 import { SaveStorage, SAVE_VERSION } from '../../src/core/saveStorage.js';
 import { ABYSS_MAP } from '../../src/data/abyssBalance.js';
 import { ABYSS_MONSTERS } from '../../src/data/abyssMonsters.js';
 import { TICK_MS } from '../../src/data/balance.js';
 import { ABYSS_VILLAGES, VILLAGE_IDS, VILLAGE_LAYOUT, SPRING_BLESSINGS, LORE_TABLETS, floorOf } from '../../src/data/abyssVillages.js';
-import { LORE_IDS, LORE_LOGS, PROLOGUE, PROLOGUE_ID, VILLAGE_STORY, giftId } from '../../src/data/abyssStory.js';
+import { LORE_IDS, LORE_LOGS, VILLAGE_STORY, giftId } from '../../src/data/abyssStory.js';
 import { ARMORS } from '../../src/data/armors.js';
 
 const CHUNKS = 12; // 25m × 12 = 300m
@@ -261,21 +261,11 @@ describe('고대 석판과 탐사 일지', () => {
     }
   });
 
-  it('프롤로그 3컷은 한 번 보면 기록되어 다시 나오지 않는다', () => {
-    expect(PROLOGUE).toHaveLength(3);
-    const profile = defaultAbyss();
-    const s = new AbyssState({ profile, seed: 1 });
-    expect(s.profile.storyLogs).not.toContain(PROLOGUE_ID);
-    s.applyCommand(seePrologue());
-    s.applyCommand(seePrologue());
-    expect(s.profile.storyLogs).toEqual([PROLOGUE_ID]);
-  });
-
   it('storyLogs와 discoveredVillages가 세이브 v7에 그대로 남는다', () => {
     expect(SAVE_VERSION).toBe(7);
     const data = new Map();
     const store = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k) };
-    const abyss = { ...defaultAbyss(), storyLogs: [PROLOGUE_ID, 'log01', 'log02', giftId('lanternRest')], discoveredVillages: ['lanternRest', 'lastCampfire'] };
+    const abyss = { ...defaultAbyss(), storyLogs: ['prologue', 'log01', 'log02', giftId('lanternRest')], discoveredVillages: ['lanternRest', 'lastCampfire'] };
     new SaveStorage(store).set('abyss', abyss);
     const back = cleanAbyss(new SaveStorage(store).get('abyss'));
     expect(back.storyLogs).toEqual(abyss.storyLogs);

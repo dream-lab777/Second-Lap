@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { cleanProgress, chooseStage, cleanMaterials, cleanRaids } from '../core/metaProgress.js';
-import { showsDamageNumbers, graphicsQualityOf, pcAimModeOf } from '../core/saveStorage.js';
+import { graphicsQualityOf, pcAimModeOf } from '../core/saveStorage.js';
 import { cleanForge, applyForgeCommand, heroArmor } from '../core/forgeLogic.js';
 import { craftMythic } from '../core/mythicForge.js';
 import { MasteryTracker } from '../core/MasteryTracker.js';
@@ -14,6 +14,11 @@ import { abyssEntry, clearEntry, dpsEntry, expeditionEntry } from '../core/scene
 import { localDate } from '../core/dpsChallenge.js';
 import { titleDamageBonus } from '../core/trialShopLogic.js';
 import { buyTrial, claimDpsWeekly, dpsIdentity, loadBoard, renameDps, wearDpsTitle } from './dpsRecords.js';
+import { flipSwitch, switchStates } from './playSettings.js';
+import { GuideRun } from './guideRun.js';
+import { lobbyStep } from '../core/tutorial.js';
+import { START_GEMS } from '../data/abyssSkills.js';
+import { applyFeel, vibrate } from '../view/feel.js';
 import { startLazy, prefetchScenes } from './lazyScenes.js';
 import { getSave } from './sharedSave.js';
 
@@ -42,6 +47,9 @@ export class LobbyScene extends Phaser.Scene {
     this.audio = new AudioControl(this.save);
     this.audio.play('lobby');
     this.sfx = this.audio.sfx;
+    applyFeel(this.save.get('settings'));
+    this.guide = new GuideRun(this.save);
+    this.boardSeen = false;
     this.view = new LobbyView({
       onSortie: (stage) => this._sortie(stage),
       onRaid: (raid) => this._start('GameScene', expeditionEntry({ raid })),
@@ -54,11 +62,8 @@ export class LobbyScene extends Phaser.Scene {
         this.save.set('settings', { ...this.save.get('settings', {}), pcAimMode: id });
         this.view.render(this._model());
       },
-      onToggleDamage: () => {
-        const on = !showsDamageNumbers(this.save.get('settings'));
-        this.save.set('settings', { ...this.save.get('settings', {}), showDamageNumbers: on });
-        return on;
-      },
+      onSwitch: (key) => flipSwitch(this.save, key),
+      onGuide: () => this.guide.replay(),
       onSlot: (action, slot) => {
         if (action === 'info') return this.save.slotInfo(slot);
         if (action === 'save') return this.save.saveSlot(slot, Date.now());
@@ -107,13 +112,31 @@ export class LobbyScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       clearEntry(this);
       this.title.close();
+      this.guide.destroy();
       this.view.close();
       this.sfx.destroy();
     });
   }
 
+  /** 7E-1 맥락형 안내: 장비가 생기면 [부대·장비], 새 젬이 생기면 6소켓 보드 */
+  update() {
+    const { view } = this;
+    const board = view.root.querySelector('.sb-host .sb-board');
+    if (this.boardSeen && !board) this.guide.done('board'); // 보고 나왔으면 끝난 것으로 본다
+    const { forge, abyss } = view.model;
+    const step = lobbyStep(this.guide.tut, { tab: view.tab, hasGear: forge.items.length > 0, onBoard: !!board, foundGem: abyss.gems.length > START_GEMS.length });
+    this.boardSeen = step === 'board';
+    if (!step) return this.guide.hide();
+    const find = (...list) => list.map((sel) => view.root.querySelector(sel)).find((el) => el?.offsetParent);
+    return this.guide.show(step, step === 'board'
+      ? find('.sb-socket.empty', '.sb-board')
+      : find('.im [data-action="party-on"]:not(:disabled)', '.im [data-action="enhance"]:not(:disabled)', ...(view.tab === 'party' ? ['.bag-pane .bag-cell:not(.empty)', '.doll-slot .bag-cell:not(.empty)'] : []), '#lobby-tabs [data-tab="party"]'));
+  }
+
   /** 세이브를 바꿔 넣은 뒤: 화면과 음소거 상태를 새 세이브에 맞춘다 */
   _afterLoad() {
+    applyFeel(this.save.get('settings'));
+    this.guide.reload();
     this.view.setAudio(this.audio.refresh());
     this._applyQuality();
     this.view.render(this._model());
@@ -149,7 +172,7 @@ export class LobbyScene extends Phaser.Scene {
       forge,
       mastery: new MasteryTracker(this.save.get('mastery', {})),
       raids: cleanRaids(this.save.get('raids')),
-      showDamageNumbers: showsDamageNumbers(this.save.get('settings')),
+      switches: switchStates(this.save),
       graphicsQuality: graphicsQualityOf(this.save.get('settings')),
       pcAimMode: pcAimModeOf(this.save.get('settings')),
       dps, // 6Z 딜 측정 기록과 순위표 이름
@@ -165,6 +188,7 @@ export class LobbyScene extends Phaser.Scene {
     const result = applyAbyssHubCommand(cleanAbyss(this.save.get('abyss')), command);
     if (!result.ok) return result;
     this.save.set('abyss', result.profile);
+    if (command.type === AbyssHubCommandType.SOCKET) this.guide.done('board');
     const sound = {
       [AbyssHubCommandType.REBIRTH]: 'legendSummon', [AbyssHubCommandType.CHANGE_CLASS]: 'relic',
       [AbyssHubCommandType.CHOOSE_PERK]: 'relic', [AbyssHubCommandType.REROLL_ABYSS_ITEM]: 'anvil', [AbyssHubCommandType.BUY_UPGRADE]: 'ding',
@@ -172,7 +196,7 @@ export class LobbyScene extends Phaser.Scene {
       [AbyssHubCommandType.EQUIP_ABYSS_PET]: 'capture',
     }[command.type] ?? 'click';
     // 6소켓 보드 명령은 보드(SkillBoardUI)가 직접 소리를 낸다
-    const boardOwned = [AbyssHubCommandType.SOCKET, AbyssHubCommandType.UNSOCKET, AbyssHubCommandType.SWAP_ABYSS_SOCKETS, AbyssHubCommandType.MERGE_GEM, AbyssHubCommandType.BULK_MERGE_GEMS];
+    const boardOwned = [AbyssHubCommandType.SOCKET, AbyssHubCommandType.UNSOCKET, AbyssHubCommandType.SWAP_ABYSS_SOCKETS, AbyssHubCommandType.MERGE_GEM, AbyssHubCommandType.BULK_MERGE_GEMS, AbyssHubCommandType.SELECT_PRESET];
     if (!boardOwned.includes(command.type)) this.sfx.play(sound);
     this.view.render(this._model());
     return result;
@@ -186,6 +210,7 @@ export class LobbyScene extends Phaser.Scene {
     this.save.set('forge', result.forge);
     this.save.set('materials', result.materials);
     const e = result.event;
+    if (['equipped', 'enhanced'].includes(e.type)) this.guide.done('gear');
     const sound = e.type === 'enhanced'
       ? { great: 'legendSummon', success: 'ding', fail: 'thud' }[e.result]
       : FORGE_SOUNDS[e.type];
@@ -208,6 +233,7 @@ export class LobbyScene extends Phaser.Scene {
     if (!result.ok) return result;
     for (const key of ['forge', 'materials', 'abyss']) this.save.set(key, result[key]);
     this.sfx.play('dropMythic');
+    vibrate('mythic');
     this.view.render(this._model());
     return result;
   }

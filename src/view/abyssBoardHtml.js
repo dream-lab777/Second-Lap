@@ -12,7 +12,7 @@ import { abyssGearPicture } from './gearArt.js';
 import {
   ABYSS_STATS, ABYSS_STAT_IDS, ABYSS_PERKS, ABYSS_PERK_LEVELS, ABYSS_MILESTONES,
 } from '../data/abyssBalance.js';
-import { heroStats, pendingPerks, chosenPerks, rerollCost, milestoneLevel } from '../core/abyss/abyssProfile.js';
+import { heroStats, pendingPerks, chosenPerks, rebirthPassive, rerollCost, milestoneLevel } from '../core/abyss/abyssProfile.js';
 import { ABYSS_EQUIP_SLOTS, ABYSS_EQUIP_SLOT_IDS, ABYSS_EQUIP_RULES, ABYSS_EQUIP_TIERS, ABYSS_AFFIXES, ABYSS_EQUIPMENT } from '../data/abyssEquipment.js';
 import { betterAbyss, weakAbyssGear } from '../core/gearScore.js';
 import { equipmentName, dismantleValue, bagCount } from '../core/abyss/abyssEquipment.js';
@@ -27,6 +27,18 @@ export const gemKindClass = (id) => {
   const g = ABYSS_GEMS[id];
   return g.kind === 'active' ? 'active' : g.rare ? 'rare' : 'support';
 };
+
+const pctUp = (v) => `+${Math.round(v * 100)}%`;
+/** 7E-1 환생 누적 패시브 글: '환생 3회 패시브: 공·채·체 +18% · 경험치 +15%' */
+export const rebirthText = (count) => {
+  const { stat, exp } = rebirthPassive({ rebirthCount: count });
+  return `환생 ${count}회 패시브: 공·채·체 ${pctUp(stat)} · 경험치 ${pctUp(exp)}`;
+};
+/** 그 칩. 아직 환생하지 않았으면 preview일 때만 첫 환생의 값을 미리 보인다 */
+export function rebirthChip({ rebirthCount: n }, { preview = false } = {}) {
+  if (!n && !preview) return '';
+  return `<p class="rebirth-chip">${preview ? `<small>${n ? '지금' : '첫 환생부터'}</small>` : ''}<b>${rebirthText(n || 1)}</b></p>`;
+}
 
 /** 특성 카드 테두리 색: 늦게 여는 특성일수록 귀한 색 */
 const PERK_COLORS = ['#5fd16b', '#6fb8ff', '#8f8bff', '#c58bff', '#ffd23f'];

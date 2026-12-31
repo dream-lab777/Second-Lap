@@ -13,6 +13,7 @@ import { calcUnitStats, calcGlobalStats, relicStarChances, summonCostAt, EMPTY_E
 import { stageInfo, raidInfo } from './stageProgress.js';
 import { createRng, pickWeighted } from './rng.js';
 import { stackCells } from './dpsChallenge.js';
+import { DamageTally, HERO_KEY } from './damageShare.js';
 import { DPS_STACK } from '../data/dpsChallenge.js';
 import { HARM_KINDS } from '../data/armors.js';
 import { stageBand, clampBand, rollGearDrops, rollRuneTier } from './gearDrops.js';
@@ -86,6 +87,7 @@ export class GameState {
   }) {
     this.rng = createRng(seed);
     this.challenge = challenge;
+    this.tally = new DamageTally(Object.keys(WEAPONS)); // 7E-1 결과 창 딜 기여도
     this.stage = (raid && raidInfo(raid)) || stageInfo(stageNumber);
     const { raid: raidDef } = this.stage;
     if (grid) this.grid = grid;
@@ -766,6 +768,7 @@ export class GameState {
     const hit = this.grid.damage(x, y, dealt);
     const { block, destroyed } = hit;
     this._events.push({ type: destroyed ? 'blockDestroyed' : 'blockHit', block, fromX: attacker.x, fromY: attacker.y });
+    this._tallyDamage(attacker, before - Math.max(0, block.hp));
     this._damageNumber(block, before - Math.max(0, block.hp), attacker, !!type.turret, `b${block.index}`);
     if (!destroyed) return;
 
@@ -807,6 +810,7 @@ export class GameState {
     const { blockDamage, monsterDamage } = attacker.stats;
     const dealt = amount * Math.max(1, monsterDamage / blockDamage) * rockMineMul(this._elementOf(attacker));
     this._events.push({ type: 'boulderHit', x: block.x, y: block.y, fromX: attacker.x, fromY: attacker.y, amount: dealt });
+    this._tallyDamage(attacker, dealt);
     this._damageNumber(block, dealt, attacker, false, `b${block.index}`);
     const up = this.challenge?.hit(dealt);
     if (up) this._events.push({ type: 'challengeGrade', grade: up.id, index: up.index });
@@ -848,6 +852,12 @@ export class GameState {
     this._shattering = false;
   }
 
+  /** 7E-1 딜 기여도: 소인(투사체 포함)의 병종별 누적 피해. 포탑 폭발처럼 병종이 없는 피해는 세지 않는다 */
+  _tallyDamage(attacker, amount) {
+    const key = attacker.isAbyssHero ? HERO_KEY : attacker.weapon?.id;
+    if (key) this.tally.add(key, amount);
+  }
+
   /** 떠오르는 피해 숫자용 이벤트. heavy: 포탑·보스처럼 단단한 대상 */
   _damageNumber(at, amount, attacker, heavy, key) {
     if (!(amount > 0)) return;
@@ -869,6 +879,7 @@ export class GameState {
     monster.hp = Math.max(0, monster.hp - dealt);
     if (this.isRaid && monster.isBoss && monster.alive) this._checkRaidPhase(monster);
     this._events.push({ type: 'monsterHit', monster });
+    this._tallyDamage(attacker, dealt + absorbed + raw - through);
     this._damageNumber(monster, dealt + absorbed + raw - through, attacker, monster.isBoss, `m${monster.id}`);
     const { chillTouch } = monster.def; // 6I 서리 껍질: 가까이서 때린 소인이 느려진다
     if (chillTouch && attacker instanceof Unit && attacker.distanceTo(monster) <= chillTouch.reach) chillUnit(attacker, chillTouch);

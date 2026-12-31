@@ -9,13 +9,13 @@ import { TILE_CODES as T, FOG } from '../core/abyss/AbyssMap.js';
 import { bindLootGrid, dropIcon, lootGrid, lootSlot, perkIconName, pictureIcon, skillIconName, slotColor, stackSlots } from './dropArt.js';
 import { PickToast } from './pickToast.js';
 import { petSlotCount } from '../core/abyss/abyssPets.js';
-import { statsHtml, perksHtml, gemKindClass, equipmentHtml, equipmentStatsText, petsHtml, petModal, abyssItemFace, abyssItemModal } from './abyssBoardHtml.js';
+import { statsHtml, perksHtml, rebirthChip, gemKindClass, equipmentHtml, equipmentStatsText, petsHtml, petModal, abyssItemFace, abyssItemModal } from './abyssBoardHtml.js';
 import { ItemModal, gridCell, helpButton, itemModalHtml, modalButton } from './itemModal.js';
 import { helpHtml } from './helpText.js';
-import { audioPatch, audioTogglesHtml } from './settingsHtml.js';
+import { damageShareHtml } from './damageShareHtml.js';
 import { formatGemEffect } from '../core/abyss/abyssSkillEngine.js';
 import { SkillBoardUI } from './SkillBoardUI.js';
-import { socketInRun, unsocketInRun, swapSocketsInRun, mergeGemInRun, bulkMergeGemsInRun } from '../core/abyss/abyssCommands.js';
+import { socketInRun, unsocketInRun, swapSocketsInRun, mergeGemInRun, bulkMergeGemsInRun, selectPresetInRun } from '../core/abyss/abyssCommands.js';
 import { petIcons } from './petArt.js';
 import { elementIcon } from './elementBadge.js';
 import { dropUrl, iconHtml, spriteIcon } from './assetLoader.js';
@@ -27,7 +27,7 @@ import { ABYSS_VILLAGES, SPRING_BLESSINGS } from '../data/abyssVillages.js';
 import { VILLAGE_STORY } from '../data/abyssStory.js';
 import { VILLAGE_SPOTS } from '../core/abyss/AbyssMap.js';
 import { ABYSS_CONSUMABLES } from '../data/abyssEquipment.js';
-import { closeButton, wireOverlayDismiss, wirePopoverDismiss } from './overlayDismiss.js';
+import { closeButton, wireOverlayDismiss } from './overlayDismiss.js';
 import { gemPic, tierColorOf } from './runeArt.js';
 import { PointerOwner, ActionGate, acceptsClick } from '../core/inputGate.js';
 
@@ -43,7 +43,7 @@ const MAP_ART = { ...TALK_ART, village: 'obj_village_campfire' }; // 6M 지도 �
 
 /**
  * 심연 탐사 HUD (HTML, MVP 5A). 상태를 읽어 그리고 입력은 콜백으로만 보낸다
- * - 왼쪽 위: 직업 초상화·체력·경험치·펫·깊이 / 오른쪽 위: 전리품 / 위 가운데: 지도·정비·귀환·설정 아이콘 (6K)
+ * - 왼쪽 위: 직업 초상화·체력·경험치·펫·깊이 / 오른쪽 위: 전리품 / 위 가운데: 지도·정비·귀환·일시정지 아이콘 (6K, 7E-1)
  * - 아래: 장착한 스킬 아이콘이 보이는 Q·E·대시 칸 / 터치 기기: 왼쪽 가상 조이스틱, 오른쪽 공격·대시 버튼
  * - 창: 스탯/스킬, 전체 지도(끌어서 이동), 귀환 확인, 결과
  */
@@ -57,7 +57,7 @@ export class AbyssHudView {
         if (r.ok) this._renderPanel();
         return r;
       },
-      commands: { socket: socketInRun, unsocket: unsocketInRun, swap: swapSocketsInRun, merge: mergeGemInRun, mergeAll: bulkMergeGemsInRun },
+      commands: { socket: socketInRun, unsocket: unsocketInRun, swap: swapSocketsInRun, merge: mergeGemInRun, mergeAll: bulkMergeGemsInRun, preset: selectPresetInRun },
       notify: (text, kind) => this.toast(text, { error: 'danger', craft: 'gold' }[kind] ?? kind),
       sound: (name) => this.cb.onSfx?.(name),
     });
@@ -127,21 +127,9 @@ export class AbyssHudView {
     return this.modal !== null;
   }
 
-  setAudio(audio) {
-    this.audio = audio;
-    this.q('.audio-toggles').innerHTML = audioTogglesHtml(audio);
-  }
-
-  setDamageNumbers(on) {
-    this.q('[data-ab="dmg"]').textContent = `피해 숫자 ${on ? '켬' : '끔'}`;
-    this.q('[data-ab="dmg"]').setAttribute('aria-pressed', String(on));
-  }
-
   // ── 입력 ─────────────────────────────────────────────
 
   _click(e) {
-    const patch = audioPatch(e.target, this.audio);
-    if (patch) return void this.setAudio(this.cb.onAudio(patch));
     const el = e.target.closest('[data-ab], [data-action]');
     if (!el || el.disabled) return;
     if (e.detail > 0 && this.pressAt <= this.modalAt && el.closest('.ab-modal')) return; // 창이 열리기 전에 시작한 누름
@@ -202,26 +190,16 @@ export class AbyssHudView {
       case 'warp-go':
         this.closeModal();
         return this.cb.onWarp(Number(el.dataset.depth));
-      case 'dmg':
-        return this.setDamageNumbers(this.cb.onToggleDamage());
-      case 'settings': {
-        return this._showSettings(this.q('.settings-pop').hidden);
-      }
-      case 'settings-close':
-        return this._showSettings(false);
+      case 'pause':
+        return this.cb.onPauseMenu();
+      case 'auto':
+        el.blur(); // 뒤이어 누르는 Space(공격)가 칩까지 누르지 않게
+        return this.cb.onAutoCast(el.dataset.slot);
       case 'to-hub':
         return this.cb.onToHub();
       default:
         return undefined;
     }
-  }
-
-  _showSettings(on) {
-    const pop = this.q('.settings-pop');
-    const button = this.q('[data-ab="settings"]');
-    pop.hidden = !on;
-    button.setAttribute('aria-expanded', String(on));
-    if (on) wirePopoverDismiss(pop, () => this._showSettings(false), { ignore: [button] });
   }
 
   /**
@@ -503,7 +481,7 @@ export class AbyssHudView {
     if (!state) return;
     const p = state.profile;
     const gear = equipmentHtml(p, { action: 'run' });
-    this.q('.ab-panel-body').innerHTML = `<section>${perksHtml(p, { action: 'run-perk' })}<h3>스탯 (Lv ${p.level} ${state.classDef.name})${helpButton('stats')}</h3>${statsHtml(p)}</section>
+    this.q('.ab-panel-body').innerHTML = `<section>${perksHtml(p, { action: 'run-perk' })}<h3>스탯 (Lv ${p.level} ${state.classDef.name})${helpButton('stats')}</h3>${rebirthChip(p)}${statsHtml(p)}</section>
       <section class="abyss-equip"><h3>심연 장비 <small>${gear.count}</small>${helpButton('equip')}</h3>${gear.slots}<div class="bag-scroll">${gear.bag}</div></section>
       <section><h3>스킬 보드</h3><div class="sb-host"></div></section>
       <section class="abyss-pets"><h3>펫 & 아티팩트</h3>${petsHtml(p, { action: 'run', icons: petIcons() })}</section>`;
@@ -651,6 +629,7 @@ export class AbyssHudView {
       <dl><div><dt>최대 깊이</dt><dd>${summary.maxDepth}m</dd></div><div><dt>처치</dt><dd>${summary.kills}</dd></div>
       <div><dt>부순 타일</dt><dd>${summary.blocks}</dd></div><div><dt>레벨</dt><dd>${levelBefore} → ${settled.profile.level}</dd></div>
       <div><dt>연 상자</dt><dd>${summary.chests ?? 0}</dd></div><div><dt>히든 보스</dt><dd>${summary.hiddenBossKills ?? 0}</dd></div></dl>
+      ${damageShareHtml(summary.share)}
       <h3>가져온 것</h3>${lootGrid(slots) || '<p>없음</p>'}${spent}
       ${dead ? `<h3 class="danger">잃은 것</h3><p>${lost.length ? lost.join(', ') : '없음'} <span class="muted small">(쌓이는 재료·정수 10%, 경험치 15% · 젬·룬·장비·레벨은 지킴)</span></p>` : ''}`;
     box.hidden = false;
@@ -735,7 +714,15 @@ export class AbyssHudView {
         this.cache[`el-${s.key}`] = color;
         el.style.setProperty('--el', color);
       }
-      if (s.key !== 'dash') this._set(`[data-ab="${s.key}"] .ab-el`, 'innerHTML', element ? iconHtml(`icon_elem_${element}`) : '');
+      if (s.key !== 'dash') {
+        this._set(`[data-ab="${s.key}"] .ab-el`, 'innerHTML', element ? iconHtml(`icon_elem_${element}`) : '');
+        // 7E-1 자동 영창 칩: 켜짐 금색, 꺼짐 회색, 안전 구역·창에서 쉬는 동안은 옅은 금색
+        const chip = `.ab-auto[data-slot="${s.key}"]`;
+        this._set(chip, 'hidden', typeof s.auto !== 'boolean');
+        this._set(chip, 'ariaPressed', String(!!s.auto));
+        this._set(chip, 'title', `자동 영창 ${!s.auto ? '꺼짐' : state.inSafeZone ? '대기 중 (안전 구역)' : '켜짐'}`);
+        this._set(chip, 'className', `ab-auto${s.auto ? ' lit' : ''}${s.auto && state.inSafeZone ? ' rest' : ''}`);
+      }
       this._set(`[data-ab="${s.key}"] em`, 'textContent', ready ? '' : s.cdMs >= 1000 ? String(Math.ceil(s.cdMs / 1000)) : (s.cdMs / 1000).toFixed(1));
       el.classList.toggle('cooling', !ready);
       el.classList.toggle('ready', ready && !!s.name);
@@ -814,8 +801,7 @@ const TEMPLATE = `
     <button type="button" class="ico-btn" data-ab="map" title="전체 지도 (M)" aria-label="전체 지도"><span data-hud-icon="hud_map">지도</span><kbd>M</kbd></button>
     <button type="button" class="ico-btn" data-ab="panel" title="회차 특성·장비·스킬 보드 (Tab)" aria-label="정비"><span data-hud-icon="hud_bag">정비</span><kbd>Tab</kbd><b class="perk-badge" hidden></b></button>
     <button type="button" class="ico-btn" data-ab="return" title="귀환: 전리품을 모두 들고 거점으로" aria-label="귀환"><span data-hud-icon="hud_portal">귀환</span></button>
-    <button type="button" class="ico-btn" data-ab="settings" title="소리·표시 설정" aria-label="소리·표시 설정" aria-expanded="false"><span data-hud-icon="hud_settings">설정</span></button>
-    <div class="settings-pop" role="dialog" aria-label="소리·표시 설정" hidden><header><b>설정</b>${closeButton('data-ab="settings-close"')}</header><div class="audio-toggles"></div><button type="button" data-ab="dmg"></button></div>
+    <button type="button" class="ico-btn pause-btn" data-ab="pause" title="일시정지 (Esc)" aria-label="일시정지"></button>
   </nav>
   <div class="ab-mid">
     <div class="ab-boss" hidden><span class="face"></span><div><span class="ab-boss-name"><b></b><em hidden>2페이즈</em></span><div class="ab-bar boss"><i></i><s style="left:${ABYSS_BOSS_RULES.phase2At * 100}%"></s></div></div></div>
@@ -825,7 +811,7 @@ const TEMPLATE = `
   </div>
   <ul class="ab-loot" aria-label="이번 탐사 전리품"></ul>
   <div class="ab-skills">
-    ${['q', 'e', 'dash'].map((key) => `<button type="button" data-ab="${key}"><u class="ic"></u><s class="cd"></s>${key === 'dash' ? '' : '<u class="ab-el"></u>'}<em></em><b data-touch="${{ q: 'Q', e: 'E', dash: '대시' }[key]}">${KEY[key]}</b><span></span></button>`).join('')}
+    ${['q', 'e', 'dash'].map((key) => `<div class="ab-slot">${key === 'dash' ? '' : `<button type="button" class="ab-auto" data-ab="auto" data-slot="${key}" aria-label="${key.toUpperCase()} 자동 영창" hidden><small>AUTO</small></button>`}<button type="button" data-ab="${key}"><u class="ic"></u><s class="cd"></s>${key === 'dash' ? '' : '<u class="ab-el"></u>'}<em></em><b data-touch="${{ q: 'Q', e: 'E', dash: '대시' }[key]}">${KEY[key]}</b><span></span></button></div>`).join('')}
   </div>
   <div class="ab-stick-zone" aria-hidden="true"><div class="ab-stick"><i></i></div></div>
   <div class="ab-touch-buttons">

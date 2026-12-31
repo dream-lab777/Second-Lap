@@ -151,6 +151,15 @@ export const ABYSS_DEATH = { lootLoss: 0.1, expLoss: 0.15 };
 export const ABYSS_REBIRTH = { perLevel: 1.5, perMeter: 0.8, perBoss: 25, maxBosses: 12, capBonus: 0.25 };
 
 /**
+ * 7E-1 환생할 때마다 저절로 쌓이는 패시브. 공격력·채굴력·최대 체력이 함께 오른다
+ * 처음 early.count번은 1회마다 early.per, 그 뒤로는 latePer (상한 max). 경험치는 1회마다 expPer (상한 expMax)
+ */
+export const ABYSS_REBIRTH_PASSIVE = { early: { count: 10, per: 0.06 }, latePer: 0.02, max: 1, expPer: 0.05, expMax: 0.5 };
+
+/** 7E-1 6소켓·동행 펫 프리셋 칸 수 */
+export const ABYSS_PRESET_SLOTS = 3;
+
+/**
  * 윤회의 정수로만 찍는 영구 트리. cost = costBase × (현재 단계 + 1). 일반 '심연의 정수'로는 살 수 없다 (6H)
  * per: 단계마다 더하는 비율
  */

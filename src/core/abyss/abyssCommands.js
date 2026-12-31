@@ -12,10 +12,12 @@ export const AbyssCommandType = {
   CHOOSE_PERK: 'CHOOSE_PERK',
   // 6A: 자동 영창 멈춤 (지도·Tab 창이 열려 있는 동안)
   HOLD_AUTO_CAST: 'HOLD_AUTO_CAST',
-  // 6M: 프롤로그를 봤다, 치유의 샘 축복 고르기
-  SEE_PROLOGUE: 'SEE_PROLOGUE', CHOOSE_BLESSING: 'CHOOSE_BLESSING',
+  // 6M: 치유의 샘 축복 고르기
+  CHOOSE_BLESSING: 'CHOOSE_BLESSING',
   // 6Y: 0m 캠프 차원문
   WARP: 'WARP',
+  // 7E-1: 자동 영창 켬·끔, 6소켓·펫 프리셋 (거점 명령과 이름·규칙이 같다)
+  TOGGLE_AUTO_CAST: 'TOGGLE_AUTO_CAST', SELECT_PRESET: 'SELECT_PRESET',
 };
 
 /** 이동 방향 (WASD·방향키·가상 조이스틱). 길이가 1보다 크면 1로 줄인다 */
@@ -47,6 +49,9 @@ export const equipInRun = (uid) => ({ type: AbyssCommandType.EQUIP_ABYSS_ITEM, u
 export const unequipInRun = (slot) => ({ type: AbyssCommandType.UNEQUIP_ABYSS_ITEM, slot });
 export const dismantleInRun = (uid) => ({ type: AbyssCommandType.DISMANTLE_ABYSS_ITEM, uid });
 
+export const toggleAutoCastInRun = (slot) => ({ type: AbyssCommandType.TOGGLE_AUTO_CAST, slot });
+export const selectPresetInRun = (index) => ({ type: AbyssCommandType.SELECT_PRESET, index });
+
 /** 6Y 0m 캠프의 고대 차원문에서 열린 깊이(m)로 이동한다 */
 export const warpTo = (depth) => ({ type: AbyssCommandType.WARP, depth });
 
@@ -75,7 +80,5 @@ export const holdAutoCast = (held) => ({ type: AbyssCommandType.HOLD_AUTO_CAST, 
 
 // ── 6M 이야기와 숨겨진 마을 (말 걸기·석판 읽기·샘은 interact) ──
 
-/** 프롤로그를 끝까지 봤거나 건너뛰었다. 다시 나오지 않는다 */
-export const seePrologue = () => ({ type: AbyssCommandType.SEE_PROLOGUE });
 /** 가까운 치유의 샘에서 축복 하나를 고른다 (SPRING_BLESSINGS의 id) */
 export const chooseBlessing = (id) => ({ type: AbyssCommandType.CHOOSE_BLESSING, id });

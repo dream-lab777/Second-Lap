@@ -73,7 +73,7 @@ describe('6I 원정 전용 몬스터', () => {
         expect(count, `${n}스테이지`).toBeLessThanOrEqual(max);
       }
     }
-  });
+  }, 20000); // 120판을 돌려 다른 테스트와 겹치면 5초를 넘는다
 });
 
 describe('6I 몬스터 특성', () => {

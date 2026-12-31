@@ -2,8 +2,9 @@
 
 Gemini 리뷰와 다음 작업자(집 PC의 Claude) 인계용 요약. 매 단계가 끝날 때마다 갱신한다. 유닛·몬스터·유물·숙련도 수치 전체는 `docs/GDD.md`에 있다.
 
-- 기준일: 2026-12-30
-- 현재 단계: **MVP 7D단계 구현 완료 (출격 전 주력 선택 폐지, 유물로 만드는 인게임 빌드, 인원 비례 소환 비용, 유물 희귀도 하향, 정예 보호막). 세이브 v7 그대로**
+- 기준일: 2026-12-31
+- 현재 단계: **MVP 7E-1단계 구현 완료 (심연 자동 영창 켬/끔, 환생 누적 패시브, 일시정지와 설정, 6소켓·펫 프리셋 3칸, 결과 창 딜 기여도, 맥락형 초반 안내). 세이브 v7 그대로 (모두 선택 항목)**
+- 이전 단계: **MVP 7D단계 구현 완료 (출격 전 주력 선택 폐지, 유물로 만드는 인게임 빌드, 인원 비례 소환 비용, 유물 희귀도 하향, 정예 보호막). 세이브 v7 그대로**
 - 이전 단계: **MVP 7C단계 구현 완료 (휴대폰 화면 전체가 한 덩어리로 밀리는 단일 스크롤, 젬은 잠깐 눌러 집기, 페이퍼돌 무기 겹침 해소). 세이브 v7 그대로**
 - 이전 단계: **MVP 7B단계 구현 완료 (전투 파편 연출, 작은 획득 알림, 딜 측정 5×5칸 거암과 마지막 연쇄 폭발). 세이브 v7 그대로**
 - 그 앞 단계: **MVP 7A단계 구현 완료 (원정 맵 32~52칸으로 확대, 화면마다 스크롤 하나, 스탯 말풍선, 금색 상자 25~35%, 딜 측정 시작 유물 주간 고정). 세이브 v7 그대로**
@@ -79,7 +80,8 @@ Second-Lap/
 │  │  ├─ abyssEquipment.js   심연 장비 3칸, 희귀도 4단계, 생성·분해 규칙, 특수 접사 6종, 베이스 21종, 상인 소모품 2종 (5B)
 │  │  ├─ abyssClasses.js     심연 직업 5종(견습 굴착꾼, 기사, 대마법사, 대지파괴자, 숨은 공허파괴자): 기본 공격, 스킬 보정, 전직 조건
 │  │  ├─ abyssSkills.js      액티브 젬 10종(6A 6종), 보조 룬 16종(희귀 10, 6A는 적용 태그 appliesTo), 태그 이름, 6소켓 규칙, 히든 스킬 룬워드 17종(효과·힌트), 6A 안전 상한(ABYSS_SKILL_LIMITS)
-│  │  ├─ abyssStory.js       프롤로그 3컷, 고대 석판 10편, 마을 사람·이정표 대사 (6M)
+│  │  ├─ tutorial.js         7E-1 맥락형 안내 7단계의 글과 조건
+│  │  ├─ abyssStory.js       고대 석판 10편, 마을 사람·이정표 대사 (6M)
 │  │  ├─ abyssVillages.js    숨겨진 마을 3곳 위치·배치·선물, 샘의 축복 3종, 캠프 상인 값, 석판 확률·보상 (6M)
 │  │  ├─ abyssMonsters.js    심연 몬스터 8종(포획 기본 확률, 펫·유물 메타), 청크 배치, Act 보스 3종, 히든 보스 3종과 반사 수정 (5B)
 │  │  ├─ abyssControls.js    6F 심연 PC 단축키 표와 HUD 키 이름
@@ -140,6 +142,7 @@ Second-Lap/
 │  ├─ view/{trialShopHtml,mythicHtml}.js 6Z-2 교환소 팝업 / 6Z-1 신화 제작 탭과 소개 팝업
 │  ├─ scroll.css             7A 스크롤 규칙: 휴대폰은 본문 하나, 팝업은 머리줄 고정 + 한 상자, PC는 단마다 하나
 │  ├─ ui.css, skin.css       배치 CSS를 base 층으로 묶는 입구 / 겉모습과 디자인 토큰
+│  ├─ scenes/pauseControl.js, guideRun.js, playSettings.js  7E-1 장면 멈춤과 화면 가림 / 안내의 세이브 연결 / 설정 바꾸기
 │  ├─ scenes/LobbyScene.js   로비: 출격, 대장간 명령 적용·저장, 심연 거점 명령, 설정
 │  ├─ scenes/AbyssScene.js   심연 탐사: 키보드·마우스·터치 입력을 명령으로([F] 상호작용), 따라가는 카메라, 이벤트 → 연출·효과음, 판 끝 정산·저장(판 시작 재료 기준이라 여러 번 해도 같음), 화면이 가려지면 임시 정산
 │  ├─ scenes/lazyScenes.js   6C 전투·심연 장면을 출격할 때 읽어 시작 (startLazy, prefetchScenes)
@@ -153,7 +156,7 @@ Second-Lap/
 │                            SoundManager(대장간 소리 6종, 5B 상자 팡파르·동전·차원 이동), SoundThrottle, textures(도트 텍스처, 병종 실루엣, 동력 수정), theme(PIXEL, FORGE_VIEW, RAID_VIEW, MOTION, ABYSS_VIEW),
 │                            AbyssWorldView(심연 타일 풀·균열·안개·영웅·몬스터·탄·보스 예고, 5B 상자·상인·포탈·돌진 띠·용암 장판, 차원 석실로 지도 교체),
 │                            AbyssHudView(체력·경험치·깊이·전리품·Q/E/대시·조이스틱·스탯/스킬·지도·결과 창, 5B [F] 안내 버튼·상점 창·포탈 확인 창·장비 칸·지도 아이콘),
-│  │  ├─ DialogueBox.js      도트 대화창: 프롤로그 컷, 석판·이정표·마을 사람 대화, 축복 고르기 (6M)
+│  │  ├─ DialogueBox.js      도트 대화창: 석판·이정표·마을 사람 대화, 축복 고르기 (6M)
 │  │  ├─ heldPose.js         손 무기 자세 계산: 컷(대기·걸음 2·준비·타격) 고르기, 손 자리, 베기 잔상 도트 (6Q, 전투와 페이퍼돌 공용)
 │  │  ├─ handArt.js          몸 그림에서 팔을 위팔·아래팔로 떼기, 손잡이를 감싸 쥔 주먹 (6T·6U, 전투와 페이퍼돌 공용)
 │  │  ├─ runeArt.js          룬·젬·부적·인챈트 id → 그림, 등급 테두리와 T·Lv 배지 칸 (6N)
@@ -163,7 +166,11 @@ Second-Lap/
 │  │  ├─ statTooltip.js      7A 스탯 말풍선: 칩에 붙이는 속성, 자리 계산, 여닫기
 │  │  ├─ sortieHtml.js       6V 출격 카드(몬스터·드롭·부대 줄)와 확률 팝업
 │  │  ├─ codexHtml.js        6V 장비·몬스터 도감 격자와 팝업
-│  │  ├─ settingsHtml.js     6X 배경음·효과음 스위치와 음량 10칸
+│  │  ├─ settingsHtml.js     6X 배경음·효과음 스위치와 음량 10칸, 7E-1 화면·진동 스위치와 크레딧
+│  │  ├─ PauseMenu.js        7E-1 일시정지 창 (원정·토벌전·딜 측정·심연 공용)
+│  │  ├─ tutorialOverlay.js  7E-1 안내 칩과 맥동 테두리
+│  │  ├─ damageShareHtml.js  7E-1 결과 창 딜 기여도 막대
+│  │  ├─ feel.js             7E-1 화면 흔들림·진동의 켜짐과 진동 내기
 │  │  ├─ focusHtml.js        7D 소환 확률 한 줄과 병종 아이콘
 │  │  ├─ hitFlash.js, saveFold.js  6V 맞은 순간 번쩍임, 문자열 백업 접기
 │  │  ├─ overlayDismiss.js   모든 창의 닫기: ✕, 바깥 클릭, ESC를 맨 위 창부터 (6N)
@@ -456,7 +463,7 @@ Second-Lap/
 
 **6M단계: 넓은 심연 · 프롤로그와 고대 석판 · 숨겨진 마을 3곳**
 - 심연의 가로 폭이 29칸에서 37/41/47칸으로 넓어졌다. 광맥·상자·몬스터는 넓이에 비례해 늘고, 화면에 보이는 칸만 그린다
-- 프롤로그: 심연에 처음 내려간 날 한 번, 3컷 도트 대화창. 건너뛸 수 있다. 기존 플레이어도 한 번 본다
+- 프롤로그 3컷은 7E-1에서 한 줄 안내로 바꿨다
 - 고대 석판 10편: 다가가 [석판 읽기](F·탭) → 도트 대화창과 경험치·정수. 아직 못 읽은 이야기부터 차례로 나온다
 - 숨겨진 마을: 5층 오른쪽 끝 [등불 쉼터], 15층 왼쪽 끝 [잊힌 기록소], 25층 오른쪽 끝 [마지막 모닥불]. 가운데 길목의 이정표가 방향을 알려 주고 길은 직접 판다
 - 마을은 안전 구역: 몬스터가 태어나거나 들어오지 못하고, 몬스터 탄은 경계에서 사라지고, 영웅은 피해를 받지 않는다. 모닥불 빛이 은은하게 일렁이고, 처음 찾으면 지역명 배너와 종소리
@@ -507,6 +514,15 @@ Second-Lap/
 - 그래픽 품질 높음/보통/낮음: 로비·타이틀 설정에서 바로 적용
 - 첫 화면은 로비만 읽고, 전투·심연 코드는 타이틀을 지나면 미리 읽는다. 못 읽으면 알림을 띄우고 로비에 남는다
 
+**7E-1단계 (편의 · 일시정지 · 초반 안내)**
+- 심연 자동 영창: 보조 룬이 붙은 Q·E 칸 모서리의 `AUTO` 칩을 눌러 따로 켜고 끈다. 다음 탐사에도 남는다. 상점·지도·창·포탈 직후에 더해 0m 캠프와 숨겨진 마을에서도 쉰다
+- 환생 누적 패시브: 환생할 때마다 심연 영웅의 공격·채굴·체력과 경험치가 영원히 오른다. 거점·전직·환생 창·탐사 중 정비 창에 칩으로 보인다
+- 일시정지: 상단 오른쪽 `❚❚` 또는 ESC. 원정·토벌전·딜 측정은 [계속하기][바로 재도전][설정][로비로], 심연은 [계속하기][설정][귀환 정산], 심연 딜 측정은 원정과 같다. 다른 앱으로 넘어가면 스스로 멈추고, 돌아와도 [계속하기]를 누를 때까지 기다린다
+- 설정: 화면 흔들림, 진동(코어 파괴·거암 등급 폭발·모루·신화 획득), 버전과 글꼴 라이선스, [초반 가이드 다시 보기]. 로비와 일시정지 창이 같은 스위치를 쓴다
+- 프리셋: 6소켓 보드 위의 [1][2][3]. 젬 배치와 동행 펫을 통째로 바꾸고, 없어진 젬·펫 칸만 비운다
+- 딜 기여도: 원정·토벌전·딜 측정은 병종별, 심연은 평타·Q·E·펫 막대와 MVP 배지
+- 초반 안내: 한 줄 칩과 맥동 테두리가 지금 누를 곳을 가리키고, 직접 해 보면 사라진다. 원정 4단계, 로비 1단계, 심연 2단계. 6초 조작 안내와 심연 프롤로그 3컷을 대신한다
+
 **7D단계 (인게임 빌드 · 소환 비용 · 희귀도)**
 - 출격 화면에 주력 선택이 없다. 옛 세이브의 `settings.expeditionFocus`는 지우지 않고 무시한다
 - 유물을 고르는 창과 전투 가방 맨 위에 지금 소환 확률 네 개가 한 줄로 보인다. 40%를 넘은 병종은 상단에 무기 배지로 뜬다
@@ -514,6 +530,14 @@ Second-Lap/
 - [소환]과 [×5] 버튼의 값이 소인 수에 따라 바뀐다. 합체하거나 죽으면 바로 내려간다
 - 정예 둥지에서 나온 정예는 1초 동안 금색 보호막에 싸여 피해를 절반만 받는다
 - 유물 창이나 가방이 열려 있는 동안 왼쪽 위 획득 칩은 숨는다. 폭 760px 이하의 낮은 화면에서는 유물 카드 여백이 줄어 확률 줄까지 한 번에 보인다
+
+## 7E-1단계에서 바뀐 파일
+
+- 규칙: `src/data/tutorial.js`(새), `abyssBalance.js`(`ABYSS_REBIRTH_PASSIVE`, `ABYSS_PRESET_SLOTS`), `abyssStory.js`(프롤로그 삭제)
+- 로직: `src/core/tutorial.js`·`damageShare.js`(새), `GameState.js`(`tally`), `saveStorage.js`(`screenShakeOf`, `hapticsOf`), `src/core/abyss/`의 `abyssProfile.js`(자동 영창·프리셋·`rebirthPassive`), `abyssCommands.js`, `AbyssState.js`, `AbyssPet.js`
+- 장면: `src/scenes/pauseControl.js`·`guideRun.js`·`playSettings.js`(새), `GameScene`, `AbyssScene`, `LobbyScene`, `dpsRun`
+- 화면: `src/view/PauseMenu.js`·`tutorialOverlay.js`·`damageShareHtml.js`·`feel.js`(새), `HudView`, `AbyssHudView`, `DpsHudView`, `LobbyView`, `SkillBoardUI`, `abyssBoardHtml`, `settingsHtml`, `DialogueBox`, `EffectsView`, `ForgeRitualView`, `theme`(`HAPTICS`, `GUIDE_VIEW`, `SHARE_COLORS`), `hud.css`, `skin.css`, `style.css`, `index.html`
+- 테스트: `tests/core/stage7e1.test.js`(새)
 
 ## 7D단계에서 바뀐 파일
 
@@ -843,6 +867,7 @@ Second-Lap/
 | `progress` | `{ best, current }` 정수 | `best` 도달한 최고 스테이지(클리어하면 +1), `current` 다음에 시작할 스테이지 |
 | `materials` | `{ [재료 id]: 개수 }` | 판이 끝날 때(클리어·패배) 이번 판 전리품을 더한다 |
 | `settings` | `{ muted, showDamageNumbers, gameSpeed, graphicsQuality, expeditionFocus, bgmOn, bgmVolume, sfxOn, sfxVolume }` | 전체 음소거, 피해 숫자 표시, 배속, 그래픽 품질(`'high'` 기본, `'medium'`, `'low'`. 없으면 높음). `expeditionFocus`는 7D부터 읽지 않는다 (남아 있어도 문제없음) |
+| `tutorial` | `{ done: [단계 id], replay }` | 끝낸 초반 안내 (7E-1, 선택 항목). 없으면 기록을 보고 정한다: 최고 스테이지 3 이상이면 원정·로비, 심연 10m 이상이면 심연 안내를 끝낸 것으로 본다 |
 | `forge` | `{ items, equipped, codex, nextItemId, runes, nextRuneId, runewords }` | 대장간. 아래 참고 |
 | `raids` | `{ golem, guardian }` 정수 | 토벌전 클리어 횟수. 해금 여부는 `progress.best`로 판단 |
 | `dpsChallenge` | `{ records, week, daily, dailyShards, weeklyClaim, trialShards, trialShopPurchases, unlockedTitles, titleId, nickname, registered, playerId, synced }` | 딜 측정 기록과 시련의 조각 (6Z, 6Z-2). 모두 선택 항목이라 없으면 기본값으로 연다 |
@@ -857,6 +882,7 @@ Second-Lap/
 - `abyss.pets` (5C, 버전은 5 그대로): `captured { [몬스터 id]: { count, level } }`, `activeSlots [id|null ×3]`. 불러올 때 `cleanPets`가 모르는 종·1 미만 count를 버리고 level을 count에서 다시 계산하며, 같은 종 중복·포획하지 않은 종·열리지 않은 칸(기본 1 + petSlots)을 비운다. `expeditionSummonCharges`는 0~99 정수
 - 장비 `inventory` 항목에 `locked`(5C, 없으면 false)
 - `abyss.equipment` (5B, 버전은 5 그대로): `weapon`·`charm`·`enchant`는 가방 장비 uid 또는 null, `inventory`는 `[{ uid, base, slot, tier, depth, stats { 스탯 id: 포인트 }, affixes { 접사 id: 값 } }]`. `Mul` 접사는 1 + 값으로 저장. 불러올 때 `cleanAbyssEquipment`가 모르는 베이스·희귀도, 같은 uid, 없는 uid 장착, 칸이 맞지 않는 장착, 두 칸 중복 장착을 걸러 낸다. `nextEquipId`가 없는 5A 세이브는 가방의 가장 큰 uid + 1(없으면 1)로 맞춘다
+- 7E-1 선택 항목 (버전 7 그대로): `settings.screenShake`·`haptics`(false일 때만 끔), `abyss.autoCast { q, e }`(false일 때만 끔), `abyss.presets [{ sockets, pets } ×3]`과 `presetIndex`
 - 심연 지형과 안개는 저장하지 않는다. 탐사 결과는 판이 끝날 때 한 번에 정산한다 (탐사 중 창을 닫으면 쓰러진 것으로 정산). 5B부터 화면이 가려질 때마다 '쓰러짐' 임시 정산을 저장하고, 최종 정산이 판 시작 재료를 기준으로 덮어쓴다. 탐사 중 얻거나 산 장비·젬과 상점에 낸 정수는 탐사 중의 `abyss`에 바로 반영되고 정산 때 함께 저장된다
 - `forge.items`: `{ id, recipe, rarity, level, failBonus, spent, sockets? }` 배열. `recipe`는 `data/forge.js`의 `RECIPES` id(무기 `w_틀_지역_부산물`, 부적 `charmQuarry` 등), `level` 0~10, `failBonus` 누적 실패 보너스(0~1), `spent` 강화에 쓴 재료(분해 회수용), `sockets`는 무기만 `[룬|null, ...]` (1~3칸). 룬은 `{ uid, id, tier, level, exp }`
 - `forge.runes`: 가방에 있는 룬 `[{ uid, id, tier, level, exp }]`, `nextRuneId`, `runewords { [무기 룬워드 id]: true }` 발견 기록
@@ -900,6 +926,12 @@ Second-Lap/
 - 강화 성공률 +0~4 100%(대성공 15%), +5/+6/+7 65/55/45%(대성공 12%), +8 35%(10%로 +10), +9 30%. 실패 보너스 +10%p. 단계당 기본 스탯 +15%
 - 강화 비용: 지역 주재료 2+현재 단계, 부산물 1 + (현재 단계 ÷ 3, 내림). 보스 무기는 부산물 자리에 진드기 턱뼈, +7부터 보스 부산물 1
 - 분해 회수: 재료 값어치 55% × 희귀도 배율, 강화 30% (내림). 보스 부산물 → 심연 룬 1
+
+### 7E-1 편의와 환생 (`src/data/abyssBalance.js`, `tutorial.js`, `src/view/theme.js`)
+
+- 환생 패시브: 1~10회 공·채·체 +6%씩(10회 +60%), 11회부터 +2%씩, 상한 +100%(30회). 경험치 +5%씩, 상한 +50%(10회)
+- 프리셋 3칸. 진동: 모루 15ms, 코어 파괴 20ms, 거암 등급·신화 획득 30ms
+- 안내: 스테이지 2까지 나온다(다시 보기 중이면 어디서나). 집결 안내는 소인 3명부터
 
 ### 7D 인게임 빌드와 소환 비용 (`src/data/focus.js`, `balance.js`, `relics.js`, `stages.js`)
 
@@ -1466,6 +1498,16 @@ Second-Lap/
 
 ## 기획에 없어 임시로 정한 것
 
+7E-1에서 정한 것:
+- 프리셋은 따로 저장 단추가 없다. 다른 번호로 바꾸는 순간 지금 배치가 쓰던 번호에 저장되고, 처음 누르는 빈 번호는 지금 배치를 복사해 시작한다
+- 다른 프리셋에 적힌 젬은 일괄 합성의 재료로 쓰지 않는다. 하나씩 합성하면 쓸 수 있고, 그 칸은 바꿀 때 비워진다
+- 환생 패시브는 같은 스탯에 붙는 윤회 트리·특성과 곱한다. 원정에 부르는 심연 영웅에도 같이 붙는다
+- 전투 HUD의 톱니와 로비 단추를 일시정지 단추 하나로 합쳤다. 유물을 고르는 동안에는 이미 시간이 멈춰 있어 일시정지가 열리지 않는다
+- 심연에서 화면이 가려지면 멈춰 기다리되, 그 상태로 창이 완전히 닫히면 예전처럼 쓰러진 것으로 정산된다
+- 원정에서 심연 영웅이 피해를 줬으면 딜 기여도에 다섯째 줄로 보인다. MVP는 네 병종 가운데서만 뽑는다
+- [건너뛰기]는 그 구간(원정·로비·심연)의 남은 안내를 모두 끝낸다. 토벌전과 딜 측정에는 안내가 없다
+- 6소켓 안내는 젬을 끼우거나 보드를 보고 나오면 끝난 것으로 본다
+
 7D에서 정한 것:
 - ×5 소환은 5명 값을 한꺼번에 계산하되 한 명씩 뽑은 값의 합과 같다. 같은 값이라 ×5로 비용 상승을 피할 수 없다
 - 심연 영웅은 소환 비용의 인원에 넣지 않는다
@@ -1967,6 +2009,8 @@ Second-Lap/
 
 ## 다음 할 일
 
+0. **MVP 7E-2단계**: 일일 미션·업적, 도감 수집 보너스, 원정 HUD 등급별 인원
+0. 플레이 테스트: 7E-1 실제 휴대폰에서 진동 세기, 앱을 오갔을 때 일시정지, AUTO 칩을 누르다 스킬이 나가지 않는지, 안내가 거슬리지 않는지
 0. 플레이 테스트: 7D 유물로 부대가 기우는 것이 느껴지는지, 소환 비용이 답답하지 않은지, 초반(1~5)이 너무 쉽지 않은지
 0. 플레이 테스트: 실제 아이폰 사파리에서 7C 스크롤과 젬 길게 눌러 집기, 7B 파편과 거암 폭발의 끊김, 7A 넓은 맵이 지루하지 않은지
 0. 플레이 테스트: 새 단추와 글자가 읽기 편한지, 신화 효과의 세기, 시련의 조각이 모이는 속도와 교환소 가격

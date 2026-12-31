@@ -4,6 +4,7 @@ import { boulderCells } from '../core/dpsChallenge.js';
 import { BoulderView } from '../view/BoulderView.js';
 import { DpsHudView } from '../view/DpsHudView.js';
 import { DPS_VIEW, TILE } from '../view/theme.js';
+import { vibrate } from '../view/feel.js';
 import { dpsIdentity, loadBoard, renameDps, storeResult } from './dpsRecords.js';
 
 export class DpsRun {
@@ -73,6 +74,7 @@ export class DpsRun {
         scene.effects.shockwave(center.x, center.y, TILE * 9, 460, cssNumber(DPS_VIEW.grades[e.grade]));
         scene.effects.boulderBurst(center.x, center.y);
         scene.sfx.play(e.index >= 4 ? 'legendSummon' : 'rareSummon');
+        vibrate('grade');
         this.hud.gradeUp(e.grade);
         return true;
       }
@@ -112,7 +114,7 @@ export class DpsRun {
   }
 
   async _showResult() {
-    this.hud.showResult({ result: this.meter.result(), done: this.done, saved: dpsIdentity(this.scene.save) });
+    this.hud.showResult({ result: this.meter.result(), share: this.scene.state.tally.result(), done: this.done, saved: dpsIdentity(this.scene.save) });
     await this._rank();
   }
 

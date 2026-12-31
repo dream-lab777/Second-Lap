@@ -10,12 +10,16 @@ import { unlockedRaids } from '../core/stageProgress.js';
 import { cleanDpsChallenge, expeditionSetup, localDate } from '../core/dpsChallenge.js';
 import { titleMods } from '../core/trialShopLogic.js';
 import { preloadBoulder } from '../view/BoulderView.js';
-import { clearEntry, expeditionEntry, isDpsEntry, lobbyEntry } from '../core/sceneEntry.js';
+import { clearEntry, dpsEntry, expeditionEntry, isDpsEntry, lobbyEntry } from '../core/sceneEntry.js';
 import { DpsRun } from './dpsRun.js';
+import { PauseControl } from './pauseControl.js';
+import { GuideRun } from './guideRun.js';
+import { expeditionStep } from '../core/tutorial.js';
+import { applyFeel, vibrate } from '../view/feel.js';
 import { buildTag } from '../core/focus.js';
 import { showsDamageNumbers, gameSpeedOf, nextGameSpeed } from '../core/saveStorage.js';
 import { getSave } from './sharedSave.js';
-import { TILE, COLORS, RARITY_VIEW, THEME_VIEW, EXP_TILE_VIEW, CAMERA_VIEW, RAID_VIEW, BOSS_VIEW, MOB_FX, ABYSS_HERO_VIEW, DPS_VIEW, toCell } from '../view/theme.js';
+import { TILE, COLORS, RARITY_VIEW, THEME_VIEW, EXP_TILE_VIEW, CAMERA_VIEW, RAID_VIEW, BOSS_VIEW, MOB_FX, ABYSS_HERO_VIEW, DPS_VIEW, GUIDE_VIEW, toCell, toWorld } from '../view/theme.js';
 import { CameraControl } from '../view/CameraControl.js';
 import { createTextures } from '../view/textures.js';
 import { LumpView } from '../view/LumpView.js';
@@ -42,8 +46,6 @@ import { BossPatternView } from '../view/BossPatternView.js';
 import { preloadSheets, preloadTiles, preloadDrops, smoothDrops, smoothShrink, smoothTiles, tileKey } from '../view/assetLoader.js';
 
 const MAX_FRAME_MS = 250; // 탭 전환 등으로 프레임이 크게 밀렸을 때 상한
-const HINT_MS = 6000;
-const HINT_STAGES = 2; // 조작 안내는 처음 두 스테이지에서만
 const SAVE_GAP_MS = 3000;
 const CLEAR_DELAY_MS = 1900;
 const DEFEAT_DELAY_MS = 900;
@@ -78,6 +80,7 @@ export class GameScene extends Phaser.Scene {
     smoothTiles(this, 'tile_exp_');
     smoothDrops(this);
     this.save = getSave();
+    applyFeel(this.save.get('settings'));
     this.runSaved = false;
     const dps = isDpsEntry(data);
     this.skipSave = dps; // 6Z 딜 측정은 숙련도·룬 경험치·스테이지 진행을 건드리지 않는다
@@ -127,24 +130,19 @@ export class GameScene extends Phaser.Scene {
     this.raidView = new RaidView(this);
     this.bossPatterns = new BossPatternView(this);
     this.hud = new HudView({
-      onSummon: (count) => this.state.applyCommand(summon(count)),
+      onSummon: (count) => this.state.applyCommand(summon(count)) && this.guide.done('summon'),
       onBuyRelic: () => this.state.applyCommand(buyRelic()),
-      onChooseRelic: (id) => this.state.applyCommand(chooseRelic(id)),
+      onChooseRelic: (id) => this.state.applyCommand(chooseRelic(id)) && this.guide.done('relic'),
       onNextStage: () => this._startStage(this.state.stage.number + 1),
-      onRetry: () => (this.state.isRaid ? this.scene.restart(expeditionEntry({ raid: this.state.stage.raid.id })) : this._startStage(this.state.stage.number)),
+      onRetry: () => this._retry(),
       // 6W [집결]: 보스 → 드러난 코어 → 지금 보는 화면 가운데로 한 번 부른다
       onRally: () => {
         const { centerX, centerY } = this.cameras.main.worldView;
-        if (this.state.applyCommand(rallyCall(toCell(centerX), toCell(centerY)))) this.hud.hideHint();
+        this.state.applyCommand(rallyCall(toCell(centerX), toCell(centerY)));
       },
       onMerge: (weaponId) => this.state.applyCommand(mergeUnits(weaponId)),
       onSummonHero: () => this._summonHero(),
-      onToggleDamage: () => {
-        const on = !this.damageNumbers.enabled;
-        this.damageNumbers.setEnabled(on);
-        this.save.set('settings', { ...this.save.get('settings', {}), showDamageNumbers: on });
-        return on;
-      },
+      onPause: () => this.pauses.open(),
       onCycleSpeed: () => {
         this.speed = nextGameSpeed(this.speed);
         this.save.set('settings', { ...this.save.get('settings', {}), gameSpeed: this.speed });
@@ -155,7 +153,6 @@ export class GameScene extends Phaser.Scene {
         this.state.applyCommand(resetMastery());
         this._saveMastery();
       },
-      onAudio: (patch) => this.audio.change(patch),
       onExportSave: () => {
         this._saveMastery();
         return this.save.exportText();
@@ -171,8 +168,6 @@ export class GameScene extends Phaser.Scene {
       },
     });
     this.hud.setStage(this.state.stage);
-    this.hud.setAudio(this.audio.settings);
-    this.hud.setDamageNumbers(this.damageNumbers.enabled);
     this.hud.setSpeed(this.speed);
     this.dps = dps ? new DpsRun(this, {
       mode: 'expedition', meter: this.state.challenge, center: this.state.grid.arenaCenter, meta: () => ({ who: buildTag(this.state.relics), level: null }), // 7D 끝난 순간의 빌드
@@ -186,7 +181,7 @@ export class GameScene extends Phaser.Scene {
       minCellPx: dps ? 0 : undefined,
       onTap: (pointer) => {
         const { x, y } = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
-        if (this.state.applyCommand(rallyAt(toCell(x), toCell(y)))) this.hud.hideHint();
+        if (this.state.applyCommand(rallyAt(toCell(x), toCell(y)))) this.guide.done('aim');
       },
     });
 
@@ -194,17 +189,28 @@ export class GameScene extends Phaser.Scene {
     this.time.addEvent({ delay: SAVE_GAP_MS, loop: true, callback: saveNow });
     window.addEventListener('pagehide', saveNow);
 
-    if (!this.dps && !this.state.raid && this.state.stage.number <= HINT_STAGES) {
-      this.hud.showHint();
-      this.time.delayedCall(HINT_MS, () => this.hud.hideHint());
-      this.input.once('pointerdown', () => this.hud.hideHint()); // 만지기 시작하면 바로 치운다
-    }
+    this.guide = new GuideRun(this.save);
+    const lose = dps ? '' : '이번 판 재료는 받지 못합니다';
+    this.pauses = new PauseControl(this, {
+      buttons: [
+        { id: 'resume', label: '계속하기', cls: 'primary' },
+        { id: 'retry', label: '바로 재도전', sub: lose, run: () => this._retry() },
+        { id: 'settings', label: '설정' },
+        { id: 'lobby', label: '로비로', sub: lose, run: () => this._toLobby() },
+      ],
+      canOpen: () => !this.state.isOver && !this.state.isPaused && !this.hud.isMasteryOpen,
+      onOpen: () => this.hud.closePops(),
+      onHidden: saveNow,
+    });
+    this.input.keyboard?.on('keydown-ESC', () => this.pauses.open()); // 열린 창이 있으면 overlayDismiss가 먼저 그 창을 닫는다
 
     this._fitCamera();
     this.scale.on('resize', this._fitCamera, this);
     this.events.once('shutdown', () => {
       clearEntry(this);
       saveNow();
+      this.pauses.destroy();
+      this.guide.destroy();
       this.dps?.destroy();
       this.dps = null;
       this.hud.destroy();
@@ -239,9 +245,45 @@ export class GameScene extends Phaser.Scene {
     this.rallyView.update(time, delta);
     if (this.state.isRaid) this.raidView.update(this.state, tickAlpha, time);
     this.hud.update(this.state);
+    this._guide();
   }
 
-  /** 판 도중이면 이번 판 재료는 잃는다 (숙련도는 저장). 확인은 HudView가 받는다 */
+  /** 7E-1 맥락형 안내: 지금 단계가 가리키는 단추·암석·유물 창 */
+  _guide() {
+    const { state } = this;
+    const quiet = this.dps || state.isRaid || state.isOver || this.hud.isMasteryOpen;
+    const step = quiet ? null : expeditionStep(this.guide.tut, {
+      stage: state.stage.number, units: state.units.length, canMerge: state.canMerge(), relicOffer: !!state.relicOffer,
+    });
+    const el = { summon: 'summon-one', merge: 'merge-all', relic: 'relic-title' }[step];
+    this.guide.show(step, el ? document.getElementById(el) : step && this._rockRect(), { ring: step !== 'relic' });
+  }
+
+  /** 화면 가운데에서 가장 가까운 암석 둘레의 화면 좌표 */
+  _rockRect() {
+    const { worldView: v, zoom } = this.cameras.main;
+    const [cx, cy] = [toCell(v.centerX), toCell(v.centerY)];
+    let best = null;
+    let near = Infinity;
+    for (const b of this.state.grid.blocks) {
+      if (!b || b.hp <= 0) continue;
+      const d = (b.x - cx) ** 2 + (b.y - cy) ** 2;
+      if (d < near) [near, best] = [d, b];
+    }
+    if (!best) return null;
+    const box = this.game.canvas.getBoundingClientRect();
+    const k = (box.width / this.scale.gameSize.width) * zoom;
+    const s = GUIDE_VIEW.aimPx;
+    return { left: box.left + (toWorld(best.x) - v.x) * k - s / 2, top: box.top + (toWorld(best.y) - v.y) * k - s / 2, width: s, height: s };
+  }
+
+  _retry() {
+    if (this.dps) this.scene.restart(dpsEntry());
+    else if (this.state.isRaid) this.scene.restart(expeditionEntry({ raid: this.state.stage.raid.id }));
+    else this._startStage(this.state.stage.number);
+  }
+
+  /** 판 도중이면 이번 판 재료는 잃는다 (숙련도는 저장) */
   _toLobby() {
     if (this.dps) return void this.dps.toLobby();
     this._saveMastery();
@@ -411,6 +453,7 @@ export class GameScene extends Phaser.Scene {
           // 자리가 없는 보상(클리어 보상)은 바로 전리품 칸에 더한다
           if (e.x === null) this.loot.gain(e);
           else this.drops.spawn(e);
+          if (dropTier(e) === 'mythic') vibrate('mythic');
           // 에픽 이상은 보물 배너, 나머지는 오른쪽 위 획득 칩만 (6O)
           if (isTreasure(e)) {
             this.rare.show(e);
@@ -431,6 +474,7 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'coreDestroyed':
           this.effects.shockwave(e.x, e.y, TILE * 5, 500, 0xff9a3d);
+          vibrate('core');
           if (e.left) this.hud.toastCoreDown(e);
           break;
         case 'turretActivated':
@@ -455,6 +499,7 @@ export class GameScene extends Phaser.Scene {
           this.sfx.play('coreBreak');
           break;
         case 'unitsMerged':
+          this.guide.done('merge');
           this.unitView.merge(e);
           this.vfx.merge(e);
           this.sfx.play(e.rarity >= 3 ? 'legendSummon' : 'rareSummon');

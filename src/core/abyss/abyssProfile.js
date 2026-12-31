@@ -2,7 +2,7 @@
 import {
   ABYSS_LEVEL, ABYSS_STATS, ABYSS_STAT_IDS, ABYSS_CAPTURE, ABYSS_UPGRADES, ABYSS_GEM_LEVEL,
   ABYSS_REBIRTH, ABYSS_DEATH, ABYSS_VISION, ABYSS_MAP, ABYSS_MILESTONES, ABYSS_PERKS, ABYSS_PERK_LEVELS, ABYSS_CRIT,
-  ABYSS_REROLL, ABYSS_V6_REFUND, REBIRTH_LEVEL_CAP,
+  ABYSS_REROLL, ABYSS_V6_REFUND, REBIRTH_LEVEL_CAP, ABYSS_REBIRTH_PASSIVE, ABYSS_PRESET_SLOTS,
 } from '../../data/abyssBalance.js';
 import { ABYSS_CLASSES, START_CLASS } from '../../data/abyssClasses.js';
 import { ABYSS_GEMS, START_GEMS, SKILL_BOARD, SKILL_RUNEWORDS } from '../../data/abyssSkills.js';
@@ -120,8 +120,67 @@ export function cleanAbyss(saved) {
   out.expeditionSummonCharges = int(saved.expeditionSummonCharges, 0, ABYSS_SUMMON_CHARGES.legacyMax);
   out.storyLogs = idList(saved.storyLogs);
   out.discoveredVillages = idList(saved.discoveredVillages);
+  // 7E-1 선택 항목: 자동 영창 끔, 프리셋. 없거나 깨졌으면 지워서 기본값(켬·빈 칸)으로 읽는다
+  const off = AUTO_SLOTS.filter((slot) => saved.autoCast?.[slot] === false);
+  if (off.length) out.autoCast = Object.fromEntries(off.map((slot) => [slot, false]));
+  else delete out.autoCast;
+  if (Array.isArray(saved.presets)) {
+    out.presets = presetsOf(saved);
+    out.presetIndex = presetIndexOf(saved);
+  } else {
+    delete out.presets;
+    delete out.presetIndex;
+  }
   return out;
 }
+
+// ── 7E-1 자동 영창 켬·끔과 프리셋 ───────────────────────
+
+const AUTO_SLOTS = ['q', 'e'];
+
+/** 이 스킬 칸(q·e)의 자동 영창을 켜 두었는지 (기본 켬) */
+export const autoCastOn = (profile, slot) => profile.autoCast?.[slot] !== false;
+
+const uidOrNull = (v) => (Number.isInteger(v) ? v : null);
+
+/** 저장된 프리셋 [{ sockets: [젬 uid|null ×6], pets: [몬스터 id|null ×3] } | null] */
+export const presetsOf = (profile) => Array.from({ length: ABYSS_PRESET_SLOTS }, (_, i) => {
+  const p = Array.isArray(profile.presets) ? profile.presets[i] : null;
+  if (!isRecord(p) || !Array.isArray(p.sockets)) return null;
+  return {
+    sockets: Array.from({ length: SKILL_BOARD.sockets }, (__, k) => uidOrNull(p.sockets[k])),
+    pets: Array.from({ length: ABYSS_PET_RULES.maxSlots }, (__, k) => (typeof p.pets?.[k] === 'string' ? p.pets[k] : null)),
+  };
+});
+
+/** 지금 쓰는 프리셋 번호 (0부터) */
+export const presetIndexOf = (profile) => (Number.isInteger(profile.presetIndex) && profile.presetIndex >= 0 && profile.presetIndex < ABYSS_PRESET_SLOTS ? profile.presetIndex : 0);
+
+const currentSetup = (profile) => ({ sockets: [...profile.skillBoard.sockets], pets: [...profile.pets.activeSlots] });
+
+/**
+ * 프리셋 index번으로 바꾼다 (profile을 바꾼다). 지금 배치는 쓰던 번호에 저절로 저장된다
+ * 처음 여는 번호는 지금 배치를 그대로 이어받는다. 없어진 젬·펫과 잠긴 칸은 그 칸만 비운다
+ * @returns 비운 칸 수
+ */
+function selectPreset(profile, index) {
+  const presets = presetsOf(profile);
+  presets[presetIndexOf(profile)] = currentSetup(profile);
+  const want = presets[index] ?? currentSetup(profile);
+  const gems = new Set(profile.gems.map((g) => g.uid));
+  const open = openSockets(profile);
+  profile.skillBoard.sockets = want.sockets.map((uid, i) => (i < open && gems.has(uid) ? uid : null));
+  profile.pets.activeSlots = cleanPets({ ...profile.pets, activeSlots: want.pets }, petSlotCount(profile)).activeSlots;
+  const now = currentSetup(profile);
+  const missing = ['sockets', 'pets'].reduce((n, key) => n + want[key].filter((v, i) => v !== null && now[key][i] === null).length, 0);
+  presets[index] = now;
+  profile.presets = presets;
+  profile.presetIndex = index;
+  return missing;
+}
+
+/** 쓰지 않는 프리셋에 적힌 젬 uid. 일괄 합성이 재료로 써 버리지 않게 지킨다 */
+const presetGems = (profile) => presetsOf(profile).flatMap((p, i) => (p && i !== presetIndexOf(profile) ? p.sockets : []));
 
 /**
  * 세이브 v5 → v6 (6H). 잃는 것이 없게 옮긴다
@@ -147,8 +206,18 @@ export function migrateAbyssV5(saved) {
 /** 이 레벨에서 다음 레벨까지 필요한 경험치 */
 export const expRequired = (level) => Math.floor(ABYSS_LEVEL.base * level ** ABYSS_LEVEL.power);
 
-/** 경험치 획득 보너스 배율 (윤회 트리) */
-export const expGainMul = (profile) => 1 + (profile.upgrades.expGainLevel || 0) * ABYSS_UPGRADES.expGainLevel.per;
+/**
+ * 7E-1 환생 누적 패시브 { stat, exp } (0.6 = +60%). stat은 공격력·채굴력·최대 체력에 함께 붙는다
+ */
+export function rebirthPassive({ rebirthCount = 0 }) {
+  const { early, latePer, max, expPer, expMax } = ABYSS_REBIRTH_PASSIVE;
+  const first = Math.min(rebirthCount, early.count);
+  const cut = (v) => Math.round(v * 1000) / 1000; // 0.06 × 3 같은 소수 오차를 없앤다
+  return { stat: cut(Math.min(max, first * early.per + (rebirthCount - first) * latePer)), exp: cut(Math.min(expMax, rebirthCount * expPer)) };
+}
+
+/** 경험치 획득 보너스 배율 (윤회 트리 × 환생 패시브) */
+export const expGainMul = (profile) => (1 + (profile.upgrades.expGainLevel || 0) * ABYSS_UPGRADES.expGainLevel.per) * (1 + rebirthPassive(profile).exp);
 
 /**
  * 경험치를 더하고 넘치면 자동으로 레벨업한다 (profile을 바꾼다). 보너스는 이미 곱해서 넘긴다
@@ -260,9 +329,9 @@ export function mergeableGems(profile) {
   return [...counts].filter(([, n]) => n >= GROWTH.mergeCount).map(([key, count]) => ({ id: key.split(':')[0], tier: Number(key.split(':')[1]), count }));
 }
 
-/** 6P 일괄 합성 계획. 소켓에 꽂힌 젬은 쓰지 않는다 */
+/** 6P 일괄 합성 계획. 소켓과 다른 프리셋에 꽂힌 젬은 쓰지 않는다 */
 export function gemMergePlan(profile) {
-  const on = new Set(profile.skillBoard.sockets);
+  const on = new Set([...profile.skillBoard.sockets, ...presetGems(profile)]);
   return planBulkMerge(profile.gems, { isLocked: (uid) => on.has(uid) });
 }
 
@@ -286,14 +355,15 @@ export function heroStats(profile, buffs = null) {
   const weaponElement = abyssWeaponElement(profile.equipment);
   const basicElement = normalizeElement(cls.basic.element, weaponElement) ?? weaponElement;
   const armor = profile.armor?.mods ?? {}; // 6L
+  const reborn = 1 + rebirthPassive(profile).stat; // 7E-1
   const base = {
     weaponElement,
     basicElement,
-    atk: (S.atk.base + G.atk * lv + S.atk.per * p.atk) * treeMul(profile, 'mightLevel') * perk.atkMul * pet.atkMul * (1 + (profile.damageBonus ?? 0)),
-    mining: (S.mining.base + G.mining * lv + S.mining.per * p.mining) * treeMul(profile, 'miningLevel') * perk.miningMul * pet.miningMul * (1 + (profile.damageBonus ?? 0)),
+    atk: (S.atk.base + G.atk * lv + S.atk.per * p.atk) * treeMul(profile, 'mightLevel') * perk.atkMul * pet.atkMul * reborn * (1 + (profile.damageBonus ?? 0)),
+    mining: (S.mining.base + G.mining * lv + S.mining.per * p.mining) * treeMul(profile, 'miningLevel') * perk.miningMul * pet.miningMul * reborn * (1 + (profile.damageBonus ?? 0)),
     moveSpeed: S.moveSpeed.base * (1 + S.moveSpeed.per * p.moveSpeed) * perk.moveSpeedMul,
     attackIntervalMs: Math.round((1000 * S.atkSpeed.base * cls.basic.intervalMul) / (1 + S.atkSpeed.per * p.atkSpeed) / attackSpeedMul(basicElement)),
-    maxHp: Math.round((S.hp.base + G.hp * lv + S.hp.per * p.hp) * treeMul(profile, 'vitalityLevel') * perk.hpMul * (1 + (armor.hpPctAdd ?? 0))),
+    maxHp: Math.round((S.hp.base + G.hp * lv + S.hp.per * p.hp) * treeMul(profile, 'vitalityLevel') * perk.hpMul * reborn * (1 + (armor.hpPctAdd ?? 0))),
     captureStat: S.captureRate.base + S.captureRate.per * p.captureRate,
     vision: ABYSS_VISION.base + ABYSS_VISION.perLevel * (profile.upgrades.visionLevel || 0) + gear.visionAdd + pet.visionAdd,
     expGainMul: expGainMul(profile) * gear.expGainMul,
@@ -379,6 +449,8 @@ export const AbyssHubCommandType = {
   TOGGLE_LOCK_ABYSS_ITEM: 'TOGGLE_LOCK_ABYSS_ITEM', EQUIP_ABYSS_PET: 'EQUIP_ABYSS_PET', UNEQUIP_ABYSS_PET: 'UNEQUIP_ABYSS_PET',
   // 5B 핫픽스
   SWAP_ABYSS_SOCKETS: 'SWAP_ABYSS_SOCKETS',
+  // 7E-1
+  TOGGLE_AUTO_CAST: 'TOGGLE_AUTO_CAST', SELECT_PRESET: 'SELECT_PRESET',
 };
 /** 6H 회차 특성: 레벨(10·20·30·40·50)의 셋 중 하나. 한 회차에 바꿀 수 없다 */
 export const choosePerk = (level, perkId) => ({ type: AbyssHubCommandType.CHOOSE_PERK, level, perkId });
@@ -408,6 +480,10 @@ export const toggleLockAbyssItem = (uid) => ({ type: AbyssHubCommandType.TOGGLE_
 /** 5C 동행 펫: 포획한 몬스터를 slotIndex(0~2) 칸에 데려간다. 같은 종은 두 칸에 둘 수 없다 */
 export const equipAbyssPet = (slotIndex, monsterId) => ({ type: AbyssHubCommandType.EQUIP_ABYSS_PET, slotIndex, monsterId });
 export const unequipAbyssPet = (slotIndex) => ({ type: AbyssHubCommandType.UNEQUIP_ABYSS_PET, slotIndex });
+/** 7E-1 스킬 칸(q·e)의 자동 영창 켬/끔 */
+export const toggleAutoCast = (slot) => ({ type: AbyssHubCommandType.TOGGLE_AUTO_CAST, slot });
+/** 7E-1 6소켓·동행 펫 프리셋 index번(0~2)으로 바꾼다. 지금 배치는 쓰던 번호에 저장된다 */
+export const selectAbyssPreset = (index) => ({ type: AbyssHubCommandType.SELECT_PRESET, index });
 
 /**
  * 거점 명령을 적용한다. profile은 바꾸지 않고 새 기록을 돌려준다
@@ -566,6 +642,17 @@ export function applyAbyssHubCommand(profile, command) {
       if (next.pets.activeSlots[i] == null) return fail('비어 있는 칸입니다');
       next.pets.activeSlots[i] = null;
       return { ok: true, profile: next };
+    }
+    case AbyssHubCommandType.TOGGLE_AUTO_CAST: {
+      if (!AUTO_SLOTS.includes(command.slot)) return fail('없는 스킬 칸입니다');
+      const on = !autoCastOn(next, command.slot);
+      next.autoCast = { ...next.autoCast, [command.slot]: on };
+      return { ok: true, profile: next, on };
+    }
+    case AbyssHubCommandType.SELECT_PRESET: {
+      if (!Number.isInteger(command.index) || command.index < 0 || command.index >= ABYSS_PRESET_SLOTS) return fail('없는 프리셋입니다');
+      const missing = selectPreset(next, command.index);
+      return { ok: true, profile: next, missing, discovered: noteRunewords(next) };
     }
     default:
       return fail('알 수 없는 명령');

@@ -2,14 +2,18 @@ import Phaser from 'phaser';
 import { titleDamageBonus } from '../core/trialShopLogic.js';
 import { DpsMeter, cleanDpsChallenge } from '../core/dpsChallenge.js';
 import { preloadBoulder } from '../view/BoulderView.js';
-import { clearEntry, isDpsEntry, lobbyEntry } from '../core/sceneEntry.js';
+import { clearEntry, dpsEntry, isDpsEntry, lobbyEntry } from '../core/sceneEntry.js';
 import { DpsRun } from './dpsRun.js';
+import { PauseControl } from './pauseControl.js';
+import { GuideRun } from './guideRun.js';
+import { abyssStep } from '../core/tutorial.js';
+import { applyFeel, vibrate } from '../view/feel.js';
 import { AbyssState } from '../core/abyss/AbyssState.js';
 import { cleanAbyss, withArmor, withDamageBonus, settleRun, actInfo, actOfDepth } from '../core/abyss/abyssProfile.js';
 import {
   moveHero, aimHero, holdAttack, castSkill, dash, returnToHub, choosePerkInRun,
   interact, enterPortal, buyItem, closeShop, equipInRun, unequipInRun, dismantleInRun,
-  toggleLockInRun, equipPetInRun, unequipPetInRun, holdAutoCast, seePrologue, chooseBlessing, warpTo,
+  toggleLockInRun, equipPetInRun, unequipPetInRun, holdAutoCast, toggleAutoCastInRun, chooseBlessing, warpTo,
 } from '../core/abyss/abyssCommands.js';
 import { moveVector, attackKeyHeld, HoldSet, HELD_KEYS, CAPTURED_KEYS } from '../core/abyss/keyInput.js';
 import { ABYSS_ACTION_KEYS } from '../data/abyssControls.js';
@@ -22,8 +26,8 @@ import { GEAR_RARITIES } from '../data/gearDrops.js';
 import { lootName } from '../view/LootView.js';
 import { DropView } from '../view/DropView.js';
 import { RareBanner } from '../view/RareBanner.js';
-import { isTreasure } from '../view/dropArt.js';
-import { LORE_IDS, PROLOGUE, PROLOGUE_ID } from '../data/abyssStory.js';
+import { dropTier, isTreasure } from '../view/dropArt.js';
+import { LORE_IDS } from '../data/abyssStory.js';
 import { DPS_VIEW, TILE, ABYSS_VIEW, VILLAGE_VIEW, CAMP_VIEW, BOSS_VIEW, COLORS, toCell, toWorld } from '../view/theme.js';
 import { createTextures } from '../view/textures.js';
 import { createAbyssTextures } from '../view/abyssTextures.js';
@@ -67,6 +71,7 @@ export class AbyssScene extends Phaser.Scene {
     smoothTiles(this, 'tile_abyss_');
     smoothDrops(this);
     this.save = getSave();
+    applyFeel(this.save.get('settings'));
     const dps = isDpsEntry(data);
     this.settled = dps; // 6Z 딜 측정은 정산하지 않는다 (_settle·_provisionalSave가 아무것도 저장하지 않는다)
     this.paused = false;
@@ -114,21 +119,17 @@ export class AbyssScene extends Phaser.Scene {
         this.sfx.play('relic');
         return this.hud.pickedPerk(r.perk);
       },
-      onPause: (on) => {
-        this.paused = on;
-        if (on) {
-          this._releaseAttack();
-          this.sent = { mx: 0, my: 0 };
-          this.state.applyCommand(moveHero(0, 0));
-        }
-        this.state.applyCommand(holdAutoCast(on)); // 6A: 창이 열려 있으면 자동 영창도 쉰다
-      },
-      onAudio: (patch) => this.audio.change(patch),
-      onToggleDamage: () => {
-        const on = !this.damageNumbers.enabled;
-        this.damageNumbers.setEnabled(on);
-        this.save.set('settings', { ...this.save.get('settings', {}), showDamageNumbers: on });
-        return on;
+      onPause: (on) => this._setPaused(on),
+      onPauseMenu: () => this.pauses.open(),
+      // 7E-1 자동 영창 켬/끔: 판을 어떻게 끝내든 남도록 바로 저장한다
+      onAutoCast: (slot) => {
+        const r = this.state.applyCommand(toggleAutoCastInRun(slot));
+        if (!r.ok) return;
+        const saved = cleanAbyss(this.save.get('abyss'));
+        saved.autoCast = { ...this.state.profile.autoCast };
+        this.save.set('abyss', saved);
+        this.sfx.play('click');
+        this.hud.toast(`${slot.toUpperCase()} 자동 영창 ${r.on ? '켬' : '끔'}`);
       },
       onToHub: () => this.scene.start('LobbyScene', lobbyEntry({ tab: 'abyss' })),
       onInteract: () => !this.paused && this._interact(),
@@ -175,36 +176,39 @@ export class AbyssScene extends Phaser.Scene {
       },
     });
     this.rare = new RareBanner(document.querySelector('#abyss-hud .ab-rare'));
-    this.hud.setAudio(this.audio.settings);
-    this.hud.setDamageNumbers(this.damageNumbers.enabled);
     this.hud.update(this.state);
     this.dps = dps ? new DpsRun(this, {
       mode: 'abyss', meter: this.state.challenge, center: { x: this.state.map.cx, y: this.state.map.cy }, meta: { who: profile.currentClass, level: profile.level },
     }) : null;
     if (!this.dps) this.hud.toast('심연 입구 캠프 · 안전 구역', 'big');
 
-    // 6M 프롤로그: 심연에 처음 내려간 날 한 번. 건너뛰어도 다시 나오지 않는다
-    if (!this.dps && !profile.storyLogs.includes(PROLOGUE_ID)) {
-      this.hud.openTalk({ kind: 'prologue', name: '프롤로그', pages: PROLOGUE, skip: true, onDone: () => this.state.applyCommand(seePrologue()) });
-    }
+    this.guide = new GuideRun(this.save);
+    this.digFrom = { x: this.state.hero.x, y: this.state.hero.y };
+    const last = dps
+      ? [{ id: 'retry', label: '바로 재도전', run: () => this.scene.restart(dpsEntry()) }, { id: 'settings', label: '설정' }, { id: 'lobby', label: '로비로', run: () => this.dps.toLobby() }]
+      : [{ id: 'settings', label: '설정' }, { id: 'return', label: '귀환 정산', sub: '전리품을 모두 들고 거점으로', run: () => this.state.applyCommand(returnToHub()) }];
+    this.pauses = new PauseControl(this, {
+      buttons: [{ id: 'resume', label: '계속하기', cls: 'primary' }, ...last],
+      canOpen: () => !this.state.outcome && !this.hud.isPaused && !this.dps?.done,
+      onOpen: () => this._setPaused(true),
+      onClose: () => this._setPaused(false),
+      onHidden: () => this._provisionalSave(),
+    });
 
     this._bindInput();
     this._fitCamera();
     this._follow(1);
     this.scale.on('resize', this._fitCamera, this);
-    // 탐사 중 창을 닫으면 쓰러진 것으로 정산한다 (귀환 없이 나가서 손실을 피할 수 없게)
-    // 모바일은 탭 전환·앱 전환 뒤 pagehide 없이 종료될 수 있다: 화면이 가려질 때마다 '쓰러짐' 임시 정산을 저장해 두고,
+    // 7E-1 화면이 가려지면 판을 끝내지 않고 일시정지로 기다린다 (PauseControl).
+    // 그대로 창이 닫힐 수도 있으므로 그때마다 '쓰러짐' 임시 정산을 저장해 두고(귀환 없이 나가서 손실을 피할 수 없게),
     // 돌아와서 판이 끝나면 최종 정산이 같은 기준(baseMaterials)으로 덮어쓴다. 장비·산 물건이 사라지거나 두 번 들어가지 않는다
-    this.onPageHide = () => this._settle('dead');
-    this.onVisibility = () => {
-      if (document.visibilityState === 'hidden') this._provisionalSave();
-    };
+    this.onPageHide = () => this._provisionalSave();
     window.addEventListener('pagehide', this.onPageHide);
-    document.addEventListener('visibilitychange', this.onVisibility);
     this.events.once('shutdown', () => {
       clearEntry(this);
       window.removeEventListener('pagehide', this.onPageHide);
-      document.removeEventListener('visibilitychange', this.onVisibility);
+      this.pauses.destroy();
+      this.guide.destroy();
       this.scale.off('resize', this._fitCamera, this);
       this.dps?.destroy();
       this.dps = null;
@@ -229,7 +233,7 @@ export class AbyssScene extends Phaser.Scene {
       dash: () => this.hud.fireAction('dash', 'key'),
       interact: () => this.hud.fireAction('interact', 'key'),
     };
-    const windows = { map: () => this.hud.toggleModal('map'), panel: () => this.hud.toggleModal('panel'), close: () => this.hud.closeModal() };
+    const windows = { map: () => this.hud.toggleModal('map'), panel: () => this.hud.toggleModal('panel'), close: () => (this.hud.isPaused ? this.hud.closeModal() : this.pauses.open()) };
     for (const [action, names] of Object.entries(ABYSS_ACTION_KEYS)) {
       for (const name of names) {
         kb.on(`keydown-${name}`, (e) => {
@@ -264,6 +268,17 @@ export class AbyssScene extends Phaser.Scene {
       // 6F 이동 방향 조준: 붓질 채굴이 끝나면 커서 조준을 버리고 바라보던 쪽으로 돌아온다
       if (this.aimMode === 'facing') this.state.applyCommand(aimHero(...this.state.facingDir));
     });
+  }
+
+  /** 창이나 일시정지가 열리고 닫힐 때: 누르고 있던 것을 놓고, 자동 영창도 쉰다 (6A) */
+  _setPaused(on) {
+    this.paused = on;
+    if (on) {
+      this._releaseAttack();
+      this.sent = { mx: 0, my: 0 };
+      this.state.applyCommand(moveHero(0, 0));
+    }
+    this.state.applyCommand(holdAutoCast(on));
   }
 
   _atWarpGate() {
@@ -340,6 +355,19 @@ export class AbyssScene extends Phaser.Scene {
     this.damageNumbers.update(delta);
     this._follow(ABYSS_VIEW.cameraLerp);
     this.hud.update(this.state);
+    this._guide();
+  }
+
+  /** 7E-1 첫 탐사 안내: 영웅 바로 아래 땅을 가리킨다. 한 칸 넘게 움직이거나 땅을 치면 끝난다 (타일은 _playEvents) */
+  _guide() {
+    const { hero } = this.state;
+    const step = this.dps || this.state.outcome || this.paused ? null : abyssStep(this.guide.tut, { inCamp: this.state.inCamp });
+    if (!step) return this.guide.hide();
+    if (Math.hypot(hero.x - this.digFrom.x, hero.y - this.digFrom.y) > 1) return this.guide.done('dig');
+    const { worldView: v, zoom } = this.cameras.main;
+    const box = this.game.canvas.getBoundingClientRect();
+    const k = (box.width / this.scale.gameSize.width) * zoom;
+    return this.guide.show(step, { left: box.left + (hero.x * TILE - v.x) * k, top: box.top + ((hero.y + 1) * TILE - v.y) * k, width: TILE * k, height: TILE * k });
   }
 
   _fitCamera() {
@@ -425,6 +453,7 @@ export class AbyssScene extends Phaser.Scene {
           } else if (e.kind === 'bolt') this.sfx.play('hitMage');
           break;
         case 'tileHit':
+          this.guide.done('dig');
           this.effects.chip({ type: TILE_POP[e.code] ?? this._rockChips(e.y), x: e.x, y: e.y }, hero.x, hero.y);
           this.world.tileHit(e.x, e.y, hero.x, hero.y);
           if (this.state.classDef.basic.kind === 'melee') this.vfx.strike({ weaponId: body, x: e.x, y: e.y, fromX: hero.x, fromY: hero.y, vfxTier: 1, vfxElement: this.state.stats.basicElement });
@@ -581,6 +610,7 @@ export class AbyssScene extends Phaser.Scene {
           break;
         case 'loot':
           this._lootToast(e);
+          if (dropTier(e.kind === 'equip' ? this._equipDrop(e) : e) === 'mythic') vibrate('mythic');
           // 6I: 원정 룬·장비·강화 재료는 얻는 즉시 저장한다 (판 시작 기록에 더하므로 두 번 쌓이지 않는다)
           if (e.kind === 'rune' || e.kind === 'gear' || e.banked) bank = true;
           break;
@@ -880,10 +910,14 @@ export class AbyssScene extends Phaser.Scene {
     return true;
   }
 
+  /** 심연 장비 이벤트에는 고유 번호만 있어 가방에서 종류를 찾는다 */
+  _equipDrop(e) {
+    const item = this.state.profile.equipment.inventory.find((it) => it.uid === e.uid);
+    return item ? { ...e, base: item.base } : e;
+  }
+
   _lootToast(e) {
-    // 심연 장비 이벤트에는 고유 번호만 있어 가방에서 종류를 찾는다
-    const item = e.kind === 'equip' ? this.state.profile.equipment.inventory.find((it) => it.uid === e.uid) : null;
-    if (this._drop(item ? { ...e, base: item.base } : e)) return;
+    if (this._drop(e.kind === 'equip' ? this._equipDrop(e) : e)) return;
     if (e.kind === 'gem') {
       const g = ABYSS_GEMS[e.id];
       this.hud.toast(`${g.rare ? '희귀 ' : ''}젬 획득: ${g.name}${e.tier > 1 ? ` T${e.tier}` : ''}`, g.rare ? 'gold' : '');
