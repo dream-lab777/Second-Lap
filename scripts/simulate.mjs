@@ -23,6 +23,7 @@ import { BLOCK_TYPES } from '../src/data/balance.js';
 import { MASTERY } from '../src/data/mastery.js';
 import { cleanForge, buildEquipment } from '../src/core/forgeLogic.js';
 import { weaponRecipeId } from '../src/data/forge.js';
+import { MYTHIC_WEAPONS } from '../src/data/mythic.js';
 import { WEAPONS } from '../src/data/weapons.js';
 import { RELICS } from '../src/data/relics.js';
 import { summonShares } from '../src/core/focus.js';
@@ -39,6 +40,8 @@ if (argv[0] && !Number(argv[0])) argv.unshift('20');
 const RUNS = Number(argv[0]) || 20;
 const PART = argv[1] ?? 'all';
 const ONLY = argv[2]?.split(',') ?? null; // 여러 프로세스로 나눠 돌릴 때 쓴다
+const GEAR_ONLY = process.env.GEAR?.split(',') ?? null; // target 구역에서 볼 장비만 (g5,g8t1 등)
+const SEED0 = Number(process.env.SEED0) || 0; // target 구역의 시작 시드. 같은 조건을 여러 프로세스로 나눌 때 겹치지 않게 한다
 const picked = (id) => !ONLY || ONLY.includes(String(id));
 const runs = (part) => PART === 'all' || PART === part;
 const LIMIT_MS = 15 * 60 * 1000; // 15분 안에 못 끝내면 패배로 센다
@@ -241,16 +244,22 @@ if (runs('ab')) {
 /** 병종별 무기 주재료. 병종 성격에 맞춘다 */
 const REGION_OF = { pickaxe: 'rockShard', sword: 'ancientGear', mage: 'obsidian', hammer: 'obsidian' };
 const CHARM_OF = { pickaxe: 'charmQuarry', sword: 'charmBulwark', mage: 'charmEmber', hammer: 'charmShatter' };
-function gearSet({ byproduct, level, runes = [], charmLevel = null, rarity = 1, runeTier = 1, runeLevel = 1 }) {
+const MYTHIC_OF = Object.fromEntries(Object.values(MYTHIC_WEAPONS).map((w) => [w.frame, w.id]));
+function gearSet({ byproduct, level, runes = [], charmLevel = null, rarity = 1, runeTier = 1, runeLevel = 1, armor = null, mythic = false }) {
   const items = [];
   const equipped = {};
   for (const [i, id] of Object.keys(MASTERY).entries()) {
     const weaponId = i * 2 + 1;
-    items.push({ id: weaponId, recipe: weaponRecipeId(id, REGION_OF[id], byproduct), rarity, level, sockets: runes.length ? runes.map((r) => ({ id: r, tier: runeTier, level: runeLevel })) : [null] });
+    const own = mythic ? MYTHIC_OF[id] : null; // 신화 무기는 병종마다 하나 (data/mythic.js)
+    items.push({ id: weaponId, recipe: own ?? weaponRecipeId(id, REGION_OF[id], byproduct), rarity: own ? 5 : rarity, level, sockets: runes.length ? runes.map((r) => ({ id: r, tier: runeTier, level: runeLevel })) : [null] });
     equipped[id] = { weapon: weaponId, charm: null };
     if (charmLevel !== null) {
       items.push({ id: weaponId + 1, recipe: CHARM_OF[id], rarity, level: charmLevel });
       equipped[id].charm = weaponId + 1;
+    }
+    if (armor) {
+      items.push({ id: 100 + i, recipe: armor, rarity, level });
+      equipped[id].armor = 100 + i;
     }
   }
   return buildEquipment(cleanForge({ items, equipped }));
@@ -271,6 +280,8 @@ const DROP_GEAR = {
   g5t3: ['+5 고급 · 룬 T3 2개 · 부적 +5', gearSet({ byproduct: 'miteJaw', level: 5, charmLevel: 5, rarity: 2, runes: DROP_RUNES.slice(0, 2), runeTier: 3, runeLevel: 5 })],
   g8t1: ['+8 에픽 · 룬 T1 3개 · 부적 +8', gearSet({ byproduct: 'guardianHeart', level: 8, charmLevel: 8, rarity: 3, runes: DROP_RUNES, runeLevel: 2 })],
   g8: ['+8 에픽 · 룬 T3 3개 · 부적 +8', gearSet({ byproduct: 'guardianHeart', level: 8, charmLevel: 8, rarity: 3, runes: DROP_RUNES, runeTier: 3, runeLevel: 5 })],
+  g10: ['+10 전설 · 룬 T4 3개 · 부적·방어구 +10', gearSet({ byproduct: 'guardianHeart', level: 10, charmLevel: 10, rarity: 4, runes: DROP_RUNES, runeTier: 4, runeLevel: 8, armor: 'armor_quarry_plate' })],
+  g10m: ['+10 신화 · 룬 T5 3개 · 부적·방어구 +10', gearSet({ byproduct: 'guardianHeart', level: 10, charmLevel: 10, rarity: 4, runes: DROP_RUNES, runeTier: 5, runeLevel: 10, armor: 'armor_quarry_plate', mythic: true })],
 };
 
 if (runs('base')) {
@@ -588,6 +599,7 @@ if (runs('target')) {
     [20, 5, ALL, { g5: '50~70' }],
     [25, 7, ['g5', 'g8t1', 'g8'], { g8: '60~80' }, true],
     [30, 8, ['g5', 'g8t1', 'g8'], { g8: '60~80' }, true],
+    [35, 9, ['g8', 'g10', 'g10m'], {}, true], [40, 10, ['g8', 'g10', 'g10m'], {}, true], [45, 10, ['g8', 'g10', 'g10m'], {}, true],
     ['golem', 3, ['none', 'g5'], { g5: '50~75' }], ['guardian', 4, ['none', 'g5'], { g5: '50~75' }],
   ];
   console.log('\n## 6J 권장 목표 (3합체 적극 + 집결 + 유물)');
@@ -595,7 +607,7 @@ if (runs('target')) {
   for (const [target, level, gears, goals, artifacts] of TARGETS.filter(([t]) => picked(t))) {
     const raid = RAIDS[target] ?? null;
     const stage = raid ? raid.stage : target;
-    for (const g of gears) {
+    for (const g of gears.filter((x) => !GEAR_ONLY || GEAR_ONLY.includes(x))) {
       const [name, equipment] = DROP_GEAR[g];
       const cells = [SKILLED, CARELESS].map((strategy) => {
         const stats = { casts: 0, patternHits: 0, patternDamage: 0, normalDamage: 0, otherDamage: 0 };
@@ -603,7 +615,7 @@ if (runs('target')) {
         if (artifacts) extra.artifacts = allPets;
         let wins = 0;
         let time = 0;
-        for (let seed = 1; seed <= RUNS; seed++) {
+        for (let seed = SEED0 + 1; seed <= SEED0 + RUNS; seed++) {
           const s = play(stage, seed * 7919 + stage, strategy, masteryAt(level), equipment, raid?.id ?? null, null, extra);
           if (s.result === 'clear') {
             wins++;

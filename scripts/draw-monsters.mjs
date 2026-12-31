@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import sharp from 'sharp';
-import { C, Pic, arcPts, box, circle, curve, cut, or, oval, poly, ring, seg, star, turn } from './dotArt.mjs';
+import { C, Pic, box, circle, curve, cut, or, oval, poly, ring, seg, star, turn } from './dotArt.mjs';
 
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public/assets');
 const N = 64;

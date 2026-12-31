@@ -14,7 +14,7 @@ import { TILE_CODES as T } from '../../../src/core/abyss/AbyssMap.js';
 import { equipPetInRun, moveHero, aimHero, holdAttack } from '../../../src/core/abyss/abyssCommands.js';
 import { buildAbyssHero } from '../../../src/core/abyssHero.js';
 import { GameState } from '../../../src/core/GameState.js';
-import { summonAbyssHero, summon } from '../../../src/core/commands.js';
+import { summonAbyssHero } from '../../../src/core/commands.js';
 import { HARD_SCALING } from '../../../src/data/stages.js';
 import { stageScaling } from '../../../src/core/stageProgress.js';
 import { calcUnitStats } from '../../../src/core/statCalculator.js';

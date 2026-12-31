@@ -4,7 +4,7 @@ import {
   buildSkill, resolveLinks, supportMods, supportApplies, formatGemEffect, skillSummary,
 } from '../../../src/core/abyss/abyssSkillEngine.js';
 import { AbyssState } from '../../../src/core/abyss/AbyssState.js';
-import { defaultAbyss, cleanAbyss } from '../../../src/core/abyss/abyssProfile.js';
+import { defaultAbyss } from '../../../src/core/abyss/abyssProfile.js';
 import { ABYSS_GEMS } from '../../../src/data/abyssSkills.js';
 import { ABYSS_MONSTERS } from '../../../src/data/abyssMonsters.js';
 import { ABYSS_CLASSES } from '../../../src/data/abyssClasses.js';

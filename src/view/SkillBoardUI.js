@@ -136,7 +136,6 @@ export class SkillBoardUI {
     const p = this.profile;
     const words = this._words();
     const { mode } = this.links;
-    const sel = this.selected != null ? p.gems.find((g) => g.uid === this.selected) : null;
     const slotOfLink = (state) => (state === 'q' || state === 'e' ? state : null);
 
     const weaponEl = abyssWeaponElement(p.equipment);
