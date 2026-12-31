@@ -71,6 +71,10 @@ export const DROPS = {
     mimic: [{ id: 'theme.material', chance: 1 }, { id: 'beetleShell', chance: 0.4 }, { id: 'theme.rune', chance: 0.03 }], // 7G 재료 수는 lootMul(3배)을 곱한다
     golem: [{ id: 'golemCore', chance: 1 }, { id: 'runeAbyss', chance: 0.4 }, { id: 'runeFang', chance: 0.4 }, { id: 'runeExtractor', chance: 1 }],
     guardian: [{ id: 'guardianHeart', chance: 1 }, { id: 'runeAbyss', chance: 0.4, count: 2 }, { id: 'runeExtractor', chance: 1 }],
+    // 원정에 올라온 심연 보스: 그 스테이지의 골렘·수호자가 주던 부산물을 그대로 잇는다
+    caveLord: [{ id: 'golemCore', chance: 1 }, { id: 'runeStone', chance: 0.4 }, { id: 'runeFang', chance: 0.4 }, { id: 'runeExtractor', chance: 1 }],
+    crystalQueen: [{ id: 'guardianHeart', chance: 1 }, { id: 'golemCore', chance: 1 }, { id: 'runeWind', chance: 0.4, count: 2 }, { id: 'runeExtractor', chance: 1, count: 2 }],
+    abyssColossus: [{ id: 'golemCore', chance: 1 }, { id: 'runeAbyss', chance: 0.4 }, { id: 'runeFlame', chance: 0.4 }, { id: 'runeExtractor', chance: 1 }],
   },
   subBoss: [{ id: 'theme.material', chance: 1, count: 3 }, { id: 'theme.rune', chance: 0.15 }, { id: 'runeExtractor', chance: 0.12 }],
 };

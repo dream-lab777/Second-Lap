@@ -15,12 +15,14 @@ export function clearLine(grid, a, b) {
   return true;
 }
 
-/** 이 스테이지에 숨을 준보스 id 목록. raids: 토벌전 기록 { cleared: { golem: n } } */
+/** 이 스테이지에 숨을 준보스 id 목록. raids: 토벌전 기록 { cleared: { golem: n } }. 정식 보스가 있으면 하나까지만, 최종급이 있으면 숨지 않는다 */
 export function subBossIds(raids, stage) {
   if (stage.raid) return [];
-  return Object.entries(SUB_BOSSES)
+  if (stage.bosses.some((id) => MONSTERS[id].boss === 'final')) return [];
+  const ids = Object.entries(SUB_BOSSES)
     .filter(([id, s]) => (raids?.cleared?.[s.raid] ?? 0) >= 1 && stage.number >= s.from && !stage.bosses.includes(id))
     .map(([id]) => id);
+  return stage.bosses.length ? ids.slice(-1) : ids;
 }
 
 /** 준보스 정의: 원본 보스를 줄이고 정해진 패턴만 남긴다 */

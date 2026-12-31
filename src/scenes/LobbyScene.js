@@ -20,6 +20,8 @@ import { claimMission, noteDaily } from './missionRecords.js';
 import { codexBonus } from '../core/codexProgress.js';
 import { cleanMissions, readyMissions } from '../core/missionTracker.js';
 import { GuideRun } from './guideRun.js';
+import { isFreshSave, menuState, readMenus } from '../core/unlocks.js';
+import { MENU_UNLOCKS } from '../data/unlocks.js';
 import { lobbyStep } from '../core/tutorial.js';
 import { START_GEMS } from '../data/abyssSkills.js';
 import { applyFeel, vibrate } from '../view/feel.js';
@@ -47,6 +49,7 @@ export class LobbyScene extends Phaser.Scene {
   /** @param data 심연 탐사에서 돌아오면 { tab: 'abyss' }, 딜 측정 순위표를 보려면 { dps: 부문 }, 시련 교환소까지 열려면 shop: true */
   create(data) {
     this.save = getSave();
+    this.freshMenus = [];
     // 대장간 판정용 난수. 로비에 들어올 때마다 새 시드 (새 판 시드와 같은 예외)
     this.rng = createRng(Math.floor(Math.random() * 2 ** 32));
     this.cameras.main.setBackgroundColor(0x14121a);
@@ -113,15 +116,19 @@ export class LobbyScene extends Phaser.Scene {
     if (data?.shop) this.view.openTrialShop();
     this.view.setAudio(this.audio.settings);
     this.title = new TitleView({
-      onStart: () => {
+      onStart: async () => {
         this.sfx.play('relic');
+        // 새 게임은 로비를 거치지 않고 바로 스테이지 1. 제목 화면은 전투가 열릴 때 함께 닫힌다
+        if (this._summary().fresh && await startLazy(this, 'GameScene', expeditionEntry({ stage: 1 }))) return false;
         prefetchScenes();
+        return true;
       },
       onSettings: (slots) => this.view.openSettings(slots),
     });
     if (titleShown) prefetchScenes();
     else this.title.open(this._summary());
     titleShown = true;
+    this._announceMenus();
     this.events.once('shutdown', () => {
       clearEntry(this);
       this.title.close();
@@ -150,10 +157,18 @@ export class LobbyScene extends Phaser.Scene {
   _afterLoad() {
     applyFeel(this.save.get('settings'));
     this.guide.reload();
+    this.freshMenus = [];
     this.view.setAudio(this.audio.refresh());
     this._applyQuality();
     this.view.render(this._model());
     this.title.render(this._summary());
+    this._announceMenus();
+  }
+
+  /** 새로 열린 메뉴를 한 번 알린다 */
+  _announceMenus() {
+    const names = MENU_UNLOCKS.filter((m) => this.freshMenus.includes(m.id)).map((m) => m.name);
+    if (names.length) this.view.notify(names.length > 2 ? `새 메뉴 ${names.length}개가 열렸습니다` : `새 메뉴: ${names.join(', ')}`, 'great');
   }
 
   _applyQuality() {
@@ -164,10 +179,10 @@ export class LobbyScene extends Phaser.Scene {
 
   /** 타이틀의 진행 요약 */
   _summary() {
-    const { progress, forge, abyss, mastery } = this._model();
+    const model = this._model();
+    const { progress, forge, abyss } = model;
     const depth = Math.max(abyss.classProgress.maxDepth, abyss.bestDepth);
-    const fresh = progress.best <= 1 && !depth && !forge.items.length && Object.values(mastery.counts).every((n) => !n);
-    return { fresh, best: progress.best, depth, heroLevel: abyss.level, items: forge.items.length + abyss.equipment.inventory.length };
+    return { fresh: isFreshSave(model), best: progress.best, depth, heroLevel: abyss.level, items: forge.items.length + abyss.equipment.inventory.length };
   }
 
   /** 전투·심연 장면을 (처음이면 읽어서) 시작한다 */
@@ -199,7 +214,16 @@ export class LobbyScene extends Phaser.Scene {
       missions: cleanMissions(this.save.get('missions')),
       abyss: withCodexBonus(withDamageBonus(abyss, titleDamageBonus(dps)), codex), // 6Z-2 칭호, 도감 보너스는 계산용으로만 붙인다
     };
-    return { ...model, ready: readyMissions(model, today) };
+    return { ...model, ready: readyMissions(model, today), menus: this._menus(model) };
+  }
+
+  /** 열린 메뉴. 새로 열린 것이 있으면 저장하고, 이번 로비 동안 NEW 표시로 남긴다 */
+  _menus(model) {
+    const saved = this.save.get('menus');
+    const state = menuState(readMenus(saved, model), model);
+    if (!saved || state.fresh.length) this.save.set('menus', state.menus);
+    this.freshMenus = [...(this.freshMenus ?? []), ...state.fresh];
+    return { open: state.open, next: state.next, fresh: this.freshMenus };
   }
 
   /** 심연 거점 명령 (회차 특성·윤회 트리·젬·소켓·장비·전직·환생). 성공하면 저장한다 */

@@ -2,9 +2,10 @@
 // - quake: 자기 둘레 예고 원 → 지진 강타 (넉백 + 짧은 경직) / shell: 최대 체력 비율의 암석 껍질
 // - laser (7G 고대 감시안): 먹잇감 쪽 조준선 예고 → 직선 관통
 // - sweep: 먹잇감 쪽 부채꼴 예고 → 레이저 / reinforce: 진드기 증원
+// - leap (동굴 군주): 먹잇감 자리 예고 원 → 뛰어올라 덮침 / cross (수정 여왕): 자기 둘레 십자 광선 → 둔화 / rockfall (심연의 거신): 소인들 머리 위 낙석
 // 토벌전에서 동력 수정이 서 있거나 그로기인 동안은 쉬고, 평상시에 order 순서로 번갈아 쓴다
 import { pathToRally } from './rally.js';
-import { clearLine } from './monsterTraits.js';
+import { chillUnit, clearLine } from './monsterTraits.js';
 
 /** 점에서 선분까지 거리 */
 function segmentGap({ x, y, tx, ty }, p) {
@@ -15,9 +16,10 @@ function segmentGap({ x, y, tx, ty }, p) {
 
 const angleGap = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
-/** 예고 범위 안인지. cast: { shape: 'circle', x, y, radius } | { shape: 'cone', x, y, angle, halfRad, range } | { shape: 'lines', lines: [{ x, y, tx, ty }], width } */
+/** 예고 범위 안인지. cast: { shape: 'circle', x, y, radius } | { shape: 'cone', x, y, angle, halfRad, range } | { shape: 'circles', spots: [{ x, y }], radius } | { shape: 'lines', lines: [{ x, y, tx, ty }], width } */
 export function inCast(cast, p) {
   if (cast.shape === 'lines') return cast.lines.some((l) => segmentGap(l, p) <= cast.width / 2);
+  if (cast.shape === 'circles') return cast.spots.some((s) => Math.hypot(p.x - s.x, p.y - s.y) <= cast.radius);
   const dx = p.x - cast.x;
   const dy = p.y - cast.y;
   const d = Math.hypot(dx, dy);
@@ -64,7 +66,78 @@ function beginCast(state, m, id, sec, area) {
   state._events.push({ type: 'bossCast', monster: m, cast: m.cast });
 }
 
+/** 분노: 체력이 def.enrage 비율 아래 */
+const enraged = (m) => m.hp <= m.maxHp * (m.def.enrage ?? 0);
+
+/** 예고 범위 안의 소인을 때리고 밀어낸다. from: 밀려나는 중심 */
+function crush(state, m, cast, S, from = () => cast) {
+  for (const u of state.units) {
+    if (!u.alive || !inCast(cast, u)) continue;
+    state._damageUnit(u, m.damage * S.damageMul, m);
+    if (u.alive) knockUnit(state, u, from(u), S);
+  }
+}
+
 const SKILLS = {
+  leap: {
+    start(state, m, L, again = false) {
+      const { prey } = m;
+      if (!prey?.alive || m.distanceTo(prey) > L.range) return false;
+      const { x, y } = prey.cell;
+      beginCast(state, m, 'leap', again ? L.againSec : L.telegraphSec, { shape: 'circle', x, y, radius: L.radius, again });
+      return true;
+    },
+    land(state, m, cast) {
+      const L = m.def.leap;
+      if (state.grid.isOpen(cast.x, cast.y)) {
+        m.x = cast.x;
+        m.y = cast.y;
+        m.cell = { x: cast.x, y: cast.y };
+        m.path = [];
+        m.repathLeft = 0;
+      }
+      state._events.push({ type: 'bossQuake', monsterId: m.id, x: cast.x, y: cast.y, radius: cast.radius });
+      crush(state, m, cast, L);
+      if (!cast.again && enraged(m)) SKILLS.leap.start(state, m, L, true);
+    },
+  },
+  cross: {
+    start(state, m, C) {
+      const n = enraged(m) ? 8 : 4;
+      const lines = Array.from({ length: n }, (_, i) => {
+        const a = (i / n) * Math.PI * 2;
+        return { x: m.x, y: m.y, tx: m.x + Math.cos(a) * C.length, ty: m.y + Math.sin(a) * C.length };
+      });
+      beginCast(state, m, 'cross', C.telegraphSec, { shape: 'lines', lines, width: C.width });
+      return true;
+    },
+    land(state, m, cast) {
+      const C = m.def.cross;
+      state._events.push({ type: 'monsterLaser', monsterId: m.id, lines: cast.lines, width: cast.width });
+      for (const u of state.units) {
+        if (!u.alive || !inCast(cast, u)) continue;
+        state._damageUnit(u, m.damage * C.damageMul, m);
+        if (u.alive) chillUnit(u, C.chill);
+      }
+    },
+  },
+  rockfall: {
+    start(state, m, R) {
+      const near = state.units.filter((u) => u.alive && m.distanceTo(u) <= R.range);
+      const spots = [];
+      for (let left = enraged(m) ? R.enrageCount : R.count; left > 0 && near.length; left--) {
+        const [u] = near.splice(Math.floor(state.rng() * near.length), 1);
+        spots.push({ x: u.x, y: u.y });
+      }
+      if (!spots.length) return false;
+      beginCast(state, m, 'rockfall', R.telegraphSec, { shape: 'circles', spots, radius: R.radius });
+      return true;
+    },
+    land(state, m, cast) {
+      state._events.push({ type: 'bossRockfall', monsterId: m.id, spots: cast.spots, radius: cast.radius });
+      crush(state, m, cast, m.def.rockfall, (u) => cast.spots.find((s) => Math.hypot(u.x - s.x, u.y - s.y) <= cast.radius));
+    },
+  },
   quake: {
     start(state, m, Q) {
       beginCast(state, m, 'quake', Q.telegraphSec, { shape: 'circle', radius: Q.radius + (m.def.bodyRadius ?? 0) });
@@ -73,11 +146,7 @@ const SKILLS = {
     land(state, m, cast) {
       const Q = m.def.quake;
       state._events.push({ type: 'bossQuake', monsterId: m.id, x: cast.x, y: cast.y, radius: cast.radius });
-      for (const u of state.units) {
-        if (!u.alive || !inCast(cast, u)) continue;
-        state._damageUnit(u, m.damage * Q.damageMul, m);
-        if (u.alive) knockUnit(state, u, cast, Q);
-      }
+      crush(state, m, cast, Q);
     },
   },
   shell: {

@@ -115,4 +115,4 @@ button.bag-cell.mythic { background: linear-gradient(#2a0a12, #16101a); overflow
 .ms-n, .rank-list li { border-radius: var(--radius-chip); }
 .rk, .cdx-bar > i, .cdx-bar .bar, .ms-bar .bar { border-radius: 4px; }
 #hud button.chip { border-radius: var(--radius-slot); }
-#lobby .bar-buttons .dot, .rank-list i { border-radius: 50%; }
+#lobby .bar-buttons .dot, #lobby .subtabs .dot, #lobby #lobby-tabs button.fresh::after, .rank-list i { border-radius: 50%; }

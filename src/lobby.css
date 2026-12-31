@@ -178,6 +178,12 @@
 #lobby #lobby-tabs button .px-icon { width: 36px; height: 36px; margin-top: -2px; }
 #lobby #lobby-tabs button:not(.on) .px-icon { filter: brightness(0.72); }
 #lobby #lobby-tabs button.on { border-color: var(--l-gold); background: #2a2a24; color: #ffe2a0; }
+/* 단계별로 열리는 메뉴: 잠긴 탭은 흐린 그림과 여는 조건, 새로 열린 것은 붉은 점 */
+#lobby #lobby-tabs button.locked :is(.px-icon, i) { filter: grayscale(1) brightness(0.45); }
+#lobby #lobby-tabs button.locked b { font-size: 0; }
+#lobby #lobby-tabs button.locked b::after { content: '🔒 ' attr(data-lock); font-size: var(--fs-badge); font-weight: 400; }
+#lobby #lobby-tabs button, #lobby .subtabs button { position: relative; }
+#lobby #lobby-tabs button.fresh::after, #lobby .subtabs .dot { content: ''; position: absolute; right: 4px; top: 4px; width: 10px; height: 10px; border: 2px solid #10141f; background: #ff5a2e; }
 /* 알림은 위에 띄운다: 아래쪽 장착·강화·출격 버튼을 가리지 않게 */
 #lobby #lobby-notice { top: calc(48px + env(safe-area-inset-top)); bottom: auto; }
 

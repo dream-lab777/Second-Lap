@@ -12,6 +12,7 @@ import { PickToast } from './pickToast.js';
 import { bindLootGrid, emphasize, lootGrid, lootSlot, pictureIcon, relicIconName, stackSlots } from './dropArt.js';
 import { formatDamage } from './numberFormat.js';
 import { iconHtml, spriteIcon } from './assetLoader.js';
+import { monsterIcon } from './monsterArt.js';
 import { oddsRow, weaponIcon } from './focusHtml.js';
 import { sharePercents } from '../core/damageShare.js';
 import { mainWeapon, summonShares } from '../core/focus.js';
@@ -392,7 +393,7 @@ export class HudView {
         bar.dataset.id = b.id;
         // 6K: 왼쪽 도트 얼굴, 토벌전은 페이즈가 바뀌는 자리에 눈금
         const ticks = raid ? RAID_PHASES.thresholds.map((at) => `<s style="left:${at * 100}%"></s>`).join('') : '';
-        bar.innerHTML = `<span class="face">${spriteIcon('boss', b.def.id)}</span><b>${b.def.name} <em class="tag"></em></b><span class="hp"><i></i>${ticks}</span>`;
+        bar.innerHTML = `<span class="face">${spriteIcon('boss', b.def.id) || monsterIcon(b.def.id)}</span><b>${b.def.name} <em class="tag"></em></b><span class="hp"><i></i>${ticks}</span>`;
         return bar;
       }));
     }

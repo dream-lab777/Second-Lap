@@ -202,15 +202,17 @@ describe('7G 깨진 틈', () => {
       const map = new AbyssMap(seed);
       for (let c = 0; c < 19; c++) map.chunk(c);
       let cracks = 0;
+      const leaks = []; // 칸마다 expect를 부르면 느려서 모아 한 번에 본다
       for (let y = 1; y < 460; y++) {
         const { left, right } = map.boundsOf(y);
         for (let x = 0; x < map.width; x++) {
           if (x >= left && x <= right) continue;
           const code = map.get(x, y);
           if (code === T.secretCrack) cracks += 1;
-          else expect(code, `${seed}: ${x},${y}`).toBe(T.wall);
+          else if (code !== T.wall) leaks.push(`${seed}: ${x},${y}`);
         }
       }
+      expect(leaks).toEqual([]);
       expect(cracks).toBe(2 * 5);
     }
   });

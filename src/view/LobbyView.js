@@ -36,6 +36,7 @@ import { dismantleValue } from '../core/abyss/abyssEquipment.js';
 import { statsHtml, perksHtml, petsHtml, rebirthChip, rebirthText, miniStatsHtml, elementMulHtml, petMiniHtml, petModal } from './abyssBoardHtml.js';
 import { resourceInfo } from '../core/resourceInfo.js';
 import { ItemModal, gridCell, helpButton, itemGrid, itemModalHtml, mergeResultHtml } from './itemModal.js';
+import { MENU_UNLOCKS } from '../data/unlocks.js';
 import { HELP, helpHtml } from './helpText.js';
 import { pct, modsText, itemName } from './forgeHtml.js';
 import { UNITS, slotsOf, slotItems, wornItem, keyOf, wearerName, stripHtml, dollPane, bagPane, gearModal, runeModal, mergeButton, runePopup } from './partyHtml.js';
@@ -85,6 +86,8 @@ const banner = (key, title, sub, extra = '') => `<header class="banner" style="-
 const pane = ({ key, title = '', body, foot = '', cls = '', style = '' }) => `<section class="card pane ${cls}" ${style ? `style="${style}"` : ''}>${title ? `<h2>${title}</h2>` : ''}<div class="scroll" data-scroll="${key}">${body}</div>${foot ? `<div class="pane-foot">${foot}</div>` : ''}</section>`;
 /** 6Z 심연 거점에서 딜 측정(심연 영웅)으로 가는 단추 */
 const TROPHY = () => `<button type="button" class="trophy-btn" data-action="dps-open" data-mode="abyss" aria-label="딜 측정" title="30초 딜 측정">${iconHtml('dps_trophy', '🏆')}</button>`;
+/** 단계별로 열리는 메뉴: 작은 탭 id → 메뉴 id (없으면 언제나 열려 있다) */
+const MENU_OF = { raid: 'raid', dps: 'dps', runes: 'runes', mythic: 'mythic', codex: 'codex', board: 'abyssBoard', equip: 'abyssEquip', pets: 'abyssPets', class: 'abyssClass', grow: 'abyssPets', party: 'party', abyss: 'abyss' };
 const segments = (action, entries, current) => `<div class="subtabs" role="group">${entries.map(([id, label]) => `<button type="button" data-action="${action}" data-view="${id}" class="${current === id ? 'on' : ''}" aria-pressed="${current === id}">${label}</button>`).join('')}</div>`;
 
 /**
@@ -180,6 +183,23 @@ export class LobbyView {
     };
   }
 
+  /** 이 탭·작은 탭이 열렸는지 */
+  _menuOpen(id) {
+    return !MENU_OF[id] || this.model.menus.open.includes(MENU_OF[id]);
+  }
+
+  /** 열린 작은 탭만 남기고, 이번에 새로 열린 것에는 점을 단다. 하나뿐이면 탭 줄을 그리지 않는다 */
+  _openTabs(entries) {
+    const open = entries.filter(([id]) => this._menuOpen(id));
+    return open.length > 1 ? open.map(([id, label]) => [id, `${label}${this.model.menus.fresh.includes(MENU_OF[id]) ? '<i class="dot"></i>' : ''}`]) : [];
+  }
+
+  /** 잠긴 메뉴를 눌렀을 때의 안내 */
+  _lockedNotice(id) {
+    const m = MENU_UNLOCKS.find((x) => x.id === MENU_OF[id]);
+    this._notice(m.clear ? `${m.clear}스테이지를 깨면 열립니다` : '심연을 탐사하면 열립니다', '');
+  }
+
   /** 지금 화면의 장비 주인과 고른 칸: 심연 탭이면 심연 영웅, 아니면 고른 원정 병종 */
   get wearer() {
     return this.tab === 'abyss' ? this.hero : this.party;
@@ -239,11 +259,21 @@ export class LobbyView {
   /** @param event 방금 처리한 대장간 결과 (알림·연출용) */
   render(model, event = null) {
     this.model = model;
+    // 다른 세이브를 불러와 보던 메뉴가 잠겼으면 처음 화면으로
+    if (!this._menuOpen(this.tab)) this.tab = 'sortie';
+    if (!this._menuOpen(this.sortieView)) this.sortieView = 'stage';
+    if (!this._menuOpen(this.partyView)) this.partyView = 'doll';
+    if (!this._menuOpen(this.abyssView)) this.abyssView = 'go';
     this._renderBar();
     for (const button of this.root.querySelectorAll('[data-tab]')) {
       const on = button.dataset.tab === this.tab;
       button.classList.toggle('on', on);
       button.setAttribute('aria-selected', String(on));
+      const open = this._menuOpen(button.dataset.tab);
+      const { clear } = MENU_UNLOCKS.find((m) => m.id === button.dataset.tab) ?? {};
+      button.classList.toggle('locked', !open);
+      button.querySelector('b').dataset.lock = open ? '' : `${clear}스테이지 클리어`;
+      button.classList.toggle('fresh', !on && model.menus.fresh.includes(button.dataset.tab));
     }
     for (const panel of this.root.querySelectorAll('[data-panel]')) panel.hidden = panel.dataset.panel !== this.tab;
     const panel = this.root.querySelector(`[data-panel="${this.tab}"]`);
@@ -288,6 +318,7 @@ export class LobbyView {
     const { materials, progress, abyss, forge, ready } = this.model;
     const waiting = ready.daily.length + ready.achievement.length;
     const quest = document.querySelector('#lobby .bar-buttons [data-action=missions]');
+    quest.hidden = !this.model.menus.open.includes('missions');
     quest.innerHTML = `${iconHtml('hud_quest', '📜')}${waiting ? '<i class="dot"></i>' : ''}`;
     quest.setAttribute('aria-label', waiting ? `미션과 업적, 받을 보상 ${waiting}개` : '미션과 업적');
     const all = Object.values(MATERIALS).sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
@@ -295,15 +326,16 @@ export class LobbyView {
     const depth = Math.max(abyss.classProgress.maxDepth, abyss.bestDepth);
     const chip = (id, icon, name, value, action = 'res-use') => `<li><button type="button" class="res ${id}" data-action="${action}" data-id="${id}" title="${name}" aria-label="${name} ${value}">${icon}<b>${value}</b></button></li>`;
     const cell = (cls, id, icon, name, n) => `<li class="${cls}${n ? '' : ' none'}"><button type="button" data-action="res-use" data-id="${id}" aria-label="${name} ${n}">${icon}${gradeTag(gradeOf({ id, kind: CURRENCY_GRADES[id] ? id : undefined }))}<span>${name}</span><b>${formatDamage(n)}</b></button></li>`;
+    const abyssOpen = this._menuOpen('abyss');
     $('lobby-res').innerHTML = [
       chip('stage', iconHtml('icon_nav_expedition', '⚔'), '최고 스테이지', progress.best),
-      chip('depth', iconHtml('icon_nav_abyss', '◈'), '심연 최고 깊이', `${depth}m`),
-      chip('essence', dropIcon({ kind: 'essence' }), '심연의 정수', formatDamage(abyss.essence)),
-      chip('rebirthEssence', dropIcon({ kind: 'rebirthEssence' }), '윤회의 정수', formatDamage(abyss.rebirthEssence)),
+      abyssOpen && chip('depth', iconHtml('icon_nav_abyss', '◈'), '심연 최고 깊이', `${depth}m`),
+      abyssOpen && chip('essence', dropIcon({ kind: 'essence' }), '심연의 정수', formatDamage(abyss.essence)),
+      this._menuOpen('pets') && chip('rebirthEssence', dropIcon({ kind: 'rebirthEssence' }), '윤회의 정수', formatDamage(abyss.rebirthEssence)),
       chip('materials', materialIcon('rockShard'), '재료 전체 보기', formatDamage(total), 'res-open'),
       chip('runes', dropIcon({ kind: 'rune' }), '룬 전체 보기', formatDamage(forge.runes.length), 'res-open'),
-      chip('ticket', dropIcon({ kind: 'ticket' }), '심연 영웅 소환권', abyss.expeditionSummonCharges),
-    ].join('');
+      abyssOpen && chip('ticket', dropIcon({ kind: 'ticket' }), '심연 영웅 소환권', abyss.expeditionSummonCharges),
+    ].filter(Boolean).join('');
     $('lobby-res-all').querySelector('ul').innerHTML = [
       cell('essence', 'essence', dropIcon({ kind: 'essence' }), '심연의 정수', abyss.essence),
       cell('rebirth', 'rebirthEssence', dropIcon({ kind: 'rebirthEssence' }), '윤회의 정수', abyss.rebirthEssence),
@@ -351,13 +383,17 @@ export class LobbyView {
     const raid = this.sortieView === 'raid';
     const { progress } = this.model;
     if (this.sortieView === 'dps') this._loadBoard();
-    return `${banner('banner_expedition', '원정', `최고 스테이지 ${progress.best}`,
-      segments('sortie-view', [['stage', '스테이지'], ['raid', '토벌전'], ['dps', '딜 측정']], this.sortieView))}
+    const { next } = this.model.menus;
+    const tabs = this._openTabs([['stage', '스테이지'], ['raid', '토벌전'], ['dps', '딜 측정']]);
+    return `${banner('banner_expedition', '원정', next ? `${next.clear}스테이지 클리어 → ${next.name}` : `최고 스테이지 ${progress.best}`,
+      tabs.length ? segments('sortie-view', tabs, this.sortieView) : '')}
     <div class="split sortie${this.sortieView === 'dps' ? ' dps' : ''}">${this.sortieView === 'dps' ? dpsScreen(this.model, this.dps) : raid ? this._raids() : this._stages()}</div>`;
   }
 
   /** 병종 네 명의 장비 줄과 원정 아티팩트. 스테이지·토벌전 상세가 같이 쓴다 */
   _sortieGear() {
+    if (!this._menuOpen('party')) return '';
+    if (!this._menuOpen('abyss')) return squadHtml(this.model);
     const list = artifactBonus(this.model.abyss.pets.captured).list;
     return `${squadHtml(this.model)}<button type="button" class="art-chip" data-action="artifacts">${list.length ? list.slice(0, 5).map((x) => monsterIcon(x.id, 'pet')).join('') : ''}<b>아티팩트 ${list.length}/${ARTIFACT_TOTAL}</b><span>${dropIcon({ kind: 'ticket' })}${this.model.abyss.expeditionSummonCharges}</span></button>`;
   }
@@ -427,7 +463,8 @@ export class LobbyView {
 
   _party() {
     const merges = planBulkMerge(this.model.forge.runes).merges;
-    const tabs = segments('party-view', [['doll', '캐릭터 · 장비'], ['runes', `룬 합성${merges ? ` <em class="ready-dot">${merges}</em>` : ''}`], ['mythic', '신화 제작'], ['codex', '도감']], this.partyView);
+    const views = this._openTabs([['doll', '캐릭터 · 장비'], ['runes', `룬 합성${merges ? ` <em class="ready-dot">${merges}</em>` : ''}`], ['mythic', '신화 제작'], ['codex', '도감']]);
+    const tabs = views.length ? segments('party-view', views, this.partyView) : '';
     if (this.partyView === 'runes') return `${tabs}${this._runes(merges)}`;
     if (this.partyView === 'mythic') return `${tabs}${mythicPane(this.model)}`;
     if (this.partyView === 'codex') return `${tabs}${this._codex()}`;
@@ -624,21 +661,21 @@ export class LobbyView {
     const a = this.model.abyss;
     const cls = ABYSS_CLASSES[a.currentClass];
     const need = expRequired(a.level);
-    const tabs = ABYSS_TABS.map(([id, name]) => `<button type="button" data-action="abyss-view" data-view="${id}" class="${this.abyssView === id ? 'on' : ''}" aria-pressed="${this.abyssView === id}">${name}${id === 'go' && pendingPerks(a).length ? ` <em>${pendingPerks(a).length}</em>` : ''}</button>`).join('');
+    const tabs = this._openTabs(ABYSS_TABS).map(([id, name]) => `<button type="button" data-action="abyss-view" data-view="${id}" class="${this.abyssView === id ? 'on' : ''}" aria-pressed="${this.abyssView === id}">${name}${id === 'go' && pendingPerks(a).length ? ` <em>${pendingPerks(a).length}</em>` : ''}</button>`).join('');
     const views = {
       go: () => pane({
         key: 'abyss-go', cls: 'list abyss-go', style: `--bg:${uiCss('banner_abyss')}`,
         title: `${spriteIcon('abyssClass', cls.id, 'big')}<b>Lv ${a.level} ${cls.name}</b><span>${a.classProgress.maxDepth}m · 환생 ${a.rebirthCount}회</span>${helpButton('sortie')}`,
         body: `<span class="bar exp" title="경험치 ${a.exp} / ${need}"><i style="width:${(a.exp / need) * 100}%"></i></span>
           ${rebirthChip(a)}${this._warpLine(a)}`,
-        foot: `<div class="go-row"><button type="button" class="primary big" data-action="abyss-sortie">심연 출격</button>${TROPHY()}</div>`,
+        foot: `<div class="go-row"><button type="button" class="primary big" data-action="abyss-sortie">심연 출격</button>${this._menuOpen('dps') ? TROPHY() : ''}</div>`,
       }) + pane({ key: 'abyss-grow', cls: 'detail abyss-stats', title: '회차 특성 · 스탯 · 윤회 트리', body: `${perksHtml(a)}<h3>기초 스탯 ${helpButton('stats')}</h3>${statsHtml(a)}<h3>윤회 트리 <small>◈${a.rebirthEssence}</small>${helpButton('tree')}</h3>${this._abyssUpgrades(a)}` }),
       board: () => '<section class="card pane full board-pane"><div class="sb-host"></div></section>',
       equip: () => `<div class="party">${this._heroGear()}</div>`,
       pets: () => pane({ key: 'abyss-pets', cls: 'full abyss-pets', body: petsHtml(a) }),
       class: () => `${this._abyssClasses(a)}${this._abyssRebirth(a)}`,
     };
-    return `${this.abyssView === 'equip' ? '' : miniStatsHtml(a)}<div class="subtabs abyss-tabs" role="group">${tabs}</div>
+    return `${this.abyssView === 'equip' ? '' : miniStatsHtml(a)}${tabs ? `<div class="subtabs abyss-tabs" role="group">${tabs}</div>` : ''}
       <div class="split abyss-hub" data-view="${this.abyssView}">${views[this.abyssView]()}</div>`;
   }
 
@@ -696,14 +733,14 @@ export class LobbyView {
     const a = this.model.abyss;
     const cls = ABYSS_CLASSES[a.currentClass];
     const need = expRequired(a.level);
-    const buttons = Object.entries(ABYSS_MODALS).map(([id, name]) => `<button type="button" class="aux" data-action="abyss-modal" data-id="${id}">${name}</button>`).join('');
+    const buttons = Object.entries(ABYSS_MODALS).filter(([id]) => this._menuOpen(id)).map(([id, name]) => `<button type="button" class="aux" data-action="abyss-modal" data-id="${id}">${name}</button>`).join('');
     return `<header class="abyss-head"><h2>심연 탐사</h2><p>최고 ${Math.max(a.classProgress.maxDepth, a.bestDepth)}m · 환생 ${a.rebirthCount}회 · 정수 <b class="gold">◆${formatDamage(a.essence)}</b> · 윤회의 정수 <b class="rebirth">◈${formatDamage(a.rebirthEssence)}</b></p>${buttons}</header>
       <div class="split abyss3">
       ${pane({
         key: 'abyss-hero', cls: 'list abyss-hero', style: `--bg:${uiCss('banner_abyss')}`,
         title: `<span class="hero-face">${spriteIcon('abyssClass', cls.id, 'huge')}</span><span class="hero-name"><b>${cls.name}</b><small>Lv.${a.level} · EXP ${a.exp}/${need}</small><span class="bar exp"><i style="width:${(a.exp / need) * 100}%"></i></span></span>`,
         body: `${rebirthChip(a)}${pendingPerks(a).length ? perksHtml(a) : ''}${statsHtml(a)}${pendingPerks(a).length ? '' : perksHtml(a)}<h3>속성 배율</h3>${elementMulHtml(a)}<h3>동행 펫</h3>${petMiniHtml(a)}`,
-        foot: `${this._warpLine(a)}<div class="go-row"><button type="button" class="primary big" data-action="abyss-sortie">심연 출격</button>${TROPHY()}</div>`,
+        foot: `${this._warpLine(a)}<div class="go-row"><button type="button" class="primary big" data-action="abyss-sortie">심연 출격</button>${this._menuOpen('dps') ? TROPHY() : ''}</div>`,
       })}
       <section class="col">${this._heroGear()}</section>
       <section class="card pane board-pane"><div class="sb-host"></div></section></div>`;
@@ -817,6 +854,7 @@ export class LobbyView {
     if (el?.dataset.action !== 'res-open' && !e.target.closest('#lobby-res-all')) $('lobby-res-all').hidden = true;
     if (!el || el.disabled) return undefined;
     if (el.dataset.tab) {
+      if (!this._menuOpen(el.dataset.tab)) return this._lockedNotice(el.dataset.tab);
       Object.assign(this, tabState(this, el.dataset.tab)); // 딜 측정 화면은 탭을 옮기면 닫힌다
       this.dps.naming = false;
       return this.render(this.model);
@@ -883,6 +921,7 @@ export class LobbyView {
         return this._send(unequipItem(this.wearer.who, d.slot));
       case 'party-board':
         this.itemModal.close();
+        if (!this._menuOpen('board')) return this._lockedNotice('board');
         this.tab = 'abyss';
         this.abyssView = 'board';
         return this.render(this.model);

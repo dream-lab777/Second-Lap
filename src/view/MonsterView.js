@@ -20,7 +20,7 @@ export class MonsterView {
     const look = MONSTER_VIEW[id];
     // 2프레임 그림 (없으면 코드 도트). 7F 심연에서 올라온 종도 같은 길로 찾는다
     const shown = monster.disguiseLeft > 0 ? `${id}Closed` : id; // 7G 상자로 위장한 미믹
-    const pose = monsterPose(this.scene, shown, monsterHeight(shown));
+    const pose = monsterPose(this.scene, shown, monsterHeight(shown, look.radius));
     const image = this.scene.add.image(0, 0, pose ? pose.sheet.key : monsterTexture(this.scene, shown)).setDepth(3.5).setScale(0.1);
     const grow = { k: 0.1 }; // 등장할 때 커지는 정도
     this.scene.tweens.add({ targets: grow, k: 1, duration: monster.isBoss ? 600 : 260, ease: 'Back.Out' });

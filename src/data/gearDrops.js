@@ -45,4 +45,4 @@ export const GEAR_DROPS = {
   raid: { chance: 0.4, armor: 0.35, charm: 0.2, boss: 1, guaranteed: 1 },
 };
 /** 보스 id → 그 보스의 장비 부산물 (data/forge.js FORGE_BYPRODUCTS) */
-export const BOSS_BYPRODUCTS = { golem: 'golemCore', guardian: 'guardianHeart' };
+export const BOSS_BYPRODUCTS = { golem: 'golemCore', guardian: 'guardianHeart', caveLord: 'golemCore', crystalQueen: 'guardianHeart', abyssColossus: 'golemCore' };

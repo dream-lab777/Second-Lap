@@ -104,6 +104,29 @@ export const MONSTERS = {
     sweep: { telegraphSec: 1.2, angleDeg: 60, range: 5, damageMul: 1.8 },
     reinforce: { monster: 'mite', count: 2, maxAlive: 4 },
   },
+  // 심연 Act 보스 3종의 원정판. 이름과 그림은 심연과 같고 수치·패턴만 따로다 (등장 순서는 stages.js BOSS_WAVES)
+  // enrage: 체력이 이 비율 아래면 leap은 두 번 이어 뛰고, cross는 대각선이 더해지고, rockfall은 낙석이 늘어난다
+  caveLord: {
+    id: 'caveLord', name: '동굴 군주', boss: 'mid', hp: 1300, damage: 24, attackIntervalSec: 2, speed: 1.6,
+    shards: 80, splash: 1, bodyRadius: 0.45, enrage: 0.5,
+    skills: { firstSec: 2.5, everySec: 4.6, order: ['leap', 'reinforce'] },
+    leap: { telegraphSec: 1.1, range: 7, radius: 2.1, damageMul: 1.7, knockback: 0.7, stunSec: 0.4, againSec: 0.7 },
+    reinforce: { monster: 'caveMole', count: 2, maxAlive: 4 },
+  },
+  crystalQueen: {
+    id: 'crystalQueen', name: '수정 여왕', boss: 'final', hp: 2900, damage: 32, attackIntervalSec: 1.8, speed: 1.6,
+    shards: 190, splash: 0.9, bodyRadius: 0.5, enrage: 0.5,
+    skills: { firstSec: 2.5, everySec: 4.4, order: ['cross', 'reinforce', 'cross'] },
+    cross: { telegraphSec: 1.1, length: 6, width: 1.1, damageMul: 1.6, chill: { moveMul: 0.65, attackSpeedMul: 0.75, sec: 2 } },
+    reinforce: { monster: 'crystalSpider', count: 2, maxAlive: 4 },
+  },
+  abyssColossus: {
+    id: 'abyssColossus', name: '심연의 거신', boss: 'final', hp: 1700, damage: 28, attackIntervalSec: 2.3, speed: 1.3,
+    shards: 120, splash: 1.3, bodyRadius: 0.6, enrage: 0.5,
+    skills: { firstSec: 2.5, everySec: 4.6, order: ['rockfall', 'quake'] },
+    rockfall: { telegraphSec: 1.2, range: 8, radius: 1.3, count: 3, enrageCount: 5, damageMul: 1.5, knockback: 0.4, stunSec: 0.3 },
+    quake: { telegraphSec: 1.2, radius: 2.3, damageMul: 1.7, knockback: 0.8, stunSec: 0.5 },
+  },
 };
 
 /**

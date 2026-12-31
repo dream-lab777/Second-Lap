@@ -121,9 +121,10 @@ describe('스테이지 진행', () => {
     expect(stageInfo(0).number).toBe(1);
   });
 
-  it('보스: 5, 15, 25는 중간 보스, 10, 20, 30은 최종 보스와 중간 보스', () => {
-    expect([1, 4, 5, 9, 10, 15, 20, 25, 30].map((n) => stageInfo(n).bosses)).toEqual([
-      [], [], ['golem'], [], ['guardian', 'golem'], ['golem'], ['guardian', 'golem'], ['golem'], ['guardian', 'golem'],
+  it('보스: 5 골렘, 10 수호자와 골렘, 15부터 심연 보스 셋을 거쳐 되풀이된다', () => {
+    expect([1, 4, 5, 9, 10, 15, 20, 25, 30, 35, 40, 45, 50].map((n) => stageInfo(n).bosses)).toEqual([
+      [], [], ['golem'], [], ['guardian', 'golem'], ['caveLord'], ['crystalQueen'], ['abyssColossus'], ['guardian', 'golem'],
+      ['caveLord'], ['crystalQueen'], ['abyssColossus'], ['guardian', 'golem'],
     ]);
   });
 

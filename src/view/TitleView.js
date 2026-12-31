@@ -9,7 +9,7 @@ const LEAVE_MS = 520; // 로비로 넘어가는 시간 (style.css의 .title.leav
  * 설정·저장 슬롯은 로비와 같은 창을 쓴다. 첫 누름에서 SoundManager가 오디오를 켠다
  */
 export class TitleView {
-  /** @param onStart 로비로 넘어가기 시작할 때, onSettings(slots) 설정 창 열기 (slots면 저장 슬롯 쪽) */
+  /** @param onStart 시작을 눌렀을 때 (false를 돌려주면 로비로 가지 않고 제목 화면을 둔다: 새 게임은 바로 전투로), onSettings(slots) 설정 창 열기 (slots면 저장 슬롯 쪽) */
   constructor({ onStart, onSettings }) {
     this.root = $('title');
     this.fx = new AmbientFx($('title-fx'));
@@ -25,10 +25,12 @@ export class TitleView {
         $('title-text').classList.remove('sr-only');
       };
     }
-    $('title-start').onclick = () => {
-      if (this.root.classList.contains('leaving')) return;
-      onStart();
-      this._leave();
+    $('title-start').onclick = async () => {
+      if (this.starting || this.root.classList.contains('leaving')) return;
+      this.starting = true;
+      const toLobby = await onStart();
+      this.starting = false;
+      if (toLobby && this.isOpen) this._leave();
     };
     $('title-slots').onclick = () => onSettings(true);
     $('title-settings').onclick = () => onSettings(false);

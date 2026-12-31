@@ -15,10 +15,18 @@ export function stageInfo(number) {
     number: stage,
     theme: THEMES[THEME_CYCLE[step % THEME_CYCLE.length]],
     ...scale,
-    bosses: BOSS_WAVES.filter(({ every, offset }) => stage % every === offset).flatMap((wave) => wave.monsters),
+    bosses: bossesOf(stage),
     map: mapLayout(stage),
     raid: null,
   };
+}
+
+/** 이 스테이지의 보스 id 목록 (없으면 빈 목록) */
+function bossesOf(stage) {
+  const { every, loopFrom, list } = BOSS_WAVES;
+  if (stage % every) return [];
+  const n = stage / every - 1;
+  return list[n < list.length ? n : loopFrom + ((n - loopFrom) % (list.length - loopFrom))];
 }
 
 /**

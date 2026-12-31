@@ -164,8 +164,7 @@ function watchDamage(state, stats) {
   state._damageUnit = function watched(unit, amount, source = null) {
     if (unit.alive) {
       const def = source?.def?.boss ? source.def : null;
-      const mul = def?.quake?.damageMul ?? def?.sweep?.damageMul;
-      if (def && Math.abs(amount - source.damage * mul) < 1e-6) {
+      if (def && def.skills?.order.some((k) => Math.abs(amount - source.damage * def[k].damageMul) < 1e-6)) {
         stats.patternHits++;
         stats.patternDamage += amount;
       } else if (def) stats.normalDamage += amount;

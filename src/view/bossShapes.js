@@ -44,6 +44,10 @@ const WARN = {
     g.lineStyle(3, c, 0.9).strokeCircle(x, y, r);
     g.fillStyle(c, 0.18 + t * 0.25).fillCircle(x, y, r * t);
   },
+  /** 낙석: 같은 크기의 원 여러 개 */
+  circles(g, w, t) {
+    for (const s of w.spots) WARN.circle(g, w, t, toWorld(s.x), toWorld(s.y));
+  },
   square(g, w, t, x, y) {
     const half = (w.size / 2) * TILE;
     g.lineStyle(3, ABYSS_VIEW.lava, 0.9).strokeRect(x - half, y - half, half * 2, half * 2);

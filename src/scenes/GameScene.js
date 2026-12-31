@@ -45,7 +45,7 @@ import { LootView } from '../view/LootView.js';
 import { DropView } from '../view/DropView.js';
 import { RareBanner } from '../view/RareBanner.js';
 import { dropTier, isTreasure } from '../view/dropArt.js';
-import { DROP_FX } from '../view/theme.js';
+import { BOSS_CAST_TIPS, DROP_FX } from '../view/theme.js';
 import { forgeLoadout } from '../view/weaponSpriteMapper.js';
 import { RaidView } from '../view/RaidView.js';
 import { BossPatternView } from '../view/BossPatternView.js';
@@ -74,7 +74,7 @@ export class GameScene extends Phaser.Scene {
 
   /** 6C: 목록에 있는 정식 그림만 읽는다. 없으면 코드 도트 */
   preload() {
-    preloadSheets(this, ['unit', 'unitBase', 'boss', 'abyssClass', 'abyssBase', 'mob', 'abyssMonster', 'expObject']);
+    preloadSheets(this, ['unit', 'unitBase', 'boss', 'abyssClass', 'abyssBase', 'mob', 'abyssMonster', 'abyssBoss', 'expObject']);
     preloadTiles(this, 'tile_exp_');
     preloadDrops(this);
     if (isDpsEntry(this.sys.settings.data)) preloadBoulder(this);
@@ -82,6 +82,7 @@ export class GameScene extends Phaser.Scene {
 
   /** @param data 로비 출격이나 restart로 넘긴 { stage } 또는 보스 토벌전 { raid }, 딜 측정 { dps: true } */
   create(data) {
+    this.toldCasts = new Set(); // 이번 판에 알린 보스 패턴
     createTextures(this);
     createAbyssMobTextures(this);
     smoothTiles(this, 'tile_exp_');
@@ -571,9 +572,9 @@ export class GameScene extends Phaser.Scene {
         // ── 6G 원정 보스 고유 패턴 (예고와 껍질 그림은 BossPatternView가 상태를 읽어 그린다) ──
         case 'bossCast':
           this.sfx.play('ventWarn');
-          if (e.cast.shape === 'cone' && !this.toldSweep) {
-            this.toldSweep = true;
-            this.hud.toastRaid('#ff8ac0', '부채꼴 레이저!', '집결 핑으로 피하세요');
+          if (BOSS_CAST_TIPS[e.cast.id] && !this.toldCasts.has(e.cast.id)) { // 처음 보는 큰 패턴만 한 번
+            this.toldCasts.add(e.cast.id);
+            this.hud.toastRaid('#ff8ac0', BOSS_CAST_TIPS[e.cast.id], '집결 핑으로 피하세요');
           }
           break;
         case 'bossQuake':
@@ -581,6 +582,15 @@ export class GameScene extends Phaser.Scene {
           this.effects.shockwave(e.x, e.y, TILE * e.radius * 2.2, 380, COLORS.danger);
           this.effects.pop('rock', e.x, e.y, 18);
           this.effects.shake(260, 0.009);
+          this.sfx.play('thud');
+          break;
+        case 'bossRockfall': // 심연의 거신
+          this.monsterView.strike(e.monsterId);
+          for (const s of e.spots) {
+            this.effects.shockwave(s.x, s.y, TILE * e.radius * 2.2, 340, COLORS.danger);
+            this.effects.pop('rock', s.x, s.y, 14);
+          }
+          this.effects.shake(240, 0.008);
           this.sfx.play('thud');
           break;
         case 'bossShell':

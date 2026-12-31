@@ -98,7 +98,10 @@ export const DROP_FX = {
 /** 무기별 구분 색 (모자·버튼 테두리). 무기를 추가하면 여기에도 색을 추가 */
 export const WEAPON_COLORS = { pickaxe: 0xffd23f, sword: 0xf2f5f7, mage: 0xb57bff, hammer: 0x58c7f3 };
 
-export const MONSTER_COLORS = { mite: 0xe2557a, beetle: 0x9c3b2e, golem: 0x8a8f9e, guardian: 0x5b2a86,
+/** 한 판에 처음 보는 보스 패턴의 알림 제목 (cast.id) */
+export const BOSS_CAST_TIPS = { sweep: '부채꼴 레이저!', leap: '덮쳐 온다!', cross: '십자 광선!', rockfall: '머리 위 낙석!' };
+
+export const MONSTER_COLORS = { mite: 0xe2557a, beetle: 0x9c3b2e, golem: 0x8a8f9e, guardian: 0x5b2a86, caveLord: 0x8a5a3a, crystalQueen: 0x6be0ff, abyssColossus: 0x6a4fb0,
   // 6I 원정 전용 8종 (그림을 못 읽었을 때 쓰는 코드 도트와 부서지는 파편 색)
   gravelCrab: 0x9a917f, caveShroom: 0x7a4a55, icicleHare: 0xbfe6f7, frostCrab: 0x6fb2dc,
   gearBug: 0xb98a3c, shieldDrone: 0xa87f45, emberLizard: 0xe8572c, magmaSnail: 0x4a3a3c,
@@ -137,6 +140,10 @@ export const MONSTER_VIEW = {
   voidMoth: { scale: 1.2, lungePx: 5, hover: true },
   golem: { scale: 1.55, lungePx: 14, aura: 0xffb347 },
   guardian: { scale: 1.75, lungePx: 16, aura: 0xc06bff },
+  // 심연 보스의 원정판. radius: 그림 크기 (SPRITE_VIEW.abyssBoss 배수)
+  caveLord: { scale: 1.6, lungePx: 15, aura: 0xd8a05a, radius: 1.12 },
+  crystalQueen: { scale: 1.7, lungePx: 12, aura: 0x7fdcff, radius: 1.25 },
+  abyssColossus: { scale: 1.8, lungePx: 14, aura: 0x9d6bff, radius: 1.35 },
 };
 
 /** 6I 준보스 오라·이름표, 몬스터 탄(kind별 색·크기), 보호막·독·폭발 색 */

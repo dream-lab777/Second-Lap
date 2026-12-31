@@ -179,10 +179,10 @@ export const HARD_SCALING = {
 };
 
 /**
- * 보스 등장 규칙. 코어와 맞닿은 블록이 처음 노출될 때 나온다.
- * every 스테이지마다, offset번째 스테이지에서 (5, 15, 25... / 10, 20, 30...)
+ * 보스 등장 순서. 코어와 맞닿은 블록이 처음 노출될 때 나온다. every 스테이지마다 list를 차례로 쓰고,
+ * 끝까지 가면 loopFrom번째부터 되풀이한다 (5 골렘, 10 수호자+골렘, 15 동굴 군주, 20 수정 여왕, 25 심연의 거신, 30 수호자+골렘, 35 동굴 군주…)
  */
-export const BOSS_WAVES = [
-  { every: 10, offset: 5, monsters: ['golem'] },
-  { every: 10, offset: 0, monsters: ['guardian', 'golem'] },
-];
+export const BOSS_WAVES = {
+  every: 5, loopFrom: 2,
+  list: [['golem'], ['guardian', 'golem'], ['caveLord'], ['crystalQueen'], ['abyssColossus'], ['guardian', 'golem']],
+};
