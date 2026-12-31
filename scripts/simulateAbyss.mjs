@@ -95,6 +95,10 @@ function fight(where, id, profile, seed, bot) {
     s.monsters = [];
     s._checkArena();
   }
+  if (process.env.BLESS) { // 비밀 마을의 샘 축복을 받고 온 것으로 본다 (SPRING_BLESSINGS의 id)
+    s.blessing = process.env.BLESS;
+    s._refreshStats();
+  }
   const { boss } = s;
   const warns = [];
   let patterns = 0;
@@ -160,7 +164,9 @@ export function benchAbyss(runs, picked = () => true) {
     ...Object.entries(ABYSS_HIDDEN_BOSSES).map(([id, d]) => [id, d.name, 'hidden']),
   ].filter(([id]) => picked(id));
   for (const [id, name, where] of targets) {
-    const base = SPECS[where];
+    // GIFT=1: 비밀 마을에서 받은 장비 한 등급, 젬 한 등급, 학자의 가르침까지 얹는다
+    const plainSpec = SPECS[where];
+    const base = process.env.GIFT ? { ...plainSpec, gear: Math.min(4, plainSpec.gear + 1), gemTier: plainSpec.gemTier + 1, gemLevel: plainSpec.gemLevel + 2 } : plainSpec;
     const rows = [
       ['부족', weaker(base), 'plain', '없음'],
       ['적정', base, 'plain', '없음'],
