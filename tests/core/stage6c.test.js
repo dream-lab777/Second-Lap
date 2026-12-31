@@ -96,7 +96,7 @@ describe('6C 커밋한 에셋', () => {
 
   it('목록의 모든 파일이 실제로 있다 (404 없음)', () => {
     const urls = [...Object.values(list.ui), ...Object.values(list.tiles), ...Object.values(list.icons), ...Object.values(list.sprites)].map((a) => a.url.split('?')[0]);
-    expect(urls).toHaveLength(215); // 7H 상태 배지 8, 보스 펫 초상화 8, 보스 인장 8
+    expect(urls).toHaveLength(217); // 7H 상태 배지 8, 보스 펫 초상화 8, 보스 인장 8, 강화 모루 2
     for (const url of urls) expect(existsSync(new URL(`assets/${url}`, PUBLIC)), url).toBe(true);
   });
 

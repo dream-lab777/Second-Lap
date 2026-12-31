@@ -737,6 +737,14 @@ async function main() {
     }
   }
 
+  // 7H 강화 모루 [대기, 두드리는 순간]. 원본이 투명 배경이라 그대로 잘라 줄인다. 두 그림은 받침이 같은 자리에 오게 같은 크기로 자른다
+  for (const [name, left] of [['forge_anvil', 120], ['forge_anvil_hit', 781]]) {
+    const { data, info } = await sharp(path.join(RAW, 'sheet_forge_anvil_v2.png')).extract({ left, top: 98, width: 408, height: 582 })
+      .resize(136, 194, { kernel: 'cubic' }).raw().toBuffer({ resolveWithObject: true });
+    for (let i = 3; i < data.length; i += 4) data[i] = data[i] < 128 ? 0 : 255; // 옅은 번짐과 별 표시를 지운다
+    const buf = await sharp(data, { raw: info }).webp({ lossless: true, effort: 6 }).toBuffer();
+    manifest.icons[name] = { url: await save(`icons/${name}.webp`, buf), width: info.width, height: info.height };
+  }
   await writeFile(path.join(OUT, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   console.log(`합계 ${(total / 1024).toFixed(0)} KB · UI ${Object.keys(manifest.ui).length}종, 아이콘 ${Object.keys(manifest.icons).length}종, 스프라이트 ${Object.keys(manifest.sprites).length}종, 타일 ${Object.keys(manifest.tiles).length}종, 드롭 ${Object.keys(manifest.drops).length}종, 무기 ${Object.keys(manifest.weapons).length}종, 방어구 ${Object.keys(manifest.armors).length}종, 마을 ${Object.keys(manifest.village).length}종, 룬·젬 ${Object.keys(manifest.runes).length}종, 부적·인챈트 ${Object.keys(manifest.trinkets).length}종`);
   if (missing.length) console.log(`원본이 없어 건너뜀 (게임은 예전 결과나 코드 도트를 쓴다): ${missing.join(', ')}`);

@@ -5,6 +5,7 @@ import { startEnhanceRitual, stepRitual, ritualDone, ritualProgress } from '../c
 import { enhanceItem } from '../core/commands.js';
 import { FORGE_VIEW } from './theme.js';
 import { forgeArt } from './forgeArt.js';
+import { iconUrl } from './assetLoader.js';
 
 const $ = (id) => document.getElementById(id);
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -38,13 +39,15 @@ export class ForgeRitualView {
     this.ritual = startEnhanceRitual();
     this.finish = () => this.send(enhanceItem(item.id));
     this.again = again;
-    const art = forgeArt();
+    const [idle, hit] = [iconUrl('forge_anvil'), iconUrl('forge_anvil_hit')]; // 7H 그림. 없으면 코드 도트
+    const art = idle && hit ? null : forgeArt();
     $('ritual-title').textContent = title;
     $('ritual-stage').className = 'ritual-stage anvil-stage';
-    $('ritual-stage').innerHTML = `<button type="button" id="ritual-anvil" class="anvil" data-r="hit" aria-label="모루 두드리기">
-      <img class="hammer" src="${art.hammer}" alt="" draggable="false" />
+    $('ritual-stage').innerHTML = `<button type="button" id="ritual-anvil" class="anvil${art ? '' : ' drawn'}" data-r="hit" aria-label="모루 두드리기">
+      ${art ? `<img class="hammer" src="${art.hammer}" alt="" draggable="false" />` : ''}
       <span class="blade" aria-hidden="true"></span>
-      <img class="anvil-img" src="${art.anvil}" alt="" draggable="false" />
+      <img class="anvil-img" src="${art?.anvil ?? idle}" alt="" draggable="false" />
+      ${art ? '' : `<img class="anvil-img hit" src="${hit}" alt="" draggable="false" />`}
       <span class="sparks" aria-hidden="true"></span>
     </button>`;
     $('ritual-tray').innerHTML = '';

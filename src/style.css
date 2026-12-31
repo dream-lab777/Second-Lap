@@ -393,6 +393,16 @@ button:focus-visible { outline-offset: -5px; }
 .anvil.shined .blade { background: #ffe7a6; box-shadow: 0 0 16px 4px #ffd75e, 0 0 0 2px #1b1418; }
 .anvil.failed .blade { background: #7a7f8a; transform: translateY(2px) rotate(-3deg); }
 .anvil.failed { animation: nope 0.3s steps(4); }
+/* 7H 새 모루 그림: 두드리는 순간에만 망치와 불꽃이 있는 두 번째 그림을 보인다 */
+.anvil.drawn { height: 204px; }
+.anvil.drawn .anvil-img { left: 42px; bottom: 4px; width: 136px; height: 194px; }
+.anvil.drawn .blade { z-index: 1; left: 88px; bottom: 140px; width: 66px; height: 6px; rotate: -17deg; }
+.anvil .anvil-img.hit { visibility: hidden; }
+.anvil.strike .anvil-img.hit { animation: anvilHit 0.2s steps(1); }
+.anvil.strike.drawn .blade { animation: bladeHide 0.2s steps(1); }
+.anvil.drawn .sparks { left: 122px; bottom: 148px; }
+@keyframes anvilHit { 0%, 100% { visibility: visible; } }
+@keyframes bladeHide { 0%, 100% { visibility: hidden; } }
 @keyframes swing { 0% { transform: rotate(30deg); } 50% { transform: rotate(-55deg) translate(-14px, 18px); } 100% { transform: rotate(30deg); } }
 @keyframes thump { 50% { transform: translateY(3px); } }
 @keyframes glowHit { 0% { background: #fff6cf; box-shadow: 0 0 14px 4px #ffb347, 0 0 0 2px #1b1418; } }

@@ -3,7 +3,7 @@
 Gemini 리뷰와 다음 작업자(집 PC의 Claude) 인계용 요약. 매 단계가 끝날 때마다 갱신한다. 유닛·몬스터·유물·숙련도 수치 전체는 `docs/GDD.md`에 있다.
 
 - 기준일: 2026-12-31
-- 현재 단계: **MVP 7H단계 구현 완료 (새 그림 9장, 상태 이상 배지, 미믹 정체 드러내기. 그 앞은 7G와 점검 후속 3건: 새 몬스터 6종과 깨진 틈 너머의 비밀 마을, 원정 보스 5종 순환, 새 게임 첫 흐름과 메뉴 단계별 열림, ESLint). 세이브 v7 그대로 (`menus` 선택 항목 추가)**
+- 현재 단계: **MVP 7H단계 구현 완료 (새 그림 10장, 상태 이상 배지, 미믹 정체 드러내기. 그 앞은 7G와 점검 후속 3건: 새 몬스터 6종과 깨진 틈 너머의 비밀 마을, 원정 보스 5종 순환, 새 게임 첫 흐름과 메뉴 단계별 열림, ESLint). 세이브 v7 그대로 (`menus` 선택 항목 추가)**
 - 이전 단계: **MVP 7F단계 구현 완료 (심연 미니맵, 원정·심연 몬스터 통합, 보스 8종 포획). 세이브 v7 그대로**
 - 이전 단계: **MVP 7E-3단계와 7E-1 보강 구현 완료 (장비 정렬·좌우 넘김·자동 장착, 유물 3택 1 가로 3열과 오입력 방지, 원정·심연 장비 분리, 전투 알림 통합, 소환 비용과 유물 수 조정). 세이브 v7 그대로 (영웅 방어구는 한 번 자동으로 옮겨진다)**
 - 이전 단계: **MVP 7E-2단계 구현 완료 (일일 미션 4종과 누적 업적 15종, 도감 수집 보너스, 원정 HUD 등급별 인원). 세이브 v7 그대로 (모두 선택 항목)**
@@ -206,7 +206,7 @@ Second-Lap/
 - 영웅과 보스의 체력 바 밑에 상태 이상 배지 8종(보호막·기절·화상·중독·빙결·감전·둔화·재생)이 글자 없이 뜬다. 원정·토벌전은 보스만, 심연은 영웅과 보스 모두. 이름은 마우스를 올리면 보인다
 - 미믹은 두 모드 모두 1.5칸 안으로 다가가거나 때리면 깨어난다(원정은 1.4초가 지나도). 이빨을 드러낸 그림을 거쳐 덮친다
 - 보스 펫은 초상화로, 원정 아티팩트의 보스 인장은 인장 그림으로 보인다
-- 7G 몬스터, 신화 장비, 시련 교환소, 7D 유물, 비밀 마을 사람과 상자가 Gemini 시트 그림으로 바뀌었다
+- 7G 몬스터, 신화 장비, 시련 교환소, 7D 유물, 비밀 마을 사람과 상자가 Gemini 시트 그림으로 바뀌었다. 강화 모루는 두드리는 순간 망치와 불꽃이 있는 그림으로 바뀐다
 
 ### 7G 새 몬스터 6종 · 비밀 마을
 
@@ -593,10 +593,10 @@ Second-Lap/
 
 ## 7H단계에서 바뀐 파일
 
-- 새 파일: `src/core/statusList.js`(걸린 상태 목록, 읽기만), `src/view/statusBadges.js`, `tests/core/stage7h.test.js`, `public/assets/icons/{status_*,pet_*,seal_*}.webp` 24장
+- 새 파일: `src/core/statusList.js`(걸린 상태 목록, 읽기만), `src/view/statusBadges.js`, `tests/core/stage7h.test.js`, `public/assets/icons/{status_*,pet_*,seal_*,forge_anvil*}.webp` 26장
 - 그림: `scripts/build-assets.mjs`(`pairs`·`area`·`null` 칸, 7H 시트), `scripts/draw-items.mjs`(시트로 바뀐 그림 삭제, 위장 상자), `public/assets/`의 기존 그림 34장. `scripts/draw-monsters.mjs`와 `mobs:build`는 없앴다
 - core·data: `GameState.js`, `monsters.js`, `abyssMonsters.js`(`disguise.wakeDistance` 1.5)
-- view: `HudView.js`, `AbyssHudView.js`, `AbyssWorldView.js`, `MonsterView.js`, `monsterArt.js`(`petIcon`·`artifactIcon`), `abyssBoardHtml.js`, `bossCaptureChip.js`, `LobbyView.js`, `theme.js`(`STATUS_VIEW`·`MIMIC_WAKE`), `hud.css`
+- view: `HudView.js`, `AbyssHudView.js`, `AbyssWorldView.js`, `MonsterView.js`, `monsterArt.js`(`petIcon`·`artifactIcon`), `abyssBoardHtml.js`, `bossCaptureChip.js`, `ForgeRitualView.js`, `LobbyView.js`, `theme.js`(`STATUS_VIEW`·`MIMIC_WAKE`), `hud.css`
 - 그림을 다시 만들 때: `npm run assets:build` 다음에 `npm run items:build`. 원본 시트는 `assets-raw/`(저장소에 올리지 않음)와 구글 드라이브에 있다
 
 ## 7G단계와 점검 후속에서 바뀐 파일

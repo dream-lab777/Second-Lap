@@ -592,6 +592,16 @@
       "url": "icons/seal_abyssalSmith.webp?v=0f61d448",
       "width": 48,
       "height": 48
+    },
+    "forge_anvil": {
+      "url": "icons/forge_anvil.webp?v=e30e8a03",
+      "width": 136,
+      "height": 194
+    },
+    "forge_anvil_hit": {
+      "url": "icons/forge_anvil_hit.webp?v=4ac23a30",
+      "width": 136,
+      "height": 194
     }
   },
   "sprites": {
