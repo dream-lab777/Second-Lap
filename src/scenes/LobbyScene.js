@@ -33,7 +33,7 @@ const GEM_MERGES = [AbyssHubCommandType.MERGE_GEM, AbyssHubCommandType.BULK_MERG
 let titleShown = false; // 타이틀은 접속할 때 한 번. 전투에서 돌아오면 바로 로비
 
 const FORGE_SOUNDS = {
-  runeSocketed: 'anvil', runeExtracted: 'anvil', runeMerged: 'rareSummon', runesBulkMerged: 'rareSummon', dismantled: 'blockBreak', bulkDismantled: 'blockBreak', equipped: 'click', autoEquipped: 'anvil', unequipped: 'click',
+  runeSocketed: 'anvil', runeExtracted: 'anvil', runesExtracted: 'anvil', runeMerged: 'rareSummon', runesBulkMerged: 'rareSummon', dismantled: 'blockBreak', bulkDismantled: 'blockBreak', equipped: 'click', autoEquipped: 'anvil', unequipped: 'click',
 };
 
 /**
@@ -241,7 +241,7 @@ export class LobbyScene extends Phaser.Scene {
       [AbyssHubCommandType.EQUIP_ABYSS_PET]: 'capture',
     }[command.type] ?? 'click';
     // 6소켓 보드 명령은 보드(SkillBoardUI)가 직접 소리를 낸다
-    const boardOwned = [AbyssHubCommandType.SOCKET, AbyssHubCommandType.UNSOCKET, AbyssHubCommandType.SWAP_ABYSS_SOCKETS, AbyssHubCommandType.MERGE_GEM, AbyssHubCommandType.BULK_MERGE_GEMS, AbyssHubCommandType.SELECT_PRESET];
+    const boardOwned = [AbyssHubCommandType.SOCKET, AbyssHubCommandType.UNSOCKET, AbyssHubCommandType.UNSOCKET_ALL, AbyssHubCommandType.SWAP_ABYSS_SOCKETS, AbyssHubCommandType.MERGE_GEM, AbyssHubCommandType.BULK_MERGE_GEMS, AbyssHubCommandType.SELECT_PRESET];
     if (!boardOwned.includes(command.type)) this.sfx.play(sound);
     this.view.render(this._model());
     return result;

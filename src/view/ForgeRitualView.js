@@ -33,7 +33,7 @@ export class ForgeRitualView {
     return !this.root.hidden;
   }
 
-  /** @param item 강화할 장비 @param title 창 제목 @param again 결과 뒤 [한 번 더]를 누르면 부를 함수 (없으면 버튼 없음) */
+  /** @param item 강화할 장비 { id, level, picture 도트 HTML, color 등급 색 } (무기·부적·방어구 공용) @param title 창 제목 @param again 결과 뒤 [한 번 더]를 누르면 부를 함수 (없으면 버튼 없음) */
   openEnhance(item, title, again = null) {
     this._reset();
     this.ritual = startEnhanceRitual();
@@ -45,9 +45,9 @@ export class ForgeRitualView {
     $('ritual-stage').className = 'ritual-stage anvil-stage';
     $('ritual-stage').innerHTML = `<button type="button" id="ritual-anvil" class="anvil${art ? '' : ' drawn'}" data-r="hit" aria-label="모루 두드리기">
       ${art ? `<img class="hammer" src="${art.hammer}" alt="" draggable="false" />` : ''}
-      <span class="blade" aria-hidden="true"></span>
       <img class="anvil-img" src="${art?.anvil ?? idle}" alt="" draggable="false" />
       ${art ? '' : `<img class="anvil-img hit" src="${hit}" alt="" draggable="false" />`}
+      <span class="work" style="--tier:${item.color}" aria-hidden="true">${item.picture}<em>+${item.level}</em></span>
       <span class="sparks" aria-hidden="true"></span>
     </button>`;
     $('ritual-tray').innerHTML = '';
@@ -192,7 +192,9 @@ export class ForgeRitualView {
     box.innerHTML = `<b>${word}</b><span>${text}</span>`;
     box.className = `ritual-result ${e.result}`;
     if (anvil) {
+      anvil.classList.remove('strike');
       anvil.classList.add(e.result === 'fail' ? 'failed' : 'shined');
+      anvil.querySelector('.work em').textContent = `+${e.to}`;
       this._bubble(word, anvil, e.result === 'fail' ? 'fail' : 'gold');
       if (e.result !== 'fail') this._sparks(anvil.querySelector('.sparks'), 3);
     }

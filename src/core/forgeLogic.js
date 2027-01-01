@@ -333,6 +333,7 @@ const HANDLERS = {
   [ForgeCommandType.ENHANCE]: enhance,
   [ForgeCommandType.SOCKET_RUNE]: socketRune,
   [ForgeCommandType.EXTRACT_RUNE]: extractRune,
+  [ForgeCommandType.EXTRACT_ALL_RUNES]: extractAllRunes,
   [ForgeCommandType.MERGE_RUNE]: mergeRune,
   [ForgeCommandType.BULK_MERGE_RUNES]: bulkMergeRunes,
   [ForgeCommandType.DISMANTLE]: dismantle,
@@ -396,6 +397,23 @@ function extractRune({ forge, materials }, { itemId, index }) {
   item.sockets[index] = null;
   forge.runes.push(rune);
   return { type: 'runeExtracted', item, index, rune };
+}
+
+/** 모두 빼기: 앞 소켓부터 추출석이 되는 만큼 꺼낸다. 못 꺼낸 룬은 소켓에 그대로 남는다 (left) */
+function extractAllRunes(ctx, { itemId }) {
+  const item = findItem(ctx.forge, itemId);
+  const filled = (item?.sockets ?? []).flatMap((r, i) => (r ? [i] : []));
+  if (!filled.length) return fail('꺼낼 룬이 없습니다');
+  const runes = [];
+  for (const index of filled) {
+    const r = extractRune(ctx, { itemId, index });
+    if (r.ok === false) {
+      if (!runes.length) return r;
+      break;
+    }
+    runes.push(r.rune);
+  }
+  return { type: 'runesExtracted', item, runes, left: filled.length - runes.length };
 }
 
 /** 가방의 같은 룬·같은 등급 3개 → 다음 등급 1개. 가장 많이 키운 것의 레벨·경험치를 물려받는다 */

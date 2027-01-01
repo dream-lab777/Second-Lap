@@ -443,6 +443,7 @@ export function actInfo(act) {
   const base = ABYSS_ACTS[act - 1] ?? last;
   return {
     ...base, act,
+    boss: act > ABYSS_ACTS.length ? ABYSS_ACTS[(act - 1) % ABYSS_ACTS.length].boss : base.boss, // Act 4부터는 세 보스가 돌아가며 나온다
     name: ABYSS_ACTS[act - 1] ? base.name : `${ABYSS_ENDLESS_NAME} ${act - ABYSS_ACTS.length}`,
     from: (act - 1) * ABYSS_MAP.bossEvery, to: act * ABYSS_MAP.bossEvery,
     biome: Math.min(act, ABYSS_ACTS.length),
@@ -463,7 +464,7 @@ export const actStartDepth = (act) => (act - 1) * ABYSS_MAP.bossEvery;
 // ── 거점 명령 ──────────────────────────────────────────
 
 export const AbyssHubCommandType = {
-  CHOOSE_PERK: 'CHOOSE_PERK', BUY_UPGRADE: 'BUY_UPGRADE', MERGE_GEM: 'MERGE_GEM', BULK_MERGE_GEMS: 'BULK_MERGE_GEMS', REROLL_ABYSS_ITEM: 'REROLL_ABYSS_ITEM', SOCKET: 'SOCKET', UNSOCKET: 'UNSOCKET',
+  CHOOSE_PERK: 'CHOOSE_PERK', BUY_UPGRADE: 'BUY_UPGRADE', MERGE_GEM: 'MERGE_GEM', BULK_MERGE_GEMS: 'BULK_MERGE_GEMS', REROLL_ABYSS_ITEM: 'REROLL_ABYSS_ITEM', SOCKET: 'SOCKET', UNSOCKET: 'UNSOCKET', UNSOCKET_ALL: 'UNSOCKET_ALL',
   CHANGE_CLASS: 'CHANGE_CLASS', REBIRTH: 'REBIRTH',
   EQUIP_ABYSS_ITEM: 'EQUIP_ABYSS_ITEM', UNEQUIP_ABYSS_ITEM: 'UNEQUIP_ABYSS_ITEM', DISMANTLE_ABYSS_ITEM: 'DISMANTLE_ABYSS_ITEM',
   BULK_DISMANTLE_ABYSS: 'BULK_DISMANTLE_ABYSS', // 6S
@@ -486,6 +487,8 @@ export const bulkMergeGems = () => ({ type: AbyssHubCommandType.BULK_MERGE_GEMS 
 export const rerollAbyssItem = (uid, seed) => ({ type: AbyssHubCommandType.REROLL_ABYSS_ITEM, uid, seed });
 export const socketGem = (index, uid) => ({ type: AbyssHubCommandType.SOCKET, index, uid });
 export const unsocketGem = (index) => ({ type: AbyssHubCommandType.UNSOCKET, index });
+/** 모두 빼기: 여섯 소켓의 젬을 보관함으로 (보관함은 칸 제한이 없다) */
+export const unsocketAllGems = () => ({ type: AbyssHubCommandType.UNSOCKET_ALL });
 /** 5B 핫픽스: 소켓 a와 b의 젬 자리를 맞바꾼다 (빈 소켓이면 옮기기) */
 export const swapAbyssSockets = (a, b) => ({ type: AbyssHubCommandType.SWAP_ABYSS_SOCKETS, a, b });
 export const changeClass = (classId) => ({ type: AbyssHubCommandType.CHANGE_CLASS, classId });
@@ -580,6 +583,11 @@ export function applyAbyssHubCommand(profile, command) {
     case AbyssHubCommandType.UNSOCKET: {
       if (!Number.isInteger(command.index) || command.index < 0 || command.index >= SKILL_BOARD.sockets) return fail('없는 소켓입니다');
       next.skillBoard.sockets[command.index] = null;
+      return { ok: true, profile: next };
+    }
+    case AbyssHubCommandType.UNSOCKET_ALL: {
+      if (!next.skillBoard.sockets.some((uid) => uid !== null)) return fail('끼운 젬이 없습니다');
+      next.skillBoard.sockets = next.skillBoard.sockets.map(() => null);
       return { ok: true, profile: next };
     }
     case AbyssHubCommandType.SWAP_ABYSS_SOCKETS: {

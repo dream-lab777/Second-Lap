@@ -1,5 +1,5 @@
 // MVP 5A 심연 Act 구성. 50m마다 Act가 바뀌고 Act 끝(50/100/150m)에 보스방이 있다.
-// 150m 너머는 마지막 Act의 생태가 이어지며 50m마다 심연의 거신이 더 강해져 다시 나온다 (무한 깊이)
+// 150m 너머는 마지막 Act의 생태가 이어지며 50m마다 세 보스가 차례로 돌아가며 더 강해져 나온다 (무한 깊이)
 // material: 그 Act에서 나오는 원정 대장간 지역 재료 (data/materials.js id)
 export const ABYSS_ACTS = [
   { act: 1, name: '석회 동굴', from: 0, to: 50, boss: 'caveLord', material: 'rockShard' },

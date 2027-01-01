@@ -32,7 +32,7 @@ export const RELICS = {
   hammerRally: { id: 'hammerRally', name: '망치단 집결령', shortText: (m) => `망치 소집↑\n모든 피해 +${pct(m.damagePctAdd)}%`, desc: (m) => `대형 망치 소환 가중치 +${num(m.summonWeightAdd)}, 모든 피해 +${pct(m.damagePctAdd)}%`, weapon: 'hammer', mods: { summonWeightAdd: 120, damagePctAdd: 0.1 } },
   // ── 공통 ──
   shardHunter: { id: 'shardHunter', name: '파편 사냥꾼', shortText: (m) => `얻는 파편 +${pct(m.shardBonusAdd)}%`, desc: (m) => `블록·몬스터 파편 +${pct(m.shardBonusAdd)}% (최소 +1)`, mods: { shardBonusAdd: 0.35 } },
-  // 4.5C: 새 확률표(에픽 4.5%, 전설 0.5%)에 맞춰 기존과 같은 상대 증가폭(에픽 약 1/3, 전설 1/2)으로 줄였다
+  // 직접 소환으로 전설을 만나는 몇 안 되는 길 (8A-3에서 기본 확률이 0%가 됐다)
   goldenBlood: { id: 'goldenBlood', name: '황금 혈통', shortText: (m) => `에픽 +${pct(m.rareChanceAdd, 2)}%p\n전설 +${pct(m.legendChanceAdd, 2)}%p`, desc: (m) => `에픽 소인 확률 +${pct(m.rareChanceAdd, 2)}%p, 전설 +${pct(m.legendChanceAdd, 2)}%p`, mods: { rareChanceAdd: 0.015, legendChanceAdd: 0.0025 } },
   windBoots: { id: 'windBoots', name: '바람 장화', shortText: (m) => `이동 속도 +${pct(m.speedMul - 1)}%`, desc: (m) => `모든 소인 이동 속도 +${pct(m.speedMul - 1)}%`, mods: { speedMul: 1.12 } },
   lootCall: { id: 'lootCall', name: '전리품 소집', shortText: (m) => `몬스터 처치 시\n소인 소환 ${pct(m.spawnOnKillChanceAdd)}%`, desc: (m) => `몬스터 처치 시 ${pct(m.spawnOnKillChanceAdd)}% 확률로 무료 소인 소환 (100% 넘으면 여러 명)`, mods: { spawnOnKillChanceAdd: 0.5 } },

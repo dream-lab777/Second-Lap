@@ -386,27 +386,27 @@ button:focus-visible { outline-offset: -5px; }
 .ritual-tray { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .anvil { position: relative; width: 220px; height: 190px; cursor: pointer; }
 .anvil .anvil-img { position: absolute; left: 30px; bottom: 6px; width: 160px; height: 100px; }
-.anvil .blade { position: absolute; left: 70px; bottom: 96px; width: 80px; height: 8px; background: #d5dde2; box-shadow: inset 0 -2px #8d98b0, 0 0 0 2px #1b1418; }
 .anvil .hammer { position: absolute; right: 4px; top: 4px; width: 80px; height: 80px; transform-origin: 90% 90%; transform: rotate(30deg); }
 .anvil.strike .hammer { animation: swing 0.16s steps(3); }
-.anvil.strike .blade { animation: glowHit 0.3s steps(3); }
 .anvil.strike { animation: thump 0.16s steps(2); }
-.anvil.shined .blade { background: #ffe7a6; box-shadow: 0 0 16px 4px #ffd75e, 0 0 0 2px #1b1418; }
-.anvil.failed .blade { background: #7a7f8a; transform: translateY(2px) rotate(-3deg); }
+.anvil .work { position: absolute; z-index: 1; left: 50%; bottom: 92px; width: 76px; height: 76px; translate: -50% 0; display: grid; place-items: center; filter: drop-shadow(0 0 5px var(--tier)); }
+.anvil .work > :is(img, svg, canvas, span, i) { width: 100%; height: 100%; object-fit: contain; }
+.anvil .work em { position: absolute; right: -14px; top: -4px; padding: 0 5px; border: 2px solid var(--tier); background: #10141f; color: #fff4d8; font-style: normal; font-size: var(--fs-badge); }
+.anvil.strike .work { animation: workHit 0.24s steps(4); }
+.anvil.shined .work { animation: workShine 0.9s ease-out; filter: drop-shadow(0 0 12px var(--tier)) brightness(1.15); }
+.anvil.failed .work { animation: nope 0.3s steps(4) 2; filter: grayscale(0.7) brightness(0.75); }
+@keyframes workHit { 0% { filter: brightness(2.2) drop-shadow(0 0 10px #ffb347); transform: translateY(5px) scale(1.06, 0.9); } 50% { transform: translateY(-4px); } }
+@keyframes workShine { 0% { filter: brightness(3) drop-shadow(0 0 22px var(--tier)); transform: scale(1.35); } 40% { transform: translateY(-12px) scale(1.12); } 70% { transform: translateY(2px); } }
 .anvil.failed { animation: nope 0.3s steps(4); }
 /* 7H 새 모루 그림: 두드리는 순간에만 망치와 불꽃이 있는 두 번째 그림을 보인다 */
 .anvil.drawn { height: 204px; }
 .anvil.drawn .anvil-img { left: 42px; bottom: 4px; width: 136px; height: 194px; }
-.anvil.drawn .blade { z-index: 1; left: 88px; bottom: 140px; width: 66px; height: 6px; rotate: -17deg; }
 .anvil .anvil-img.hit { visibility: hidden; }
 .anvil.strike .anvil-img.hit { animation: anvilHit 0.2s steps(1); }
-.anvil.strike.drawn .blade { animation: bladeHide 0.2s steps(1); }
 .anvil.drawn .sparks { left: 122px; bottom: 148px; }
 @keyframes anvilHit { 0%, 100% { visibility: visible; } }
-@keyframes bladeHide { 0%, 100% { visibility: hidden; } }
 @keyframes swing { 0% { transform: rotate(30deg); } 50% { transform: rotate(-55deg) translate(-14px, 18px); } 100% { transform: rotate(30deg); } }
 @keyframes thump { 50% { transform: translateY(3px); } }
-@keyframes glowHit { 0% { background: #fff6cf; box-shadow: 0 0 14px 4px #ffb347, 0 0 0 2px #1b1418; } }
 .sparks { position: absolute; left: 110px; bottom: 104px; width: 0; height: 0; pointer-events: none; }
 .sparks i { position: absolute; width: 4px; height: 4px; background: #ffd75e; box-shadow: 0 0 0 1px #ff7a3d; animation: spark 0.45s steps(6) forwards; }
 @keyframes spark { to { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
@@ -420,7 +420,7 @@ button:focus-visible { outline-offset: -5px; }
 .ritual-result.great b { animation: great 0.6s ease 2; }
 .ritual-result.fail b, .ritual-result.error { color: #ff7a6b; }
 @media (prefers-reduced-motion: reduce) {
-  .anvil.strike .hammer, .anvil.strike, .ritual-bubble { animation-duration: 0.01s; }
+  .anvil.strike .hammer, .anvil.strike, .anvil .work, .ritual-bubble { animation-duration: 0.01s; }
 }
 
 /* ── 심연 탐사 (MVP 5A) ───────────────────────────────── */

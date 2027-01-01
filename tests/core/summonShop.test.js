@@ -40,8 +40,8 @@ describe('랜덤 소환', () => {
       }
     }
     for (const w of Object.values(WEAPONS)) expect(Math.abs(seen.weapon[w.id] / total - 0.25)).toBeLessThan(0.02);
-    for (const r of RARITIES) expect(Math.abs(seen.rarity[r.level] / total - r.chance)).toBeLessThan(0.02);
-    expect(seen.rarity[4]).toBeGreaterThan(0);
+    for (const r of RARITIES) expect(Math.abs((seen.rarity[r.level] ?? 0) / total - r.chance)).toBeLessThan(0.02);
+    expect(seen.rarity[4]).toBeUndefined(); // 전설은 3합체로만
   });
 
   it('시작 소인 5명은 항상 1단계 곡괭이다', () => {

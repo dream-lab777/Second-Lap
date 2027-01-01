@@ -39,7 +39,7 @@ const tagBadges = (def, max = 3) => {
 
 /**
  * @param send (command) => { ok, reason? } — 성공하면 host가 다시 그리고 mount()를 다시 부른다
- * @param commands { socket(i, uid), unsocket(i), swap(a, b), merge(gemId, tier), mergeAll(), preset(번호) } → 명령 객체
+ * @param commands { socket(i, uid), unsocket(i), unsocketAll(), swap(a, b), merge(gemId, tier), mergeAll(), preset(번호) } → 명령 객체
  * @param notify (text, kind) 알림, sound (name) 효과음
  */
 export class SkillBoardUI {
@@ -97,6 +97,10 @@ export class SkillBoardUI {
       if (e.target.closest('[data-action="help"]')) {
         e.stopPropagation();
         this.modal.show(helpHtml('board'));
+      }
+      if (e.target.closest('[data-sb-clear]:not(:disabled)')) {
+        this.closePicker();
+        this._run(this.commands.unsocketAll(), null, 'gemUnsocket', '끼운 젬을 모두 보관함으로 옮겼습니다');
       }
       const preset = e.target.closest('[data-sb-preset]');
       if (preset) this._usePreset(Number(preset.dataset.sbPreset));
@@ -229,7 +233,7 @@ export class SkillBoardUI {
   _presets() {
     const now = presetIndexOf(this.profile);
     const buttons = presetsOf(this.profile).map((p, i) => `<button type="button" data-sb-preset="${i}" class="${i === now ? 'on' : ''}${p || i === now ? '' : ' blank'}" aria-pressed="${i === now}" title="${i === now ? '쓰는 중 · 바뀐 배치는 저절로 저장됩니다' : p ? '이 배치로 바꾸기' : '비어 있음 · 지금 배치를 복사해 시작합니다'}">${i + 1}</button>`).join('');
-    return `<div class="sb-presets" role="group" aria-label="스킬·펫 프리셋"><small>프리셋</small>${buttons}</div>`;
+    return `<div class="sb-presets" role="group" aria-label="스킬·펫 프리셋"><small>프리셋</small>${buttons}<button type="button" class="aux sb-clear" data-sb-clear ${this.profile.skillBoard.sockets.some((uid) => uid !== null) ? '' : 'disabled'} title="끼운 젬을 모두 보관함으로 되돌립니다">모두 빼기</button></div>`;
   }
 
   _usePreset(i) {

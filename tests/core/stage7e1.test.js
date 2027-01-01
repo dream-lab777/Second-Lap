@@ -375,13 +375,13 @@ describe('7E-1 소환 비용과 유물', () => {
   const withUnits = (count, more = {}) => new GameState({ grid: gridFrom(EMPTY), startUnits: [{ weapon: 'pickaxe', count }], startShards: 5000, ...more });
 
   it('5·9·15·25명: 뽑으면 오르고 합체·사망이면 내린다. 표시 색은 비싸진 때만', () => {
-    expect([5, 9, 15, 25].map((n) => withUnits(n).summonCost)).toEqual([26, 29, 47, 77]);
+    expect([5, 9, 15, 25].map((n) => withUnits(n).summonCost)).toEqual([26, 30, 54, 94]);
     expect([5, 8, 9, 25].map((n) => withUnits(n).isSummonCrowded(1))).toEqual([false, false, true, true]);
     const s = withUnits(15);
     s.applyCommand(summon());
-    expect(s.summonCost).toBe(50);
+    expect(s.summonCost).toBe(58);
     s._damageUnit(s.units[0], 1e9);
-    expect(s.summonCost).toBe(47);
+    expect(s.summonCost).toBe(54);
     s.applyCommand(mergeUnits('pickaxe'));
     expect(s.summonCost).toBe(26 + Math.max(0, s.units.length - SUMMON.crowdFree) * SUMMON.crowdStep);
     expect(s.summonPrice(1)).toBe(s.summonCost);

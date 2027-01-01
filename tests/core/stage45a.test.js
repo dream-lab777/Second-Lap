@@ -242,8 +242,8 @@ describe('레이저 포탑', () => {
 });
 
 describe('희귀도 재조정과 3합체', () => {
-  it('희귀도 표 (4.5C): 78/17/4.5/0.5%, 합은 1', () => {
-    expect(RARITIES.map((r) => r.chance)).toEqual([0.78, 0.17, 0.045, 0.005]);
+  it('희귀도 표 (8A-3): 72/26/2/0%, 합은 1. 전설은 직접 나오지 않는다', () => {
+    expect(RARITIES.map((r) => r.chance)).toEqual([0.72, 0.26, 0.02, 0]);
     expect(RARITIES.reduce((sum, r) => sum + r.chance, 0)).toBeCloseTo(1);
   });
 

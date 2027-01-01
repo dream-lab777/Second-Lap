@@ -4,6 +4,13 @@ import { readFileSync } from 'node:fs';
 import { GameState } from '../../src/core/GameState.js';
 import { RAIDS } from '../../src/data/stages.js';
 import { TICK_MS } from '../../src/data/balance.js';
+import { addGear, addRune, allRunes, applyForgeCommand, buildEquipment, defaultForge, findForgeRuneword } from '../../src/core/forgeLogic.js';
+import { equipItem, extractAllRunes, socketRune } from '../../src/core/commands.js';
+import { actInfo, applyAbyssHubCommand, defaultAbyss, unsocketAllGems } from '../../src/core/abyss/abyssProfile.js';
+import { AbyssState } from '../../src/core/abyss/AbyssState.js';
+import { unsocketAllInRun } from '../../src/core/abyss/abyssCommands.js';
+import { ABYSS_BOSSES } from '../../src/data/abyssMonsters.js';
+import { ABYSS_MAP, ABYSS_SCALING } from '../../src/data/abyssBalance.js';
 import { blocksTap, DOUBLE_TAP_MS } from '../../src/view/zoomGuard.js';
 
 describe('토벌전에서 팔 블록이 떨어졌을 때', () => {
@@ -46,6 +53,86 @@ describe('토벌전에서 팔 블록이 떨어졌을 때', () => {
       }
       expect(longest * TICK_MS, id).toBeLessThan(1000);
     }
+  });
+});
+
+describe('모두 빼기', () => {
+  // 룬워드가 완성된 2소켓 무기를 입힌 상태
+  const armed = (extractors) => {
+    let meta = { forge: defaultForge(), materials: { runeExtractor: extractors } };
+    const { item } = addGear(meta.forge, { recipe: 'w_pickaxe_iceCrystal_beetleShell', rarity: 2, sockets: 2 });
+    const run = (c) => {
+      const r = applyForgeCommand(meta, c, () => 0.5);
+      if (r.ok) meta = r;
+      return r;
+    };
+    for (const [i, id] of ['runeStone', 'runeStone'].entries()) run(socketRune(item.id, i, addRune(meta.forge, id, i + 1).rune.uid));
+    run(equipItem('pickaxe', item.id));
+    return { run, id: item.id, get meta() { return meta; }, get item() { return meta.forge.items.find((x) => x.id === item.id); } };
+  };
+
+  it('룬이 모두 가방으로 돌아오고, 추출석은 꺼낸 만큼만 쓰고, 능력치가 다시 계산된다', () => {
+    const a = armed(5);
+    const before = allRunes(a.meta.forge).map((r) => r.uid).sort();
+    const stats = JSON.stringify(buildEquipment(a.meta.forge));
+    const r = a.run(extractAllRunes(a.id));
+    expect(r.event).toMatchObject({ type: 'runesExtracted', left: 0 });
+    expect(a.item.sockets).toEqual([null, null]);
+    expect(a.meta.materials.runeExtractor).toBe(3);
+    expect(allRunes(a.meta.forge).map((x) => x.uid).sort()).toEqual(before);
+    expect(findForgeRuneword(a.item.sockets)).toBeFalsy();
+    expect(JSON.stringify(buildEquipment(a.meta.forge))).not.toBe(stats);
+    expect(a.run(extractAllRunes(a.id)).ok).toBe(false); // 꺼낼 것이 없다
+  });
+
+  it('추출석이 모자라면 되는 만큼만 꺼내고 나머지는 소켓에 남는다. 하나도 없으면 아무 일도 없다', () => {
+    const a = armed(1);
+    expect(a.run(extractAllRunes(a.id)).event).toMatchObject({ left: 1 });
+    expect(a.item.sockets.filter(Boolean)).toHaveLength(1);
+    expect(allRunes(a.meta.forge)).toHaveLength(2);
+    expect(a.meta.materials.runeExtractor ?? 0).toBe(0);
+    expect(a.run(extractAllRunes(a.id)).ok).toBe(false);
+    expect(a.item.sockets.filter(Boolean)).toHaveLength(1);
+  });
+
+  it('심연 보드: 젬은 보관함에 그대로 있고 소켓만 비며, 탐사 중에도 스킬이 바로 사라진다', () => {
+    const p = defaultAbyss();
+    expect(p.skillBoard.sockets.some((u) => u !== null)).toBe(true);
+    const r = applyAbyssHubCommand(p, unsocketAllGems());
+    expect(r.profile.skillBoard.sockets).toEqual(Array(6).fill(null));
+    expect(r.profile.gems).toEqual(p.gems);
+    expect(applyAbyssHubCommand(r.profile, unsocketAllGems()).ok).toBe(false);
+    const s = new AbyssState({ profile: defaultAbyss(), seed: 2 });
+    expect(s.applyCommand(unsocketAllInRun()).ok).toBe(true);
+    expect(s.profile.skillBoard.sockets.every((u) => u === null)).toBe(true);
+    for (let i = 0; i < 20; i++) s.tick();
+  });
+});
+
+describe('심연 150m 너머의 보스 순환', () => {
+  it('Act 4부터 동굴 군주 → 수정 여왕 → 심연의 거신이 돌아가며 나온다', () => {
+    expect([1, 2, 3, 4, 5, 6, 7, 8].map((a) => actInfo(a).boss)).toEqual(
+      ['caveLord', 'crystalQueen', 'abyssColossus', 'caveLord', 'crystalQueen', 'abyssColossus', 'caveLord', 'crystalQueen'],
+    );
+  });
+
+  it('누가 나오든 세기와 보상은 거신 기준이고 Act마다 1.35배다. Act 1~3은 그대로다', () => {
+    const meet = (act) => {
+      const s = new AbyssState({ profile: defaultAbyss(), seed: 5 });
+      Object.assign(s.hero, { x: ABYSS_MAP.startX, y: act * ABYSS_MAP.bossEvery - 2 });
+      s._checkArena();
+      return s.boss;
+    };
+    const top = ABYSS_BOSSES.abyssColossus;
+    for (const act of [4, 5, 6]) {
+      const mul = ABYSS_SCALING.beyondMul ** (act - 3);
+      const b = meet(act);
+      expect(b.def.id).toBe(actInfo(act).boss);
+      expect(b.maxHp).toBe(Math.round(top.hp * mul));
+      expect(b.damage).toBeCloseTo(top.damage * mul);
+      expect(b.essence).toBe(top.essence);
+    }
+    expect(meet(1)).toMatchObject({ maxHp: ABYSS_BOSSES.caveLord.hp, damage: ABYSS_BOSSES.caveLord.damage });
   });
 });
 

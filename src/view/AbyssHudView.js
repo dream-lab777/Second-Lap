@@ -17,7 +17,7 @@ import { helpHtml } from './helpText.js';
 import { damageShareHtml } from './damageShareHtml.js';
 import { formatGemEffect } from '../core/abyss/abyssSkillEngine.js';
 import { SkillBoardUI } from './SkillBoardUI.js';
-import { socketInRun, unsocketInRun, swapSocketsInRun, mergeGemInRun, bulkMergeGemsInRun, selectPresetInRun } from '../core/abyss/abyssCommands.js';
+import { socketInRun, unsocketInRun, unsocketAllInRun, swapSocketsInRun, mergeGemInRun, bulkMergeGemsInRun, selectPresetInRun } from '../core/abyss/abyssCommands.js';
 import { autoEquipPlan, navAt, navStep, navWorn, nextGearSort } from '../core/gearSort.js';
 import { petIcon } from './monsterArt.js';
 import { poolEntry } from '../data/monsterPool.js';
@@ -61,7 +61,7 @@ export class AbyssHudView {
         if (r.ok) this._renderPanel();
         return r;
       },
-      commands: { socket: socketInRun, unsocket: unsocketInRun, swap: swapSocketsInRun, merge: mergeGemInRun, mergeAll: bulkMergeGemsInRun, preset: selectPresetInRun },
+      commands: { socket: socketInRun, unsocket: unsocketInRun, unsocketAll: unsocketAllInRun, swap: swapSocketsInRun, merge: mergeGemInRun, mergeAll: bulkMergeGemsInRun, preset: selectPresetInRun },
       notify: (text, kind) => this.toast(text, { error: 'danger', craft: 'gold' }[kind] ?? kind),
       sound: (name) => this.cb.onSfx?.(name),
     });

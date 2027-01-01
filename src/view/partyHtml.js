@@ -233,6 +233,8 @@ export function runePopup(model, item, index) {
   const { forge, materials } = model;
   const now = item.sockets[index];
   const extract = canAfford(materials, RUNE_EXTRACT_COST);
+  const stones = materials.runeExtractor ?? 0;
+  const filled = item.sockets.filter(Boolean).length;
   const ready = mergeableRunes(forge);
   const order = Object.keys(RUNES);
   const runes = [...forge.runes].sort((a, b) => b.tier - a.tier || b.level - a.level || order.indexOf(a.id) - order.indexOf(b.id) || b.exp - a.exp);
@@ -247,6 +249,7 @@ export function runePopup(model, item, index) {
     ${now ? `<div class="rune-now" style="--gem:${tierColorOf(now.tier)}">${gemSlot(now.id, { tier: now.tier, level: now.level })}<div>${runeTitle(now)}<small>${formatRuneEffect(now)}</small>${useExpBar(now, RUNE_GROWTH.expBase)}</div>
       <button type="button" class="primary" data-action="extract" data-item="${item.id}" data-index="${index}" ${extract ? '' : 'disabled title="룬 추출석이 없습니다"'}>추출</button></div>
       <p class="muted small">추출·교체: 룬 추출석 1개 (보유 ${materials.runeExtractor ?? 0})</p>` : ''}
+    ${filled ? `<button type="button" class="aux rune-clear" data-action="extract-all" data-item="${item.id}" ${extract ? '' : 'disabled'} title="${extract ? '박힌 룬을 가방으로 돌려받습니다' : '룬 추출석이 없습니다'}">모두 빼기 · 추출석 ${Math.min(filled, stones) || filled}개${stones && stones < filled ? ` (${filled}개 중 ${stones}개만)` : ''}</button>` : ''}
     ${merge ? `<div class="rune-merges">${mergeButton('runes', planBulkMerge(forge.runes).merges)}${merge}</div>` : ''}
     <div class="scroll" data-scroll="rune-pop"><div class="rune-tiles">${tiles || '<p class="muted">가방에 룬이 없습니다</p>'}</div></div></section>`;
 }

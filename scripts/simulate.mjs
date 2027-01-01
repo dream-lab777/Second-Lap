@@ -20,7 +20,7 @@ import { createRng } from '../src/core/rng.js';
 import { inCast } from '../src/core/bossSkills.js';
 import { benchAbyss, benchGrowth } from './simulateAbyss.mjs';
 import { MAP_SIZES, NEST_SCALING, RAIDS, STAGES } from '../src/data/stages.js';
-import { BLOCK_TYPES } from '../src/data/balance.js';
+import { BLOCK_TYPES, RARITIES, SUMMON } from '../src/data/balance.js';
 import { MASTERY } from '../src/data/mastery.js';
 import { cleanForge, buildEquipment } from '../src/core/forgeLogic.js';
 import { weaponRecipeId } from '../src/data/forge.js';
@@ -45,6 +45,9 @@ const GEAR_ONLY = process.env.GEAR?.split(',') ?? null; // target 구역에서 �
 const SEED0 = Number(process.env.SEED0) || 0; // target 구역의 시작 시드. 같은 조건을 여러 프로세스로 나눌 때 겹치지 않게 한다
 const picked = (id) => !ONLY || ONLY.includes(String(id));
 const runs = (part) => PART === 'all' || PART === part;
+// 소환 규칙 비교용: SUMMON='{"crowdStep":5}' CHANCES=0.8,0.18,0.02,0
+if (process.env.SUMMON) Object.assign(SUMMON, JSON.parse(process.env.SUMMON));
+if (process.env.CHANCES) process.env.CHANCES.split(',').forEach((c, i) => { RARITIES[i].chance = Number(c); });
 const LIMIT_MS = 15 * 60 * 1000; // 15분 안에 못 끝내면 패배로 센다
 
 /** 6W 핑은 한 번 부르면 끝나므로, 위협이 남아 있으면 사람처럼 REPING_MS마다 다시 찍는다 */
@@ -443,7 +446,7 @@ if (PART === 'd7') {
   const LEVEL = { 1: 0, 5: 0, 10: 3, 12: 4, 14: 4, 15: 4, 17: 5, 18: 5, 20: 5, 25: 7, 30: 8, golem: 3, guardian: 4 }; // 그 스테이지에 처음 닿을 때쯤의 숙련도
   const wanted = (keys) => { const own = ONLY?.filter((x) => keys.includes(x)); return own?.length ? own : keys; };
   const style = process.env.STYLE === 'spam' ? SPAM : SKILLED;
-  console.log('대상 | 숙련도 | 장비 | 승률 | 시간 | 최대 인원(중앙값) | 끝날 때 유물 | 일반 몬스터 생존 | 정예 생존 | 판당 잃은 소인 | 진 까닭');
+  console.log('대상 | 숙련도 | 장비 | 승률 | 시간 | 최대 인원(중앙값) | 끝날 때 유물 | 일반 몬스터 생존 | 정예 생존 | 판당 잃은 소인 | 판당 소환 | 끝날 때 에픽+ | 진 까닭');
   for (const key of ONLY?.some((x) => x in LEVEL) ? ONLY.filter((x) => x in LEVEL) : ['1', '5', '10', '14', '15', '20', '25', '30', 'golem', 'guardian']) {
     const raid = RAIDS[key]?.id ?? null;
     const stage = raid ? RAIDS[raid].stage : Number(key);
@@ -454,6 +457,8 @@ if (PART === 'd7') {
       let lost = 0;
       let relics = 0;
       let timeout = 0;
+      let drawn = 0;
+      let high = 0;
       const peaks = [];
       const lives = { normal: [], elite: [] };
       for (let seed = 1; seed <= RUNS; seed++) {
@@ -467,9 +472,12 @@ if (PART === 'd7') {
           if (e.type === 'monsterSpawned') born.set(e.monster.id, NOW.ms);
           else if (e.type === 'monsterDied' && !e.monster.isBoss) lives[e.monster.elite ? 'elite' : 'normal'].push(NOW.ms - born.get(e.monster.id));
           else if (e.type === 'unitDied') lost++;
+          else if (e.type === 'unitSpawned') drawn++;
+          else if (e.type === 'unitsMerged') drawn--;
         };
         const s = play(stage, seed * 7919 + stage, { ...style, act }, masteryAt(LEVEL[key]), equipment, raid, watch, { ...extra, raids: stage >= 6 ? { cleared: { golem: 1, guardian: 1 } } : null });
         peaks.push(peak);
+        high += s.units.filter((u) => u.rarity >= 3).length;
         relics += s.relics.length;
         if (s.result === 'clear') {
           wins++;
@@ -477,7 +485,7 @@ if (PART === 'd7') {
         } else if (s.result === null) timeout++;
       }
       const mean = (l) => (l.length ? `${(l.reduce((a, b) => a + b, 0) / l.length / 1000).toFixed(1)}초` : '-');
-      console.log(`${RAIDS[key]?.name ?? key} | ${LEVEL[key]} | ${name} | ${Math.round((wins / RUNS) * 100)}% | ${wins ? sec(time / wins) : '-'} | ${peaks.sort((a, b) => a - b)[Math.floor(RUNS / 2)]} | ${(relics / RUNS).toFixed(1)} | ${mean(lives.normal)} | ${mean(lives.elite)} | ${(lost / RUNS).toFixed(0)} | ${timeout ? `시간 초과 ${timeout}` : wins < RUNS ? '전멸' : '-'}`);
+      console.log(`${RAIDS[key]?.name ?? key} | ${LEVEL[key]} | ${name} | ${Math.round((wins / RUNS) * 100)}% | ${wins ? sec(time / wins) : '-'} | ${peaks.sort((a, b) => a - b)[Math.floor(RUNS / 2)]} | ${(relics / RUNS).toFixed(1)} | ${mean(lives.normal)} | ${mean(lives.elite)} | ${(lost / RUNS).toFixed(0)} | ${(drawn / RUNS).toFixed(0)} | ${(high / RUNS).toFixed(1)} | ${timeout ? `시간 초과 ${timeout}` : wins < RUNS ? '전멸' : '-'}`);
     }
   }
 }

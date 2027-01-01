@@ -161,12 +161,12 @@ describe('7D 유물 3택 1', () => {
 });
 
 describe('7D 인원 비례 소환 비용', () => {
-  it('8명까지 26, 그 뒤 1명마다 +3, 130에서 멈춘다', () => {
-    expect([0, 8, 9, 15, 25, 30, 42, 43, 150].map((n) => summonCostAt(n))).toEqual([26, 26, 29, 47, 77, 92, 128, 130, 130]);
+  it('8명까지 26, 그 뒤 1명마다 +4, 170에서 멈춘다', () => {
+    expect([0, 8, 9, 15, 25, 30, 43, 44, 150].map((n) => summonCostAt(n))).toEqual([26, 26, 30, 54, 94, 114, 166, 170, 170]);
   });
 
   it('할인은 오른 비용에 곱하고 14 아래로는 내려가지 않는다', () => {
-    expect(summonCostAt(30, 0.1)).toBe(83);
+    expect(summonCostAt(30, 0.1)).toBe(103);
     expect(summonCostAt(0, 0.9)).toBe(SUMMON.minCost);
     expect(summonCostAt(200, 0.95)).toBe(SUMMON.minCost);
   });
@@ -185,10 +185,10 @@ describe('7D 인원 비례 소환 비용', () => {
 
   it('3합체와 죽음은 다음 비용을 바로 내린다. 심연 영웅은 세지 않는다', () => {
     const state = make({ startUnits: [{ weapon: 'sword', count: 24 }] });
-    expect(state.summonCost).toBe(74);
+    expect(state.summonCost).toBe(90);
     state.applyCommand(mergeUnits('sword'));
     expect(state.summonCost).toBe(summonCostAt(state.units.length));
-    expect(state.summonCost).toBeLessThan(74);
+    expect(state.summonCost).toBeLessThan(90);
     const before = make({ startUnits: [{ weapon: 'sword', count: 20 }] });
     before._damageUnit(before.units[0], 1e9);
     expect(before.aliveUnits).toBe(19);

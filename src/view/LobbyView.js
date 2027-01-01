@@ -14,7 +14,7 @@ import { SAVE_SLOTS, PC_AIM_MODES } from '../data/balance.js';
 import { GEAR_SLOTS } from '../data/armors.js';
 import { recipeOf, findItem, equippedAt, canAfford, enhanceChance, enhanceCost, dismantleRefund, dismantleRunes, canEquip } from '../core/forgeLogic.js';
 import {
-  lockItem, socketRune, replaceRune, extractRune, mergeRune, bulkMergeRunes, dismantleItems, dismantleItem, equipItem, unequipItem, autoEquipItems,
+  lockItem, socketRune, replaceRune, extractRune, extractAllRunes, mergeRune, bulkMergeRunes, dismantleItems, dismantleItem, equipItem, unequipItem, autoEquipItems,
 } from '../core/commands.js';
 import { THEME_VIEW, UI_VIEW, GRAPHICS, AMBIENT, cssColor } from './theme.js';
 import { materialIcon, lootName } from './LootView.js';
@@ -26,7 +26,7 @@ import { ABYSS_UPGRADES, REBIRTH_LEVEL_CAP } from '../data/abyssBalance.js';
 import { ABYSS_MAP } from '../data/abyssBalance.js';
 import {
   HERO, autoEquipAbyss, expRequired, warpDepths, rebirthCheck, rebirthGain, classRequirementStatus, classGateStatus, canChangeClass, upgradeCost, pendingPerks,
-  choosePerk, buyUpgrade, mergeGem, bulkMergeGems, rerollAbyssItem, socketGem, unsocketGem, swapAbyssSockets, changeClass, rebirth,
+  choosePerk, buyUpgrade, mergeGem, bulkMergeGems, rerollAbyssItem, socketGem, unsocketGem, unsocketAllGems, swapAbyssSockets, changeClass, rebirth,
   equipAbyssItem, unequipAbyssItem, dismantleAbyssItem, dismantleAbyssItems, toggleLockAbyssItem, equipAbyssPet, unequipAbyssPet, selectAbyssPreset,
 } from '../core/abyss/abyssProfile.js';
 import { weakAbyssGear, weakGear } from '../core/gearScore.js';
@@ -38,7 +38,7 @@ import { resourceInfo } from '../core/resourceInfo.js';
 import { ItemModal, gridCell, helpButton, itemGrid, itemModalHtml, mergeResultHtml } from './itemModal.js';
 import { MENU_UNLOCKS } from '../data/unlocks.js';
 import { HELP, helpHtml } from './helpText.js';
-import { pct, modsText, itemName } from './forgeHtml.js';
+import { itemPicture, rarityColor, pct, modsText, itemName } from './forgeHtml.js';
 import { UNITS, slotsOf, slotItems, wornItem, keyOf, wearerName, stripHtml, dollPane, bagPane, gearModal, runeModal, mergeButton, runePopup } from './partyHtml.js';
 import { wireOverlayDismiss, wirePopoverDismiss } from './overlayDismiss.js';
 import { gemPic, gemSlot, tierColorOf, RUNEWORD_SPRITE } from './runeArt.js';
@@ -135,7 +135,7 @@ export class LobbyView {
     // 5B 핫픽스: 끌어 놓는 6소켓 보드 (선택 상태를 다시 그려도 유지한다)
     this.skillBoard = new SkillBoardUI({
       send: (command) => this.onAbyss(command),
-      commands: { socket: socketGem, unsocket: unsocketGem, swap: swapAbyssSockets, merge: mergeGem, mergeAll: bulkMergeGems, preset: selectAbyssPreset },
+      commands: { socket: socketGem, unsocket: unsocketGem, unsocketAll: unsocketAllGems, swap: swapAbyssSockets, merge: mergeGem, mergeAll: bulkMergeGems, preset: selectAbyssPreset },
       notify: (text, kind) => this._notice(text, kind),
       sound: (name) => onSfx?.(name),
     });
@@ -1020,6 +1020,8 @@ export class LobbyView {
         return this._openEnhance(item);
       case 'extract':
         return this._send(extractRune(item, Number(d.index)));
+      case 'extract-all':
+        return this._send(extractAllRunes(item));
       case 'dismantle':
         return this._askDismantle(item);
       case 'settings':
@@ -1141,7 +1143,7 @@ export class LobbyView {
       return;
     }
     this._focusItem(itemId);
-    this.ritual.openEnhance(item, `${itemName(item)} 강화 · 성공률 ${pct(enhanceChance(item))}`, () => this._openEnhance(itemId));
+    this.ritual.openEnhance({ id: itemId, level: item.level, picture: itemPicture(recipeOf(item)), color: rarityColor(item.rarity) }, `${itemName(item)} 강화 · 성공률 ${pct(enhanceChance(item))}`, () => this._openEnhance(itemId));
   }
 
   /** 룬 1클릭 장착. 꽂힌 소켓이면 추출석 1개로 바로 바꿔 끼운다. 빈 소켓이 남았으면 그 칸으로 넘어가고, 없으면 팝업을 닫는다 */
@@ -1272,6 +1274,7 @@ export class LobbyView {
         return this._notice(`${RUNES[e.rune.id].name}을(를) ${e.index + 1}번 소켓에 박았습니다${e.replaced ? ` (${RUNES[e.replaced.id].name}은(는) 가방으로)` : ''}`, 'craft');
       }
       case 'runeExtracted': return this._notice(`${RUNES[e.rune.id].name}을(를) 꺼냈습니다 (룬 추출석 -1)`, 'craft');
+      case 'runesExtracted': return this._notice(`룬 ${e.runes.length}개를 꺼냈습니다 (룬 추출석 -${e.runes.length})${e.left ? ` · 추출석이 모자라 ${e.left}개는 남았습니다` : ''}`, e.left ? '' : 'craft');
       case 'runeMerged':
         this._openListed('rune', `${e.rune.id}:${e.rune.tier}`);
         return this._notice(`${RUNES[e.rune.id].name} T${e.rune.tier} 합성 완료 (Lv.${e.rune.level})`, 'great');

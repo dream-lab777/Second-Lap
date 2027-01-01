@@ -1,4 +1,5 @@
 // 심연 탐사 한 판의 상태. 50ms 고정 틱으로 진행하고, 연출은 events에 쌓아 view가 꺼내 쓴다
+import { ABYSS_ACTS } from '../../data/abyssStages.js';
 import { createRng, pickWeighted } from '../rng.js';
 import { TICK_MS } from '../../data/balance.js';
 import {
@@ -273,6 +274,7 @@ export class AbyssState {
       case AbyssCommandType.UNEQUIP_ABYSS_PET:
       case AbyssCommandType.SOCKET:
       case AbyssCommandType.UNSOCKET:
+      case AbyssCommandType.UNSOCKET_ALL:
       case AbyssCommandType.SWAP_ABYSS_SOCKETS:
       case AbyssCommandType.MERGE_GEM:
       case AbyssCommandType.BULK_MERGE_GEMS:
@@ -1143,7 +1145,7 @@ export class AbyssState {
     this.hazards = [];
     this.map.openGate(m.gateY);
     recordActCleared(this.profile, act);
-    this._dropEssence(def.essence, m.x, m.y);
+    this._dropEssence(m.essence ?? def.essence, m.x, m.y);
     // 처음 잡으면 정해진 희귀 룬 확정, 이후에는 희귀 룬 무작위 (6I: 확률)
     const G = ABYSS_DROPS.bossGem;
     const owned = this.profile.gems.some((g) => g.id === def.rareRune) || this.loot.gems.some((g) => g.id === def.rareRune);
@@ -1735,12 +1737,14 @@ export class AbyssState {
     const act = gate / ABYSS_MAP.bossEvery;
     const info = actInfo(act);
     const def = ABYSS_BOSSES[info.boss];
-    const extraActs = Math.max(0, act - Object.keys(ABYSS_BOSSES).length);
+    const extraActs = Math.max(0, act - ABYSS_ACTS.length);
     const mul = ABYSS_SCALING.beyondMul ** extraActs;
+    // Act 4부터는 세 보스가 돌아가며 나온다. 세기와 보상은 누가 나오든 마지막 Act 보스 기준으로 맞춘다
+    const base = extraActs ? ABYSS_BOSSES[ABYSS_ACTS.at(-1).boss] : def;
     const by = gate - Math.floor(ABYSS_MAP.arenaRows / 2) + 1;
     this.boss = this._addMonster(def, ABYSS_MAP.startX, by, {
       boss: true, act, gateY: gate, radius: def.radius, awake: true,
-      hp: Math.round(def.hp * mul), maxHp: Math.round(def.hp * mul), damage: def.damage * mul, exp: def.exp * mul,
+      hp: Math.round(base.hp * mul), maxHp: Math.round(base.hp * mul), damage: base.damage * mul, exp: base.exp * mul, essence: base.essence,
       ...bossFields(def),
     });
     this.events.push({ type: 'bossSpawn', id: def.id, name: def.name, act, x: this.boss.x, y: this.boss.y });

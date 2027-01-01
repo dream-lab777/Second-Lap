@@ -482,6 +482,7 @@ body:has(#guide:not([hidden])) #lobby #lobby-notice:has(.news) { top: calc(48px 
 .rune-now > div > small { font-size: var(--fs-badge); }
 .rune-now > div > small:last-of-type { display: block; }
 #lobby .rune-now button { flex: none; min-height: 40px; padding: 4px 18px; }
+#lobby .rune-clear { flex: none; justify-self: end; align-self: flex-end; min-height: 36px; padding: 2px 12px; }
 /* 6V [일괄 합성]이 맨 앞, 하나씩 합성은 2열로 접힌다. 두 줄 반까지만 보이고 그 아래는 안에서 민다 */
 .rune-merges { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; max-height: 122px; overflow: hidden auto; }
 #lobby .rune-merges button { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 36px; padding: 3px 6px; font-size: var(--fs-body); }

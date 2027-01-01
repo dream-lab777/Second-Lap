@@ -7,7 +7,7 @@ export const AbyssCommandType = {
   // 5C
   TOGGLE_LOCK_ABYSS_ITEM: 'TOGGLE_LOCK_ABYSS_ITEM', EQUIP_ABYSS_PET: 'EQUIP_ABYSS_PET', UNEQUIP_ABYSS_PET: 'UNEQUIP_ABYSS_PET',
   // 5B 핫픽스: 탐사 중 Tab 창에서도 스킬 보드를 직접 고친다 (거점 명령과 이름·규칙이 같다)
-  SOCKET: 'SOCKET', UNSOCKET: 'UNSOCKET', SWAP_ABYSS_SOCKETS: 'SWAP_ABYSS_SOCKETS', MERGE_GEM: 'MERGE_GEM', BULK_MERGE_GEMS: 'BULK_MERGE_GEMS',
+  SOCKET: 'SOCKET', UNSOCKET: 'UNSOCKET', UNSOCKET_ALL: 'UNSOCKET_ALL', SWAP_ABYSS_SOCKETS: 'SWAP_ABYSS_SOCKETS', MERGE_GEM: 'MERGE_GEM', BULK_MERGE_GEMS: 'BULK_MERGE_GEMS',
   // 6H 회차 특성
   CHOOSE_PERK: 'CHOOSE_PERK',
   // 6A: 자동 영창 멈춤 (지도·Tab 창이 열려 있는 동안)
@@ -71,6 +71,7 @@ export const unequipPetInRun = (slotIndex) => ({ type: AbyssCommandType.UNEQUIP_
 /** 탐사 중 index번 소켓에 젬 uid를 끼운다 (다른 소켓에 있던 젬이면 옮긴다) */
 export const socketInRun = (index, uid) => ({ type: AbyssCommandType.SOCKET, index, uid });
 export const unsocketInRun = (index) => ({ type: AbyssCommandType.UNSOCKET, index });
+export const unsocketAllInRun = () => ({ type: AbyssCommandType.UNSOCKET_ALL });
 export const swapSocketsInRun = (a, b) => ({ type: AbyssCommandType.SWAP_ABYSS_SOCKETS, a, b });
 /** 6H 탐사 중 젬 3합성: 거점 가방의 젬만 쓴다 (이번 판에 주운 젬은 돌아가야 들어온다) */
 export const mergeGemInRun = (gemId, tier) => ({ type: AbyssCommandType.MERGE_GEM, gemId, tier });

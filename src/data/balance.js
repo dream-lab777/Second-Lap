@@ -17,17 +17,18 @@ export const PASSIVE_SHARDS_PER_SEC = 0.5; // 기본 보급: 블록을 부수지
 // (7E-1에서 12명·+2.5를 8명·+3으로 당겨 오르는 것이 바로 보이게 했다).
 // 합체하거나 소인이 죽으면 다시 싸진다. 묶음 소환은 한 명씩 차례로 뽑은 합계
 // minCost: 할인 유물을 아무리 모아도 1명 비용은 이 아래로 내려가지 않는다
-export const SUMMON = { cost: 26, batch: 5, minCost: 14, crowdFree: 8, crowdStep: 3, maxCost: 130 };
+export const SUMMON = { cost: 26, batch: 5, minCost: 14, crowdFree: 8, crowdStep: 4, maxCost: 170 };
 
 // 희귀도 1~4단계 (MVP 4.5C 개편). chance는 직접 소환 확률, 크기와 색은 view/theme.js
 // hpMul 최대 체력, damageMul 블록·몬스터 피해, atkSpeedMul 공격 속도(공격 간격을 이 값으로 나눈다)
 // 3합체(하위 3명 → 1명)가 손해가 되지 않도록 한 단계 위는 하위 3명 합계 이상의 화력을 갖는다
+// chance는 직접 소환 확률. 전설은 직접 나오지 않고 3합체로만 만든다 (황금 혈통 유물 같은 보너스가 있을 때만 조금 나온다)
 // 3단계 이상은 무기별 특수 능력이 붙는다 (weapons.js의 abilities)
 export const RARITIES = [
-  { level: 1, name: '일반', chance: 0.78, hpMul: 1, damageMul: 1, atkSpeedMul: 1, vfxTier: 1 },
-  { level: 2, name: '고급', chance: 0.17, hpMul: 3.6, damageMul: 3.3, atkSpeedMul: 1.15, vfxTier: 1 },
-  { level: 3, name: '에픽', chance: 0.045, hpMul: 13.5, damageMul: 11.5, atkSpeedMul: 1.25, vfxTier: 2 },
-  { level: 4, name: '전설', chance: 0.005, hpMul: 50, damageMul: 40, atkSpeedMul: 1.35, vfxTier: 2 },
+  { level: 1, name: '일반', chance: 0.72, hpMul: 1, damageMul: 1, atkSpeedMul: 1, vfxTier: 1 },
+  { level: 2, name: '고급', chance: 0.26, hpMul: 3.6, damageMul: 3.3, atkSpeedMul: 1.15, vfxTier: 1 },
+  { level: 3, name: '에픽', chance: 0.02, hpMul: 13.5, damageMul: 11.5, atkSpeedMul: 1.25, vfxTier: 2 },
+  { level: 4, name: '전설', chance: 0, hpMul: 50, damageMul: 40, atkSpeedMul: 1.35, vfxTier: 2 },
 ];
 
 // 3합체: 같은 병종·같은 등급 소인 count명 → 한 단계 위 1명

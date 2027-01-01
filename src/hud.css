@@ -647,6 +647,7 @@ body.dps-mode #abyss-hud [data-ab="return"] { display: none; }
 .sb-presets small { color: #9aa6bd; }
 :is(#lobby, #abyss-hud) .sb-presets button { width: 44px; min-height: 36px; padding: 0; }
 .sb-presets button.blank { opacity: 0.72; }
+:is(#lobby, #abyss-hud) .sb-presets .sb-clear { width: auto; margin-left: auto; padding: 0 12px; }
 .rebirth-chip { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px 8px; margin: 0; padding: 5px 10px; border: 1px solid #8a5fd0; background: #251a3c; color: #dcc6ff; font-size: var(--fs-badge); }
 .rebirth-chip small { color: #a99ac6; }
 .rebirth-chip .up { color: #8df0a0; }

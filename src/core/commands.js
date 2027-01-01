@@ -22,7 +22,7 @@ export const summonAbyssHero = () => ({ type: CommandType.SUMMON_ABYSS_HERO });
 
 // 로비 대장간 입력. core/forgeLogic.js의 applyForgeCommand()에 전달한다
 export const ForgeCommandType = {
-  ENHANCE: 'ENHANCE', SOCKET_RUNE: 'SOCKET_RUNE', EXTRACT_RUNE: 'EXTRACT_RUNE', MERGE_RUNE: 'MERGE_RUNE',
+  ENHANCE: 'ENHANCE', SOCKET_RUNE: 'SOCKET_RUNE', EXTRACT_RUNE: 'EXTRACT_RUNE', EXTRACT_ALL_RUNES: 'EXTRACT_ALL_RUNES', MERGE_RUNE: 'MERGE_RUNE',
   BULK_MERGE_RUNES: 'BULK_MERGE_RUNES', DISMANTLE: 'DISMANTLE', BULK_DISMANTLE: 'BULK_DISMANTLE', EQUIP: 'EQUIP', AUTO_EQUIP: 'AUTO_EQUIP', UNEQUIP: 'UNEQUIP', LOCK: 'LOCK',
 };
 
@@ -33,6 +33,8 @@ export const socketRune = (itemId, index, runeUid) => ({ type: ForgeCommandType.
 export const replaceRune = (itemId, index, runeUid) => ({ type: ForgeCommandType.SOCKET_RUNE, itemId, index, runeUid, replace: true });
 /** 박힌 룬을 룬 추출석 1개를 써서 꺼낸다 */
 export const extractRune = (itemId, index) => ({ type: ForgeCommandType.EXTRACT_RUNE, itemId, index });
+/** 박힌 룬을 앞 소켓부터 모두 꺼낸다 (개당 추출석 1개). 추출석이 모자라면 되는 만큼만 */
+export const extractAllRunes = (itemId) => ({ type: ForgeCommandType.EXTRACT_ALL_RUNES, itemId });
 /** 6H 같은 룬·같은 등급 3개 → 다음 등급 1개 */
 export const mergeRune = (runeId, tier) => ({ type: ForgeCommandType.MERGE_RUNE, runeId, tier });
 /** 6P 가방의 룬을 낮은 등급부터 되는 만큼 모두 3합성 */
