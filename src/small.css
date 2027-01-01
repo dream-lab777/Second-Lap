@@ -1,0 +1,61 @@
+/* 작은 휴대폰(폭 380px 이하)에서 글자와 단추가 서로 겹치지 않게 하는 규칙만 모은다. 다른 CSS보다 나중에 읽는다 */
+
+/* 부대·심연 화면 맨 위 탭: 글 길이만큼 나눠 긴 이름이 옆 칸을 덮지 않는다 */
+@media (max-width: 480px) {
+  #lobby :is([data-panel="party"], [data-panel="abyss"]) > .subtabs button { flex: 1 1 auto; min-width: max-content; }
+}
+@media (max-width: 1023px) { #lobby .pane.detail > .scroll { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 400px) {
+  #lobby #lobby-res { gap: 3px; }
+  #lobby #lobby-res button { padding: 0 4px 0 2px; }
+  #lobby-res .px-icon { width: 18px; height: 18px; }
+}
+@media (max-width: 380px) {
+  /* 심연 최고 깊이는 심연 탭에도 있다. 대신 쓰는 자원(정수·재료·룬)은 모두 남긴다 */
+  #lobby #lobby-res li:has(.res.depth) { display: none; }
+  /* 가방 총량과 [?]를 윗줄로 올려 단추 네 개와 함께 모두 보인다 */
+  #lobby .bag-pane .tool-bar:has(.tool-now) { flex-wrap: wrap; height: auto; }
+  #lobby .bag-pane .tool-now { order: -3; flex: 1 1 0; }
+  #lobby .bag-pane .tool-bar:has(.tool-now) .q-btn { order: -2; }
+  #lobby .bag-pane .tool-bar:has(.tool-now)::before { content: ''; flex: 0 0 100%; order: -1; height: 0; margin-top: -3px; }
+  #lobby .bag-pane .tool-bar button:not(.q-btn) { flex: 1 1 auto; margin: 0; }
+}
+@media (max-width: 345px) {
+  #lobby .lobby-bar { gap: 4px; padding-inline: 5px; }
+  #lobby .bar-buttons { gap: 3px; }
+  #lobby-res .px-icon { width: 16px; height: 16px; }
+  #lobby :is([data-panel="party"], [data-panel="abyss"]) > .subtabs { gap: 3px; }
+  #lobby :is([data-panel="party"], [data-panel="abyss"]) > .subtabs button { padding-inline: 1px; letter-spacing: -0.08em; }
+  #lobby .bag-pane .tool-bar button:not(.q-btn) { padding: 0 2px; letter-spacing: -0.08em; }
+  #lobby .icon-row { grid-template-columns: 26px minmax(0, 1fr); }
+  #lobby .icon-row > div { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  #lobby .art-chip { padding-inline: 6px; gap: 2px; }
+  .art-chip > :nth-child(n+4):not(b, span) { display: none; }
+  #lobby .art-chip b { margin-left: 4px; font-size: var(--fs-badge); white-space: nowrap; }
+  /* 페이퍼돌: 양옆 화살표(36px)가 장비 칸을 덮지 않게 인형과 칸을 줄인다 */
+  .party .doll.big, .doll.big { --doll: 58px; }
+  .party .doll-slots, .doll-slots { --cell: 44px; gap: 4px; }
+  /* 심연: 조이스틱(왼쪽 128px까지)과 Q 단추 사이를 비운다 */
+  #abyss-hud.touch .ab-skills { gap: 6px; right: calc(8px + env(safe-area-inset-right)); }
+  #abyss-hud.touch .ab-skills button { width: 54px; height: 54px; }
+  .ab-skills .ic .px-icon { width: 44px; height: 44px; }
+  .ab-stick { left: 68px; }
+}
+/* 심연 창이 열리면 상단 단추의 배지가 창 위로 나오지 않는다 */
+#abyss-hud:has(.ab-modal:not([hidden])) .ico-btn .perk-badge { visibility: hidden; }
+/* 심연 영웅 줄: [?]만 다음 줄로 떨어지지 않게 글자 간격을 줄인다 */
+@media (max-width: 480px) {
+  #lobby [data-panel="abyss"] .pane > h2 { flex-wrap: nowrap; gap: 5px; }
+  #lobby [data-panel="abyss"] .pane > h2 > b { flex: none; letter-spacing: -0.04em; }
+  #lobby [data-panel="abyss"] .pane > h2 > span { min-width: 0; margin-left: auto; letter-spacing: -0.06em; word-break: keep-all; text-align: right; }
+}
+@media (max-width: 400px) {
+  /* 도감 종류 단추 8개: 한 줄에 네 개씩 */
+  #lobby .codex-bar > [role="group"] { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(36px, 1fr)); }
+}
+@media (max-width: 380px) { .myth-list { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) { #lobby [data-panel="abyss"] > .subtabs em { translate: 3px -6px; } }
+@media (max-width: 345px) {
+  #lobby [data-panel="abyss"] > .subtabs button { padding-inline: 2px; }
+  #lobby [data-panel="abyss"] .pane > h2 > b { font-size: var(--fs-body); }
+}

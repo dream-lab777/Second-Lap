@@ -92,8 +92,8 @@ describe('8A 미니 이벤트', () => {
     const { s, v } = refuge('compass');
     const next = s.map.secrets.at(v.no + 1);
     const e = talk(s);
-    expect(s.needle).toEqual({ key: 'beyond-420', no: 4, from: 420, to: 439, side: next.side });
-    expect(e.pages[0][1]).toBe(`다음 깨진 틈은 420~439m, ${next.side < 0 ? '왼쪽' : '오른쪽'} 벽에 있다.`);
+    expect(s.needle).toEqual({ key: 'beyond-420', no: 4, from: 400, to: 450, side: next.side });
+    expect(e.pages[0][1]).toBe(`다음 깨진 틈은 400~450m 사이, ${next.side < 0 ? '왼쪽' : '오른쪽'} 벽에 있다.`);
     expect(s.nearbyInteractable()?.kind).not.toBe('compass');
   });
 

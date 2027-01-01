@@ -42,6 +42,9 @@ export const VILLAGE_LAYOUT = {
   },
 };
 
+/** 이정표와 나침반 제단이 알려 주는 깊이 구간의 크기(m). 틈이 실제로 있는 구간 하나만 말한다 (0~50, 50~100, …) */
+export const CRACK_HINT_SPAN = 50;
+
 /** 깨진 틈이 초음파 박쥐 펄스에 드러나는 거리(칸) */
 export const CRACK_ECHO = 12;
 

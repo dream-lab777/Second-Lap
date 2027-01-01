@@ -2290,11 +2290,6 @@
       "width": 48,
       "height": 48
     },
-    "gem_active_core": {
-      "url": "runes/gem_active_core.webp?v=9c47178b",
-      "width": 48,
-      "height": 48
-    },
     "gem_runeword_core": {
       "url": "runes/gem_runeword_core.webp?v=3bbc4bb6",
       "width": 48,
@@ -2359,11 +2354,6 @@
     },
     "ench_volt_seal": {
       "url": "trinkets/ench_volt_seal.webp?v=42ddab37",
-      "width": 48,
-      "height": 48
-    },
-    "ench_wind_compass": {
-      "url": "trinkets/ench_wind_compass.webp?v=85db3911",
       "width": 48,
       "height": 48
     },

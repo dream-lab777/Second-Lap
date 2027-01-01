@@ -675,6 +675,9 @@ export const GUIDE_VIEW = { gapPx: 12, edgePx: 8, ringPx: 5, aimPx: 58 };
 /** 7E-1 결과 창 딜 기여도 막대 색 (병종은 WEAPON_COLORS) */
 export const SHARE_COLORS = { basic: '#e2b65a', q: '#6fb8ff', e: '#c58bff', pet: '#5fffd0', hero: '#ffd23f' };
 
+/** 로비 알림에 이름을 적는 보상의 최대 가짓수 */
+export const REWARD_NOTICE_MAX = 4;
+
 /** 전투 알림 칩 (view/pickToast.js, 7E-1부터 모든 전투 알림). gapPx 상단 줄과의 틈, widthPx 칩의 최대 폭(hud.css .pick-toasts와 같게) */
 export const PICK_TOAST = { ttlMs: 1900, max: 2, gapPx: 6, widthPx: 190 };
 

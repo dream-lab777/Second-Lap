@@ -2323,7 +2323,7 @@ export class AbyssState {
     const S = VILLAGE_STORY[o.village];
     const say = (pages, extra) => this._say(o, pages, extra);
     if (REFUGE_KINDS.includes(o.kind)) talkRefuge(this, o, say);
-    else if (o.kind === 'signpost') say([CRACK_CLUES[o.clue % CRACK_CLUES.length].map((line) => line.replace('{from}', o.rows[0]).replace('{to}', o.rows[1]))]);
+    else if (o.kind === 'signpost') say([CRACK_CLUES[o.clue % CRACK_CLUES.length].map((line) => line.replace('{from}', o.hint[0]).replace('{to}', o.hint[1]))]);
     else if (o.kind === 'tablet') this._readTablet(o, say);
     else if (o.kind === 'scholar') {
       const { line, lesson } = this._scholarLesson();

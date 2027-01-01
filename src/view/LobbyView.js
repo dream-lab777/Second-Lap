@@ -56,7 +56,7 @@ import { TITLES, TRIAL_SHOP } from '../data/trialShop.js';
 import { dropInfoHtml, mobInfoHtml, raidCard, raidHelpHtml, squadHtml, stageCard, stageHelpHtml } from './sortieHtml.js';
 import { mythicInfoHtml, mythicPane } from './mythicHtml.js';
 import { MYTHIC_WEAPONS, mythicDef } from '../data/mythic.js';
-import { codexBonusHtml, missionHtml, rewardText } from './missionHtml.js';
+import { codexBonusHtml, missionHtml, rewardNotice } from './missionHtml.js';
 import { gearCodexHtml, gearEntryHtml, monsterCodexHtml, monsterEntryHtml } from './codexHtml.js';
 import { foldSave } from './saveFold.js';
 import { audioPatch, audioSettingsHtml, creditsHtml, replayGuide, switchesHtml } from './settingsHtml.js';
@@ -1060,7 +1060,7 @@ export class LobbyView {
         const r = this.onMission(d.id ? { kind: d.kind, id: d.id } : null);
         if (!r.ok) return this._notice(r.reason, 'error');
         this.openMissions();
-        return this._notice(rewardText(r.got), 'great');
+        return this._notice(rewardNotice(r.got), 'great');
       }
       case 'trial-buy':
         return this._askTrial(d.id);

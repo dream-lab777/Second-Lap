@@ -610,8 +610,8 @@ export class AbyssHudView {
       box.scrollLeft = (state.hero.x + 0.5) * px * 2 - box.clientWidth / 2;
     });
     this.q('.ab-map-info').textContent = map.isDimension
-      ? `차원 석실 (${state.depth}m 포탈) · 위쪽 파란 포탈로 후퇴 · M 또는 Esc로 닫기`
-      : `지금 ${floorName(state)} ${state.depth}m · 최고 ${state.profile.bestDepth}m · ■상자 ▲상인 ○포탈 · 석판·이정표·마을은 그림 · 끌어서 이동, M 또는 Esc로 닫기`;
+      ? `차원 석실 (${state.depth}m 포탈) · 위쪽 파란 포탈로 후퇴`
+      : `지금 ${floorName(state)} ${state.depth}m · 최고 ${state.profile.bestDepth}m · ■상자 ▲상인 ○포탈 · 끌어서 이동`;
   }
 
   _mapIcon(ctx, kind, cx, cy, mul = 1) {

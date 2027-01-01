@@ -45,7 +45,7 @@ export function talkRefuge(s, o, say) {
     case 'compass': {
       o.used = true;
       const next = s.map.secrets.at(o.secretNo + 1);
-      const [from, to] = next.rows;
+      const [from, to] = next.hint;
       s.needle = { key: next.key, no: o.secretNo + 1, from, to, side: next.side };
       return say([L.compass.map((line) => line.replace('{from}', from).replace('{to}', to).replace('{side}', next.side < 0 ? '왼쪽' : '오른쪽'))]);
     }

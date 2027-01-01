@@ -3,7 +3,7 @@
 import { createRng, sample } from '../rng.js';
 import { ABYSS_MAP } from '../../data/abyssBalance.js';
 import { REFUGE } from '../../data/abyssRefuge.js';
-import { ABYSS_VILLAGES, FAR_VILLAGE, VILLAGE_LAYOUT } from '../../data/abyssVillages.js';
+import { ABYSS_VILLAGES, CRACK_HINT_SPAN, FAR_VILLAGE, VILLAGE_LAYOUT } from '../../data/abyssVillages.js';
 
 const NEAR = Object.values(ABYSS_VILLAGES);
 const L = VILLAGE_LAYOUT;
@@ -30,7 +30,8 @@ export class AbyssSecrets {
 
   /**
    * @returns {{ no, events, key, id, name, side, row, crackX, top, x, y, x0, x1, sign, open }}
-   * side 1 오른쪽·-1 왼쪽, row 틈 첫 줄, crackX 틈이 난 벽 칸, top 마을 첫 줄, x·y 마을 한가운데, x0~x1 마을의 좌우 끝, sign 단서 이정표 { x, y, clue }
+   * side 1 오른쪽·-1 왼쪽, row 틈 첫 줄, crackX 틈이 난 벽 칸, top 마을 첫 줄, x·y 마을 한가운데, x0~x1 마을의 좌우 끝, sign 단서 이정표 { x, y, clue },
+   * hint 단서로 알려 줄 깊이 구간 [부터, 까지]
    */
   at(n) {
     if (this.list[n]) return this.list[n];
@@ -39,6 +40,7 @@ export class AbyssSecrets {
     const side = rng() < 0.5 ? -1 : 1;
     const [a, b] = def.rows;
     const row = a + Math.floor(rng() * (b - a + 1));
+    const hintFrom = Math.floor(row / CRACK_HINT_SPAN) * CRACK_HINT_SPAN;
     const { left, right } = boundsOfRow(row);
     const crackX = side > 0 ? right + 1 : left - 1;
     const top = Math.min(row - L.above, def.maxRow - L.rows + 1);
@@ -47,7 +49,7 @@ export class AbyssSecrets {
     const sign = { x: ABYSS_MAP.startX + Math.round((rng() * 2 - 1) * L.signSpread), y: a - L.signRow, clue: Math.floor(rng() * 1000) };
     const events = def.far ? sample(rng, REFUGE.events, REFUGE.perVillage) : []; // 8A 안식처 미니 이벤트
     this.list[n] = {
-      no: n, events, key: def.key, id: def.id, name: def.name, far: !!def.far, rows: def.rows, side, row, crackX, top, sign, open: false,
+      no: n, events, key: def.key, id: def.id, name: def.name, far: !!def.far, hint: [hintFrom, hintFrom + CRACK_HINT_SPAN], side, row, crackX, top, sign, open: false,
       x: (inner + outer) / 2, y: top + (L.rows - 1) / 2, x0: Math.min(inner, outer), x1: Math.max(inner, outer),
     };
     return this.list[n];

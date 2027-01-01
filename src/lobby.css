@@ -21,7 +21,7 @@
 #lobby .lobby-bar { flex: none; flex-wrap: nowrap; gap: 6px; height: calc(46px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) calc(8px + env(safe-area-inset-right)) 0 calc(8px + env(safe-area-inset-left)); background: #10141f; border-bottom: 2px solid var(--iron); }
 #lobby #lobby-res { flex: 1 1 0; display: flex; flex-wrap: nowrap; gap: 4px; min-width: 0; padding: 5px 0; overflow: hidden; }
 #lobby #lobby-res li { display: block; flex: 0 1 auto; min-width: 0; padding: 0; border: 0; background: none; box-shadow: none; clip-path: none; }
-#lobby #lobby-res button { display: flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 8px 0 4px; background: var(--l-card); color: #ffe2a0; font-size: var(--fs-body); white-space: nowrap; box-shadow: none; position: relative; clip-path: none; }
+#lobby #lobby-res button { display: flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 8px 0 4px; background: var(--l-card); color: #ffe2a0; font-size: var(--fs-body); white-space: nowrap; box-shadow: none; position: relative; clip-path: none; }
 /* 얇은 단추는 보이는 크기는 두고 누르는 자리만 위아래로 넓힌다 (40px 이상) */
 #lobby #lobby-res button::after { content: ''; position: absolute; inset: -6px -2px; }
 #lobby .bar-buttons button { position: relative; clip-path: none; }
@@ -31,9 +31,9 @@
 #lobby-res .mat-icon { width: 20px; height: 20px; }
 #lobby .bar-buttons { flex: none; gap: 4px; margin-left: auto; }
 #lobby .bar-buttons .px-icon, #title-mute .px-icon { width: 22px; height: 22px; }
-#lobby .bar-buttons button { display: grid; place-items: center; width: 36px; height: 34px; padding: 0; border: 2px solid var(--iron); background: var(--l-card2); font-size: var(--fs-title); }
+#lobby .bar-buttons button { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 2px solid var(--iron); background: var(--l-card2); font-size: var(--fs-title); }
 #lobby-res-all { position: absolute; z-index: 4; top: calc(50px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); display: grid; gap: 6px; width: min(640px, calc(100% - 16px)); max-height: 60dvh; margin: 0; padding: 10px; overflow-y: auto; list-style: none; }
-#lobby-res-all ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; min-height: 0; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+#lobby-res-all ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(184px, 1fr)); gap: 4px; min-height: 0; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 #lobby-res-all .mat-icon.art { width: 26px; height: 26px; }
 #lobby-res-all[hidden] { display: none; }
 #lobby-res-all header small { margin-right: auto; color: #9aa6bd; font-size: var(--fs-badge); }
@@ -94,9 +94,9 @@
 #lobby .down { color: #ff8a7a; }
 
 /* 6V 출격 카드 */
-#lobby .stage-detail > h2 { gap: 6px; padding-right: 34px; }
+#lobby .stage-detail > h2 { gap: 6px; padding-right: 40px; }
 #lobby .stage-detail > h2 > b { flex: none; }
-#lobby .stage-detail > h2 > .q-btn, #lobby .pane.detail > h2 > .q-btn[data-action="raid-help"] { position: absolute; z-index: 3; top: 9px; right: 11px; }
+#lobby .stage-detail > h2 > .q-btn, #lobby .pane.detail > h2 > .q-btn[data-action="raid-help"] { position: absolute; z-index: 3; top: 4px; right: 9px; }
 #lobby .st-badge { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 6px; border: 1px solid var(--accent); background: #0d111b; color: var(--accent); font-size: var(--fs-badge); font-weight: 700; white-space: nowrap; }
 #lobby .st-badge.gim { border-color: #5fa8c8; color: #9fe0ff; }
 #lobby .st-badge.boss { border-color: #ff6a5a; background: #3a1614; color: #ffb0a4; }
@@ -209,7 +209,7 @@
   /* 6N 휴대폰: 보드 아래는 [젬 보관함]과 [젬 상세·수치]를 탭으로 바꿔 남은 높이를 모두 쓴다 */
   #lobby .board-pane .sb { --sq: 60px; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); gap: 6px; }
   #lobby .sb-tabs { grid-area: 2 / 1; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
-  #lobby .sb-tabs button { min-height: 34px; padding: 3px 6px; border: 2px solid var(--iron); background: var(--l-card2); font-size: var(--fs-body); }
+  #lobby .sb-tabs button { min-height: 36px; padding: 3px 6px; border: 2px solid var(--iron); background: var(--l-card2); font-size: var(--fs-body); }
   #lobby .sb-tabs button.on { border-color: var(--l-gold); background: #2a2a24; color: #ffe2a0; }
   #lobby :is(.sb-side, .sb-store) { grid-area: 3 / 1; }
   #lobby .sb.pane-store .sb-side, #lobby .sb.pane-info .sb-store { display: none; }
@@ -221,7 +221,6 @@
   #lobby #lobby-res button { justify-content: center; width: 100%; }
   #lobby-res .px-icon { width: 20px; height: 20px; }
   #lobby-res .mat-icon { width: 16px; height: 16px; font-size: var(--fs-badge); }
-  #lobby .bar-buttons button { width: 34px; }
   #lobby .subtabs button { padding: 4px 3px; font-size: var(--fs-badge); letter-spacing: -0.03em; }
   #lobby .banner .subtabs button { padding-inline: 8px; }
 }
@@ -296,7 +295,7 @@
   .abyss-head { display: flex; flex: none; align-items: center; gap: 8px; min-height: 36px; padding: 0 2px; }
   #lobby .abyss-head h2 { font-size: var(--fs-title); color: #ffe2a0; text-shadow: 2px 2px 0 #1a1208; }
   .abyss-head p { flex: 1; font-size: var(--fs-body); text-shadow: 1px 1px 0 #000; }
-  #lobby .abyss-head button { min-height: 34px; padding: 4px 14px; font-size: var(--fs-body); }
+  #lobby .abyss-head button { min-height: 36px; padding: 4px 14px; font-size: var(--fs-body); }
 
   /* 왼쪽: 영웅 */
   #lobby .abyss-hero { background: linear-gradient(rgb(21 28 40 / 0.8), rgb(21 28 40 / 0.96) 45%), var(--bg) center / cover no-repeat, var(--l-card); }
@@ -455,7 +454,7 @@ body:has(#guide:not([hidden])) #lobby #lobby-notice:has(.news) { top: calc(48px 
 .bulk-btn b { color: #ffb59f; }
 .tool-now { flex: 1; overflow: hidden; color: #ffe2a0; font-size: var(--fs-body); white-space: nowrap; }
 .tool-now small { color: var(--l-muted); font-size: var(--fs-badge); }
-#lobby .tool-bar button:not(.q-btn) { flex: none; height: 34px; min-height: 0; padding: 0 9px; font-size: var(--fs-body); white-space: nowrap; }
+#lobby .tool-bar button:not(.q-btn) { flex: none; height: 36px; min-height: 0; padding: 0 9px; font-size: var(--fs-body); white-space: nowrap; }
 #lobby .tool-bar button:not(.q-btn, .aux) { border: 2px solid var(--iron); background: var(--l-card2); }
 #lobby .tool-bar .q-btn { margin-left: 0; }
 #lobby .pane > .bag-scroll { display: block; }
@@ -535,23 +534,19 @@ body:has(#guide:not([hidden])) #lobby #lobby-notice:has(.news) { top: calc(48px 
 @media (max-width: 899px) and (max-height: 700px) and (orientation: portrait) {
   .split.sortie { grid-template-rows: minmax(0, 0.32fr) minmax(0, 1fr); }
   #lobby-body > [data-panel="party"] { gap: 4px; }
-  #lobby [data-panel="party"] > .subtabs button { min-height: 32px; }
   #lobby .party-strip button { height: 58px; }
   .party-strip .doll.mini { --doll: 36px; }
   .party-strip small { display: none; }
   .party { gap: 4px; }
   .party .doll-stage { height: 142px; }
-  #lobby .bag-tabs button { height: 29px; }
-  #lobby .tool-bar { height: 32px; }
-  #lobby .tool-bar button:not(.q-btn) { height: 30px; }
   .party .doll-slot > small, .mastery .bag-cell > small { display: none; }
   .doll.big { --doll: min(104px, 22.6vw); }
   #lobby .doll-stats li { height: 26px; }
   #lobby .doll-pane, #lobby .bag-pane { padding: 7px 9px; gap: 3px; }
 }
-@media (max-width: 379px) { #lobby .bag-pane .tool-now { display: none; } #lobby .tool-bar { gap: 3px; } .party .doll.big { --doll: 72px; } .party .doll-slots { --cell: 46px; } }
+@media (max-width: 379px) { #lobby .tool-bar { gap: 3px; } .party .doll.big { --doll: 72px; } .party .doll-slots { --cell: 46px; } }
 /* 폭 320px 안팎 */
-@media (max-width: 339px) { .doll.big { --doll: 72px; } .doll-slots { --cell: 46px; } #lobby button.doll-nav { width: 28px; } #lobby .bag-pane .tool-bar .q-btn { display: none; } }
+@media (max-width: 339px) { .doll.big { --doll: 72px; } .doll-slots { --cell: 46px; } }
 /* 눕힌 휴대폰: 두 칸으로, 캐릭터 줄은 얇게 */
 @media (max-height: 480px) and (orientation: landscape) {
   .party { grid-template: minmax(0, 1fr) / minmax(0, 0.8fr) minmax(0, 1fr); }

@@ -202,7 +202,7 @@ export const ICONS = [
     rows: [
       ['gem_heavy_mine', 'gem_fireball', 'gem_earth_slam', 'gem_whirlwind'],
       ['gem_weapon_clone', 'gem_blink_strike', 'gem_weapon_throw', 'gem_sawblade'],
-      ['gem_chain_lightning', 'gem_meteor', 'gem_active_core', 'gem_runeword_core'],
+      ['gem_chain_lightning', 'gem_meteor', null, 'gem_runeword_core'],
     ],
     marks: [{ box: [1009 / 1152, 715 / 864, 1064 / 1152, 775 / 864], about: 1008 / 1152 }],
   },
@@ -212,7 +212,7 @@ export const ICONS = [
       ['charm_miner_stone', 'charm_iron_shield', 'charm_ice_drop', 'charm_magma_heart'],
       ['charm_clockwork_spark', 'charm_abyss_eye', 'charm_lucky_clover', 'charm_ancient_rune'],
       ['ench_iron_ring', 'ench_flame_seal', 'ench_frost_seal', 'ench_volt_seal'],
-      ['ench_wind_compass', 'ench_void_crystal', 'ench_berserk_fang', 'ench_guardian_crown'],
+      [null, 'ench_void_crystal', 'ench_berserk_fang', 'ench_guardian_crown'],
     ],
     marks: [{ box: [897 / 1024, 865 / 1024, 940 / 1024, 940 / 1024], about: 896 / 1024 }],
   },

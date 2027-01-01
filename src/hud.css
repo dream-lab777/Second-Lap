@@ -107,8 +107,8 @@
 #core-gauge i { width: 8px; height: 8px; background: #ff9a3d; box-shadow: inset 0 0 0 1px #7a3208; }
 #core-gauge i.seen { background: #ffe9a0; box-shadow: inset 0 0 0 1px #c44a1a, 0 0 5px #ff9a3d; }
 #core-gauge i.gone { background: #1a2030; box-shadow: inset 0 0 0 1px #465069; }
-#topbar #stage-label { display: flex; align-items: center; gap: 4px; min-width: 40px; height: 32px; padding: 0 9px; border: 2px solid var(--accent, #c8973f); background: #1c2334; clip-path: none; position: relative; }
-/* 6V 보이는 크기 32px, 누르는 자리 40px */
+#topbar #stage-label { display: flex; align-items: center; gap: 4px; min-width: 40px; height: 36px; padding: 0 9px; border: 2px solid var(--accent, #c8973f); background: #1c2334; clip-path: none; position: relative; }
+/* 6V 보이는 크기 36px, 누르는 자리 40px 이상 */
 #stage-label::after { content: ''; position: absolute; inset: -5px -3px; }
 #topbar #side-menu > .ico-btn::after { inset: -6px; }
 #stage-label b { color: var(--accent, #ffd75e); font-size: var(--fs-body); }
@@ -149,7 +149,7 @@
 #hud #summon-hero:not(:disabled) { --fr: #ffd23f; background: linear-gradient(#5e4b22, #2a2a24); }
 
 #topbar #side-menu { position: relative; justify-self: end; display: flex; gap: 6px; }
-#topbar #side-menu > button { position: relative; inset: auto; width: 32px; height: 32px; }
+#topbar #side-menu > button { position: relative; inset: auto; width: 36px; height: 36px; }
 #topbar #side-menu .ico-btn .px-icon { width: 24px; height: 24px; }
 #topbar #speed.fast { border-color: #2f8a5a; }
 #topbar #speed.fastest { border-color: #ff9b5e; }
@@ -158,7 +158,7 @@
 #top { top: calc(52px + env(safe-area-inset-top)); left: calc(74px + env(safe-area-inset-left)); right: calc(74px + env(safe-area-inset-right)); }
 #relic-open {
   position: absolute; z-index: 1; left: calc(8px + env(safe-area-inset-left)); top: calc(52px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 3px;
-  height: 32px; padding: 0 7px 0 3px; border: 2px solid #a078d8; background: rgb(28 22 44 / 0.92); color: #ffe08a; clip-path: none;
+  height: 36px; padding: 0 7px 0 3px; border: 2px solid #a078d8; background: rgb(28 22 44 / 0.92); color: #ffe08a; clip-path: none;
 }
 #relic-open .px-icon { width: 24px; height: 24px; }
 #relic-open b { font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
@@ -340,7 +340,7 @@ body:is(.in-lobby, .in-abyss) :is(#topbar, #relic-open, .hud-pop) { display: non
 }
 
 /* ── 6M 대화창·마을 이름 배너 ── */
-#abyss-hud button.ab-depth { position: relative; min-height: 32px; padding: 2px 6px; border: 1px solid #4a5670; background: #0d111b; clip-path: none; color: #8fe3ff; font-size: var(--fs-body); line-height: 18px; white-space: nowrap; }
+#abyss-hud button.ab-depth { position: relative; min-height: 36px; padding: 2px 6px; border: 1px solid #4a5670; background: #0d111b; clip-path: none; color: #8fe3ff; font-size: var(--fs-body); line-height: 18px; white-space: nowrap; }
 #abyss-hud .ab-depth small { color: #ffcf8a; font-size: var(--fs-badge); }
 #abyss-hud .ab-depth small:empty { display: none; }
 .ab-bless { margin: 0; color: #9fe8ff; font-size: var(--fs-badge); line-height: 14px; }
@@ -754,7 +754,6 @@ body.in-lobby #rank-pop, body.in-abyss #rank-pop { display: none; }
   #hud button.chip { padding-inline: 2px; }
   .chip b { letter-spacing: -0.08em; }
   .chip b .px-icon { width: 13px; height: 13px; margin-right: 1px; }
-  #lobby #lobby-res li:has(.res.runes) { display: none !important; } /* 룬은 재료 주머니를 누르면 함께 보인다 */
   :is(#lobby, body) .im .ms-head > button { padding: 0 7px; }
   :is(#lobby, body) .im .ms-head .subtabs { gap: 4px; }
   :is(#lobby, body) .im .ms-head .subtabs button { padding: 0 3px; letter-spacing: -0.08em; }

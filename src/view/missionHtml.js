@@ -5,6 +5,7 @@ import { MATERIALS } from '../data/materials.js';
 import { achievementState, dailyState, realReward } from '../core/missionTracker.js';
 import { dropIcon } from './dropArt.js';
 import { materialIcon } from './LootView.js';
+import { REWARD_NOTICE_MAX } from './theme.js';
 import { shardIcon } from './trialShopHtml.js';
 
 const count = (n) => n.toLocaleString();
@@ -21,6 +22,12 @@ const rewardChips = (r) => `<span class="ms-reward">${rewardList(r).map(([icon, 
 
 /** 알림에 쓰는 글: '심연의 정수 +30 · 시련의 조각 +10' */
 export const rewardText = (r) => rewardList(r).map(([, name, n]) => `${name} +${count(n)}`).join(' · ');
+
+/** 알림 한 칸에 적는 보상. 한꺼번에 많이 받으면 앞의 max가지만 적고 나머지는 종류 수로 줄인다 */
+export function rewardNotice(r, max = REWARD_NOTICE_MAX) {
+  const list = rewardText(r).split(' · ');
+  return list.length > max ? `${list.slice(0, max).join(' · ')} 외 ${list.length - max}종` : list.join(' · ');
+}
 
 /** 진행 글: 딜 등급은 등급 이름으로 */
 function progressText({ mission, have }) {

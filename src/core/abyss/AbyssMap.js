@@ -363,10 +363,10 @@ export class AbyssMap {
       }
     };
     // 7G 단서 이정표: 틈이 숨은 층대 바로 위, 가운데 가까이. 좌우는 말하지 않는다
-    for (const { sign, key, id, rows } of secrets) {
+    for (const { sign, key, id, hint } of secrets) {
       if (sign.y < top || sign.y >= top + R) continue;
       carve(sign.x, sign.y);
-      objects.push({ id: `signpost-${key}`, kind: 'signpost', village: id, rows, clue: sign.clue, x: sign.x, y: sign.y, side: 1 });
+      objects.push({ id: `signpost-${key}`, kind: 'signpost', village: id, hint, clue: sign.clue, x: sign.x, y: sign.y, side: 1 });
     }
     if (index === 0) objects.push(...this._campObjects());
     const free = [];
