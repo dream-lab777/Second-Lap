@@ -252,19 +252,25 @@ export function addExp(profile, amount) {
   return gained;
 }
 
-/** 죽음의 경험치 손실: 현재 레벨 요구치의 15%. 0 아래로 내려가지 않고 레벨은 그대로 */
+/** 죽음의 경험치 손실: 현재 레벨 요구치의 30%. 0 아래로 내려가지 않고 레벨은 그대로 */
 export function applyExpPenalty(profile) {
   const lost = Math.min(profile.exp, Math.floor(expRequired(profile.level) * ABYSS_DEATH.expLoss));
   profile.exp -= lost;
   return lost;
 }
 
+/** 이 깊이까지 간 판에서 쓰러지면 잃는 재료·정수 비율 */
+export function deathLootLoss(maxDepth = 0) {
+  return ABYSS_DEATH.lootLoss.reduce((rate, b) => (maxDepth >= b.from ? b.rate : rate), 0);
+}
+
 /**
- * 죽음의 전리품 손실: 쌓이는 재료와 정수는 10%(내림)를 잃고, 한 개씩 나오는 젬과 심연 장비(5B)는 지킨다
+ * 죽음의 전리품 손실: 쌓이는 재료와 정수는 깊이에 따른 비율(내림)을 잃고, 한 개씩 나오는 젬과 심연 장비(5B)는 지킨다
  * 장비는 얻는 순간 영구 기록의 가방에 들어가므로 equipment는 표시용 목록이다
  */
-export function applyLootPenalty(loot) {
-  const lose = (n) => n - Math.floor(n * ABYSS_DEATH.lootLoss);
+export function applyLootPenalty(loot, maxDepth) {
+  const rate = deathLootLoss(maxDepth);
+  const lose = (n) => n - Math.floor(n * rate);
   return {
     banked: { ...(loot.banked ?? {}) }, // 6I 원정 강화 재료: 얻는 순간 적립
     materials: Object.fromEntries(Object.entries(loot.materials).map(([id, n]) => [id, lose(n)]).filter(([, n]) => n > 0)),
@@ -777,7 +783,7 @@ export function canChangeClass(profile, classId) {
 export function settleRun(profile, materials, run) {
   const next = structuredClone(profile);
   const dead = run.outcome === 'dead';
-  const kept = dead ? applyLootPenalty(run.loot) : run.loot;
+  const kept = dead ? applyLootPenalty(run.loot, run.maxDepth) : run.loot;
   const expLost = dead ? applyExpPenalty(next) : 0;
   next.essence += Math.max(0, kept.essence);
   for (const g of kept.gems) addGem(next, g.id, g.tier);

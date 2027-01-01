@@ -2050,7 +2050,7 @@ export class AbyssState {
 
   /**
    * 정수를 낸다: 이번 판 정수를 먼저, 모자라면 보유 정수. 둘 다 0 아래로 내려가지 않는다
-   * (이번 판 정수는 죽으면 10%를 잃는 쌓이는 전리품이라, 먼저 써 주는 쪽이 플레이어에게 유리하다)
+   * (이번 판 정수는 죽으면 일부를 잃는 쌓이는 전리품이라, 먼저 써 주는 쪽이 플레이어에게 유리하다)
    */
   _spend(price) {
     if (!(price >= 0) || price > this.availableEssence) return false;

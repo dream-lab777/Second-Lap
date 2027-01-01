@@ -321,10 +321,10 @@ describe('떠돌이 상인과 정수 장부', () => {
     expect(settled.profile.equipment.inventory).toHaveLength(1);
     expect(settled.profile.gems).toHaveLength(gems0 + 1);
     expect(settled.kept.essence).toBe(0);
-    // 이번 판 정수가 남아 있으면 그 10%만 잃는다
+    // 이번 판 정수가 남아 있으면 그중 일부만 잃는다
     s.loot.essence = 20;
     const again = settleRun(s.profile, {}, { ...s.summary(), outcome: 'dead' });
-    expect(again.profile.essence).toBe(30 + 18);
+    expect(again.profile.essence).toBe(30 + 13);
   });
 
   it('소모품: 치유 물약은 체력을 채우고, 탐광 등불은 이번 판 시야·채굴력을 올린다', () => {

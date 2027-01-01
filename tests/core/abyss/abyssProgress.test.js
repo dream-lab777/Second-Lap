@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   defaultAbyss, calculateCaptureChance, expRequired, addExp, heroStats, applyAbyssHubCommand, choosePerk,
-  buyUpgrade, changeClass, rebirth, rebirthGain, settleRun, canRebirth,
+  buyUpgrade, changeClass, rebirth, rebirthGain, settleRun, deathLootLoss, canRebirth,
 } from '../../../src/core/abyss/abyssProfile.js';
 import { AbyssState, depthScale } from '../../../src/core/abyss/AbyssState.js';
 import { AbyssMap, FOG, TILE_CODES as T } from '../../../src/core/abyss/AbyssMap.js';
@@ -135,17 +135,27 @@ describe('보스 처치와 체크포인트', () => {
 describe('죽음과 귀환', () => {
   const run = (outcome) => ({ outcome, loot: { materials: { rockShard: 19, obsidian: 5 }, essence: 31, gems: [{ id: 'echo', tier: 1 }, { id: 'fireball', tier: 2 }] }, maxDepth: 40 });
 
-  it('죽으면 쌓이는 재료·정수 10% 손실(내림), 젬은 보호, 경험치는 요구치의 15% 손실', () => {
+  it('죽으면 쌓이는 재료·정수 35% 손실(내림), 젬은 보호, 경험치는 요구치의 30% 손실', () => {
     const p = { ...defaultAbyss(), level: 4, exp: 50 };
     const out = settleRun(p, { rockShard: 1 }, run('dead'));
-    expect(out.kept.materials).toEqual({ rockShard: 18, obsidian: 5 }); // 19 - floor(1.9), 5 - floor(0.5)
-    expect(out.kept.essence).toBe(28); // 31 - floor(3.1)
-    expect(out.materials.rockShard).toBe(19);
-    expect(out.profile.essence).toBe(28);
+    expect(out.kept.materials).toEqual({ rockShard: 13, obsidian: 4 }); // 19 - floor(6.65), 5 - floor(1.75)
+    expect(out.kept.essence).toBe(21); // 31 - floor(10.85)
+    expect(out.materials.rockShard).toBe(14);
+    expect(out.profile.essence).toBe(21);
     expect(out.profile.gems.map((g) => g.id)).toEqual(['heavyStrike', 'echo', 'fireball']);
-    expect(out.expLost).toBe(Math.floor(expRequired(4) * 0.15));
+    expect(out.expLost).toBe(Math.floor(expRequired(4) * 0.3));
     expect(out.profile.exp).toBe(50 - out.expLost);
     expect(out.profile.level).toBe(4);
+  });
+
+  it('깊이 간 판일수록 더 잃는다: 100m부터 45%, 200m부터 50%. 장비·룬·강화 재료는 어디서든 지킨다', () => {
+    expect([0, 99, 100, 199, 200, 480].map(deathLootLoss)).toEqual([0.35, 0.35, 0.45, 0.45, 0.5, 0.5]);
+    const deep = run('dead');
+    deep.maxDepth = 230;
+    Object.assign(deep.loot, { essence: 100, equipment: [7], runes: ['r'], gear: [{ recipe: 'x' }], banked: { runeExtractor: 3 } });
+    const { kept } = settleRun(defaultAbyss(), {}, deep);
+    expect(kept.essence).toBe(50);
+    expect(kept).toMatchObject({ gems: deep.loot.gems, equipment: [7], runes: ['r'], gear: [{ recipe: 'x' }], banked: { runeExtractor: 3 } });
   });
 
   it('경험치는 0 아래로 내려가지 않고 레벨도 내려가지 않는다', () => {

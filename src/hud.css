@@ -299,6 +299,10 @@ body:is(.in-lobby, .in-abyss) :is(#topbar, #relic-open, .hud-pop) { display: non
 @media (min-width: 1024px) { #abyss-hud:not(.mini-off) { --mini: 112px; } }
 .ab-loot { top: var(--loot-top); flex-flow: row wrap; justify-content: flex-end; align-items: center; width: 156px; max-width: none; gap: 4px; }
 .ab-loot li { display: flex; align-items: center; gap: 2px; padding: 0 5px 0 2px; line-height: 24px; pointer-events: auto; }
+.ab-loot li.risk { border-color: #a8433f; }
+.ab-loot li.risk :is(svg, b) { color: #ff8a7a; }
+.ab-loot li.risk svg { width: 12px; height: 12px; margin-left: 3px; }
+.ab-risk { color: #ff8a7a; }
 .ab-loot .mat-icon.art { width: 22px; height: 22px; }
 
 #abyss-hud .ab-skills button { width: 66px; height: 66px; min-height: 0; padding: 0; place-items: center; overflow: visible; border-width: 3px; }

@@ -143,8 +143,14 @@ export const ABYSS_HERO = {
   regenPerSec: 0, // 예비
 };
 
-/** 죽음: 이번 판 쌓이는 전리품 10% 손실(내림), 현재 레벨 요구 경험치의 15% 손실(레벨 다운 없음) */
-export const ABYSS_DEATH = { lootLoss: 0.1, expLoss: 0.15 };
+/**
+ * 죽음: 이번 판 쌓이는 재료·정수를 가장 깊이 간 곳에 따라 잃고(내림), 현재 레벨 요구 경험치의 30%를 잃는다 (레벨 다운 없음)
+ * lootLoss는 얕은 곳부터. from m 이상이면 그 줄의 rate
+ */
+export const ABYSS_DEATH = {
+  lootLoss: [{ from: 0, rate: 0.35 }, { from: 100, rate: 0.45 }, { from: 200, rate: 0.5 }],
+  expLoss: 0.3,
+};
 
 /**
  * 환생 (6H): 레벨 1·회차 특성 초기화를 대가로 영구 트리 전용 재화 '윤회의 정수'(rebirthEssence)를 받는다

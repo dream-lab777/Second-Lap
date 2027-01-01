@@ -3,8 +3,8 @@ import { lootName } from './LootView.js';
 import { ABYSS_GEMS } from '../data/abyssSkills.js';
 import { ABYSS_KEY_LABELS as KEY } from '../data/abyssControls.js';
 import { ABYSS_BOSS_RULES } from '../data/abyssMonsters.js';
-import { ABYSS_MAP } from '../data/abyssBalance.js';
-import { HERO, expRequired, actInfo, actOfDepth, pendingPerks, preferredWarp, warpDepths } from '../core/abyss/abyssProfile.js';
+import { ABYSS_DEATH, ABYSS_MAP } from '../data/abyssBalance.js';
+import { HERO, expRequired, actInfo, actOfDepth, deathLootLoss, pendingPerks, preferredWarp, warpDepths } from '../core/abyss/abyssProfile.js';
 import { TILE_CODES as T, FOG } from '../core/abyss/AbyssMap.js';
 import { bindLootGrid, dropIcon, lootGrid, lootSlot, perkIconName, pictureIcon, skillIconName, slotColor, stackSlots } from './dropArt.js';
 import { CardGuard } from './cardGuard.js';
@@ -36,6 +36,7 @@ import { gemPic, tierColorOf } from './runeArt.js';
 import { PointerOwner, ActionGate, acceptsClick } from '../core/inputGate.js';
 
 const TOAST_COLORS = { gold: '#e0a94c', danger: '#ff5a5a', big: '#5fc8f0' };
+const SKULL = '<svg viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M2 0h5v1h1v1h1v4H8v1H7v2H6V8H5v1H4V8H3v1H2V7H1V6H0V2h1V1h1zM2 3v2h2V3zM5 3v2h2V3z"/></svg>';
 const ACTION_KEYS = ['q', 'e', 'dash', 'interact']; // 누르는 순간 발동하는 행동 버튼
 const STICK_RADIUS = 46; // 가상 조이스틱이 움직이는 반경(px)
 // [F] 안내 버튼 글자 (가까운 오브젝트 종류별)
@@ -659,7 +660,7 @@ export class AbyssHudView {
       ${slain ? `<p class="ab-advice"><b>${slain.name}</b> 권장 Lv ${slain.need} · 지금 Lv ${slain.level}<br><span class="small">보스방 위에서 레벨과 장비를 먼저 갖추면 수월합니다</span></p>` : ''}
       ${damageShareHtml(summary.share)}
       <h3>가져온 것</h3>${lootGrid(slots) || '<p>없음</p>'}${spent}
-      ${dead ? `<h3 class="danger">잃은 것</h3><p>${lost.length ? lost.join(', ') : '없음'} <span class="muted small">(쌓이는 재료·정수 10%, 경험치 15% · 젬·룬·장비·레벨은 지킴)</span></p>` : ''}`;
+      ${dead ? `<h3 class="danger">잃은 것</h3><p>${lost.length ? lost.join(', ') : '없음'} <span class="muted small">(쌓이는 재료·정수 ${Math.round(deathLootLoss(summary.maxDepth) * 100)}%, 이번 레벨 경험치 ${Math.round(ABYSS_DEATH.expLoss * 100)}% · 젬·룬·장비·레벨은 지킴)</span></p>` : ''}`;
     box.hidden = false;
     this._backdrop('result');
     box.querySelector('button').focus();
@@ -726,7 +727,13 @@ export class AbyssHudView {
       loot.equipment.length ? chip('equip', pictureIcon('hud_bag', slotColor({ kind: 'equip', tier: 3 })), '장비', loot.equipment.length) : '',
       extra ? chip('rune', dropIcon({ kind: 'rune' }), '원정 룬·장비', extra) : '',
     ].join('');
-    this._set('.ab-loot', 'innerHTML', chips);
+    const lossPct = Math.round(deathLootLoss(state.runStats.maxDepth) * 100);
+    const risk = loot.essence || Object.keys(loot.materials).length
+      ? `<li class="risk" title="지금 쓰러지면 재료·정수의 ${lossPct}%를 잃습니다">${SKULL}<b>-${lossPct}%</b></li>` : '';
+    this._set('.ab-loot', 'innerHTML', chips + risk);
+    if (this.lossPct && lossPct > this.lossPct) this.toast(`쓰러질 때 손실 ${lossPct}%로 증가`, 'danger');
+    this.lossPct = lossPct;
+    this._set('.ab-risk', 'textContent', `더 내려가다 쓰러지면 재료·정수 ${lossPct}%와 이번 레벨 경험치 ${Math.round(ABYSS_DEATH.expLoss * 100)}%를 잃습니다`);
     // 스킬 칸
     for (const s of state.skillSlots()) {
       const el = this.q(`[data-ab="${s.key}"]`);
@@ -874,7 +881,7 @@ const TEMPLATE = `
     <header class="box-head"><h2>고대 차원문</h2>${closeButton('data-ab="close"')}</header><div class="ab-scroll"><div class="ab-warp-body"></div></div>
   </section>
   <section class="ab-modal" data-modal="confirm" role="alertdialog" aria-label="귀환 확인" hidden>
-    <header class="box-head"><h2>거점으로 귀환할까요?</h2>${closeButton('data-ab="close"')}</header><p>이번 탐사의 전리품을 모두 가져갑니다</p>
+    <header class="box-head"><h2>거점으로 귀환할까요?</h2>${closeButton('data-ab="close"')}</header><p>이번 탐사의 전리품을 모두 가져갑니다</p><p class="ab-risk"></p>
     <div class="foot"><button type="button" data-ab="close">계속 탐사</button><button type="button" class="primary" data-ab="return-yes">귀환</button></div>
   </section>
   <section class="ab-modal" data-modal="result" role="dialog" aria-label="탐사 결과" hidden>
