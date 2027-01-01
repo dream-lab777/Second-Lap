@@ -129,6 +129,7 @@ export class GameState {
     this._dotting = false; // 6B: 화상 피해 중에는 상태 이상을 다시 걸지 않는다
     this.blocksDestroyed = 0;
     this.monstersKilled = 0;
+    this.unitsLost = 0; // 쓰러진 소인 수. 3합체로 줄어든 인원과 심연 영웅은 세지 않는다
     this.bossesKilled = 0;
     this.loot = {}; // 이번 판에 얻은 재료 { id: 개수 }
     // 6H 드롭 전용 장비·룬: 판이 끝나면 forgeLogic.addForgeLoot로 가방에 들어간다
@@ -1056,6 +1057,7 @@ export class GameState {
       return;
     }
     this._release(unit);
+    if (!unit.isAbyssHero) this.unitsLost++;
     this._events.push({ type: 'unitDied', unit });
   }
 

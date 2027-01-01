@@ -5,7 +5,7 @@ import { GameState } from '../../src/core/GameState.js';
 import { RAIDS } from '../../src/data/stages.js';
 import { TICK_MS } from '../../src/data/balance.js';
 import { addGear, addRune, allRunes, applyForgeCommand, buildEquipment, defaultForge, findForgeRuneword } from '../../src/core/forgeLogic.js';
-import { equipItem, extractAllRunes, socketRune } from '../../src/core/commands.js';
+import { equipItem, extractAllRunes, mergeUnits, socketRune } from '../../src/core/commands.js';
 import { actInfo, applyAbyssHubCommand, defaultAbyss, unsocketAllGems } from '../../src/core/abyss/abyssProfile.js';
 import { AbyssState } from '../../src/core/abyss/AbyssState.js';
 import { unsocketAllInRun } from '../../src/core/abyss/abyssCommands.js';
@@ -133,6 +133,19 @@ describe('심연 150m 너머의 보스 순환', () => {
       expect(b.essence).toBe(top.essence);
     }
     expect(meet(1)).toMatchObject({ maxHp: ABYSS_BOSSES.caveLord.hp, damage: ABYSS_BOSSES.caveLord.damage });
+  });
+});
+
+describe('쓰러진 소인 수', () => {
+  it('맞아서 쓰러진 소인만 센다. 3합체로 줄어든 인원과 심연 영웅은 세지 않는다', () => {
+    const s = new GameState({ stageNumber: 1, seed: 1, startUnits: [{ weapon: 'sword', count: 5, rarity: 1 }] });
+    s.applyCommand(mergeUnits('sword'));
+    expect([s.units.length, s.unitsLost]).toEqual([3, 0]);
+    s._damageUnit(s.units[0], 1e9);
+    expect(s.unitsLost).toBe(1);
+    s.units[1].isAbyssHero = true;
+    s._damageUnit(s.units[1], 1e9);
+    expect(s.unitsLost).toBe(1);
   });
 });
 

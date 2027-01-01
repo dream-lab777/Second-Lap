@@ -101,6 +101,10 @@
 #topbar .stats .px-icon { width: 22px; height: 22px; }
 #topbar .stats b { font-size: var(--fs-title); font-variant-numeric: tabular-nums; }
 #topbar .stats small { color: #8f9bb5; font-size: var(--fs-badge); }
+#fallen { display: inline-flex; align-items: center; gap: 2px; margin-left: 3px; color: #ff8a7a; font-size: var(--fs-badge); }
+#fallen[hidden] { display: none; }
+#fallen svg { width: 12px; height: 12px; }
+#fallen i { font-style: normal; font-variant-numeric: tabular-nums; }
 #topbar #core-gauge { display: grid; gap: 2px; justify-items: center; }
 #topbar #core-gauge b { color: #ffd75e; font-size: var(--fs-body); line-height: 14px; }
 #core-gauge span { display: flex; gap: 3px; }

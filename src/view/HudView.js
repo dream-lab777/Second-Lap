@@ -207,6 +207,10 @@ export class HudView {
     this.mastery = state.mastery;
     setText($('shards'), state.shards >= 10000 ? formatDamage(state.shards) : state.shards);
     setText($('units'), state.units.length);
+    const fallen = $('fallen');
+    fallen.hidden = state.unitsLost === 0;
+    setText(fallen.querySelector('i'), state.unitsLost);
+    fallen.title = `쓰러진 소인 ${state.unitsLost}명`;
     this._showCore(state);
     setText($('income'), `+${+state.globals.passivePerSec.toFixed(2)}/초`);
     for (const [button, count] of this.summonButtons) {
@@ -649,6 +653,7 @@ export class HudView {
       [won ? '걸린 시간' : '생존 시간', formatTime(state.elapsedMs)],
       ['파괴 블록', state.blocksDestroyed],
       ['처치 몬스터', state.monstersKilled],
+      ['쓰러진 소인', state.unitsLost],
     ];
     if (boss) stats.push(['보스 체력', `${Math.max(1, Math.ceil((boss.hp / boss.maxHp) * 100))}%`]);
     else if (state.stage.bosses.length) stats.push(['처치 보스', `${state.bossesKilled}/${state.stage.bosses.length}`]);

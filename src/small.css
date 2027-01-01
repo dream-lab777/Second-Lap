@@ -59,3 +59,11 @@
   #lobby [data-panel="abyss"] > .subtabs button { padding-inline: 2px; }
   #lobby [data-panel="abyss"] .pane > h2 > b { font-size: var(--fs-body); }
 }
+
+/* 폭 350px 이하: 쓰러진 소인 수가 스테이지 단추에 닿지 않게 위쪽 줄의 여백을 줄인다 */
+@media (max-width: 350px) {
+  #topbar .stats { gap: 4px; }
+  #topbar .stats .px-icon { width: 16px; height: 16px; }
+  #topbar #stage-label { padding: 0 4px; }
+  #fallen { margin-left: 1px; }
+}
