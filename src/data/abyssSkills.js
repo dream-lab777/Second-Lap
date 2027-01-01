@@ -11,7 +11,7 @@
 //      lightning: 연쇄 번개 (range, chains, hopRange, shock { takenMul, ms })
 //      meteor: 운석 낙하 (range, delayMs, radius, burn { ms, tickMs, ratio })
 // 공통: damage(공격력 배율), blockDamage(채굴력 배율), cooldownMs, blockRadius(함께 때리는 타일 반경), slow
-// weapon: true면 [무기] 스킬. 장착한 심연 무기의 도트와 희귀도 색을 그대로 쓴다 (미장착이면 곡괭이)
+// weapon: true면 [무기] 스킬. 손에 든 심연 무기의 그림을 그대로 쓴다 (미장착이면 직업 기본 무기)
 // element(6B): 5속성 id. 'weapon'이면 장착 심연 무기의 속성을 이어받는다 (미장착이면 물리). 룬워드는 액티브 속성을 따른다
 //
 // 보조 mods (이름이 Mul이면 곱하고 젬 레벨만큼 강해지고, Add면 더한다. 그 밖의 이름은 큰 값을 쓴다)

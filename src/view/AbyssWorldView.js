@@ -1,5 +1,5 @@
 import { HitFlash } from './hitFlash.js';
-import { TILE, MOTION, COLORS, HIT_FLASH, ABYSS_VIEW, BOSS_VIEW, RARITY_VIEW, SPRITE_VIEW, MIMIC_WAKE, SWING, VILLAGE_VIEW, CAMP_VIEW, toWorld } from './theme.js';
+import { TILE, MOTION, COLORS, HIT_FLASH, ABYSS_VIEW, BOSS_VIEW, SPRITE_VIEW, MIMIC_WAKE, SWING, VILLAGE_VIEW, CAMP_VIEW, toWorld } from './theme.js';
 import { sheetPose, tileKey } from './assetLoader.js';
 import { monsterHeight, monsterPose, monsterTexture, petHeight } from './monsterArt.js';
 import { ABYSS_MONSTERS } from '../data/abyssMonsters.js';
@@ -7,7 +7,7 @@ import { quality } from './quality.js';
 import { TALK_ART } from './DialogueBox.js';
 import { HeldGear } from './HeldGear.js';
 import { beatOf, swingPose } from './heldPose.js';
-import { abyssWeaponLook, abyssArmorLook } from './weaponSpriteMapper.js';
+import { abyssWeaponLook, abyssArmorLook, weaponSkin } from './weaponSpriteMapper.js';
 import { drawHazard, drawLaser, drawRingBlast, drawWarning } from './bossShapes.js';
 import { ABYSS_TILE_VARIANTS } from './abyssTextures.js';
 import { CRACK_STAGES } from './textures.js';
@@ -28,13 +28,8 @@ const BOUNCE_LAG_MS = 35;
 /** 충격에 들썩이는 지형 (바닥·바깥 벽·관문·석실 바닥은 그대로) */
 const BOUNCY = new Set([T.rock, T.hard, T.goldVein, T.crystalVein]);
 
-/** 6A [무기] 스킬 도트: 장착 무기 종류 → 도구 텍스처, 희귀도 → 색 (미장착이면 곡괭이·무색) */
-export function weaponArtLook(art) {
-  const S = ABYSS_VIEW.skills6a;
-  const tool = (art?.base && S.weaponTool[art.base]) || 'pickaxe';
-  const tint = art?.tier > 1 ? RARITY_VIEW[Math.min(RARITY_VIEW.length, art.tier) - 1].color : 0xffffff;
-  return { key: `tool-${tool}`, tint };
-}
+/** 정식 무기 그림은 오른쪽 위 45도로 기울어 있다. 코드 도트처럼 오른쪽을 보게 맞추는 각도 */
+const ART_TILT = Math.PI / 4;
 
 const FLINCH = { ms: 90, px: 2 }; // 7B 맞은 암반의 움찔
 
@@ -113,8 +108,10 @@ export class AbyssWorldView {
   /** 점멸: 출발 자리에 영웅 잔상, 출발 → 도착 사이 빛줄기 */
   flicker(e) {
     const S = ABYSS_VIEW.skills6a;
-    const { body } = this.hero;
-    const ghost = this.scene.add.image(toWorld(e.fromX), toWorld(e.fromY) + (this.hero.pose?.foot ?? 0), body.texture.key, body.frame.name)
+    const { body, held, pose } = this.hero;
+    // 무기를 쥔 모습 그대로 남긴다 (몸 그림만 쓰면 팔과 무기가 빠진다)
+    const ghost = held ? held.snapshot(S.afterimageTint).setPosition(toWorld(e.fromX), toWorld(e.fromY) + pose.foot).setDepth(4.9).setAlpha(S.afterimageAlpha)
+      : this.scene.add.image(toWorld(e.fromX), toWorld(e.fromY) + (pose?.foot ?? 0), body.texture.key, body.frame.name)
       .setOrigin(body.originX, body.originY)
       .setDepth(4.9).setTint(S.afterimageTint).setAlpha(S.afterimageAlpha).setBlendMode('ADD')
       .setScale(body.scaleX, body.scaleY).setFlipX(body.flipX);
@@ -137,6 +134,18 @@ export class AbyssWorldView {
     this.warn('circle', { x: e.x, y: e.y, radius: e.radius, ms: e.delayMs, color: ABYSS_VIEW.skills6a.meteorWarn });
   }
 
+  /** [무기] 스킬이 쓸 그림. 손에 든 무기와 같다 */
+  _weaponSkin(art) {
+    return weaponSkin(this.state.classDef.id, art, (name) => this.scene.textures.exists(name));
+  }
+
+  /** 긴 변이 px인 무기 그림. 정식 그림은 제 색 그대로, 코드 도트만 희귀도 색을 입힌다 */
+  _weaponImage(look, px) {
+    const img = this.scene.add.image(0, 0, look.key);
+    if (!look.drawn) img.setTint(look.color);
+    return img.setScale(px / Math.max(img.width, img.height));
+  }
+
   /** 소환물 (분신·톱날): 장착 무기 도트를 따른다. 분신은 푸른 잔영 오라, 톱날은 빠르게 돈다 */
   _drawSummons(time, deltaMs, alpha) {
     const S = ABYSS_VIEW.skills6a;
@@ -145,13 +154,12 @@ export class AbyssWorldView {
       seen.add(s.uid);
       let item = this.summonViews.get(s.uid);
       if (!item) {
-        const look = weaponArtLook(s.art);
-        const sprite = this.scene.add.image(0, 0, look.key).setDepth(5.05).setTint(look.tint)
-          .setScale(s.kind === 'saw' ? S.sawScale : S.cloneScale);
+        const look = this._weaponSkin(s.art);
+        const sprite = this._weaponImage(look, s.kind === 'saw' ? S.sawPx : S.clonePx).setDepth(5.05);
         const aura = this.scene.add.image(0, 0, 'orb').setDepth(4.95).setBlendMode('ADD')
-          .setTint(s.kind === 'saw' ? look.tint : S.cloneAura).setScale(s.kind === 'saw' ? 0.9 : 1.3);
-        if (s.kind === 'clone') sprite.setOrigin(0.05, 0.5).setAlpha(S.cloneAlpha);
-        item = { sprite, aura, spin: (s.uid % 7) * 0.9 };
+          .setTint(s.kind === 'saw' ? look.color : S.cloneAura).setScale(s.kind === 'saw' ? 0.9 : 1.3);
+        if (s.kind === 'clone') sprite.setOrigin(...(look.drawn ? [0.2, 0.8] : [0.05, 0.5])).setAlpha(S.cloneAlpha);
+        item = { sprite, aura, tilt: look.drawn ? ART_TILT : 0, rest: look.drawn ? S.cloneRest : 0, spin: (s.uid % 7) * 0.9 };
         this.summonViews.set(s.uid, item);
       }
       const px = s.prevX ?? s.x;
@@ -171,7 +179,7 @@ export class AbyssWorldView {
         // 분신: 휘두를 때 무기가 반원을 그린다
         const swing = s.swingMs > 0 ? Math.sin((1 - s.swingMs / S.cloneSwingMs) * Math.PI) * 1.6 : 0;
         const face = s.facing ?? 1;
-        item.sprite.setPosition(x, y).setFlipY(face < 0).setRotation((face < 0 ? Math.PI : 0) - swing * face).setAlpha(S.cloneAlpha * fade);
+        item.sprite.setPosition(x, y).setFlipY(face < 0).setRotation((face < 0 ? Math.PI : 0) + (item.tilt - item.rest - swing) * face).setAlpha(S.cloneAlpha * fade);
         item.aura.setPosition(x, y + 2).setAlpha((0.3 + Math.sin(time / 160 + item.spin) * 0.08) * fade);
       }
     }
@@ -915,8 +923,7 @@ export class AbyssWorldView {
           : hero ? (ABYSS_VIEW.elements[p.element] ?? 0xffffff) : (ABYSS_VIEW.monsters[p.id] ?? ABYSS_VIEW.shots[p.id] ?? COLORS.danger);
         if (hero && p.weapon) {
           // 6A [무기] 투사체: 장착 무기 도트가 돌며 날아간다
-          const look = weaponArtLook(p.art);
-          img = this.scene.add.image(0, 0, look.key).setDepth(6).setTint(look.tint).setScale(ABYSS_VIEW.skills6a.throwScale);
+          img = this._weaponImage(this._weaponSkin(p.art), ABYSS_VIEW.skills6a.throwPx).setDepth(6);
           if (p.ghost) img.setAlpha(0.7).setBlendMode('ADD');
         } else {
           img = this.scene.add.image(0, 0, hero || pet ? 'orb' : 'abyss-shot').setDepth(6).setTint(color)

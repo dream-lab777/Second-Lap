@@ -49,7 +49,7 @@ import { BOSS_CAST_TIPS, DROP_FX } from '../view/theme.js';
 import { forgeLoadout } from '../view/weaponSpriteMapper.js';
 import { RaidView } from '../view/RaidView.js';
 import { BossPatternView } from '../view/BossPatternView.js';
-import { preloadSheets, preloadTiles, preloadDrops, smoothDrops, smoothShrink, smoothTiles, tileKey } from '../view/assetLoader.js';
+import { preloadSheets, preloadTiles, preloadDrops, preloadWeapons, smoothDrops, smoothShrink, smoothTiles, tileKey } from '../view/assetLoader.js';
 
 const MAX_FRAME_MS = 250; // 탭 전환 등으로 프레임이 크게 밀렸을 때 상한
 const SAVE_GAP_MS = 3000;
@@ -77,6 +77,8 @@ export class GameScene extends Phaser.Scene {
     preloadSheets(this, ['unit', 'unitBase', 'boss', 'abyssClass', 'abyssBase', 'mob', 'abyssMonster', 'abyssBoss', 'expObject']);
     preloadTiles(this, 'tile_exp_');
     preloadDrops(this);
+    const save = getSave();
+    preloadWeapons(this, Object.values(forgeLoadout(cleanForge(save.get('forge')), cleanAbyss(save.get('abyss')))).map((look) => look.weapon.art).filter(Boolean));
     if (isDpsEntry(this.sys.settings.data)) preloadBoulder(this);
   }
 

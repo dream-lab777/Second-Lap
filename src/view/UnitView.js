@@ -62,7 +62,17 @@ export class UnitView {
   merge(e) {
     const ms = 320;
     for (const from of e.from) {
+      // 사라지는 소인이 들고 있던 무기까지 그대로 빛으로 모인다
+      const shade = this.items.get(from.id)?.held?.snapshot(RARITY_VIEW[e.rarity - 1].color, { fill: true });
       this.remove(from.id);
+      if (shade) {
+        const { foot } = sheetPose(this.scene, 'unitBase', e.weaponId, SPRITE_VIEW.unit[e.weaponId]);
+        this.scene.tweens.add({
+          targets: shade.setDepth(4.5), x: toWorld(e.x), y: toWorld(e.y) + foot, scaleX: shade.scaleX * 0.6, scaleY: shade.scaleY * 0.6, alpha: 0.4,
+          duration: ms, ease: 'Cubic.In', onComplete: () => shade.destroy(),
+        });
+        continue;
+      }
       const pose = sheetPose(this.scene, 'unitBase', e.weaponId, SPRITE_VIEW.unit[e.weaponId]) ?? sheetPose(this.scene, 'unit', e.weaponId, SPRITE_VIEW.unit[e.weaponId]);
       const size = pose ? pose.scale : SCALE[e.weaponId];
       const ghost = this.scene.add.image(toWorld(from.x), toWorld(from.y), pose ? pose.sheet.key : `body-${e.weaponId}`, 0)

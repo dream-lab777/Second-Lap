@@ -190,7 +190,7 @@ export class AbyssState {
   }
 
   /**
-   * 6A [무기] 스킬이 빌려 쓸 장착 무기 외형 { base, tier }. 미장착이면 기본 곡괭이 { base: null, tier: 0 }
+   * 6A [무기] 스킬이 빌려 쓸 장착 무기 외형 { base, tier }. 미장착이면 직업 기본 무기 { base: null, tier: 0 }
    */
   weaponArt() {
     const eq = this.profile.equipment;

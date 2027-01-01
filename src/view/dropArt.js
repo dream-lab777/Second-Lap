@@ -7,8 +7,9 @@ import { ABYSS_EQUIPMENT, ABYSS_EQUIP_TIERS } from '../data/abyssEquipment.js';
 import { GEAR_RARITIES } from '../data/gearDrops.js';
 import { RELICS } from '../data/relics.js';
 import { DROP_FX, GRADE_VIEW, MATERIAL_VIEW, MYTHIC_CSS, RARITY_VIEW, cssColor } from './theme.js';
+import { forgeWeaponElement } from '../core/elementEffects.js';
 import { dropUrl, iconUrl } from './assetLoader.js';
-import { MYTHIC_SPRITE } from './weaponSpriteMapper.js';
+import { MYTHIC_SPRITE, weaponSpriteKey } from './weaponSpriteMapper.js';
 import { gemSpriteName, abyssGearSprite, CHARM_SPRITE } from './runeArt.js';
 
 export const WEAPON_SPRITE = { pickaxe: 'drop_weapon_pickaxe', hammer: 'drop_weapon_hammer', sword: 'drop_weapon_sword', mage: 'drop_weapon_staff' };
@@ -58,7 +59,7 @@ export function dropSpriteName(e) {
   switch (kindOf(e)) {
     case 'rune': return gemSpriteName(e.id) ?? 'drop_rune_stone'; // id가 없으면 룬 전체를 뜻하는 그림
     case 'gear': if (MYTHIC_SPRITE[e.id]) return MYTHIC_SPRITE[e.id];
-      return RECIPES[e.id]?.kind === 'armor' ? e.id : RECIPES[e.id]?.kind === 'charm' ? CHARM_SPRITE[e.id] ?? 'drop_charm' : WEAPON_SPRITE[RECIPES[e.id]?.frame] ?? 'drop_weapon_pickaxe';
+      return RECIPES[e.id]?.kind === 'armor' ? e.id : RECIPES[e.id]?.kind === 'charm' ? CHARM_SPRITE[e.id] ?? 'drop_charm' : RECIPES[e.id] ? weaponSpriteKey(RECIPES[e.id].frame, forgeWeaponElement(RECIPES[e.id])) : 'drop_weapon_pickaxe';
     case 'gem': return gemSpriteName(e.id) ?? 'drop_skill_gem';
     case 'equip': return abyssGearSprite(e.base) ?? 'drop_charm';
     case 'essence': return 'drop_abyss_crystal';

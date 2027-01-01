@@ -3,6 +3,7 @@
 import { GEAR_GLOW, HELD, MYTHIC_VIEW, ELEMENT_COLORS } from './theme.js';
 import { quality } from './quality.js';
 import { weaponGrip } from './assetLoader.js';
+import { weaponPicture } from './weaponSpriteMapper.js';
 import { arcCells, armOf, armPose, heldDots } from './heldPose.js';
 import { fistTurn, gripTextures } from './handArt.js';
 
@@ -18,7 +19,8 @@ export class HeldGear {
     this.body = body;
     this.step = null;
     const { sheet, scale } = pose;
-    const { key, kind, element, glow } = look.weapon;
+    const { kind, element, glow } = look.weapon;
+    const key = weaponPicture(look.weapon, (name) => scene.textures.exists(name));
     const color = ELEMENT_COLORS[element] ?? 0xffffff;
     const orb = (tint) => scene.make.image({ key: 'orb', add: false }).setBlendMode('ADD').setTint(tint);
 
@@ -89,6 +91,18 @@ export class HeldGear {
       this.ring.setPosition(x, y + pose.foot - 2).setScale(wide * (1 + pulse * 0.05), wide * GEAR_GLOW.ringSquash * (1 + pulse * 0.05))
         .setAlpha(GEAR_GLOW.ringAlpha + this.look.armor.glow * 0.1 + pulse * 0.06);
     }
+  }
+
+  /** 지금 모습(몸·팔·무기·손)을 그대로 본뜬 잔상 Container. 점멸 잔상과 3합체가 쓴다. 지우는 것은 부르는 쪽 몫 */
+  snapshot(tint, { fill = false } = {}) {
+    const parts = [this.weapon, this.body, this.upper, this.fore, this.hand];
+    const copies = this.root.list.filter((o) => parts.includes(o)).map((o) => {
+      const c = this.scene.make.image({ key: o.texture.key, frame: o.frame.name, add: false })
+        .setOrigin(o.originX, o.originY).setPosition(o.x, o.y).setRotation(o.rotation).setScale(o.scaleX, o.scaleY);
+      return fill ? c.setTintFill(tint) : c.setTint(tint);
+    });
+    const { x, y, rotation, scaleX, scaleY, depth } = this.root;
+    return this.scene.add.container(x, y, copies).setRotation(rotation).setScale(scaleX, scaleY).setDepth(depth);
   }
 
   /** 지금 무기 자리에 붉은 잔상 하나를 남긴다 (오래된 것부터 다시 쓴다) */

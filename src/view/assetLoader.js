@@ -59,7 +59,7 @@ export function iconHtml(name, fallback = '', cls = '') {
   return icon ? `<i class="px-icon ${cls}" style="background-image:url('${assetUrl(icon.url)}')" aria-hidden="true"></i>` : fallback;
 }
 
-// 바닥에 떨어지거나 칸에 그리는 물건 그림: 드롭 아이템(6K), 손 무기·방어구(6L), 숨겨진 마을(6M), 룬·젬과 부적·인챈트(6N), 원정 무기 64종(6R, HTML 화면에서만)
+// 바닥에 떨어지거나 칸에 그리는 물건 그림: 드롭 아이템(6K), 손 무기·방어구(6L), 숨겨진 마을(6M), 룬·젬과 부적·인챈트(6N), 원정 무기 64종(6R, 전투에서는 낀 것만 읽는다)
 const itemArt = (name) => assets.drops[name] ?? assets.armors[name] ?? assets.weapons[name] ?? assets.runes[name] ?? assets.trinkets[name] ?? assets.village[name] ?? assets.variants[name] ?? null;
 const allItemArt = () => ({ ...assets.drops, ...assets.weapons, ...assets.armors, ...assets.runes, ...assets.trinkets });
 
@@ -117,6 +117,11 @@ export function preloadDrops(scene) {
   for (const [name, d] of Object.entries(allItemArt())) if (!scene.textures.exists(name)) scene.load.image(name, assetUrl(d.url));
 }
 
+/** 장면 preload(): 이번 판에 낀 원정 무기의 그림만 (64종을 다 읽지 않는다) */
+export function preloadWeapons(scene, names) {
+  for (const name of names) if (assets.variants[name] && !scene.textures.exists(name)) scene.load.image(name, assetUrl(assets.variants[name].url));
+}
+
 /** 장면 preload(): 숨겨진 마을 그림 8종 (6M, 심연에서만) */
 export function preloadVillage(scene) {
   for (const [name, d] of Object.entries(assets.village)) if (!scene.textures.exists(name)) scene.load.image(name, assetUrl(d.url));
@@ -124,7 +129,7 @@ export function preloadVillage(scene) {
 
 /** 읽어 둔 드롭 그림도 작게 보일 때 자글거리지 않게 (장면 create에서) */
 export function smoothDrops(scene) {
-  for (const name of Object.keys({ ...allItemArt(), ...assets.village })) {
+  for (const name of Object.keys({ ...allItemArt(), ...assets.village, ...assets.variants })) {
     if (scene.textures.exists(name)) smoothShrink(scene.renderer.gl, scene.textures.get(name).source[0].glTexture);
   }
 }

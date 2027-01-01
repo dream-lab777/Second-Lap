@@ -402,11 +402,11 @@ export const ABYSS_VIEW = {
     physical: ELEMENT_HEX.physical, fire: ELEMENT_HEX.fire, ice: ELEMENT_HEX.ice, lightning: ELEMENT_HEX.lightning2, abyss: ELEMENT_HEX.abyss,
     neutral: 0xffe08a, earth: 0xd9a066, arcane: 0xb57bff, void: 0x9d6bff,
   },
-  // 6A 스킬 확장팩 연출. [무기] 스킬은 장착 무기 종류 → 도구 도트, 희귀도 → RARITY_VIEW 색 (미장착이면 곡괭이·무색)
+  // 6A 스킬 확장팩 연출. [무기] 스킬은 손에 든 무기 그림을 쓴다 (weaponSpriteMapper.weaponSkin). ~Px: 무기 그림의 크기, cloneRest: 분신이 쉴 때 세운 각도
   skills6a: {
     weaponTool: { rustyPick: 'pickaxe', minerDrill: 'pickaxe', boneBlade: 'sword', emberStaff: 'mage', quakeMaul: 'hammer', crystalSpear: 'sword', voidEdge: 'sword', crimsonStaff: 'mage' },
-    cloneAura: 0x9fd8ff, cloneAlpha: 0.75, cloneSwingMs: 160, cloneScale: 1.5, sawScale: 1.4, sawSpinPerSec: 14,
-    throwScale: 1.6, throwSpinPerSec: 16,
+    cloneAura: 0x9fd8ff, cloneAlpha: 0.75, cloneSwingMs: 160, clonePx: 36, cloneRest: 0.7, sawPx: 36, sawSpinPerSec: 14,
+    throwPx: 36, throwSpinPerSec: 16,
     afterimageMs: 80, afterimageAlpha: 0.55, afterimageTint: 0xbfe9ff,
     boltMs: 180, boltJitterPx: 7, boltWidth: 3, boltCore: 0xffffff,
     meteorWarn: 0xff8a3d, burn: 0xff5a1f, burnAlpha: 0.28,
