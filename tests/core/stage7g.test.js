@@ -25,7 +25,7 @@ import { WEAPONS } from '../../src/data/weapons.js';
 import { findSprite, parseManifest } from '../../src/view/assetLoader.js';
 import { ABYSS_VIEW } from '../../src/view/theme.js';
 import { gridFrom } from './helpers.js';
-import { breakCrack, drain, goTo, inVillage, place } from './secretHelper.js';
+import { breakCrack, drain, goTo, inVillage, place, useSecret } from './secretHelper.js';
 
 const gemOf = (s, uid) => s.profile.gems.find((g) => g.uid === uid);
 const NEW = ['mimic', 'glowJelly', 'frostWolf', 'ancientEye', 'flameScorpion', 'voidMoth'];
@@ -213,13 +213,13 @@ describe('7G 깨진 틈', () => {
         }
       }
       expect(leaks).toEqual([]);
-      expect(cracks).toBe(2 * 5);
+      expect(cracks).toBe(2); // 8A-2 탐사마다 한 곳, 세로 두 칸
     }
   });
 
   it('부수기 전에는 미니맵·지도·조준·마을 판정 어디에도 드러나지 않는다', () => {
     const s = room(20);
-    const v = s.map.secrets.at(0);
+    const v = useSecret(s.map, 0);
     s.map.chunk(1);
     place(s, v.crackX - v.side * 2, v.row);
     for (let x = Math.min(v.crackX, v.crackX - v.side * 4); x <= Math.max(v.crackX, v.crackX - v.side * 4); x++) if (x !== v.crackX) for (const r of [0, 1]) s.map.set(x, v.row + r, T.empty);
@@ -238,7 +238,7 @@ describe('7G 깨진 틈', () => {
 
   it('점멸 난타로는 닫힌 틈 너머로 갈 수 없고, 열린 뒤에는 오갈 수 있다', () => {
     const s = room(20);
-    const v = s.map.secrets.at(0);
+    const v = useSecret(s.map, 0);
     s.map.chunk(1);
     for (let k = 1; k <= 6; k++) for (const r of [-1, 0, 1]) s.map.set(v.crackX - v.side * k, v.row + r, T.empty);
     const skill = { seekRadius: 7, chains: 6, chainGapMs: 50, blockDamage: 99, damage: 5, radius: 1, art: null, supports: [] };
@@ -261,7 +261,7 @@ describe('7G 깨진 틈', () => {
 
   it('그 깊이에 맞는 레벨(10)의 맨손 채굴 3~4번이면 부서지고, 통로와 마을이 한 번에 열린다', () => {
     const s = room(20, { ...defaultAbyss(), level: 10 });
-    const v = s.map.secrets.at(0);
+    const v = useSecret(s.map, 0);
     s.map.chunk(1);
     const hp = s.map.maxHpOf(T.secretCrack, v.row);
     let hits = 0;
@@ -306,7 +306,7 @@ describe('7G 깨진 틈', () => {
 
   it('초음파 박쥐 펄스는 12칸 안에서만 금빛 흔적을 남기고, 이정표는 좌우를 말하지 않는다', () => {
     const s = room(20);
-    const v = s.map.secrets.at(0);
+    const v = useSecret(s.map, 0);
     const mark = (dist) => {
       place(s, v.crackX - v.side * dist, v.row + 0.5);
       s.stats.pulse = { everyMs: 1, radius: 8, showMs: 1000 };
@@ -321,8 +321,9 @@ describe('7G 깨진 틈', () => {
     for (const lines of CRACK_CLUES) expect(lines.join('')).not.toMatch(/왼|오른|서쪽|동쪽|좌|우측/);
     for (let seed = 1; seed <= 20; seed++) {
       const map = new AbyssMap(seed);
+      map.secrets.chosen = seed % 2; // 얕은 두 곳 가운데 하나
       const signs = [0, 1, 2, 3, 4, 5].flatMap((c) => map.chunk(c).objects).filter((o) => o.kind === 'signpost');
-      expect(signs).toHaveLength(2);
+      expect(signs).toHaveLength(1);
       for (const o of signs) expect([o.side, map.isSolid(o.x, o.y)]).toEqual([1, false]);
     }
   });

@@ -9,7 +9,7 @@ import { GROWTH } from '../../data/growth.js';
 import { TRIAL_SHOP } from '../../data/trialShop.js';
 
 /** 말을 걸면 끝나거나 고를 것을 내미는 물건 (대장장이는 상점이라 따로) */
-export const REFUGE_KINDS = [...REFUGE.events.filter((k) => k !== 'smith'), 'gate'];
+export const REFUGE_KINDS = [...REFUGE.events.filter((k) => k !== 'smith'), ...REFUGE.resting, 'gate'];
 
 export const anvilCost = (item) => Math.ceil(rerollCost(item) * RUNE_ANVIL.costMul);
 

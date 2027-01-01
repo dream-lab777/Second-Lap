@@ -1155,7 +1155,7 @@ export class AbyssState {
     if (act >= S.bossFromAct && this.rng() < S.actBossChance * (this.stats.rareDropMul ?? 1)) this._gainSummonCharge(m.x, m.y, 'actBoss');
     this._gainEquipment(rollTier(this.rng, ABYSS_EQUIP_DROPS.actBoss.tiers), m.gateY, m.x, m.y);
     this._mythicDrops('actBoss', m.gateY, m.x, m.y);
-    if (m.gateY >= GATE_KEY.fromDepth && this.rng() < GATE_KEY.bossChance) this._gainGateKey(m.x, m.y);
+    if (m.gateY >= GATE_KEY.fromDepth && this.map.secrets.current.far && this.rng() < GATE_KEY.bossChance) this._gainGateKey(m.x, m.y);
     this.events.push({ type: 'bossDown', id: def.id, name: def.name, act, x: m.x, y: m.y });
     this.events.push({ type: 'gateOpen', y: m.gateY });
   }

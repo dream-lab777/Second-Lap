@@ -1,8 +1,9 @@
-// 8A 320m부터 100m마다 되풀이되는 '심연 너머의 안식처'의 미니 이벤트. 안식처마다 5종 가운데 perVillage가지와 봉인된 석문이 선다
+// 8A 320m부터 100m마다 되풀이되는 '심연 너머의 안식처'의 미니 이벤트. 안식처마다 events 가운데 perVillage가지와 봉인된 석문이 선다
 // 자리는 VILLAGE_LAYOUT.spots와 같은 기준 (마을 한가운데에서 [바깥쪽 +, 아래 +])
 
 export const REFUGE = {
-  events: ['anvil', 'compass', 'furnace', 'smith', 'supply'], perVillage: 2,
+  events: ['anvil', 'furnace', 'smith', 'supply'], perVillage: 2,
+  resting: ['compass'], // 8A-2 히든 장소가 탐사마다 한 곳이라 가리킬 다음 틈이 없다. 새 쓰임이 정해질 때까지 뽑지 않는다
   eventSpots: [[0, 3], [5, 1]], gateSpot: [2, -4],
 };
 
@@ -16,7 +17,7 @@ export const REFUGE_SUPPLY = { heal: 0.6, visionAdd: 1.5 };
 export const SMITH_SHOP = {
   catalystPrice: 160, rarePrice: 70, keyPrice: 200, rare: ['runeExtractor', 'golemCore', 'guardianHeart'], rareCount: 2,
 };
-/** 봉인된 석문의 열쇠: 이 깊이부터 문지기 보스가 떨어뜨린다. 이번 탐사에서만 쓴다 */
+/** 봉인된 석문의 열쇠: 이번 탐사의 히든 장소가 안식처일 때만, 이 깊이부터 문지기 보스가 떨어뜨린다. 이번 탐사에서만 쓴다 */
 export const GATE_KEY = { name: '봉인된 석문 열쇠', desc: '안식처의 봉인된 석문을 한 번 연다 (이번 탐사 동안)', fromDepth: 300, bossChance: 0.5 };
 /** 석문 너머 고르기. rebirth: 환생해야 고를 수 있다 (차원 포탈과 같은 조건) */
 export const GATE_CHOICES = {

@@ -3,7 +3,7 @@
 import { createRng, sample } from '../rng.js';
 import { ABYSS_MAP } from '../../data/abyssBalance.js';
 import { REFUGE } from '../../data/abyssRefuge.js';
-import { ABYSS_VILLAGES, CRACK_HINT_SPAN, FAR_VILLAGE, VILLAGE_LAYOUT } from '../../data/abyssVillages.js';
+import { ABYSS_VILLAGES, CRACK_HINT_SPAN, FAR_VILLAGE, HIDDEN_PLACE_POOL, VILLAGE_LAYOUT } from '../../data/abyssVillages.js';
 
 const NEAR = Object.values(ABYSS_VILLAGES);
 const L = VILLAGE_LAYOUT;
@@ -26,9 +26,17 @@ export class AbyssSecrets {
   constructor(seed) {
     this.seed = seed >>> 0;
     this.list = []; // n → 비밀
+    /** 이번 탐사에 실제로 나오는 단 한 곳 (at의 번호). 다시 입장하면 시드가 바뀌어 새로 뽑힌다 */
+    this.chosen = Math.floor(createRng((this.seed ^ 0x7f4a7c15) >>> 0)() * HIDDEN_PLACE_POOL);
+  }
+
+  /** 이번 탐사의 히든 장소 */
+  get current() {
+    return this.at(this.chosen);
   }
 
   /**
+   * n번째 장소의 정의. 지도에 나오는 것은 current뿐이다
    * @returns {{ no, events, key, id, name, side, row, crackX, top, x, y, x0, x1, sign, open }}
    * side 1 오른쪽·-1 왼쪽, row 틈 첫 줄, crackX 틈이 난 벽 칸, top 마을 첫 줄, x·y 마을 한가운데, x0~x1 마을의 좌우 끝, sign 단서 이정표 { x, y, clue },
    * hint 단서로 알려 줄 깊이 구간 [부터, 까지]
@@ -55,22 +63,16 @@ export class AbyssSecrets {
     return this.list[n];
   }
 
-  /** 줄 y의 앞뒤 margin칸 안에 걸치는 비밀 (이정표·틈·마을). 비밀끼리는 80m 넘게 떨어져 있어 많아야 하나 */
+  /** 이번 탐사의 히든 장소가 줄 y의 앞뒤 margin칸 안에 걸치면 그것 (이정표·틈·마을) */
   near(y, margin = 0) {
-    const far = FAR_VILLAGE;
-    const n = y < 60 ? 0 : y < 170 ? 1 : y < 270 ? 2 : NEAR.length + Math.max(0, Math.floor((y - far.from + 50) / far.every));
-    const s = this.at(n);
+    const s = this.current;
     return y >= s.sign.y - margin && y <= s.top + L.rows - 1 + margin ? s : null;
   }
 
   /** 줄 y0~y1에 이정표나 틈이 걸치는 비밀 목록 (청크를 만들 때) */
   between(y0, y1) {
-    const out = [];
-    for (const y of [y0, y1]) {
-      const s = this.near(y, y1 - y0);
-      if (s && !out.includes(s)) out.push(s);
-    }
-    return out;
+    const s = this.near(y0, y1 - y0) ?? this.near(y1, y1 - y0);
+    return s ? [s] : [];
   }
 }
 

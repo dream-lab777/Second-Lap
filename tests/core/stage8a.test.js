@@ -52,7 +52,7 @@ describe('8A 안식처 배치', () => {
       }
     }
     expect([...seen].sort()).toEqual([...REFUGE.events].sort());
-    for (const k of [...REFUGE.events, 'gate']) expect(NPC_NAMES[k], k).toBeTruthy();
+    for (const k of [...REFUGE.events, ...REFUGE.resting, 'gate']) expect(NPC_NAMES[k], k).toBeTruthy();
   });
 });
 
@@ -182,6 +182,7 @@ describe('8A 봉인된 석문', () => {
       for (let seed = 1; seed <= 60; seed++) {
         const s = new AbyssState({ profile: defaultAbyss(), seed });
         place(s, 0, 5);
+        s.map.secrets.chosen = 3; // 320m 안식처가 있는 탐사
         s.map.openGate = () => {};
         s._bossDown(s._addMonster(def, 5, 5, { boss: true, act: 1, gateY }));
         expect(s.profile).not.toHaveProperty('gateKeys');
