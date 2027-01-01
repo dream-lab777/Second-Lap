@@ -359,7 +359,8 @@ export class GameState {
     // 토벌전 동력 수정: 공격이 닿는 곳에 수정이 있으면 보스보다 먼저 친다
     if (this.crystals.length && this._focusCrystal(unit)) return;
 
-    const foe = this._pickFoe(unit);
+    // 팔 블록이 하나도 없으면(토벌전 후반) 쫓지 않는 병종도 몬스터에게 걸어간다. 안 그러면 그 자리에 멈춰 서 있다
+    const foe = this._pickFoe(unit, unit.weapon.chasesMonsters || this.grid.exposed.size === 0);
     if (foe) {
       this._release(unit);
       if (unit.foe !== foe) unit.repathLeft = 0;
@@ -396,8 +397,8 @@ export class GameState {
     return unit.distanceTo(m) <= reachTo(unit.stats.range || COMBAT.meleeReach, m);
   }
 
-  /** 검/방패는 걸어서 가장 가까운 몬스터를, 나머지는 공격이 닿는 몬스터만 고른다 */
-  _pickFoe(unit) {
+  /** 검/방패는 걸어서 가장 가까운 몬스터를, 나머지는 공격이 닿는 몬스터만 고른다 (chases면 누구든 걸어간다) */
+  _pickFoe(unit, chases = unit.weapon.chasesMonsters) {
     let best = null;
     let bestDist = Infinity;
     const reach = unit.stats.range || COMBAT.meleeReach;
@@ -407,7 +408,7 @@ export class GameState {
       let dist = unit.distanceTo(m);
       const limit = reachTo(reach, m);
       if (dist > limit) {
-        if (!unit.weapon.chasesMonsters) continue;
+        if (!chases) continue;
         const steps = m.walkField(this.grid).dist[cellIndex];
         if (steps === -1) continue;
         dist = limit + steps;

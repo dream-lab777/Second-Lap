@@ -459,7 +459,7 @@ body.dps-mode #abyss-hud :is([data-ab="map"], [data-ab="panel"], .ab-loot, .ab-d
 .dps-rank small { color: #9aa6bd; }
 .dps-register { display: flex; align-items: center; gap: 6px; margin: 0; }
 .dps-register span { font-size: var(--fs-body); }
-.dps-name { flex: 1; min-width: 0; height: 38px; padding: 0 10px; border: 2px solid #4a5670; outline: 0; background: #0e1220; color: #fff4d8; font-size: var(--fs-body); }
+.dps-name { flex: 1; min-width: 0; height: 38px; padding: 0 10px; border: 2px solid #4a5670; outline: 0; background: #0e1220; color: #fff4d8; font-size: max(16px, var(--fs-body)); }
 .dps-name:focus { border-color: #ffc857; }
 :is(#lobby, #dps-hud) .dps-register button { flex: none; min-height: 38px; padding: 0 14px; border: 2px solid #c8973f; background: #33301f; color: #ffe2a0; white-space: nowrap; }
 #dps-hud .foot .primary { border-color: #ffd977; background: #c8872b; color: #fff8e4; }

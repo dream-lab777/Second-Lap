@@ -3,6 +3,7 @@ import { LobbyScene } from './scenes/LobbyScene.js';
 import { COLORS } from './view/theme.js';
 import { loadPixelFont } from './view/fonts.js';
 import { loadAssets } from './view/assetLoader.js';
+import { installZoomGuard } from './view/zoomGuard.js';
 import { installStatTooltip } from './view/statTooltip.js';
 
 function start() {
@@ -18,6 +19,7 @@ function start() {
   });
 
   installStatTooltip();
+  installZoomGuard();
   if (import.meta.env.DEV) window.__game = game; // 개발 중 콘솔 확인용
 
   // 창 크기뿐 아니라 하단 UI 높이가 바뀌거나 휴대폰을 돌렸을 때도 캔버스를 영역에 맞춘다

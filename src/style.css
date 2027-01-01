@@ -24,6 +24,7 @@ body {
   -webkit-user-select: none;
   touch-action: manipulation;
 }
+html, button, [role="button"] { touch-action: manipulation; } /* 더블탭 확대 막기. 나머지는 view/zoomGuard.js */
 button { font: inherit; color: inherit; cursor: pointer; }
 button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 #game { flex: 1; min-height: 0; overflow: hidden; cursor: crosshair; touch-action: none; }
