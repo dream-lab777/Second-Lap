@@ -23,11 +23,14 @@ function defOf(n) {
 }
 
 export class AbyssSecrets {
-  constructor(seed) {
+  /** @param reach 가 본 최고 깊이(m). 틈이 그보다 깊을 수 있는 장소는 뽑지 않는다 (첫 장소는 늘 후보) */
+  constructor(seed, reach = Infinity) {
     this.seed = seed >>> 0;
     this.list = []; // n → 비밀
     /** 이번 탐사에 실제로 나오는 단 한 곳 (at의 번호). 다시 입장하면 시드가 바뀌어 새로 뽑힌다 */
-    this.chosen = Math.floor(createRng((this.seed ^ 0x7f4a7c15) >>> 0)() * HIDDEN_PLACE_POOL);
+    let pool = 1;
+    while (pool < HIDDEN_PLACE_POOL && defOf(pool).rows[1] <= reach) pool += 1;
+    this.chosen = Math.floor(createRng((this.seed ^ 0x7f4a7c15) >>> 0)() * pool);
   }
 
   /** 이번 탐사의 히든 장소 */

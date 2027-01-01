@@ -89,6 +89,7 @@ export class AbyssState {
     const p = this.profile;
     this.map = new AbyssMap(this.seed, {
       chestRateMul: chestNpcRateMul(p), portalRateMul: portalRateMul(p), portals: p.rebirthCount >= ABYSS_PORTAL.minRebirths,
+      reach: Math.max(p.bestDepth, p.classProgress.maxDepth),
     });
     const sx = ABYSS_MAP.startX;
     const sy = ABYSS_CAMP.y;

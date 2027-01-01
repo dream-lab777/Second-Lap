@@ -43,10 +43,10 @@ export function rollChestTier(rng, y) {
 export class AbyssMap {
   /**
    * @param seed 판 시드. 청크마다 seed와 청크 번호로 따로 난수를 만든다
-   * @param opts 5B 배치 배율: chestRateMul(상자·상인), portalRateMul, portals(환생 1회 이상이면 true)
+   * @param opts 5B 배치 배율: chestRateMul(상자·상인), portalRateMul, portals(환생 1회 이상이면 true), reach(가 본 최고 깊이: 히든 장소를 그 안에서 뽑는다)
    */
   constructor(seed, opts = {}) {
-    this.opts = { chestRateMul: 1, portalRateMul: 1, portals: false, ...opts };
+    this.opts = { chestRateMul: 1, portalRateMul: 1, portals: false, reach: Infinity, ...opts };
     this.merchantChunks = new Set(); // 상인이 나온 청크 (한 판에 maxPerRun명, 이웃 청크 연속 금지)
     this.seed = seed >>> 0;
     this.width = ABYSS_MAP.width;
@@ -55,7 +55,7 @@ export class AbyssMap {
     this.version = 0; // 타일이 바뀔 때마다 오른다 (view가 다시 그릴지 판단)
     this.fogVersion = 0;
     this.openGates = new Set(); // 열린 관문 깊이
-    this.secrets = new AbyssSecrets(this.seed); // 7G 깨진 틈 너머 숨은 마을
+    this.secrets = new AbyssSecrets(this.seed, this.opts.reach); // 7G 깨진 틈 너머 숨은 마을
   }
 
   // ── 조회 ──────────────────────────────────────────────

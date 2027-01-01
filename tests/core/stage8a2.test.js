@@ -58,6 +58,31 @@ describe('히든 장소는 탐사마다 한 곳', () => {
     expect(new AbyssSecrets(77).chosen).toBe(new AbyssSecrets(77).chosen);
   });
 
+  it('가 본 최고 깊이 안에서만 뽑는다. 처음 온 사람에게는 늘 첫 장소가 나온다', () => {
+    const places = (reach) => {
+      const seen = new Set();
+      for (let seed = 1; seed <= 200; seed++) seen.add(new AbyssSecrets(seed, reach).chosen);
+      return [...seen].sort();
+    };
+    expect(places(0)).toEqual([0]);
+    expect(places(138)).toEqual([0]);
+    expect(places(139)).toEqual([0, 1]);
+    expect(places(262)).toEqual([0, 1, 2]);
+    expect(places(339)).toEqual([0, 1, 2, 3]);
+    expect(places(900)).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it('탐사는 세이브의 최고 깊이로 뽑고, 환생으로 한쪽이 0이 되어도 다른 기록을 본다', () => {
+    const chosen = (bestDepth, maxDepth) => {
+      const base = defaultAbyss();
+      const profile = { ...base, bestDepth, classProgress: { ...base.classProgress, maxDepth } };
+      return new Set(Array.from({ length: 30 }, (_, i) => new AbyssState({ profile, seed: i + 1 }).map.secrets.chosen));
+    };
+    expect(chosen(60, 60)).toEqual(new Set([0]));
+    expect(chosen(0, 150)).toEqual(new Set([0, 1]));
+    expect(chosen(150, 0)).toEqual(new Set([0, 1]));
+  });
+
   it('안식처가 없는 탐사에서는 쓸 데 없는 석문 열쇠가 떨어지지 않는다', () => {
     const def = Object.values(ABYSS_BOSSES)[0];
     const keys = (chosen) => {
